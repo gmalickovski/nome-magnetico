@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, describe, it, mock } from 'node:test';
 import { notify } from './notify';
+import { greetingFirstName } from './first-name';
 import {
   buildPaymentConfirmedPayload,
   resolvePaymentRecipientEmail,
@@ -107,4 +108,11 @@ describe('envelope dos eventos de pagamento no n8n (DEV-259)', () => {
       if (event === 'payment.refunded') assert.ok(sent.body.payload.userId);
     });
   }
+});
+
+describe('greetingFirstName no cart.abandoned (DEV-358)', () => {
+  it('usa o primeiro nome e fica vazio sem nome, sem recorrer ao e-mail', () => {
+    assert.equal(greetingFirstName('Maria da Silva', null, ''), 'Maria');
+    assert.equal(greetingFirstName(null, null, ''), '');
+  });
 });

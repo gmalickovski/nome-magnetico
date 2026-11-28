@@ -1,3 +1,4 @@
+import { greetingFirstName } from '../notifications/first-name';
 import type { ProductType } from './stripe';
 import { notify } from '../notifications/notify';
 import { hasActiveSubscription } from '../db/subscriptions';
@@ -115,7 +116,8 @@ export async function emitCartAbandonedIfEligible(params: {
 
   const payload = buildCartAbandonedPayload({
     email: profile.email,
-    firstName: profile.nome ?? '',
+    // DEV-358: só o primeiro nome; sem nome fica vazio (sem fallback para o e-mail).
+    firstName: greetingFirstName(profile.nome, null, ''),
     productType,
     checkoutUrl,
     userId,
