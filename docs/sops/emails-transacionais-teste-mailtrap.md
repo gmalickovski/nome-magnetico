@@ -23,7 +23,11 @@ Testar e-mails de pagamento (e outros eventos do `notify()`) sem envio real e se
 
 `notify()` do app → webhook de TESTE → SMTP Mailtrap: `payment.confirmed` (5838957221), `payment.failed` com Pix (5838957428) e `cart.abandoned` capturado (5838957476). Spam 0, texto e HTML, primeiro nome e links no ambiente local.
 
-Carrinho: `cart.abandoned` (5839037169) entregue com o payload do builder do app. Em produção a saudação do template 27 vem do atributo `contact.NOME` do Brevo, não do payload; na cópia de TESTE ela usa `firstName`. Mudança no template 27 precisa ser repetida no ramo de TESTE.
+Carrinho: `cart.abandoned` (5839037169) entregue com o payload do builder do app. Desde 28/11/2026 o template 27 em produção saúda com `params.firstName`, que o `[NM]-[MKT]-Recuperação de carrinho` repassa do payload (antes usava `contact.NOME` do Brevo, que podia ter o nome completo). Mudança no template 27 precisa ser repetida no ramo de TESTE.
+
+## Produção (v1.41.1, 28/11/2026)
+
+Os templates corrigidos de `payment.confirmed` e `payment.failed` estão no `[NM]-[OPS]-Eventos de e-mail` (versão `89268c61`; anterior `0b8b4482`). O fluxo de carrinho está na versão `0dcaed3a` (anterior `731f9853`). Para desfazer, republique a versão anterior no n8n; no template 27, volte a saudação para `contact.NOME`.
 
 ## Regras
 
