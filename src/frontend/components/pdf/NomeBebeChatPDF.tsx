@@ -26,6 +26,7 @@ import { PDFEstrelaNome as EstrelaBebe, PDFEstrelaLegenda } from './shared/PDFEs
 import { PDFCoresBebe } from './shared/PDFCoresBebe';
 import { PDFBebeComparativo } from './shared/PDFBebeComparativo';
 import { PDFBebeNomeHarmonizado } from './shared/PDFBebeNomeHarmonizado';
+import { PDFAnexosNome } from './shared/PDFAnexosNome';
 import { coresDoNome } from '../../../shared/nome-bebe/cores-nome';
 import {
   ARCANO_BEBE,
@@ -34,6 +35,7 @@ import {
   arquetipoBebe,
   conexoesArcanoNumeros,
   textoArcanoBebe,
+  numeroNaInfancia,
 } from '../../../backend/numerology/products/nome-bebe-chat/temperamento-pais';
 import { buildBebeChatTocEntries } from './shared/pdfTocCatalog';
 import { BODY_FONT, BODY_FONT_BOLD, TITLE_FONT, formatDate } from './shared/PDFFonts';
@@ -50,7 +52,7 @@ import {
 import { gerarJanelaDatas } from '../../../backend/numerology/products/nome-bebe-chat/janela';
 import { calendarioDoNome, sobrenomesComSequencia, textoSobrenomeComSequencia } from '../../../backend/numerology/products/nome-bebe-chat/index';
 import { calcularImpressao, calcularMotivacao } from '../../../backend/numerology/numbers';
-import { calcularTrianguloVida } from '../../../backend/numerology/triangle';
+import { calcularTodosTriangulos, calcularTrianguloVida } from '../../../backend/numerology/triangle';
 import { TABELA_HARMONIZACAO, avaliarCompatibilidade } from '../../../backend/numerology/harmonization';
 import { getArcano } from '../../../backend/numerology/arcanos';
 import { TrianguloPiramideInline } from './shared/PDFMarkdownRenderer';
@@ -472,8 +474,8 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       titulo: 'O caminho',
       base: 'Destino · vem da data de nascimento',
       blocos: [
-        { rotulo: destinoCopy.titulo, texto: g(destinoCopy.resumo), dica: '' },
-        { rotulo: 'Não muda com o nome', texto: 'É o caminho da data. O nome escolhido é lido junto com ele.', dica: '' },
+        { rotulo: destinoCopy.titulo, texto: `${g(destinoCopy.resumo)} ${g(numeroNaInfancia(av.destino).infancia)}`, dica: '' },
+        { rotulo: 'Não muda com o nome', texto: `É o caminho da data. O nome é lido junto com ele. ${g(numeroNaInfancia(av.destino).familia)}`, dica: '' },
       ],
     },
     {
@@ -481,7 +483,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       titulo: `Como ${pr.elaEle} se expressa`,
       base: 'Expressão · todas as letras do nome',
       blocos: [
-        { rotulo: 'No jeito de ser', texto: g(expressaoCopy.comoExpressa), dica: g(expressaoCopy.dicaExpressao) },
+        { rotulo: 'No jeito de ser', texto: `${g(expressaoCopy.comoExpressa)} ${g(numeroNaInfancia(av.expressao).infancia)}`, dica: g(expressaoCopy.dicaExpressao) },
         { rotulo: 'Para aprender e brincar', texto: g(expressaoCopy.comoAprende), dica: g(expressaoCopy.dicaAprende) },
       ],
     },
@@ -490,7 +492,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       titulo: 'O que move por dentro',
       base: 'Motivação · vogais do nome',
       blocos: [
-        { rotulo: 'O que busca', texto: g(motivacaoCopy.movePorDentro), dica: g(motivacaoCopy.dicaMove) },
+        { rotulo: 'O que busca', texto: `${g(motivacaoCopy.movePorDentro)} ${g(numeroNaInfancia(av.motivacao).infancia)}`, dica: g(motivacaoCopy.dicaMove) },
         { rotulo: 'Como acolher', texto: g(motivacaoCopy.comoAcolher), dica: g(motivacaoCopy.dicaAcolher) },
       ],
     },
@@ -498,13 +500,19 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       num: av.missao,
       titulo: 'Talentos para incentivar',
       base: 'Missão · Destino somado à Expressão',
-      blocos: [{ rotulo: '', texto: g(missaoCopy.talentos), dica: g(missaoCopy.dicaTalentos) }],
+      blocos: [
+        { rotulo: 'Os talentos', texto: `${g(missaoCopy.talentos)} ${g(numeroNaInfancia(av.missao).infancia)}`, dica: g(missaoCopy.dicaTalentos) },
+        { rotulo: 'Como estimular', texto: g(numeroNaInfancia(av.missao).familia), dica: '' },
+      ],
     },
     {
       num: av.impressao,
       titulo: 'A primeira impressão',
       base: 'Impressão · consoantes do nome',
-      blocos: [{ rotulo: '', texto: g(impressaoCopy.texto), dica: g(impressaoCopy.dica) }],
+      blocos: [
+        { rotulo: 'À primeira vista', texto: `${g(impressaoCopy.texto)} ${g(numeroNaInfancia(av.impressao).infancia)}`, dica: g(impressaoCopy.dica) },
+        { rotulo: 'Para a família', texto: g(numeroNaInfancia(av.impressao).familia), dica: '' },
+      ],
     },
   ];
   const expressoesDosPais = [
@@ -1461,6 +1469,16 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
 
         <RodapePastel paleta={paleta} notaRodape="Imprima e preencha à mão." />
       </Page>
+      {/* ANEXOS (DEV-359) · triângulos complementares e fases do crescimento */}
+      <PDFAnexosNome
+        nome={nomeEscolhido}
+        triangulos={calcularTodosTriangulos(nomeEscolhido, dataRaw)}
+        contexto="bebe"
+        tema={{ fundoPagina: paleta.fundo, texto: paleta.texto, tinta: TINTA_BEBE, corpo: CORPO_BEBE, apagado: paleta.apagado, arcanoFundo: paleta.suave2, arcanoTexto: paleta.texto, destaque: paleta.texto }}
+        pageStyle={pageStyle}
+        nomeCabecalho={primeiro}
+        rodape={<RodapePastel paleta={paleta} notaRodape="Leitura complementar, não muda a nota." />}
+      />
     </Document>
   );
 }

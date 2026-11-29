@@ -299,3 +299,25 @@ export const IMPRESSAO_BEBE: Record<number, { texto: string; dica: string }> = {
   8: { texto: 'À primeira vista, tende a passar firmeza e segurança sobre o que quer.', dica: 'Dica: ofereçam escolhas para a firmeza virar cooperação.' },
   9: { texto: 'À primeira vista, tende a passar um ar sonhador e afetuoso, de abertura a todos.', dica: 'Dica: conversem sobre limites com gentileza ao longo do crescimento.' },
 };
+
+/**
+ * Um segundo parágrafo por número para os cards dos cinco números do manual do bebê (DEV-359):
+ * como a qualidade costuma aparecer na infância e o que a família pode observar. Leitura simbólica.
+ */
+export const NUMERO_NA_INFANCIA: Record<number, { infancia: string; familia: string }> = {
+  1: { infancia: 'Na infância, o 1 costuma aparecer na vontade de fazer sozinho, de escolher e de ser o primeiro a tentar.', familia: 'A família ajuda quando dá espaço para a iniciativa e ensina, com calma, que esperar a vez também faz parte.' },
+  2: { infancia: 'Na infância, o 2 costuma aparecer no gosto por companhia, na atenção ao humor de quem está perto e na delicadeza.', familia: 'A família ajuda quando valida o que a criança sente e mostra que a vontade dela também conta.' },
+  3: { infancia: 'Na infância, o 3 costuma aparecer na fala solta, no riso fácil e na imaginação que inventa histórias e personagens.', familia: 'A família ajuda quando dá lugar para a expressão e ajuda a terminar o que foi começado.' },
+  4: { infancia: 'Na infância, o 4 costuma aparecer no gosto por rotina, por saber o que vem depois e por fazer as coisas com capricho.', familia: 'A família ajuda quando avisa as mudanças com antecedência e celebra o esforço de cada etapa.' },
+  5: { infancia: 'Na infância, o 5 costuma aparecer na curiosidade, no movimento e na alegria com o que é novo.', familia: 'A família ajuda quando oferece descobertas com segurança e uma rotina simples para onde voltar.' },
+  6: { infancia: 'Na infância, o 6 costuma aparecer no carinho, no cuidado com bichos, plantas e pessoas e no gosto pelo que é bonito.', familia: 'A família ajuda quando retribui o cuidado e lembra que não é preciso agradar a todos.' },
+  7: { infancia: 'Na infância, o 7 costuma aparecer no olhar atento, nas perguntas sobre o porquê das coisas e nos momentos de quietude.', familia: 'A família ajuda quando respeita o tempo de pensar e oferece livros, natureza e silêncio.' },
+  8: { infancia: 'Na infância, o 8 costuma aparecer na segurança para pedir o que quer, no senso de justiça e na vontade de realizar.', familia: 'A família ajuda quando incentiva a liderança que escuta e ensina a lidar com perder e ganhar.' },
+  9: { infancia: 'Na infância, o 9 costuma aparecer na generosidade, na imaginação ampla e na sensibilidade ao que acontece com os outros.', familia: 'A família ajuda quando acolhe a sensibilidade e ensina que cuidar de si vem junto com cuidar dos outros.' },
+  11: { infancia: 'Na infância, o 11 costuma aparecer em uma sensibilidade forte, que percebe o clima da casa e sente tudo com intensidade.', familia: 'A família ajuda quando cuida de momentos calmos para recarregar e ouve as ideias com atenção.' },
+  22: { infancia: 'Na infância, o 22 costuma aparecer em sonhos grandes e na vontade de construir coisas que durem.', familia: 'A família ajuda quando divide os sonhos em passos pequenos, sem cobrar grandeza.' },
+};
+
+export function numeroNaInfancia(n: number): { infancia: string; familia: string } {
+  return NUMERO_NA_INFANCIA[chaveNumeroBebe(n)] ?? NUMERO_NA_INFANCIA[chaveSimplesBebe(n)]!;
+}

@@ -124,6 +124,8 @@ export function buildArtisticoTocEntries(): PdfTocEntry[] {
     entry('pdf-artistico-opcoes', 'Parte 4 · As opções que você viu', 0),
     entry('pdf-artistico-palco', 'Parte 5 · No palco', 0),
     entry('pdf-artistico-assinatura', 'A assinatura artística', 1),
+    entry('pdf-anexos', 'Anexos · triângulos complementares', 0),
+    entry('pdf-anexos-ciclos', 'Fases da carreira', 1),
   ];
 }
 
@@ -149,6 +151,8 @@ export function buildBebeChatTocEntries(
     entry('pdf-bebe-parte4', 'Parte 4 · Crescer juntos', 0),
     entry('pdf-bebe-cores', 'As cores do bebê', 1),
     entry('pdf-bebe-guardar', 'Para guardar', 0),
+    entry('pdf-anexos', 'Anexos · triângulos complementares', 0),
+    entry('pdf-anexos-ciclos', 'Fases do crescimento', 1),
   ];
 }
 

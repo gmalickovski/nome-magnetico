@@ -2127,7 +2127,15 @@ export function NomeSocialChat({
   );
   const babyMapPanel = mapaBebe && mapaBebe.etapas > 0 ? mapaBebe : null;
   const babySelected = React.useMemo(() => {
-    if (!isRamoBebeCollect(collectState) || !activeSuggestion) return null;
+    if (!isRamoBebeCollect(collectState)) return null;
+    const registradoSemEscolha = collectState.bebeSituacao === 'nasceu_registrado' && !activeSuggestion;
+    // DEV-359: bebê registrado já mostra a leitura do nome do registro antes de escolher uma forma.
+    if (registradoSemEscolha) {
+      const doRegistro = suggestions.find((s) => s.grupoBebe === 'seu');
+      const leituraRegistro = doRegistro ? montarLeituraNomeBebe(doRegistro.nome, collectState) : null;
+      return leituraRegistro ? { leitura: leituraRegistro, nota: doRegistro!.score, rotulo: 'Nome registrado' } : null;
+    }
+    if (!activeSuggestion) return null;
     const leitura = montarLeituraNomeBebe(activeSuggestion.nome, collectState);
     if (!leitura) return null;
     // DEV-359: no bebê registrado, a harmonização é comparada com o nome do registro.
@@ -2141,6 +2149,14 @@ export function NomeSocialChat({
       nota: activeSuggestion.score,
       calendario: activeSuggestion.calendario,
       registrado: base && leituraBase ? { leitura: leituraBase, nota: base.score } : undefined,
+      rotulo:
+        collectState.bebeSituacao === 'nasceu_registrado'
+          ? activeSuggestion.grupoBebe === 'harmonizado'
+            ? 'Forma harmonizada'
+            : 'Nome registrado'
+          : collectState.bebeSituacao === 'nao_nasceu'
+            ? 'Nome escolhido para o bebê'
+            : 'Nome escolhido',
     };
   }, [collectState, activeSuggestion, suggestions]);
   const showScoreCard = Boolean(basePanel) && !ocultaPainelDoUsuario;

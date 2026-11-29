@@ -247,7 +247,9 @@ describe('AppLayout.astro e unificação DEV-263 / DEV-282', () => {
     assert.match(typographySrc, /@container \(min-width:\s*28rem\)/);
 
     const frameSrc = readFileSync(path.join(srcRoot, 'frontend', 'components', 'landing', 'ProductResultFrame.tsx'), 'utf8');
-    assert.match(frameSrc, /-44 5 888 585/);
+    // DEV-359: estrela só com números em círculos (quadro justo) e legenda dos 5 pontos logo abaixo.
+    assert.match(frameSrc, /168 92 464 424/);
+    assert.match(frameSrc, /Os cinco números da estrela/);
     assert.match(frameSrc, /isDemo \? 'mt-8 sm:mt-10' : 'mt-5 sm:mt-6'/);
 
     const radarSrc = readFileSync(path.join(srcRoot, 'frontend', 'components', 'app', 'chat', 'ReadingRadar.tsx'), 'utf8');

@@ -42,6 +42,8 @@ export interface NomeBebeSelecionado {
   calendario?: DiaNome[];
   /** Bebê registrado com uma harmonização escolhida: a leitura do nome do registro. */
   registrado?: { leitura: LeituraNomeBebe; nota: number };
+  /** Rótulo do card principal conforme a situação do bebê. */
+  rotulo?: string;
 }
 
 function ListaCores({ cores }: { cores: CorNome[] }) {
@@ -79,12 +81,12 @@ function LinkComoCalculamos() {
 
 /** Leitura do nome escolhido, na mesma ordem do manual: estrela, dias, arcano, arquétipo e família. */
 function NomeSelecionadoBebe({ selecionado }: { selecionado: NomeBebeSelecionado }) {
-  const { leitura, nota, calendario, registrado } = selecionado;
+  const { leitura, nota, calendario, registrado, rotulo = 'Nome escolhido' } = selecionado;
   // No bebê registrado, arcano, arquétipo, cores e família leem o nome do registro, como no manual.
   const essencia = registrado?.leitura ?? leitura;
   return (
     <>
-      <ReadingTopicCard eyebrow="Nome escolhido" title={leitura.nome} subtitle={`Nota ${nota} · os cinco números da estrela`}>
+      <ReadingTopicCard eyebrow={rotulo} title={leitura.nome} subtitle={`Nota ${nota} · os cinco números da estrela`}>
         <ul className="grid grid-cols-5 gap-1.5">
           {leitura.numeros.map((n) => (
             <li key={n.rotulo} className="flex min-w-0 flex-col items-center gap-0.5 rounded-xl bg-[#141414] px-1 py-2">

@@ -511,11 +511,8 @@ export function ProductHarmonyStar({
 
   const outerStrokeVisual = isBirthOnly ? birthVisual : harmVisual;
   const outerNums = isBirthOnly ? birthNums : harmonizedNums;
-  const starViewBox = isDemo
-    ? `0 0 ${LANDING_STAR_VIEWBOX.width} ${LANDING_STAR_VIEWBOX.height}`
-    : '-44 5 888 585';
-  const starLabelRadius = isDemo ? LANDING_STAR_LABEL_RADIUS : LANDING_STAR_OUTER_R + 62;
-  const starLabelDy = isDemo ? LANDING_STAR_LABEL_DY : ([-8, -2, 10, 10, -2] as const);
+  // DEV-359: sem nomes no desenho, o quadro acompanha só a estrela e os círculos das pontas.
+  const starViewBox = '168 92 464 424';
 
   useEffect(() => {
     if (!isDemo) {
@@ -623,54 +620,23 @@ export function ProductHarmonyStar({
             />
           )}
 
+          {/* DEV-359: padrão aprovado — só números em círculos nas pontas; nomes na legenda abaixo. */}
           {HARMONY_STAR_TIP_LABELS.map((label, i) => {
-            const labelPos = harmonyStarTipXY(
-              LANDING_STAR_CX,
-              LANDING_STAR_CY,
-              starLabelRadius,
-              i,
-            );
-            const outerNumPos = harmonyStarTipXY(
-              LANDING_STAR_CX,
-              LANDING_STAR_CY,
-              LANDING_STAR_GOLD_NUM_RADIUS,
-              i,
-            );
-            const innerNumPos = harmonyStarTipXY(
-              LANDING_STAR_CX,
-              LANDING_STAR_CY,
-              LANDING_STAR_RED_NUM_RADIUS,
-              i,
-            );
+            const outerPos = harmonyStarTipXY(LANDING_STAR_CX, LANDING_STAR_CY, LANDING_STAR_OUTER_R, i);
+            const innerPos = harmonyStarTipXY(LANDING_STAR_CX, LANDING_STAR_CY, LANDING_STAR_INNER_R, i);
             return (
               <g
                 key={label}
                 style={{
                   opacity: shouldPlay ? 1 : 0,
-                  transform: shouldPlay ? 'translateY(0px)' : 'translateY(10px)',
-                  transition: instant
-                    ? 'none'
-                    : `opacity 700ms cubic-bezier(0.16,1,0.3,1) ${1000 + i * 110}ms, transform 700ms cubic-bezier(0.16,1,0.3,1) ${1000 + i * 110}ms`,
+                  transition: instant ? 'none' : `opacity 700ms cubic-bezier(0.16,1,0.3,1) ${1000 + i * 110}ms`,
                 }}
               >
-                <text
-                  className="harmony-star-label"
-                  x={labelPos.x + LANDING_STAR_LABEL_DX[i]}
-                  y={labelPos.y + starLabelDy[i]}
-                  fill="#d0d5de"
-                  fontFamily="Inter, sans-serif"
-                  fontSize={25}
-                  fontWeight={700}
-                  textAnchor={HARMONY_STAR_LABEL_ANCHORS[i]}
-                  dominantBaseline="central"
-                >
-                  {label}
-                </text>
-
+                <circle cx={outerPos.x} cy={outerPos.y} r={25} fill="#141414" stroke={outerStrokeVisual.stroke} strokeWidth={2.4} />
                 <text
                   className="harmony-star-num-outer"
-                  x={outerNumPos.x}
-                  y={outerNumPos.y}
+                  x={outerPos.x}
+                  y={outerPos.y}
                   fill={outerStrokeVisual.text}
                   fontFamily="Inter, sans-serif"
                   fontSize={28}
@@ -680,21 +646,23 @@ export function ProductHarmonyStar({
                 >
                   {outerNums[i]}
                 </text>
-
                 {(isDemo || isDual) && (
-                  <text
-                    className="harmony-star-num-inner"
-                    x={innerNumPos.x}
-                    y={innerNumPos.y}
-                    fill={birthVisual.text}
-                    fontFamily="Inter, sans-serif"
-                    fontSize={24}
-                    fontWeight={800}
-                    textAnchor="middle"
-                    dominantBaseline="central"
-                  >
-                    {birthNums[i]}
-                  </text>
+                  <>
+                    <circle cx={innerPos.x} cy={innerPos.y} r={20} fill="#141414" stroke={birthVisual.stroke} strokeWidth={2} />
+                    <text
+                      className="harmony-star-num-inner"
+                      x={innerPos.x}
+                      y={innerPos.y}
+                      fill={birthVisual.text}
+                      fontFamily="Inter, sans-serif"
+                      fontSize={24}
+                      fontWeight={800}
+                      textAnchor="middle"
+                      dominantBaseline="central"
+                    >
+                      {birthNums[i]}
+                    </text>
+                  </>
                 )}
               </g>
             );
@@ -742,6 +710,28 @@ export function ProductHarmonyStar({
         )}
       </div>
 
+      <ul
+        className={`w-full grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4 px-2 transition-opacity duration-700 ${shouldPlay ? 'opacity-100' : 'opacity-0'}`}
+        aria-label="Os cinco números da estrela"
+      >
+        {HARMONY_STAR_TIP_LABELS.map((label, i) => (
+          <li key={label} className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-2.5 py-1.5 min-w-0">
+            <span
+              className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold"
+              style={{ border: `1.5px solid ${outerStrokeVisual.stroke}`, color: outerStrokeVisual.text }}
+            >
+              {outerNums[i]}
+            </span>
+            <span className="min-w-0 text-xs text-[#e5e2e1]">
+              {label}
+              {(isDemo || isDual) && (
+                <span className="text-gray-400"> · {birthNums[i] === outerNums[i] ? 'igual' : `era ${birthNums[i]}`}</span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+
       <style>{`
         .harmony-star-wrap {
           display: flex;
@@ -754,7 +744,7 @@ export function ProductHarmonyStar({
         }
         .harmony-star-svg {
           width: 100%;
-          max-width: 580px;
+          max-width: 400px;
           height: auto;
           display: block;
           overflow: visible;

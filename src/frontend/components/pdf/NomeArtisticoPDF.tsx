@@ -57,6 +57,7 @@ import {
 } from './layout/pdfLayoutTheme';
 import { Card, Chip, H1, H2, H3, H4, Nota, P, SeloParte } from './layout/PDFLayoutBlocks';
 import { PDFEstrelaNome, PDFEstrelaLegenda } from './shared/PDFEstrelaNome';
+import { PDFAnexosNome } from './shared/PDFAnexosNome';
 import { TrianguloPiramideInline } from './shared/PDFMarkdownRenderer';
 import { getArquetipo } from '../../../backend/numerology/archetypes';
 import { getArcano } from '../../../backend/numerology/arcanos';
@@ -546,11 +547,11 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
             tinta={theme.tinta}
             corpo={theme.tintaSuave}
             pontas={[
-              { rotulo: 'Destino', numero: cincoArt.destino ?? 1, texto: `O caminho, vem da sua data. ${cincoArt.destino ? primeiraFrase(DESTINO_DESC[cincoArt.destino]) : ''}` },
+              { rotulo: 'Destino', numero: cincoArt.destino ?? 1, texto: `O caminho, vem da sua data. ${cincoArt.destino ? DESTINO_DESC[cincoArt.destino] : ''}` },
               ...numerosArt.map((num) => ({
                 rotulo: num.rotulo,
                 numero: num.n ?? 1,
-                texto: `${num.papel.charAt(0).toUpperCase()}${num.papel.slice(1)}. ${num.n ? primeiraFrase(num.desc[num.n]) : ''}`,
+                texto: `${num.papel.charAt(0).toUpperCase()}${num.papel.slice(1)}. ${num.n ? num.desc[num.n] : ''}`,
               })),
             ]}
           />
@@ -646,7 +647,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <Card theme={theme} style={{ padding: 14, marginBottom: 12 }}>
           <H3 theme={theme}>Destino {cincoArt.destino ?? '—'} · vem da sua data e não muda com o nome</H3>
           <H4 theme={theme}>{cincoArt.destino ? (NUMERO_NOMES[cincoArt.destino] ?? '') : ''}</H4>
-          <P theme={theme} size={10}>{cincoArt.destino ? primeiraFrase(DESTINO_DESC[cincoArt.destino]) : ''}</P>
+          <P theme={theme} size={10}>{cincoArt.destino ? DESTINO_DESC[cincoArt.destino] : ''}</P>
           <View style={{ marginTop: 8 }}>
             <Chip
               theme={theme}
@@ -795,6 +796,16 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <PDFFooter />
       </Page>
 
+      {/* ANEXOS (DEV-359) · triângulos complementares e fases da carreira */}
+      <PDFAnexosNome
+        nome={nomeArtistico}
+        triangulos={triangulosArt}
+        contexto="artista"
+        tema={{ fundoPagina: theme.paginaFundo, texto: theme.destaqueTexto, tinta: theme.tinta, corpo: theme.tintaSuave, apagado: theme.apagado, arcanoFundo: COR_FIXA.arcanoFundo, arcanoTexto: COR_FIXA.arcanoTexto, destaque: COR_FIXA.arcano }}
+        pageStyle={pagePaperStyle}
+        nomeCabecalho={nomeArtistico}
+        rodape={<PDFFooter />}
+      />
     </Document>
   );
 }
