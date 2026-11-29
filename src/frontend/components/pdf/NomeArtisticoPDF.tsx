@@ -4,19 +4,25 @@
  * Segue o layout base aprovado (`docs/architecture/pdf-layout-base/Art*.dc.html`) reaproveitando
  * integralmente `pdfLayoutTheme.ts` e `PDFLayoutBlocks.tsx`.
  *
+ * DEV-359: o nome artístico não é harmonização do nome civil. A referência é o perfil artístico
+ * (área, estilo, persona e imagem); o nome civil só aparece como origem dos nomes próximos.
+ *
  * Ordem das páginas:
- *   1. Capa palco (fundo escuro com holofote dourado e roxo)
- *   2. Resumo de 1 página
- *   3. Parte 1 · Você e sua área (perfil do chat + nome civil em resumo + tabela real de afinidade)
- *   4. Parte 2 · Seu nome artístico (próximos e totalmente novos com marcação do escolhido)
- *   5. Parte 3 · No palco (usos práticos + folha de treino + aviso informativo de contratos/INPI)
- *   6. Anexo · Mapa e Triângulo da Vida (estrela comparativa + arquétipo/arcano + pirâmide com ponta roxa)
+ *   1. Capa palco · 2. Sumário · 3. Resumo de 1 página
+ *   4. Parte 1 · Seu perfil artístico (ou o personagem) e por que o número combina com a área
+ *   5. Parte 2 · O nome em detalhe (estrela, cinco números, arquétipo, Triângulo da Vida e arcano)
+ *   6. Parte 3 · Você e o nome (Destino da sua data e de onde o nome vem)
+ *   7. Parte 4 · As opções que você viu (só os grupos do caminho escolhido)
+ *   8. Parte 5 · No palco (usos, assinatura e aviso de contratos)
+ *
+ * Caminhos: próximo, totalmente novo, os dois, nome testado por você (pode ter bloqueio) e personagem.
  */
 import { Document, Page, View, Text, Svg, Circle } from '@react-pdf/renderer';
 import { PDFPageHeader } from './shared/PDFPageHeader';
 import { PDFFooter } from './shared/PDFFooter';
-import { PDFDoubleStar } from './shared/PDFDoubleStar';
-import { TrianguloPiramideInline } from './shared/PDFMarkdownRenderer';
+import { PDFSectionAnchor } from './shared/PDFSectionAnchor';
+import { PDFTableOfContents } from './shared/PDFTableOfContents';
+import { buildArtisticoTocEntries } from './shared/pdfTocCatalog';
 import { BODY_FONT, formatDate } from './shared/PDFFonts';
 import { normalizeBirthDateForNumerology } from './shared/pdfBirthDate';
 import type { ProductPDFProps } from './shared/PDFTypes';
@@ -24,10 +30,9 @@ import { calcularCincoNumeros } from '../../../backend/numerology/numbers';
 import { calcularTodosTriangulos, detectarBloqueios } from '../../../backend/numerology/triangle';
 import { avaliarNome } from '../../../backend/numerology/score';
 import { reduzirNumero } from '../../../backend/numerology/core';
-import { getArcano } from '../../../backend/numerology/arcanos';
-import { getArquetipo } from '../../../backend/numerology/archetypes';
 import {
   AFINIDADE_EXPRESSAO_POR_AREA,
+  ARQUETIPO_NO_PALCO,
   QUALIDADE_ARTISTICA_POR_EXPRESSAO,
   afinidadeExpressaoArea,
   explicarAfinidade,
@@ -51,6 +56,19 @@ import {
   type PdfLayoutTheme,
 } from './layout/pdfLayoutTheme';
 import { Card, Chip, H1, H2, H3, H4, Nota, P, SeloParte } from './layout/PDFLayoutBlocks';
+import { PDFEstrelaNome, PDFEstrelaLegenda } from './shared/PDFEstrelaNome';
+import { TrianguloPiramideInline } from './shared/PDFMarkdownRenderer';
+import { getArquetipo } from '../../../backend/numerology/archetypes';
+import { getArcano } from '../../../backend/numerology/arcanos';
+import { avaliarCompatibilidade } from '../../../backend/numerology/harmonization';
+import {
+  DESTINO_DESC,
+  EXPRESSAO_DESC,
+  IMPRESSAO_DESC,
+  MISSAO_DESC,
+  MOTIVACAO_DESC,
+  NUMERO_NOMES,
+} from '../../../backend/numerology/interpretations';
 
 export interface NomeArtisticoPDFProps extends ProductPDFProps {
   theme?: PdfLayoutTheme;
@@ -131,7 +149,7 @@ const USOS_PALCO = [
   },
 ];
 
-export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: NomeArtisticoPDFProps) {
+export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PADRAO }: NomeArtisticoPDFProps) {
   const freqData = (analysis.frequencias_numeros as Record<string, unknown> | null) ?? {};
   const perfilChat = (freqData.perfilChat as PerfilChatPersistido | undefined) ?? {};
   const nomesSalvos = (freqData.nomesArtisticos as NomesArtisticosPersistidos | undefined) ?? null;
@@ -169,10 +187,6 @@ export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: Nome
     ? GENERO_LABEL[perfilChat.generoPersona] ?? perfilChat.generoPersona
     : 'Livre';
 
-  const cincoCivil = calcularCincoNumeros(nomeCivil, dataNascRaw);
-  const scoreCivil = avaliarNome(nomeCivil, dataNascRaw).score_v3;
-  const faixaCivil = faixaNotaPapel(scoreCivil);
-
   const cincoArt = calcularCincoNumeros(nomeArtistico, dataNascRaw);
   const avaliacaoArt = avaliarNome(nomeArtistico, dataNascRaw);
   const scoreArt = avaliacaoArt.score_v3;
@@ -182,12 +196,6 @@ export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: Nome
 
   const triangulosArt = calcularTodosTriangulos(nomeArtistico, dataNascRaw);
   const bloqueiosArt = detectarBloqueios(triangulosArt);
-  const letrasArt = nomeArtistico
-    .replace(/\s+/g, '')
-    .replace(/[^a-zA-ZÀ-ÖØ-öø-ÿ]/g, '')
-    .toUpperCase()
-    .split('');
-  const triCellSize = Math.min(18, Math.max(8, Math.floor(390 / Math.max(letrasArt.length, 1)) - 1));
 
   const proximosLista: NomeArtisticoItemPersistido[] = nomesSalvos?.proximos ?? [];
   const novosLista: NomeArtisticoItemPersistido[] = nomesSalvos?.novos ?? [];
@@ -195,16 +203,25 @@ export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: Nome
 
   const escolhidoEhNovo = novosLista.some((n) => normalizarNome(n.nome) === escolhidoNorm);
   const escolhidoEhProximo = proximosLista.some((n) => normalizarNome(n.nome) === escolhidoNorm);
+  // Nome digitado e testado pela pessoa: não passou pelas travas das sugestões.
+  const escolhidoTestado = !escolhidoEhNovo && !escolhidoEhProximo && (proximosLista.length > 0 || novosLista.length > 0);
   const tipoTitulo = escolhidoEhNovo
     ? 'Totalmente novo'
     : escolhidoEhProximo
       ? 'Próximo do seu nome'
-      : 'Nome artístico';
+      : escolhidoTestado
+        ? 'Nome que você testou'
+        : 'Nome artístico';
   const tipoSub = escolhidoEhNovo
-    ? 'não parte do nome civil'
+    ? 'criado para o seu perfil'
     : escolhidoEhProximo
-      ? 'mantém raízes do seu nome civil'
-      : 'escolha do perfil artístico';
+      ? 'nasce do seu nome civil'
+      : escolhidoTestado
+        ? 'escolha sua, calculada no seu mapa'
+        : 'escolha do perfil artístico';
+  const tipoPedido = perfilChat.tipoNomeArtistico ?? null;
+  const ehPersonagem = areaId === 'personagem';
+  const quem = ehPersonagem ? 'o personagem' : 'você';
 
   const semOpcoesSalvas = proximosLista.length === 0 && novosLista.length === 0;
   const fallbackItem: NomeArtisticoItemPersistido = {
@@ -221,10 +238,24 @@ export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: Nome
   const niveisTabela = agrupamentoTabelaArea(areaId);
   const qualidadeExp = QUALIDADE_ARTISTICA_POR_EXPRESSAO[expArtChave] ?? 'presença e expressão no palco';
   const explicacaoArea = explicarAfinidade(expArtChave, areaId, areaLower);
-  const arquetipoArt = getArquetipo(expArtChave);
-  const arcanoRegenteVida = triangulosArt.vida?.arcanoRegente
-    ? getArcano(triangulosArt.vida.arcanoRegente)
-    : null;
+
+  // Leitura do nome artístico por si só (DEV-359).
+  const arquetipoArt = getArquetipo(cincoArt.expressao ?? 1);
+  const trianguloVidaArt = triangulosArt.vida;
+  const arcanoArt = trianguloVidaArt?.arcanoRegente ? getArcano(trianguloVidaArt.arcanoRegente) : null;
+  const letrasArt = nomeArtistico.replace(/\s+/g, '').replace(/[^a-zA-ZÀ-ÖØ-öø-ÿ]/g, '').toUpperCase().split('');
+  const cellArt = Math.min(18, Math.max(5, Math.floor(430 / Math.max(letrasArt.length, 1)) - 1));
+  const bloqueiosVidaArt = trianguloVidaArt?.sequenciasNegativas ?? [];
+  const sintoniaDestino = avaliarCompatibilidade(cincoArt.expressao ?? 1, cincoArt.destino ?? 1);
+  const primeiraFrase = (s?: string) => (s ? (s.match(/^[^.!?]+[.!?]/)?.[0] ?? s).trim() : '');
+  const numerosArt = [
+    { rotulo: 'Expressão', papel: 'como o nome se apresenta', n: cincoArt.expressao, desc: EXPRESSAO_DESC },
+    { rotulo: 'Motivação', papel: 'o que move por dentro', n: cincoArt.motivacao, desc: MOTIVACAO_DESC },
+    { rotulo: 'Impressão', papel: 'a primeira impressão no público', n: cincoArt.impressao, desc: IMPRESSAO_DESC },
+    { rotulo: 'Missão', papel: 'os talentos que o nome convida a usar', n: cincoArt.missao, desc: MISSAO_DESC },
+  ];
+  const mostrarProximos = tipoPedido !== 'diferente' && proximosExibicao.length > 0;
+  const mostrarNovos = tipoPedido !== 'proximo' && novosExibicao.length > 0;
 
   const pagePaperStyle = {
     backgroundColor: theme.paginaFundo,
@@ -310,7 +341,7 @@ export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: Nome
             {capaSubtitulo}
           </Text>
           <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#9c968b', textAlign: 'center' }}>
-            Nome civil: {nomeCivil} · {dataNascFormatada}
+            {escolhidoEhProximo ? `Nasce de ${nomeCivil} · ` : ''}Calculado com a data {dataNascFormatada}
           </Text>
         </View>
 
@@ -324,8 +355,19 @@ export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: Nome
         </View>
       </Page>
 
+      {/* SUMÁRIO (DEV-359) */}
+      {!pdfRender?.omitTableOfContents && (
+        <PDFTableOfContents
+          layoutTheme={theme}
+          entries={buildArtisticoTocEntries()}
+          subtitle={`${nomeArtistico} · Sumário`}
+          pageNumbers={pdfRender?.tocPageNumbers}
+        />
+      )}
+
       {/* PÁGINA 2 · RESUMO DE 1 PÁGINA */}
       <Page size="A4" style={pagePaperStyle}>
+        <PDFSectionAnchor id="pdf-resumo" bookmark={{ title: 'Resumo em 1 página', fit: true }} />
         <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Resumo`} />
 
         <View style={{ marginBottom: 14 }}>
@@ -372,51 +414,53 @@ export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: Nome
           <H2 theme={theme}>O que isso quer dizer</H2>
           <View style={{ gap: 6 }}>
             <P theme={theme} size={9.5}>
-              1. {nomeArtistico} {bloqueiosArt.length === 0 ? 'não apresenta bloqueios nos triângulos e combina' : 'foi calculado em conjunto'} com a sua data de nascimento.
+              1. {nomeArtistico} {bloqueiosArt.length === 0 ? 'não apresenta bloqueios nos triângulos' : 'tem bloqueio nos triângulos'} e {sintoniaDestino === 'desfavoravel' ? 'fica em Tensão Vibracional com' : 'combina com'} a sua data de nascimento.
             </P>
             <P theme={theme} size={9.5}>
               2. {explicacaoArea || `Este nome favorece ${qualidadeExp} para o seu trabalho como ${areaLower}.`}
             </P>
             <P theme={theme} size={9.5}>
-              3. Nos contratos e documentos você continua sendo {nomeCivil}: o nome artístico convive com o nome civil.
+              3. Nos contratos e documentos vale o nome civil, {nomeCivil}: o nome artístico convive com ele.
             </P>
+            {escolhidoTestado && bloqueiosArt.length > 0 ? (
+              <P theme={theme} size={9.5}>
+                4. Este é um nome que você testou e ele tem bloqueio. As sugestões do sistema não têm: compare com elas na Parte 4.
+              </P>
+            ) : null}
           </View>
         </View>
 
         <View>
           <H2 theme={theme}>As opções que você viu</H2>
           <View style={{ flexDirection: 'row', gap: 10 }}>
-            <Card theme={theme} style={{ flex: 1, padding: 12 }}>
-              <H3 theme={theme}>Próximas do seu nome</H3>
-              <P theme={theme} size={9}>
-                {proximosLista.length > 0
-                  ? proximosLista.map((p) => p.nome).join(' · ')
-                  : 'Nenhuma variação próxima salva neste perfil.'}
-              </P>
-            </Card>
-            <Card theme={theme} style={{ flex: 1, padding: 12 }}>
-              <H3 theme={theme}>Totalmente novas</H3>
-              <P theme={theme} size={9}>
-                {novosLista.length > 0
-                  ? novosLista.map((n) => n.nome).join(' · ')
-                  : 'Nenhuma opção nova salva neste perfil.'}
-              </P>
-            </Card>
+            {mostrarProximos && (
+              <Card theme={theme} style={{ flex: 1, padding: 12 }}>
+                <H3 theme={theme}>Próximas do seu nome</H3>
+                <P theme={theme} size={9}>{proximosExibicao.map((p) => p.nome).join(' · ')}</P>
+              </Card>
+            )}
+            {mostrarNovos && (
+              <Card theme={theme} style={{ flex: 1, padding: 12 }}>
+                <H3 theme={theme}>Totalmente novas</H3>
+                <P theme={theme} size={9}>{novosExibicao.map((n) => n.nome).join(' · ')}</P>
+              </Card>
+            )}
           </View>
         </View>
 
         <PDFFooter />
       </Page>
 
-      {/* PÁGINA 3 · PARTE 1 · VOCÊ E SUA ÁREA */}
+      {/* PARTE 1 · O PERFIL ARTÍSTICO (a referência do nome) */}
       <Page size="A4" style={pagePaperStyle}>
         <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Parte 1`} />
 
-        <SeloParte theme={theme}>Parte 1 · Você e sua área</SeloParte>
-        <H1 theme={theme}>Seu perfil artístico</H1>
+        <PDFSectionAnchor id="pdf-artistico-perfil" bookmark={{ title: 'Parte 1 · Seu perfil artístico', fit: true }} />
+        <SeloParte theme={theme}>Parte 1 · {ehPersonagem ? 'O personagem' : 'Seu perfil artístico'}</SeloParte>
+        <H1 theme={theme}>{ehPersonagem ? 'Quem é o personagem' : 'O artista por trás do nome'}</H1>
         <View style={{ marginBottom: 12 }}>
           <P theme={theme} size={9.5}>
-            O que você contou no chat. É a base para escolher e explicar os nomes.
+            O que você contou no chat. É a referência para escolher o nome: ele precisa combinar com a área, o estilo e a imagem que {quem} quer passar.
           </P>
         </View>
 
@@ -434,36 +478,14 @@ export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: Nome
           ))}
         </View>
 
-        <View style={{ marginBottom: 14 }}>
-          <H2 theme={theme}>Seu nome civil, em resumo</H2>
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 6 }}>
-            {[
-              { rotulo: 'Destino', valor: cincoCivil.destino },
-              { rotulo: 'Expressão', valor: cincoCivil.expressao },
-              { rotulo: 'Motivação', valor: cincoCivil.motivacao },
-              { rotulo: 'Impressão', valor: cincoCivil.impressao },
-              { rotulo: 'Missão', valor: cincoCivil.missao },
-            ].map((num) => (
-              <Card key={num.rotulo} theme={theme} fundo={COR_FIXA.igualFundo} style={{ flex: 1, alignItems: 'center', paddingVertical: 10, paddingHorizontal: 6 }}>
-                <Text style={{ fontFamily: theme.fonteTitulo, fontSize: 18, color: COR_FIXA.igualTexto, marginBottom: 2 }}>
-                  {num.valor ?? '—'}
-                </Text>
-                <Nota theme={theme}>{num.rotulo}</Nota>
-              </Card>
-            ))}
-          </View>
-          <Nota theme={theme}>
-            {nomeCivil} · nota {scoreCivil} ({faixaCivil.rotulo}). O Destino {cincoCivil.destino} vem da data e é o mesmo com qualquer nome.
-          </Nota>
-        </View>
-
         <View>
-          <H2 theme={theme}>Por que o número combina com a sua área</H2>
+          <PDFSectionAnchor id="pdf-artistico-afinidade" bookmark={{ title: 'Por que o número combina com a área', fit: true }} />
+          <H2 theme={theme}>Por que {nomeArtistico} combina com a sua área</H2>
           <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ padding: 14, marginBottom: 10 }}>
-            <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10.5, color: '#2E1B6B', marginBottom: 4 }}>
-              Expressão {expArtChave} · {qualidadeExp}
+            <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 11, color: '#2E1B6B', marginBottom: 4 }}>
+              Expressão {expArtChave} · {qualidadeExp} · {rotuloAfinidadeDetalhe(pesoAfinidadeArt)}
             </Text>
-            <Text style={{ fontFamily: theme.fonteTexto, fontSize: 9.2, color: '#2E1B6B', lineHeight: 1.5 }}>
+            <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>
               {explicacaoArea || `Este nome favorece ${qualidadeExp} no trabalho como ${areaLower}.`}
             </Text>
           </Card>
@@ -471,40 +493,217 @@ export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: Nome
           <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
             <Card theme={theme} style={{ flex: 1, padding: 10 }}>
               <H3 theme={theme}>Maior afinidade</H3>
-              <P theme={theme} size={8.5}>{formatListaNumeros(niveisTabela.maior, ` para ${areaLower}`)}</P>
+              <P theme={theme} size={9.5}>{formatListaNumeros(niveisTabela.maior, ` para ${areaLower}`)}</P>
             </Card>
             <Card theme={theme} style={{ flex: 1, padding: 10 }}>
               <H3 theme={theme}>Alta afinidade</H3>
-              <P theme={theme} size={8.5}>{formatListaNumeros(niveisTabela.alta, '')}</P>
+              <P theme={theme} size={9.5}>{formatListaNumeros(niveisTabela.alta, '')}</P>
             </Card>
             <Card theme={theme} style={{ flex: 1, padding: 10 }}>
               <H3 theme={theme}>Boa afinidade</H3>
-              <P theme={theme} size={8.5}>{formatListaNumeros(niveisTabela.boa, '')}</P>
+              <P theme={theme} size={9.5}>{formatListaNumeros(niveisTabela.boa, '')}</P>
             </Card>
           </View>
           <Nota theme={theme}>
-            A afinidade só desempata: todo nome sugerido já passou pela regra de zero bloqueio e nota mínima.
+            A afinidade só ordena: todo nome sugerido já passou pela regra de zero bloqueio e nota mínima.
           </Nota>
         </View>
 
         <PDFFooter />
       </Page>
 
-      {/* PÁGINA 4 · PARTE 2 · SEU NOME ARTÍSTICO */}
+      {/* PARTE 2 · O NOME EM DETALHE */}
       <Page size="A4" style={pagePaperStyle}>
         <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Parte 2`} />
 
-        <SeloParte theme={theme}>Parte 2 · Seu nome artístico</SeloParte>
-        <H1 theme={theme}>Próximos e totalmente novos</H1>
-        <View style={{ marginBottom: 10 }}>
-          <P theme={theme} size={9.2}>
-            Todos sem bloqueio. Os próximos partem do seu nome civil (nota mínima 70). Os novos não partem dele e só entram com nota 80 ou mais, do mais perto de 100 para baixo.
+        <PDFSectionAnchor id="pdf-artistico-nome" bookmark={{ title: 'Parte 2 · O nome em detalhe', fit: true }} />
+        <SeloParte theme={theme}>Parte 2 · O nome em detalhe</SeloParte>
+        <H1 theme={theme}>{nomeArtistico}</H1>
+
+        <Card theme={theme} style={{ alignItems: 'center', paddingVertical: 10, marginBottom: 12 }}>
+          <PDFSectionAnchor id="pdf-artistico-estrela" bookmark={{ title: 'A estrela do nome', fit: true }} />
+          <View style={{ alignSelf: 'flex-start' }}>
+            <H3 theme={theme}>A estrela do nome</H3>
+          </View>
+          <PDFEstrelaNome
+            score={scoreArt}
+            destino={cincoArt.destino ?? 1}
+            expressao={cincoArt.expressao ?? 1}
+            motivacao={cincoArt.motivacao ?? 1}
+            missao={cincoArt.missao ?? 1}
+            impressao={cincoArt.impressao ?? 1}
+            corRotulo={theme.tinta}
+          />
+          <Chip theme={theme} fundo={faixaArt.fundo} cor={faixaArt.texto}>
+            Nota {scoreArt} · {faixaArt.rotulo} · {bloqueiosArt.length === 0 ? 'sem bloqueios' : `${bloqueiosArt.length} bloqueio(s)`}
+          </Chip>
+        </Card>
+
+        <View style={{ marginBottom: 4 }}>
+          <PDFEstrelaLegenda
+            cor={faixaArt.texto}
+            fundoNumero={faixaArt.fundo}
+            tinta={theme.tinta}
+            corpo={theme.tintaSuave}
+            pontas={[
+              { rotulo: 'Destino', numero: cincoArt.destino ?? 1, texto: `O caminho, vem da sua data. ${cincoArt.destino ? primeiraFrase(DESTINO_DESC[cincoArt.destino]) : ''}` },
+              ...numerosArt.map((num) => ({
+                rotulo: num.rotulo,
+                numero: num.n ?? 1,
+                texto: `${num.papel.charAt(0).toUpperCase()}${num.papel.slice(1)}. ${num.n ? primeiraFrase(num.desc[num.n]) : ''}`,
+              })),
+            ]}
+          />
+        </View>
+
+        <View style={{ height: 12 }} />
+        <PDFSectionAnchor id="pdf-artistico-arquetipo" bookmark={{ title: 'O arquétipo do nome', fit: true }} />
+        <View break>
+          <H2 theme={theme}>{ehPersonagem ? 'O arquétipo do personagem' : 'O arquétipo no palco'}</H2>
+          <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ padding: 14, marginBottom: 8 }}>
+            <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 9, color: COR_FIXA.arcanoTexto, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>
+              Expressão {cincoArt.expressao ?? '—'} · arquétipo
+            </Text>
+            <Text style={{ fontFamily: theme.fonteTitulo, fontSize: 18, color: '#2E1B6B', marginBottom: 3 }}>{arquetipoArt.nome}</Text>
+            <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: COR_FIXA.arcanoTexto }}>“{arquetipoArt.essencia}”</Text>
+          </Card>
+          <View style={{ marginBottom: 8 }}>
+            <P theme={theme} size={10}>{arquetipoArt.descricao}</P>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+            {[
+              { t: 'Presença no palco', v: ARQUETIPO_NO_PALCO[expArtChave]?.presenca },
+              { t: 'Como o público tende a ver', v: ARQUETIPO_NO_PALCO[expArtChave]?.publico },
+              { t: 'Ponto de atenção', v: ARQUETIPO_NO_PALCO[expArtChave]?.cuidado },
+            ].map((x) => (
+              <Card key={x.t} theme={theme} style={{ flex: 1, padding: 10 }}>
+                <H3 theme={theme}>{x.t}</H3>
+                <P theme={theme} size={10}>{x.v ?? ''}</P>
+              </Card>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+            <Card theme={theme} style={{ flex: 1 }}>
+              <H3 theme={theme}>Quando flui bem</H3>
+              {arquetipoArt.expressaoPositiva.slice(0, 4).map((x) => (
+                <P key={x} theme={theme} size={9.5}>{`· ${x}`}</P>
+              ))}
+            </Card>
+            <Card theme={theme} alt style={{ flex: 1 }}>
+              <H3 theme={theme}>Pede atenção</H3>
+              {arquetipoArt.expressaoSombra.slice(0, 4).map((x) => (
+                <P key={x} theme={theme} size={9.5}>{`· ${x}`}</P>
+              ))}
+            </Card>
+          </View>
+        </View>
+
+        {trianguloVidaArt && (
+          <Card theme={theme} style={{ alignItems: 'center', marginBottom: 10 }}>
+            <PDFSectionAnchor id="pdf-artistico-triangulo" bookmark={{ title: 'Triângulo da Vida do nome', fit: true }} />
+            <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>
+              <H3 theme={theme}>Triângulo da Vida de {nomeArtistico}</H3>
+            </View>
+            <TrianguloPiramideInline data={trianguloVidaArt} label="" cellSize={cellArt} letras={letrasArt} />
+            <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10, color: bloqueiosVidaArt.length > 0 ? COR_FIXA.bloqueioTexto : '#047857', marginTop: 6 }}>
+              {bloqueiosVidaArt.length > 0 ? `Sequência ${bloqueiosVidaArt.join(', ')} no Triângulo da Vida` : 'Sem sequência repetida no Triângulo da Vida'}
+            </Text>
+          </Card>
+        )}
+
+        {arcanoArt && (
+          <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ padding: 12 }}>
+            <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 9, color: COR_FIXA.arcanoTexto, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>
+              Arcano regente · a ponta do triângulo
+            </Text>
+            <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 12, color: '#2E1B6B', marginBottom: 3 }}>
+              {trianguloVidaArt?.arcanoRegente} · {arcanoArt.nome} · {arcanoArt.palavraChave}
+            </Text>
+            <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>
+              {arcanoArt.descricao}
+            </Text>
+            <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10, color: '#2E1B6B', marginTop: 6 }}>No palco, o desafio deste arcano</Text>
+            <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>{arcanoArt.desafio}</Text>
+          </Card>
+        )}
+
+        <PDFFooter />
+      </Page>
+
+      {/* PARTE 3 · VOCÊ E O NOME */}
+      <Page size="A4" style={pagePaperStyle}>
+        <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Parte 3`} />
+
+        <PDFSectionAnchor id="pdf-artistico-voce" bookmark={{ title: 'Parte 3 · Você e o nome', fit: true }} />
+        <SeloParte theme={theme}>Parte 3 · Você e o nome</SeloParte>
+        <H1 theme={theme}>O nome e a sua data</H1>
+        <View style={{ marginBottom: 12 }}>
+          <P theme={theme} size={9.5}>
+            Mesmo {ehPersonagem ? 'sendo de um personagem' : 'sendo um nome novo'}, quem usa o nome é você. Por isso ele é calculado com a sua data de nascimento, {dataNascFormatada}.
           </P>
         </View>
 
+        <Card theme={theme} style={{ padding: 14, marginBottom: 12 }}>
+          <H3 theme={theme}>Destino {cincoArt.destino ?? '—'} · vem da sua data e não muda com o nome</H3>
+          <H4 theme={theme}>{cincoArt.destino ? (NUMERO_NOMES[cincoArt.destino] ?? '') : ''}</H4>
+          <P theme={theme} size={10}>{cincoArt.destino ? primeiraFrase(DESTINO_DESC[cincoArt.destino]) : ''}</P>
+          <View style={{ marginTop: 8 }}>
+            <Chip
+              theme={theme}
+              fundo={sintoniaDestino === 'desfavoravel' ? COR_FIXA.bloqueioFundo : sintoniaDestino === 'neutro' ? COR_FIXA.igualFundo : COR_FIXA.melhorouFundo}
+              cor={sintoniaDestino === 'desfavoravel' ? COR_FIXA.bloqueioTexto : sintoniaDestino === 'neutro' ? COR_FIXA.igualTexto : COR_FIXA.melhorouTexto}
+            >
+              {sintoniaDestino === 'favoravel'
+                ? `Expressão ${cincoArt.expressao} em harmonia com o Destino`
+                : sintoniaDestino === 'neutro'
+                  ? `Expressão ${cincoArt.expressao} em relação neutra com o Destino`
+                  : `Expressão ${cincoArt.expressao} em Tensão Vibracional com o Destino`}
+            </Chip>
+          </View>
+        </Card>
+
+        <Card theme={theme} alt style={{ padding: 14 }}>
+          <H3 theme={theme}>De onde vem o nome</H3>
+          <P theme={theme} size={10}>
+            {escolhidoEhProximo
+              ? `${nomeArtistico} nasce do seu nome civil, ${nomeCivil}: mantém uma raiz conhecida e ganha forma de palco.`
+              : escolhidoEhNovo
+                ? `${nomeArtistico} foi criado a partir do seu perfil. Não depende do nome civil, que segue valendo nos documentos.`
+                : `${nomeArtistico} é uma escolha sua, calculada com a sua data. O nome civil segue valendo nos documentos.`}
+          </P>
+        </Card>
+
+        <PDFFooter />
+      </Page>
+
+      {/* PARTE 4 · AS OPÇÕES */}
+      <Page size="A4" style={pagePaperStyle}>
+        <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Parte 4`} />
+
+        <PDFSectionAnchor id="pdf-artistico-opcoes" bookmark={{ title: 'Parte 4 · As opções que você viu', fit: true }} />
+        <SeloParte theme={theme}>Parte 4 · As opções que você viu</SeloParte>
+        <H1 theme={theme}>{mostrarProximos && mostrarNovos ? 'Próximos e totalmente novos' : mostrarProximos ? 'Próximos do seu nome' : 'Totalmente novos'}</H1>
+        <View style={{ marginBottom: 10 }}>
+          <P theme={theme} size={9.5}>
+            {mostrarProximos && mostrarNovos
+              ? 'Todas as sugestões são sem bloqueio. Os próximos partem do seu nome civil (nota mínima 70). Os novos são criados para o seu perfil e só entram com nota 80 ou mais.'
+              : mostrarProximos
+                ? 'Todas as sugestões são sem bloqueio e partem do seu nome civil, com nota mínima 70.'
+                : 'Todas as sugestões são sem bloqueio, criadas para o seu perfil, com nota 80 ou mais.'}
+          </P>
+        </View>
+
+        {escolhidoTestado && (
+          <Card theme={theme} alt style={{ padding: 10, marginBottom: 10 }}>
+            <P theme={theme} size={9.5}>
+              {nomeArtistico} é um nome que você testou: nota {scoreArt}
+              {bloqueiosArt.length > 0 ? `, com bloqueio (${bloqueiosArt.map((b) => b.codigo).join(', ')})` : ', sem bloqueio'}.
+            </P>
+          </Card>
+        )}
         {[
-          { titulo: 'Totalmente novos', itens: novosExibicao },
-          { titulo: 'Próximos do seu nome', itens: proximosExibicao },
+          { titulo: 'Totalmente novos', itens: mostrarNovos ? novosExibicao : [] },
+          { titulo: 'Próximos do seu nome', itens: mostrarProximos ? proximosExibicao : [] },
         ]
           .filter((g) => g.itens.length > 0)
           .map((grupo) => (
@@ -556,11 +755,12 @@ export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: Nome
         <PDFFooter />
       </Page>
 
-      {/* PÁGINA 5 · PARTE 3 · NO PALCO */}
+      {/* PARTE 5 · NO PALCO */}
       <Page size="A4" style={pagePaperStyle}>
-        <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Parte 3`} />
+        <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Parte 5`} />
 
-        <SeloParte theme={theme}>Parte 3 · No palco</SeloParte>
+        <PDFSectionAnchor id="pdf-artistico-palco" bookmark={{ title: 'Parte 5 · No palco', fit: true }} />
+        <SeloParte theme={theme}>Parte 5 · No palco</SeloParte>
         <H1 theme={theme}>Como usar o seu nome artístico</H1>
 
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 6, marginBottom: 14 }}>
@@ -573,6 +773,7 @@ export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: Nome
         </View>
 
         <View style={{ marginBottom: 14 }}>
+          <PDFSectionAnchor id="pdf-artistico-assinatura" bookmark={{ title: 'A assinatura artística', fit: true }} />
           <H2 theme={theme}>A assinatura artística</H2>
           <Card theme={theme} style={{ padding: 14 }}>
             <Text style={{ fontFamily: theme.fonteTitulo, fontSize: 20, color: '#B8902B', opacity: 0.55, marginBottom: 12 }}>
@@ -594,105 +795,6 @@ export function NomeArtisticoPDF({ analysis, theme = LAYOUT_THEME_PADRAO }: Nome
         <PDFFooter />
       </Page>
 
-      {/* PÁGINA 6 · ANEXO · MAPA E TRIÂNGULO DA VIDA */}
-      <Page size="A4" style={pagePaperStyle}>
-        <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Anexo`} />
-
-        <SeloParte theme={theme}>Anexo · Mapa e Triângulo da Vida</SeloParte>
-        <H1 theme={theme}>{nomeArtistico}</H1>
-        <View style={{ marginBottom: 10 }}>
-          <P theme={theme} size={9}>
-            Visão visual do nome artístico comparado ao nome civil ({nomeCivil}), seguida do Triângulo da Vida com o arcano regente na ponta.
-          </P>
-        </View>
-
-        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
-          <Card theme={theme} style={{ flex: 1.25, alignItems: 'center', padding: 12 }}>
-            <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>
-              <H3 theme={theme}>Estrela comparativa</H3>
-            </View>
-            <PDFDoubleStar
-              nascimento={{
-                destino: cincoCivil.destino,
-                expressao: cincoCivil.expressao,
-                motivacao: cincoCivil.motivacao,
-                missao: cincoCivil.missao,
-                impressao: cincoCivil.impressao,
-              }}
-              harmonizado={{
-                destino: cincoArt.destino,
-                expressao: cincoArt.expressao,
-                motivacao: cincoArt.motivacao,
-                missao: cincoArt.missao,
-                impressao: cincoArt.impressao,
-              }}
-              scoreNascimento={scoreCivil}
-              scoreHarmonizado={scoreArt}
-              svgWidth={210}
-              compact
-            />
-            <Nota theme={theme}>
-              Civil: {scoreCivil} ({faixaCivil.rotulo}) · Artístico: {scoreArt} ({faixaArt.rotulo})
-            </Nota>
-          </Card>
-
-          <View style={{ flex: 1, gap: 8 }}>
-            <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ padding: 12 }}>
-              <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 7.5, color: COR_FIXA.arcanoTexto, letterSpacing: 0.9, textTransform: 'uppercase', marginBottom: 3 }}>
-                Arquétipo · Expressão {expArtChave}
-              </Text>
-              <Text style={{ fontFamily: theme.fonteTitulo, fontSize: 14, color: '#2E1B6B', marginBottom: 4 }}>
-                {arquetipoArt.nome}
-              </Text>
-              <Text style={{ fontFamily: theme.fonteTexto, fontSize: 8.5, color: COR_FIXA.arcanoTexto, lineHeight: 1.45 }}>
-                Essência: “{arquetipoArt.essencia}”
-              </Text>
-            </Card>
-
-            {arcanoRegenteVida && (
-              <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ padding: 12 }}>
-                <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 7.5, color: COR_FIXA.arcanoTexto, letterSpacing: 0.9, textTransform: 'uppercase', marginBottom: 3 }}>
-                  Arcano regente · Triângulo da Vida
-                </Text>
-                <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 11, color: '#2E1B6B', marginBottom: 3 }}>
-                  {arcanoRegenteVida.numero} · {arcanoRegenteVida.nome}
-                </Text>
-                <Text style={{ fontFamily: theme.fonteTexto, fontSize: 8.5, color: COR_FIXA.arcanoTexto, lineHeight: 1.4 }}>
-                  {arcanoRegenteVida.palavraChave}
-                </Text>
-              </Card>
-            )}
-          </View>
-        </View>
-
-        <Card theme={theme} style={{ alignItems: 'center', padding: 14 }}>
-          <View style={{ alignSelf: 'flex-start', marginBottom: 6 }}>
-            <H3 theme={theme}>Triângulo da Vida · {nomeArtistico}</H3>
-          </View>
-          {triangulosArt.vida && (
-            <TrianguloPiramideInline
-              data={triangulosArt.vida}
-              label=""
-              cellSize={triCellSize}
-              letras={letrasArt}
-            />
-          )}
-          <Text
-            style={{
-              fontFamily: theme.fonteTextoBold,
-              fontSize: 8.5,
-              color: bloqueiosArt.length > 0 ? COR_FIXA.bloqueioTexto : '#047857',
-              marginTop: 6,
-            }}
-          >
-            {bloqueiosArt.length > 0
-              ? `Bloqueios identificados: ${bloqueiosArt.map((b) => b.codigo).join(' · ')}`
-              : 'Sem bloqueios nos 4 triângulos'}
-          </Text>
-        </Card>
-
-        <PDFFooter />
-      </Page>
     </Document>
   );
 }

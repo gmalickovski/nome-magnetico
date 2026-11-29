@@ -125,7 +125,7 @@ describe('DEV-329 · NomeArtisticoPDF', () => {
     assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-');
   });
 
-  it('gera 6 páginas, contém conteúdo esperado e nenhum termo proibido', async () => {
+  it('gera PDF completo, contém conteúdo esperado e nenhum termo proibido', async () => {
     assertPdfOfflineHarnessReady();
     const buf = await renderToBuffer(
       React.createElement(NomeArtisticoPDF, {
@@ -145,7 +145,7 @@ describe('DEV-329 · NomeArtisticoPDF', () => {
     }
     assert.equal(info.status, 0);
     const pagesMatch = info.stdout.match(/Pages:\s+(\d+)/);
-    assert.equal(Number(pagesMatch?.[1]), 6);
+    assert.ok(Number(pagesMatch?.[1]) >= 8, 'PDF artístico com as 5 partes (DEV-359)');
 
     const text = pdfToText(buf);
     const lower = text.toLowerCase();
@@ -164,6 +164,10 @@ describe('DEV-329 · NomeArtisticoPDF', () => {
     assert.match(text, /Parte 2/);
     assert.match(text, /Parte 3/);
     assert.match(text, /Escolhido/);
+    // DEV-359: o nome artístico não é harmonização do nome civil.
+    assert.match(text, /Seu perfil artístico/);
+    assert.match(text, /O nome em detalhe/);
+    assert.doesNotMatch(text, /O que muda para você|Antes e depois|Estrela comparativa|Sua essência/);
     assert.match(text, /INPI/);
     assert.match(text, /nome civil/i);
   });

@@ -1,5 +1,5 @@
+import { BabyCalendarCard } from './BabyCalendarCard.js';
 import {
-  ChatBabyGoodDaysStrip,
   ChatSuggestionCard,
   ChatSuggestionSectionHeader,
 } from '../../shared/chat-ui/index.js';
@@ -88,11 +88,7 @@ export function SuggestionCardsScene({
     const list = all.slice(0, count);
     const prox = list.filter((x) => x.secao === 'proximo');
     const nov = list.filter((x) => x.secao !== 'proximo');
-    const babyDays =
-      RESULT_SCRIPTS[t].babyGoodDays?.map((d, idx) => ({
-        ...d,
-        bom: isPicking ? d.bom : d.bom && idx < 3 && count >= 2,
-      })) ?? [];
+    const babyDays = RESULT_SCRIPTS[t].babyGoodDays ?? [];
 
     const card = (item: ResultSuggestionExample, idx: number) => (
       <div key={`${t}-${item.id}`} className="nm-soft-enter">
@@ -118,7 +114,7 @@ export function SuggestionCardsScene({
           <span className="ml-2 font-inter text-xs font-medium text-chat-muted">({all.length})</span>
         </h3>
 
-        {t === 'bebe' && babyDays.length > 0 ? <ChatBabyGoodDaysStrip dias={babyDays} /> : null}
+        {t === 'bebe' && babyDays.length > 0 ? <BabyCalendarCard dias={babyDays} nome="Sofia Lima" /> : null}
 
         {t === 'artistico' ? (
           <div className="flex flex-col gap-4">

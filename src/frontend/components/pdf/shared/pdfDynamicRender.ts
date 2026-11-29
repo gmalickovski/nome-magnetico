@@ -2,12 +2,14 @@ import React from 'react';
 import { renderToBuffer } from '@react-pdf/renderer';
 import type { ProductPDFProps } from './PDFTypes.ts';
 import { inspectNamedDestinations } from './pdfDestinationInspect.ts';
-import { gratuitoTocAnchorIds, paidTocAnchorIds } from './pdfTocCatalog.ts';
+import { artisticoTocAnchorIds, bebeChatTocAnchorIds, gratuitoTocAnchorIds, paidTocAnchorIds } from './pdfTocCatalog.ts';
 
 /** Ids usados no two-pass (superset: pago com ranking). */
 export const PDF_TOC_ANCHOR_IDS = {
   gratuito: gratuitoTocAnchorIds(),
   nome_social: paidTocAnchorIds(true),
+  nome_artistico: artisticoTocAnchorIds(),
+  nome_bebe_chat: bebeChatTocAnchorIds(),
 } as const;
 
 type PdfComponent = React.ComponentType<ProductPDFProps>;

@@ -54,7 +54,9 @@ export const nomeBebeItemPersistSchema = z.object({
   bloqueios: z.array(z.string().max(12)).max(20),
   diasBons: z.number().int().min(0).max(60).optional(),
   diasTotal: z.number().int().min(1).max(60).optional(),
-  grupo: z.enum(['seu', 'menina', 'menino', 'neutro']),
+  grupo: z.enum(['seu', 'harmonizado', 'menina', 'menino', 'neutro']),
+  /** DEV-359: sobrenomes que ficaram fora da sugestão por formarem sequência. */
+  sobrenomesOmitidos: z.array(z.string().max(40)).max(4).optional(),
 });
 
 export const nomesBebePersistSchema = z.object({

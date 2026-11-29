@@ -108,3 +108,54 @@ export function gratuitoTocAnchorIds(): string[] {
 export function paidTocAnchorIds(hasRanking: boolean): string[] {
   return buildPaidTocEntries(hasRanking, { hasConclusion: true }).map((e) => e.id);
 }
+
+/** DEV-359 · Sumário do PDF do Nome Artístico (mesma Essência e comparativo do Nome Social). */
+export function buildArtisticoTocEntries(): PdfTocEntry[] {
+  const entry = (id: string, title: string, level: 0 | 1 | 2 | 3): PdfTocEntry => ({ id, title, level });
+  return [
+    entry('pdf-resumo', 'Seu nome artístico em 1 página', 0),
+    entry('pdf-artistico-perfil', 'Parte 1 · Seu perfil artístico', 0),
+    entry('pdf-artistico-afinidade', 'Por que o número combina com a área', 1),
+    entry('pdf-artistico-nome', 'Parte 2 · O nome em detalhe', 0),
+    entry('pdf-artistico-estrela', 'A estrela do nome', 1),
+    entry('pdf-artistico-arquetipo', 'O arquétipo do nome', 1),
+    entry('pdf-artistico-triangulo', 'Triângulo da Vida e arcano', 1),
+    entry('pdf-artistico-voce', 'Parte 3 · Você e o nome', 0),
+    entry('pdf-artistico-opcoes', 'Parte 4 · As opções que você viu', 0),
+    entry('pdf-artistico-palco', 'Parte 5 · No palco', 0),
+    entry('pdf-artistico-assinatura', 'A assinatura artística', 1),
+  ];
+}
+
+/** DEV-359 · Sumário do manual do bebê. */
+export function buildBebeChatTocEntries(
+  options: { dataPrevista?: boolean; jaNasceu?: boolean; harmonizado?: boolean } = {},
+): PdfTocEntry[] {
+  const entry = (id: string, title: string, level: 0 | 1 | 2 | 3): PdfTocEntry => ({ id, title, level });
+  return [
+    entry('pdf-bebe-carta', 'Carta aos pais', 0),
+    entry('pdf-bebe-parte1', options.jaNasceu ? 'Parte 1 · Quem chegou' : 'Parte 1 · Quem está chegando', 0),
+    entry('pdf-bebe-estrela', 'A estrela do nome', 1),
+    entry('pdf-bebe-parte2', 'Parte 2 · O nome', 0),
+    ...(options.dataPrevista ? [entry('pdf-bebe-dias', 'Os dias possíveis do parto', 1)] : []),
+    entry('pdf-bebe-familia', 'A família e o nome', 1),
+    entry('pdf-bebe-triangulo', 'Triângulo da Vida do nome', 1),
+    entry('pdf-bebe-temperamento', 'Arcano e arquétipo: o lado emocional', 2),
+    entry('pdf-bebe-arcano-numeros', 'O arcano e os números do bebê', 2),
+    entry('pdf-bebe-parte3', 'Parte 3 · Entender o bebê', 0),
+    ...(options.harmonizado
+      ? [entry('pdf-bebe-harmonizacao', 'Harmonização do nome', 0), entry('pdf-bebe-harmonizado', 'O nome harmonizado', 1)]
+      : []),
+    entry('pdf-bebe-parte4', 'Parte 4 · Crescer juntos', 0),
+    entry('pdf-bebe-cores', 'As cores do bebê', 1),
+    entry('pdf-bebe-guardar', 'Para guardar', 0),
+  ];
+}
+
+export function artisticoTocAnchorIds(): string[] {
+  return buildArtisticoTocEntries().map((e) => e.id);
+}
+
+export function bebeChatTocAnchorIds(): string[] {
+  return buildBebeChatTocEntries({ dataPrevista: true, harmonizado: true }).map((e) => e.id);
+}

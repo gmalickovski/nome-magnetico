@@ -10,6 +10,9 @@
  * - Data prevista: cada nome é calculado em todos os dias da janela; ganha quem fica bom no
  *   maior número de dias ("Bom em X dos Y dias possíveis").
  * - Ordem dos sobrenomes: testa as permutações (até 3 sobrenomes) e usa a melhor.
+ * - Sugestão NUNCA tem bloqueio (DEV-359). Quando um sobrenome já forma uma sequência sozinho (ex.:
+ *   Malickovski forma 444 no Triângulo da Vida), nenhum primeiro nome a apaga. Nesse caso as
+ *   sugestões usam combinações menores dos sobrenomes, com as mesmas regras, e os pais são avisados.
  */
 
 import {
@@ -20,6 +23,8 @@ import {
   type AvaliacaoCandidato,
 } from '../shared/avaliar-candidato';
 import { gerarJanelaDatas, parseDataPt, JANELA_PADRAO_DIAS } from './janela';
+import { analisarNomesSocial } from '../nome-social';
+import type { DiaNome } from '../../../../shared/nome-bebe/calendario';
 import {
   aderenciaEstilo,
   estilosValidos,
@@ -29,7 +34,7 @@ import {
 } from './pool';
 
 export type SecaoBebe = 'seus_nomes' | 'sugestao';
-export type GrupoBebe = 'menina' | 'menino' | 'neutro' | 'seu';
+export type GrupoBebe = 'menina' | 'menino' | 'neutro' | 'seu' | 'harmonizado';
 
 export interface EntradaNomesBebe {
   /** Sobrenomes do bebê, na ordem informada. */
@@ -58,6 +63,16 @@ export interface NomeBebeSugerido extends AvaliacaoCandidato {
   diasBons: number;
   diasTotal: number;
   explicacao: string;
+  /** Situação do nome em cada dia da janela (só com data prevista), para o calendário (DEV-359). */
+  calendario?: DiaNome[];
+  /** Sobrenomes informados que ficaram fora desta sugestão por formarem sequência (DEV-359). */
+  sobrenomesOmitidos?: string[];
+}
+
+export interface SobrenomeComSequencia {
+  sobrenome: string;
+  /** Sequências que o sobrenome sozinho forma no Triângulo da Vida. */
+  codigos: string[];
 }
 
 export interface ResultadoNomesBebe {
@@ -74,6 +89,12 @@ export interface ResultadoNomesBebe {
    */
   motivoSemSugestoes: 'sobrenomes_bloqueiam' | 'regras' | 'data_invalida' | null;
   janela: { dias: number; centro: string } | null;
+  /** `sobrenomes_reduzidos`: parte das sugestões usa só alguns dos sobrenomes (DEV-359). */
+  modoSugestoes: 'padrao' | 'sobrenomes_reduzidos';
+  /** Sobrenomes que, sozinhos, já formam sequência no Triângulo da Vida. */
+  sobrenomesComSequencia: SobrenomeComSequencia[];
+  /** Combinações dos sobrenomes informados (na ordem dada) livres de sequência no Triângulo da Vida. */
+  combinacoesLivres: string[];
 }
 
 /** Fração mínima de dias bons da janela para sugerir um nome. */
@@ -154,11 +175,124 @@ function estatisticaJanela(
   return { diasBons: bons, diasTotal: datas.length, mediaNota: datas.length > 0 ? soma / datas.length : 0 };
 }
 
+/** Situação do nome em cada data: bom, pede atenção (nota ou tensão) ou forma bloqueio. */
+export function calendarioDoNome(nomeDoBebe: string, datas: readonly string[], notaMinima: number): DiaNome[] {
+  return datas.map((data) => {
+    const a = avaliarCandidatoLivre(nomeDoBebe, data);
+    return { data, status: candidatoOfertavel(a, notaMinima) ? 'bom' : a.temBloqueio ? 'bloqueio' : 'atencao' };
+  });
+}
+
 function textoDias(diasBons: number, diasTotal: number): string {
   if (diasTotal <= 1) return '';
   if (diasBons === 0) return `Não fica bom em nenhum dos ${diasTotal} dias possíveis para o nascimento.`;
   if (diasBons === diasTotal) return `Bom em todos os ${diasTotal} dias possíveis para o nascimento.`;
   return `Bom em ${diasBons} dos ${diasTotal} dias possíveis para o nascimento.`;
+}
+
+// ── Sobrenome que já forma sequência (DEV-359) ────────────────────────────────
+
+function temSequenciaNaVida(nome: string, data: string): string[] {
+  return avaliarCandidatoLivre(nome, data)
+    .bloqueios.filter((b) => b.triangulos.includes('vida'))
+    .map((b) => b.codigo);
+}
+
+/** Leitura de cada sobrenome sozinho no Triângulo da Vida. */
+export function sobrenomesComSequencia(sobrenomes: readonly string[], data: string): SobrenomeComSequencia[] {
+  return sobrenomes
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .map((sobrenome) => ({ sobrenome, codigos: temSequenciaNaVida(sobrenome, data) }))
+    .filter((x) => x.codigos.length > 0);
+}
+
+/** Subconjuntos próprios dos sobrenomes, na ordem informada, com `tamanho` itens. */
+function subconjuntos(lista: readonly string[], tamanho: number): string[][] {
+  const out: string[][] = [];
+  for (let mask = 1; mask < 1 << lista.length; mask++) {
+    const combo = lista.filter((_, i) => mask & (1 << i));
+    if (combo.length === tamanho) out.push(combo);
+  }
+  return out;
+}
+
+/** Combinações menores dos sobrenomes livres no Triângulo da Vida, das maiores para as menores. */
+export function combinacoesLivresDeSobrenome(sobrenomes: readonly string[], data: string): string[] {
+  const lista = sobrenomes.map((x) => x.trim()).filter(Boolean).slice(0, 4);
+  const out: string[] = [];
+  for (let n = lista.length - 1; n >= 1; n--) {
+    for (const combo of subconjuntos(lista, n)) {
+      if (temSequenciaNaVida(combo.join(' '), data).length === 0) out.push(combo.join(' '));
+    }
+  }
+  return out.slice(0, 3);
+}
+
+/** "O sobrenome Malickovski já forma a sequência 444 no Triângulo da Vida". */
+export function textoSobrenomeComSequencia(lista: readonly SobrenomeComSequencia[]): string {
+  if (lista.length === 0) return '';
+  const codigos = [...new Set(lista.flatMap((s) => s.codigos))];
+  const seq = codigos.length > 1 ? `as sequências ${codigos.join(', ')}` : `a sequência ${codigos[0]}`;
+  if (lista.length === 1) return `O sobrenome ${lista[0]!.sobrenome} já forma ${seq} no Triângulo da Vida`;
+  const nomes = lista.map((s) => s.sobrenome);
+  return `Os sobrenomes ${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)} já formam ${seq} no Triângulo da Vida`;
+}
+
+type ItemPool = ReturnType<typeof poolPorSexo>[number];
+
+interface Escolhido {
+  p: ItemPool;
+  ordem: MelhorOrdem;
+  est: EstatisticaJanela;
+  estilo: number;
+}
+
+/**
+ * Seleção de um grupo com as regras de sugestão: zero bloqueio, sem tensão vibracional, nota 80 ou
+ * mais, bom em pelo menos metade dos dias da janela. O estilo escolhe quem entra.
+ */
+function selecionarSugestoes(
+  candidatos: readonly ItemPool[],
+  quant: number,
+  ordens: string[][],
+  centro: string,
+  datas: readonly string[],
+  estilos: EstiloNome[],
+  aoAvaliar?: (a: AvaliacaoCandidato) => void,
+): Escolhido[] {
+  // Fase 1: data de referência, melhor ordem de sobrenomes.
+  const fase1 = candidatos
+    .map((p) => {
+      const ordem = melhorOrdem(p.nome, ordens, centro);
+      aoAvaliar?.(ordem.avaliacao);
+      return { p, ordem, estilo: aderenciaEstilo(p, estilos) };
+    })
+    // Regra geral: sem bloqueio e nota 80 ou mais, do mais próximo de 100 para baixo (estilo só desempata).
+    .filter((x) => candidatoOfertavel(x.ordem.avaliacao, NOTA_MINIMA_NOME_NOVO))
+    .sort(
+      (a, b) =>
+        b.estilo - a.estilo ||
+        b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
+        a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
+    )
+    .slice(0, Math.max(quant * 3, quant));
+
+  // Fase 2: janela inteira (só para os melhores da fase 1).
+  return fase1
+    .map((x) => ({
+      ...x,
+      est: estatisticaJanela(nomeCompleto(x.p.nome, x.ordem.sobrenomes), datas, NOTA_MINIMA_NOME_NOVO),
+    }))
+    .filter((x) => x.est.diasTotal <= 1 || x.est.diasBons / x.est.diasTotal >= FRACAO_MINIMA_DIAS_BONS)
+    .sort(
+      (a, b) =>
+        b.estilo - a.estilo ||
+        b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
+        b.est.mediaNota - a.est.mediaNota ||
+        a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
+    )
+    .slice(0, quant);
 }
 
 /** Quantas sugestões por grupo, conforme o sexo. */
@@ -202,7 +336,7 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
       ? gerarJanelaDatas(entrada.data, entrada.janelaDias ?? JANELA_PADRAO_DIAS, entrada.janelaDias ?? JANELA_PADRAO_DIAS)
       : null;
   if (!parseDataPt(entrada.data)) {
-    return { seusNomes: [], sugestoes: [], nomesPaisIgnorados: [], semSugestoes: true, gruposSemSugestoes: [], motivoSemSugestoes: 'data_invalida', janela: null };
+    return { seusNomes: [], sugestoes: [], nomesPaisIgnorados: [], semSugestoes: true, gruposSemSugestoes: [], motivoSemSugestoes: 'data_invalida', janela: null, modoSugestoes: 'padrao', sobrenomesComSequencia: [], combinacoesLivres: [] };
   }
   const datas = janelaDatas?.datas ?? [entrada.data];
   const centro = janelaDatas?.centro ?? entrada.data;
@@ -210,6 +344,12 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
   const excluir = new Set((entrada.excluir ?? []).map((n) => semAcento(n.trim())));
   const evitar = new Set((entrada.evitar ?? []).map((n) => semAcento(n.trim())).filter(Boolean));
   const estilos: EstiloNome[] = estilosValidos(entrada.estilos);
+  const sobrenomes = entrada.sobrenomes.map((x) => x.trim()).filter(Boolean);
+  const sobrenomesSeq = sobrenomesComSequencia(sobrenomes, centro);
+  const extras = {
+    sobrenomesComSequencia: sobrenomesSeq,
+    combinacoesLivres: sobrenomesSeq.length > 0 ? combinacoesLivresDeSobrenome(sobrenomes, centro) : [],
+  };
 
   // 1) Nomes dos pais: sempre analisados.
   const ignorados: string[] = [];
@@ -226,11 +366,13 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
     vistosPais.add(chave);
     const ordem = melhorOrdem(nome, ordens, centro);
     const est = estatisticaJanela(nomeCompleto(nome, ordem.sobrenomes), datas);
-    seusNomes.push(montar(nome, 'seus_nomes', 'seu', ordem, est, ''));
+    const itemPais = montar(nome, 'seus_nomes', 'seu', ordem, est, '');
+    if (datas.length > 1) itemPais.calendario = calendarioDoNome(itemPais.nomeCompleto, datas, NOTA_MINIMA_NOME_LIVRE);
+    seusNomes.push(itemPais);
   }
 
   if (entrada.apenasAnalisar) {
-    return { seusNomes, sugestoes: [], nomesPaisIgnorados: ignorados, semSugestoes: false, gruposSemSugestoes: [], motivoSemSugestoes: null, janela: null };
+    return { seusNomes, sugestoes: [], nomesPaisIgnorados: ignorados, semSugestoes: false, gruposSemSugestoes: [], motivoSemSugestoes: null, janela: null, modoSugestoes: 'padrao', ...extras };
   }
 
   // 2) Sugestões por grupo.
@@ -247,59 +389,65 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
   for (const grupo of ['menina', 'menino', 'neutro'] as const) {
     const quant = quantidades[grupo];
     if (quant <= 0) continue;
-    const doGrupo = pool.filter((p) => p.grupo === grupo);
     // O estilo é preferência: os nomes que combinam vêm primeiro, mas não eliminam os demais
     // (com certos sobrenomes, poucos nomes passam nas regras).
-    const candidatos = doGrupo;
+    const candidatos = pool.filter((p) => p.grupo === grupo);
 
-    // Fase 1: data de referência, melhor ordem de sobrenomes.
-    const fase1 = candidatos
-      .map((p) => {
-        const ordem = melhorOrdem(p.nome, ordens, centro);
+    const escolhidos: Array<Escolhido & { omitidos: string[] }> = selecionarSugestoes(
+      candidatos,
+      quant,
+      ordens,
+      centro,
+      datas,
+      estilos,
+      (a) => {
         testados++;
-        if (ordem.avaliacao.temBloqueio) testadosComBloqueio++;
-        return { p, ordem, estilo: aderenciaEstilo(p, estilos) };
-      })
-      // Regra geral: sem bloqueio e nota 80 ou mais, do mais próximo de 100 para baixo (estilo só desempata).
-      .filter((x) => candidatoOfertavel(x.ordem.avaliacao, NOTA_MINIMA_NOME_NOVO))
-      .sort(
-        (a, b) =>
-          b.estilo - a.estilo ||
-          b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
-          a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
-      )
-      .slice(0, Math.max(quant * 3, quant));
+        if (a.temBloqueio) testadosComBloqueio++;
+      },
+    ).map((x) => ({ ...x, omitidos: [] as string[] }));
 
-    // Fase 2: janela inteira (só para os melhores da fase 1).
-    const fase2 = fase1
-      .map((x) => {
-        const est = estatisticaJanela(nomeCompleto(x.p.nome, x.ordem.sobrenomes), datas, NOTA_MINIMA_NOME_NOVO);
-        return { ...x, est };
-      })
-      .filter((x) => x.est.diasTotal <= 1 || x.est.diasBons / x.est.diasTotal >= FRACAO_MINIMA_DIAS_BONS)
-      .sort(
-        (a, b) =>
-          b.estilo - a.estilo ||
-          b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
-          b.est.mediaNota - a.est.mediaNota ||
-          a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
-      )
-      .slice(0, quant)
-      // O estilo escolhe quem entra; a lista sai do mais próximo de 100 para baixo.
-      .sort(
-        (a, b) =>
-          b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
-          b.est.mediaNota - a.est.mediaNota ||
-          a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
-      );
-
-    for (const x of fase2) {
-      const foraDoEstilo = estilos.length > 0 && aderenciaEstilo(x.p, estilos) === 0;
-      sugestoes.push(
-        montar(x.p.nome, 'sugestao', grupo, x.ordem, x.est, foraDoEstilo ? 'Fora do estilo escolhido, mas combina com o mapa do bebê.' : ''),
-      );
+    // DEV-359: um sobrenome já forma sequência. Completa o grupo com combinações menores dos
+    // sobrenomes (primeiro as que mantêm mais nomes da família), com as mesmas regras.
+    if (sobrenomesSeq.length > 0) {
+      for (let n = Math.min(sobrenomes.length, 4) - 1; n >= 1 && escolhidos.length < quant; n--) {
+        const ordensMenores = subconjuntos(sobrenomes.slice(0, 4), n).flatMap((c) => ordensDeSobrenomes(c));
+        const usados = new Set(escolhidos.map((x) => x.p.nome));
+        const novos = selecionarSugestoes(
+          candidatos.filter((p) => !usados.has(p.nome)),
+          quant - escolhidos.length,
+          ordensMenores,
+          centro,
+          datas,
+          estilos,
+        );
+        escolhidos.push(
+          ...novos.map((x) => ({ ...x, omitidos: sobrenomes.filter((sb) => !x.ordem.sobrenomes.includes(sb)) })),
+        );
+      }
     }
-    if (fase2.length === 0) gruposSemSugestoes.push(grupo);
+
+    // O estilo escolhe quem entra; a lista sai do mais próximo de 100 para baixo.
+    escolhidos.sort(
+      (a, b) =>
+        b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
+        b.est.mediaNota - a.est.mediaNota ||
+        a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
+    );
+
+    for (const x of escolhidos) {
+      const foraDoEstilo = estilos.length > 0 && aderenciaEstilo(x.p, estilos) === 0;
+      const notas = [
+        x.omitidos.length > 0 ? `Sem ${x.omitidos.join(' e ')} no nome, para ficar livre de sequências.` : '',
+        foraDoEstilo ? 'Fora do estilo escolhido, mas combina com o mapa do bebê.' : '',
+      ]
+        .filter(Boolean)
+        .join(' ');
+      const item = montar(x.p.nome, 'sugestao', grupo, x.ordem, x.est, notas);
+      if (x.omitidos.length > 0) item.sobrenomesOmitidos = x.omitidos;
+      if (datas.length > 1) item.calendario = calendarioDoNome(item.nomeCompleto, datas, NOTA_MINIMA_NOME_NOVO);
+      sugestoes.push(item);
+    }
+    if (escolhidos.length === 0) gruposSemSugestoes.push(grupo);
   }
 
   return {
@@ -311,11 +459,61 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
     motivoSemSugestoes:
       sugestoes.length > 0 ? null : testados > 0 && testadosComBloqueio === testados ? 'sobrenomes_bloqueiam' : 'regras',
     janela: janelaDatas ? { dias: janelaDatas.datas.length, centro: janelaDatas.centro } : null,
+    modoSugestoes: sugestoes.some((x) => x.sobrenomesOmitidos) ? 'sobrenomes_reduzidos' : 'padrao',
+    ...extras,
   };
 }
 
+/** Mesmo ritmo do Nome Social: 3 opções por rodada, até 9 no total. */
+export const HARMONIZACOES_POR_RODADA = 3;
+export const MAX_HARMONIZACOES_REGISTRADO = 9;
+
 /**
- * Bebê já registrado: leitura do nome completo escolhido, sem sugerir outros nomes.
+ * Bebê já registrado (DEV-359): harmonização do nome registrado com a mesma lógica do Nome Social
+ * (nome de nascimento x nome harmonizado). Usa o motor do Nome Social sem alterá-lo, então valem as
+ * regras dele: nenhuma opção com bloqueio e nota acima da do nome registrado. O primeiro nome é
+ * sempre mantido (acento ou grafia podem mudar).
+ */
+export function harmonizarNomeRegistradoBebe(
+  nomeRegistrado: string,
+  dataPt: string,
+  excluir: string[] = [],
+): NomeBebeSugerido[] {
+  const registrado = analisarNomeRegistradoBebe(nomeRegistrado, dataPt);
+  if (!registrado) return [];
+  const chave = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+  const jaVistos = new Set(excluir.map(chave).filter((x) => x !== chave(registrado.nomeCompleto)));
+  const restam = Math.min(HARMONIZACOES_POR_RODADA, MAX_HARMONIZACOES_REGISTRADO - jaVistos.size);
+  if (restam <= 0) return [];
+
+  const base = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/(.)\1+/g, '$1');
+  const primeiro = base(registrado.primeiroNome);
+  const resultado = analisarNomesSocial([], registrado.nomeCompleto, dataPt, {
+    manterPrimeiroNome: true,
+    nomesExcluidos: [...jaVistos],
+  });
+
+  return resultado.nomesCandidatos
+    .filter((c) => !c.temBloqueio && c.score > registrado.score)
+    .filter((c) => chave(c.nomeCompleto) !== chave(registrado.nomeCompleto) && !jaVistos.has(chave(c.nomeCompleto)))
+    .filter((c) => base(c.nomeCompleto.trim().split(/\s+/)[0]!) === primeiro)
+    .slice(0, restam)
+    .map((c) => {
+      const avaliacao = avaliarCandidatoLivre(c.nomeCompleto, dataPt);
+      return {
+        ...avaliacao,
+        secao: 'sugestao' as const,
+        grupo: 'harmonizado' as const,
+        primeiroNome: avaliacao.nomeCompleto.split(' ')[0]!,
+        diasBons: 1,
+        diasTotal: 1,
+        explicacao: `Sem bloqueios, e a nota vai de ${registrado.score} para ${avaliacao.score}.`,
+      };
+    });
+}
+
+/**
+ * Bebê já registrado: leitura do nome completo registrado (a base da comparação).
  * Devolve `null` quando o texto não é um nome válido ou a data é inválida.
  */
 export function analisarNomeRegistradoBebe(nomeCompletoRegistrado: string, dataPt: string): NomeBebeSugerido | null {

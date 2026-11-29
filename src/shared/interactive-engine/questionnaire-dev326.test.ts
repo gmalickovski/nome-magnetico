@@ -275,14 +275,16 @@ describe('DEV-326 · resposta do servidor no chat', () => {
     assert.deepEqual([g.seu.length, g.menina.length, g.menino.length, g.neutro.length, g.outros.length], [1, 1, 1, 1, 0]);
   });
 
-  it('avisos: sobrenome que bloqueia, nomes ignorados e bebê registrado sem aviso', () => {
+  it('avisos: sobrenome que bloqueia, nomes ignorados e bebê registrado sem harmonização', () => {
     assert.match(babyNamesNotice({ semSugestoes: true, motivoSemSugestoes: 'sobrenomes_bloqueiam' }, 'nao_nasceu') ?? '', /sobrenomes/);
     assert.match(babyNamesNotice({ nomesPaisIgnorados: ['R2D2'] }, 'nao_nasceu') ?? '', /R2D2/);
     assert.equal(babyNamesNotice({ semSugestoes: false }, 'nao_nasceu'), null);
     assert.match(babyNamesNotice({ semSugestoes: false, gruposSemSugestoes: ['menina'] }, 'nao_nasceu') ?? '', /nomes de menina/);
     assert.match(babyNamesNotice({ semSugestoes: false, gruposSemSugestoes: ['menino'] }, 'nao_nasceu') ?? '', /nomes de menino/);
     assert.equal(babyNamesNotice({ semSugestoes: false, gruposSemSugestoes: ['neutro'] }, 'nao_nasceu'), null);
-    assert.equal(babyNamesNotice({ semSugestoes: true }, 'nasceu_registrado'), null);
+    // DEV-359: o registrado só avisa quando não há forma harmonizada.
+    assert.equal(babyNamesNotice({ semSugestoes: false }, 'nasceu_registrado'), null);
+    assert.match(babyNamesNotice({ semSugestoes: true }, 'nasceu_registrado') ?? '', /forma harmonizada/);
     assert.doesNotMatch(babyNamesNotice({ semSugestoes: true, motivoSemSugestoes: 'regras' }, 'nao_nasceu') ?? '', /[—–]/);
   });
 });

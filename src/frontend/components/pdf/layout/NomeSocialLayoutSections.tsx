@@ -5,7 +5,7 @@
  *  - PDFResumoNomeSocial (resumo de 1 página após o Sumário)
  *  - PDFParte2OQueMuda (O veredito + Estrela/Teia + Antes e depois + Saiu/Entrou/Continua)
  *  - PDFParte3NomeNovo (só o que mudou + Arquétipo + Triângulo da Vida novo + Arcanos que mudaram)
- *  - PDFAnexoTrianguloDimensao (uma página por dimensão: Pessoal, Social e Destino lado a lado)
+ *  - PDFAnexoTrianguloDimensao (uma página por dimensão: Pessoal, Social e Destino, nascimento e nome novo um embaixo do outro)
  *  - PDFAnexoCiclosDoNome (Ciclos do nome com os arcanos de trânsito, período aproximado)
  *
  * Tudo lê tokens de `pdfLayoutTheme.ts` e usa os blocos de `PDFLayoutBlocks.tsx`.
@@ -622,8 +622,20 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
           </Card>
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12, alignItems: 'stretch' }}>
-          <Card theme={theme} style={{ flex: 1, alignItems: 'center' }}>
+        <Card theme={theme} alt style={{ marginBottom: 12 }}>
+          <H4 theme={theme}>O que o nome não muda</H4>
+          <P theme={theme} size={8.5}>
+            O Destino ({cincoNumNasc.destino ?? '—'})
+            {debitosFixos.length > 0
+              ? ` e ${pl(debitosFixos.length, 'o débito kármico', 'os débitos kármicos')} ${debitosFixos.map((d) => d.numero).join(', ')} vêm`
+              : ' vem'}{' '}
+            da data de nascimento. Eles seguem iguais com qualquer nome e representam aprendizados para a vida toda.
+          </P>
+        </Card>
+
+        {/* DEV-359: estrela sozinha na linha (fontes legíveis) e mapa vibracional logo abaixo. */}
+        <View style={{ marginBottom: 12 }}>
+          <View style={{ alignItems: 'center', marginBottom: 10, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12 }}>
             <PDFSectionAnchor id="pdf-harmonizacao-estrela" bookmark={{ title: 'Estrela comparativa', fit: true }} />
             <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>
               <H3 theme={theme}>Estrela comparativa</H3>
@@ -633,16 +645,15 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
               harmonizado={socialStarNumbers}
               scoreNascimento={scoreNasc}
               scoreHarmonizado={scoreSocial}
-              svgWidth={205}
-              compact
+              svgWidth={290}
             />
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '100%', marginTop: 6 }}>
-              <Nota theme={theme}>Nascimento: {scoreNasc} ({faixaNasc.rotulo})</Nota>
-              <Nota theme={theme}>Novo: {scoreSocial} ({faixaSocial.rotulo})</Nota>
-            </View>
-          </Card>
+          </View>
 
-          <Card theme={theme} style={{ flex: 1, alignItems: 'center' }}>
+        </View>
+
+
+        <View break style={{ marginBottom: 12 }}>
+          <Card theme={theme} style={{ alignItems: 'center' }}>
             <PDFSectionAnchor id="pdf-harmonizacao-mapa" bookmark={{ title: 'Mapa Vibracional', fit: true }} />
             <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>
               <H3 theme={theme}>Mapa Vibracional</H3>
@@ -659,17 +670,6 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
             />
           </Card>
         </View>
-
-        <Card theme={theme} alt style={{ marginTop: 'auto' }}>
-          <H4 theme={theme}>O que o nome não muda</H4>
-          <P theme={theme} size={8.5}>
-            O Destino ({cincoNumNasc.destino ?? '—'})
-            {debitosFixos.length > 0
-              ? ` e ${pl(debitosFixos.length, 'o débito kármico', 'os débitos kármicos')} ${debitosFixos.map((d) => d.numero).join(', ')} vêm`
-              : ' vem'}{' '}
-            da data de nascimento. Eles seguem iguais com qualquer nome e representam aprendizados para a vida toda.
-          </P>
-        </Card>
 
         <PDFFooter />
       </Page>
@@ -849,9 +849,8 @@ export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
   ];
 
   const triVidaLen = triangulosSocial.vida?.linhas[0]?.length ?? 1;
-  const compactTriCell = Math.min(13, Math.max(4, Math.floor(240 / triVidaLen) - 1));
+  // DEV-359: o triângulo sempre ocupa a largura inteira; os arcanos ficam embaixo, um sobre o outro.
   const fullWidthTriCell = Math.min(18, Math.max(5, Math.floor(430 / triVidaLen) - 1));
-  const useSideBySideTri = triVidaLen <= 24;
 
   const bloqueiosVidaSocial = bloqueiosSocial.filter((b) => b.triangulos.includes('vida'));
 
@@ -922,7 +921,7 @@ export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
             <Text style={{ fontFamily: theme.fonteTexto, fontSize: 8.5, color: '#2E1B6B', lineHeight: 1.45, marginBottom: 4 }}>
               {arquetipoHarmonizadoNota}
             </Text>
-            <Text style={{ fontFamily: theme.fonteTexto, fontSize: 8, color: COR_FIXA.arcanoTexto, lineHeight: 1.4 }}>
+            <Text style={{ fontFamily: theme.fonteTexto, fontSize: 9.5, color: COR_FIXA.arcanoTexto, lineHeight: 1.4 }}>
               Essência: “{arquetipoSocial.essencia}”
             </Text>
           </Card>
@@ -932,10 +931,27 @@ export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
             <P theme={theme} size={8.5}>{arquetipoHarmonizadoNota}</P>
           </Card>
         )}
+          <View style={{ marginTop: 6, marginBottom: 6 }}>
+            <P theme={theme} size={10}>{arquetipoSocial.descricao}</P>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Card theme={theme} style={{ flex: 1 }}>
+              <H3 theme={theme}>Quando flui bem</H3>
+              {arquetipoSocial.expressaoPositiva.slice(0, 4).map((x) => (
+                <P key={x} theme={theme} size={9.5}>{`· ${x}`}</P>
+              ))}
+            </Card>
+            <Card theme={theme} alt style={{ flex: 1 }}>
+              <H3 theme={theme}>Pede atenção</H3>
+              {arquetipoSocial.expressaoSombra.slice(0, 4).map((x) => (
+                <P key={x} theme={theme} size={9.5}>{`· ${x}`}</P>
+              ))}
+            </Card>
+          </View>
       </View>
 
-      <View style={{ flexDirection: useSideBySideTri ? 'row' : 'column', gap: 10, alignItems: 'stretch' }}>
-        <Card theme={theme} style={{ flex: useSideBySideTri ? 1.35 : undefined, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'column', gap: 10, alignItems: 'stretch' }}>
+        <Card theme={theme} style={{ alignItems: 'center' }}>
           <PDFSectionAnchor id="pdf-harmonizado-triangulo-vida" bookmark={{ title: 'Triângulo da Vida do nome novo', fit: true }} />
           <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>
             <H3 theme={theme}>Triângulo da Vida do nome novo</H3>
@@ -944,7 +960,7 @@ export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
             <TrianguloPiramideInline
               data={triangulosSocial.vida}
               label=""
-              cellSize={useSideBySideTri ? compactTriCell : fullWidthTriCell}
+              cellSize={fullWidthTriCell}
               letras={letrasNome}
             />
           )}
@@ -962,7 +978,7 @@ export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
           </Text>
         </Card>
 
-        <View style={{ flex: useSideBySideTri ? 1 : undefined, gap: 6 }}>
+        <View style={{ gap: 6 }}>
           <H3 theme={theme}>Arcanos que mudaram</H3>
           {arcanosMudaram.length > 0 ? (
             arcanosMudaram.map((a) => (
@@ -973,9 +989,14 @@ export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
                 <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10, color: '#2E1B6B', marginBottom: 1 }}>
                   {formatArcanoShort(a.depois)}
                 </Text>
-                <Text style={{ fontFamily: theme.fonteTexto, fontSize: 8, color: COR_FIXA.arcanoTexto }}>
+                <Text style={{ fontFamily: theme.fonteTexto, fontSize: 9, color: COR_FIXA.arcanoTexto, marginBottom: 4 }}>
                   era {formatArcanoShort(a.antes)}
                 </Text>
+                {a.depois != null ? (
+                  <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>
+                    {getArcano(a.depois).descricao}
+                  </Text>
+                ) : null}
               </Card>
             ))
           ) : (
@@ -1014,15 +1035,15 @@ interface AnexoDimensaoProps {
 const DIMENSAO_META: Record<'pessoal' | 'social' | 'destino', { titulo: string; descricao: string }> = {
   pessoal: {
     titulo: 'Triângulo Pessoal',
-    descricao: 'Vida íntima e reações internas. Cada letra recebe o dia do nascimento reduzido. À esquerda o nome de nascimento, à direita o nome novo.',
+    descricao: 'Vida íntima e reações internas. Cada letra recebe o dia do nascimento reduzido. Em cima o nome de nascimento, embaixo o nome novo.',
   },
   social: {
     titulo: 'Triângulo Social',
-    descricao: 'Influências externas e percepção pública. Cada letra recebe o mês do nascimento reduzido. À esquerda o nome de nascimento, à direita o nome novo.',
+    descricao: 'Influências externas e percepção pública. Cada letra recebe o mês do nascimento reduzido. Em cima o nome de nascimento, embaixo o nome novo.',
   },
   destino: {
     titulo: 'Triângulo do Destino',
-    descricao: 'Resultados e realização de longo prazo. Cada letra recebe a soma reduzida do dia e do mês de nascimento. À esquerda o nome de nascimento, à direita o nome novo.',
+    descricao: 'Resultados e realização de longo prazo. Cada letra recebe a soma reduzida do dia e do mês de nascimento. Em cima o nome de nascimento, embaixo o nome novo.',
   },
 };
 
@@ -1040,8 +1061,9 @@ export function PDFAnexoTrianguloDimensao({
   const meta = DIMENSAO_META[dimensao];
   const nascLen = triNasc.linhas[0]?.length ?? 1;
   const harmLen = triSocial.linhas[0]?.length ?? 1;
-  const halfCellNasc = Math.min(11, Math.max(4, Math.floor(195 / nascLen) - 1));
-  const halfCellHarm = Math.min(11, Math.max(4, Math.floor(195 / harmLen) - 1));
+  // DEV-359: um triângulo por linha, na largura inteira (nunca lado a lado).
+  const halfCellNasc = Math.min(11, Math.max(5, Math.floor(430 / nascLen) - 1));
+  const halfCellHarm = Math.min(11, Math.max(5, Math.floor(430 / harmLen) - 1));
 
   const lados: Array<{
     titulo: string;
@@ -1070,9 +1092,9 @@ export function PDFAnexoTrianguloDimensao({
         <P theme={theme} size={9}>{meta.descricao}</P>
       </View>
 
-      <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12, alignItems: 'stretch' }}>
+      <View style={{ flexDirection: 'column', gap: 10, marginBottom: 12, alignItems: 'stretch' }}>
         {lados.map((lado) => (
-          <Card key={lado.titulo} theme={theme} style={{ flex: 1, padding: 10, alignItems: 'center' }}>
+          <Card key={lado.titulo} theme={theme} style={{ padding: 10, alignItems: 'center' }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', marginBottom: 6 }}>
               <H4 theme={theme}>{lado.titulo}</H4>
               <Nota theme={theme}>{lado.nome}</Nota>
@@ -1102,9 +1124,14 @@ export function PDFAnexoTrianguloDimensao({
                 <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 7, color: COR_FIXA.arcanoTexto, letterSpacing: 0.8, textTransform: 'uppercase' }}>
                   Arcano regente
                 </Text>
-                <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 9.5, color: '#2E1B6B', marginTop: 2 }}>
+                <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10.5, color: '#2E1B6B', marginTop: 2 }}>
                   {formatArcanoShort(lado.data.arcanoRegente)}
                 </Text>
+                {lado.data.arcanoRegente != null ? (
+                  <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5, marginTop: 3 }}>
+                    {getArcano(lado.data.arcanoRegente).descricao}
+                  </Text>
+                ) : null}
               </View>
             </View>
           </Card>

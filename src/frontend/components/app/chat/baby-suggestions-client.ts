@@ -39,6 +39,10 @@ export interface RawBabyNamesResponse {
   motivoSemSugestoes?: 'sobrenomes_bloqueiam' | 'regras' | 'data_invalida' | null;
   nomesPaisIgnorados?: string[];
   janela?: { dias: number; centro: string } | null;
+  /** DEV-359 */
+  modoSugestoes?: 'padrao' | 'sobrenomes_reduzidos';
+  sobrenomesComSequencia?: Array<{ sobrenome: string; codigos: string[] }>;
+  combinacoesLivres?: string[];
   error?: string;
 }
 
@@ -51,11 +55,21 @@ export function mapBabyNamesToCandidates(raw: RawBabyNamesResponse): CandidateSu
 
 /** Avisos depois do cálculo: sobrenome que bloqueia, nomes ignorados, sem sugestões. */
 export function babyNamesNotice(raw: RawBabyNamesResponse, situacao: string | null | undefined): string | null {
-  if (situacao === 'nasceu_registrado') return null;
+  if (situacao === 'nasceu_registrado') {
+    return raw.semSugestoes
+      ? 'Não encontrei uma forma harmonizada sem bloqueios e com nota maior que a do nome registrado, mantendo o primeiro nome. Vejam abaixo a leitura do nome registrado.'
+      : null;
+  }
   const partes: string[] = [];
   if ((raw.nomesPaisIgnorados ?? []).length > 0) {
     partes.push(
       `Não consegui ler: ${(raw.nomesPaisIgnorados ?? []).join(', ')}. Use só letras, até 5 nomes, separados por vírgula.`,
+    );
+  }
+  const seq = raw.sobrenomesComSequencia ?? [];
+  if (raw.modoSugestoes === 'sobrenomes_reduzidos' && seq.length > 0) {
+    partes.push(
+      `${textoSequenciaSobrenome(seq)}, e nenhum primeiro nome consegue desfazer isso. Como nenhuma sugestão pode ter bloqueio, separei opções com os outros sobrenomes. A escolha dos sobrenomes no registro é da família: confirmem no cartório.`,
     );
   }
   if (raw.semSugestoes) {
@@ -75,20 +89,31 @@ export function babyNamesNotice(raw: RawBabyNamesResponse, situacao: string | nu
   return partes.length > 0 ? partes.join(' ') : null;
 }
 
+/** "O sobrenome Malickovski já forma a sequência 444 no Triângulo da Vida". */
+export function textoSequenciaSobrenome(lista: ReadonlyArray<{ sobrenome: string; codigos: string[] }>): string {
+  const codigos = [...new Set(lista.flatMap((s) => s.codigos))];
+  const seq = codigos.length > 1 ? `as sequências ${codigos.join(', ')}` : `a sequência ${codigos[0] ?? ''}`;
+  if (lista.length === 1) return `O sobrenome ${lista[0]!.sobrenome} já forma ${seq} no Triângulo da Vida`;
+  const nomes = lista.map((s) => s.sobrenome);
+  return `Os sobrenomes ${nomes.slice(0, -1).join(', ')} e ${nomes.at(-1)} já formam ${seq} no Triângulo da Vida`;
+}
+
 export interface SecoesBebe {
   seu: CandidateSuggestion[];
+  harmonizado: CandidateSuggestion[];
   menina: CandidateSuggestion[];
   menino: CandidateSuggestion[];
   neutro: CandidateSuggestion[];
   outros: CandidateSuggestion[];
 }
 
-export const ORDEM_SECOES_BEBE: readonly GrupoBebeChat[] = ['seu', 'menina', 'menino', 'neutro'];
+export const ORDEM_SECOES_BEBE: readonly GrupoBebeChat[] = ['seu', 'harmonizado', 'menina', 'menino', 'neutro'];
 
 export function dividirPorGrupoBebe(lista: CandidateSuggestion[]): SecoesBebe {
   const por = (g: GrupoBebeChat) => lista.filter((s) => s.grupoBebe === g);
   return {
     seu: por('seu'),
+    harmonizado: por('harmonizado'),
     menina: por('menina'),
     menino: por('menino'),
     neutro: por('neutro'),

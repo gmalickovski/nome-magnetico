@@ -5,6 +5,7 @@ import type {
   ResultPanelData,
 } from './chat-types.js';
 import { ChatSidebarSection } from './ChatSidebarSection.js';
+import type { MapaBebe } from '../../../../shared/interactive-engine/ramos/bebe-mapa.js';
 import { useFocusTrap } from './useFocusTrap.js';
 import { IconFileDown, IconLockOpen, IconX } from './MobileChatDockIcons.js';
 import {
@@ -55,6 +56,10 @@ export interface MobileReadingBottomSheetProps {
   scrollToHarmonizedOnEnter?: boolean;
   onContentScrollMax?: (maxPct: number) => void;
   panelPrimary?: ReadingPanelPrimaryCta | null;
+  /** DEV-359 */
+  babyMap?: MapaBebe | null;
+  babySelected?: import('./ChatBabyMapPanel.js').NomeBebeSelecionado | null;
+  extraPanel?: React.ReactNode;
 }
 
 function prefersReducedMotion(): boolean {
@@ -91,6 +96,9 @@ export function MobileReadingBottomSheet({
   scrollToHarmonizedOnEnter = false,
   onContentScrollMax,
   panelPrimary = null,
+  babyMap = null,
+  babySelected = null,
+  extraPanel = null,
 }: MobileReadingBottomSheetProps) {
   const [mounted, setMounted] = useState(snap !== 'closed');
   const [entered, setEntered] = useState(snap !== 'closed');
@@ -315,6 +323,9 @@ export function MobileReadingBottomSheet({
               readingSummary={readingSummary}
               readingSummaryLoading={readingSummaryLoading}
               showReadingSummary={showReadingSummary}
+              babyMap={babyMap}
+              babySelected={babySelected}
+              extraPanel={extraPanel}
             />
           </div>
         </div>

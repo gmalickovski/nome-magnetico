@@ -37,7 +37,7 @@ Quem já nasceu vê um **aviso só informativo** (cartório e advogado), **sem p
 | Sugestões para menina / menino | até 4 (menina ou menino escolhido) ou 3 de cada (ainda não sei) |
 | Nomes neutros | até 2 |
 
-Cada cartão mostra "Bom em X dos Y dias possíveis para o nascimento" quando a data é prevista. "Gerar outras opções" traz mais, sem repetir. O bebê registrado vê só a leitura do nome já escolhido. Não há botão de PDF no caminho do bebê (DEV-322).
+Cada cartão mostra "Bom em X dos Y dias possíveis para o nascimento" quando a data é prevista. "Gerar outras opções" traz mais, sem repetir. O bebê registrado vê a leitura do nome registrado e formas harmonizadas dele, com a lógica do Nome Social (DEV-359, ver [fontes e caminhos](dev-359-fontes-do-curso.md)). O registro não muda. Não há botão de PDF no caminho do bebê (DEV-322).
 
 ## 2. Motor (`products/nome-bebe-chat/`)
 

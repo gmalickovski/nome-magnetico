@@ -13,6 +13,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { getClientIp } from '../../backend/security/apiRateLimit';
 import {
   analisarNomeRegistradoBebe,
+  harmonizarNomeRegistradoBebe,
   gerarNomesBebe,
   type NomeBebeSugerido,
 } from '../../backend/numerology/products/nome-bebe-chat';
@@ -79,6 +80,8 @@ function paraChat(s: NomeBebeSugerido) {
     grupoBebe: s.grupo,
     diasBons: s.diasBons,
     diasTotal: s.diasTotal,
+    sobrenomesOmitidos: s.sobrenomesOmitidos,
+    calendario: s.calendario,
     origem: 'gerado' as const,
   };
 }
@@ -103,7 +106,16 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     if (d.situacao === 'nasceu_registrado') {
       const nome = d.nome_registrado ? analisarNomeRegistradoBebe(d.nome_registrado, d.data) : null;
       if (!nome) return json({ error: 'Confira o nome completo e a data de nascimento do bebê.' }, 400);
-      return json({ seusNomes: [paraChat(nome)], sugestoes: [], semSugestoes: false, gruposSemSugestoes: [], motivoSemSugestoes: null, nomesPaisIgnorados: [], janela: null });
+      const harmonizados = harmonizarNomeRegistradoBebe(nome.nomeCompleto, d.data, d.excluir);
+      return json({
+        seusNomes: [paraChat(nome)],
+        sugestoes: harmonizados.map(paraChat),
+        semSugestoes: harmonizados.length === 0,
+        gruposSemSugestoes: [],
+        motivoSemSugestoes: harmonizados.length === 0 ? 'regras' : null,
+        nomesPaisIgnorados: [],
+        janela: null,
+      });
     }
 
     const r = gerarNomesBebe({
@@ -124,6 +136,9 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       motivoSemSugestoes: r.motivoSemSugestoes,
       nomesPaisIgnorados: r.nomesPaisIgnorados,
       janela: r.janela,
+      modoSugestoes: r.modoSugestoes,
+      sobrenomesComSequencia: r.sobrenomesComSequencia,
+      combinacoesLivres: r.combinacoesLivres,
     });
   } catch (err) {
     console.error('[api/baby-names] erro:', (err as Error)?.message);

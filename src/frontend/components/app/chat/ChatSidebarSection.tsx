@@ -16,6 +16,8 @@ import { ChatHarmonyScoreCard } from './ChatHarmonyScoreCard.js';
 import { ChatHarmonyStarPanel } from './ChatHarmonyStarPanel.js';
 import { ChatReadingSummaryPanel } from './ChatReadingSummaryPanel.js';
 import { ChatContextChips } from '../../shared/chat-ui/ChatAnalysisPanel.js';
+import { ChatBabyMapPanel, type NomeBebeSelecionado } from './ChatBabyMapPanel.js';
+import type { MapaBebe } from '../../../../shared/interactive-engine/ramos/bebe-mapa.js';
 
 const RADAR_AXES_EXPLANATIONS: ReadonlyArray<{
   key: keyof RadarAxesData;
@@ -72,6 +74,11 @@ export interface ChatSidebarSectionProps {
   readingSummary?: ChatReadingSummary | null;
   readingSummaryLoading?: boolean;
   showReadingSummary?: boolean;
+  /** DEV-359: mapa do caminho do bebê (dados da entrevista). */
+  babyMap?: MapaBebe | null;
+  babySelected?: NomeBebeSelecionado | null;
+  /** DEV-359: painel próprio de outro caminho (nome artístico). */
+  extraPanel?: React.ReactNode;
   className?: string;
 }
 
@@ -92,6 +99,9 @@ export function ChatSidebarSection({
   readingSummary = null,
   readingSummaryLoading = false,
   showReadingSummary = false,
+  babyMap = null,
+  babySelected = null,
+  extraPanel = null,
   className = '',
 }: ChatSidebarSectionProps) {
   const hasScore = showScoreCard && Boolean(birthPanel);
@@ -105,12 +115,16 @@ export function ChatSidebarSection({
   const hasReadingBlocks =
     showReadingSummary && (Boolean(readingSummary) || readingSummaryLoading);
 
-  if (!hasScore && !hasStar && !showRadar && !hasReadingBlocks) {
+  const hasBabyMap = Boolean(babyMap && babyMap.etapas > 0);
+  if (!hasScore && !hasStar && !showRadar && !hasReadingBlocks && !hasBabyMap && !extraPanel) {
     return null;
   }
 
   return (
     <div className={`flex flex-col gap-4 ${className}`}>
+      {hasBabyMap && babyMap && <ChatBabyMapPanel mapa={babyMap} selecionado={babySelected} />}
+      {extraPanel}
+
       {hasScore && birthPanel && (
         <div id={isSuggestion && harmonizedPanel ? 'nm-reading-harmonized' : undefined}>
           <ChatHarmonyScoreCard birthPanel={birthPanel} harmonizedPanel={harmonizedPanel} />

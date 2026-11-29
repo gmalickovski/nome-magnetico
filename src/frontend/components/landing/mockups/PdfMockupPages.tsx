@@ -1,3 +1,5 @@
+import { COR_STATUS_DIA, montarCalendario } from '../../../../shared/nome-bebe/calendario.js';
+import { CALENDARIO_EXEMPLO_BEBE, DATA_PREVISTA_EXEMPLO } from '../../../../shared/nome-bebe/calendario-exemplo.js';
 import type { MockupTheme } from './types.js';
 
 interface PdfPageRenderProps {
@@ -540,27 +542,26 @@ export function PdfMockupPageSheet({ theme, pageNumber }: PdfPageRenderProps) {
         ))}
       </div>
       <div className="rounded-xl bg-white p-2 space-y-1">
-        <div className="text-[7px] font-semibold text-[#6B5A55]">Janela do parto (29 dias)</div>
-        <div className="grid grid-cols-7 gap-1">
-          {Array.from({ length: 14 }, (_, idx) => {
-            const isTarget = idx === 7;
-            const isAttention = idx === 2 || idx === 11;
-            return (
-              <div
-                key={idx}
-                className={`h-3.5 rounded text-[6.5px] font-bold flex items-center justify-center ${
-                  isTarget
-                    ? 'bg-[#9E4A5B] text-white'
-                    : isAttention
-                      ? 'bg-[#F1ECEA] text-[#6B5A55]'
-                      : 'bg-[#D1FAE5] text-[#047857]'
-                }`}
-              >
-                {idx + 8}
-              </div>
-            );
-          })}
-        </div>
+        <div className="text-[7px] font-semibold text-[#6B5A55]">Os dias possíveis do parto · Maio 2027</div>
+        {montarCalendario(CALENDARIO_EXEMPLO_BEBE, DATA_PREVISTA_EXEMPLO)[0]!.semanas.map((semana, si) => (
+          <div key={si} className="grid grid-cols-7 gap-1">
+            {semana.map((c, ci) =>
+              c ? (
+                <div
+                  key={c.data}
+                  className={`h-3 rounded text-[6.5px] font-bold flex items-center justify-center ${
+                    c.prevista ? 'ring-1 ring-[#9E4A5B]' : ''
+                  }`}
+                  style={{ backgroundColor: COR_STATUS_DIA[c.status].fundo, color: COR_STATUS_DIA[c.status].texto }}
+                >
+                  {c.dia}
+                </div>
+              ) : (
+                <div key={ci} />
+              ),
+            )}
+          </div>
+        ))}
       </div>
       <div className="mt-auto flex justify-between text-[7px] text-[#8C7B76]">
         <span>Comparativo dos candidatos</span>
