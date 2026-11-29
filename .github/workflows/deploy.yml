@@ -57,6 +57,10 @@ jobs:
             npm install --omit=dev
             npm install dotenv
 
+            # DEV-361: o SCP não apaga o que saiu do repositório. Um public/robots.txt
+            # antigo ficou em dist/client e encobria a rota src/pages/robots.txt.ts.
+            rm -f /var/www/webapp/nome-magnetico/dist/client/robots.txt
+
             # Restart completo — reinicia todos os workers de uma vez (1-2s downtime).
             # Garante que TODOS os workers carregam o novo código.
             # Fallback para start se o processo ainda não existir (primeiro deploy).
