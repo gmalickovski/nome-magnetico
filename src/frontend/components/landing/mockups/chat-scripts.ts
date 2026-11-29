@@ -1,5 +1,6 @@
 import type { HarmonySuggestionCardData } from '../ProductResultFrame.js';
-import type { BabyGoodDayItem } from '../../shared/chat-ui/ChatSuggestionCard.js';
+import type { DiaNome } from '../../../../shared/nome-bebe/calendario.js';
+import { CALENDARIO_EXEMPLO_BEBE } from '../../../../shared/nome-bebe/calendario-exemplo.js';
 import type { ChatOptionPillItem } from '../../shared/chat-ui/ChatOptionPills.js';
 import type { MockupTheme } from './types.js';
 
@@ -35,7 +36,7 @@ export interface ChatScript {
   more: [ChatScriptExchange, ChatScriptExchange];
   jevClosingIntro: string;
   suggestions: ChatResultSuggestionExample[];
-  babyGoodDays?: BabyGoodDayItem[];
+  babyGoodDays?: DiaNome[];
   sidebarContextTags: string[];
   srSummary: string;
 }
@@ -370,13 +371,7 @@ export const CHAT_SCRIPTS: Record<MockupTheme, ChatScript> = {
         },
       },
     ],
-    babyGoodDays: [
-      { dia: '12/05', nota: 84, bom: true },
-      { dia: '13/05', nota: 71, bom: false },
-      { dia: '14/05', nota: 95, bom: true },
-      { dia: '15/05', nota: 91, bom: true },
-      { dia: '16/05', nota: 78, bom: false },
-    ],
+    babyGoodDays: CALENDARIO_EXEMPLO_BEBE,
     sidebarContextTags: ['Menina', 'Clássico', 'Janela do parto'],
     srSummary:
       'Simulação do chat para escolher o nome do bebê: confirmação de gravidez, sexo menina, estilo clássico e apresentação de nomes sem bloqueios com dias favoráveis da janela do parto.',

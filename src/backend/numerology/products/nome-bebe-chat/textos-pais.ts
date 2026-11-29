@@ -342,18 +342,6 @@ export const QUALIDADE_LICAO_BEBE: Record<number, string> = {
   8: 'confiança para conquistar com equilíbrio (8)',
 };
 
-export const CORES_HARMONIA_BEBE: Record<number, string[]> = {
-  1: ['#F6C6CF', '#F5E6B8', '#DCEAF6'],
-  2: ['#DDEBF8', '#F2E4FA', '#CFE7D9'],
-  3: ['#F6C6CF', '#CFE7D9', '#F5E6B8'],
-  4: ['#CFE7D9', '#E6DFD5', '#DDEBF8'],
-  5: ['#DDEBF8', '#F5E6B8', '#E5F2D9'],
-  6: ['#FCE3E7', '#CFE7D9', '#F5E6B8'],
-  7: ['#E8E2FA', '#DDEBF8', '#E2F2EA'],
-  8: ['#F5E6B8', '#FCE3E7', '#DDEBF8'],
-  9: ['#F3E9FB', '#FCE3E7', '#CFE7D9'],
-};
-
 export interface PronomeBebeInfo {
   elaEle: string;
   delaDele: string;

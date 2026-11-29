@@ -223,7 +223,7 @@ export const AVISO_BEBE_SEM_REGISTRO_TEXT =
 
 export const AVISO_BEBE_REGISTRADO_TEXT =
   'Uma informação importante: depois do registro, mudar o nome do bebê tem regras próprias e pode exigir procedimento no cartório. ' +
-  'Aqui você vê a leitura do nome já escolhido. Este aviso é só informativo: para qualquer mudança, converse com um advogado de sua confiança.';
+  'Aqui você vê a leitura do nome registrado e formas harmonizadas dele. Harmonizar não muda o registro: é um jeito de usar e apresentar o nome. Este aviso é só informativo: para qualquer mudança no registro, converse com um advogado de sua confiança.';
 
 export function avisoBebePorSituacao(situacao: string | null | undefined): string | null {
   if (situacao === 'nasceu_sem_registro') return AVISO_BEBE_SEM_REGISTRO_TEXT;
@@ -233,10 +233,20 @@ export function avisoBebePorSituacao(situacao: string | null | undefined): strin
 
 // ── Seções do resultado (chat) ───────────────────────────────────────────────
 
-export type GrupoBebeChat = 'seu' | 'menina' | 'menino' | 'neutro';
+export type GrupoBebeChat = 'seu' | 'harmonizado' | 'menina' | 'menino' | 'neutro';
+
+/** Cabeçalho do primeiro grupo quando o bebê já foi registrado. */
+export const TITULO_SECAO_BEBE_REGISTRADO = {
+  titulo: 'O nome registrado',
+  dica: 'A leitura do nome como está no registro. É a base da comparação.',
+};
 
 export const TITULO_SECAO_BEBE: Record<GrupoBebeChat, { titulo: string; dica: string }> = {
   seu: { titulo: 'Os nomes que vocês pensaram', dica: 'A leitura de cada nome que você trouxe, no mapa do bebê.' },
+  harmonizado: {
+    titulo: 'Harmonização do nome registrado',
+    dica: 'Formas do mesmo nome, sem bloqueios. O registro não muda.',
+  },
   menina: { titulo: 'Sugestões para menina', dica: 'Nomes que combinam com o mapa do bebê.' },
   menino: { titulo: 'Sugestões para menino', dica: 'Nomes que combinam com o mapa do bebê.' },
   neutro: { titulo: 'Nomes neutros', dica: 'Servem para menina ou menino.' },

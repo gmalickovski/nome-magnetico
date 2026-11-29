@@ -2,6 +2,7 @@
  * Páginas do PDF gratuito (análise do nome de nascimento) no layout base (DEV-332).
  * Mesmos blocos, títulos e tema dos PDFs pagos (DEV-322). Ver docs/architecture/dev-322-pdf-layout-base.md.
  */
+import { PDFEstrelaNome } from '../shared/PDFEstrelaNome';
 import { Page, View, Text, StyleSheet } from '@react-pdf/renderer';
 import { PDFPageHeader } from '../shared/PDFPageHeader';
 import { PDFFooter } from '../shared/PDFFooter';
@@ -202,8 +203,25 @@ export function PDFParte1Gratuito(p: GratuitoLayoutProps) {
         </Card>
       </View>
 
+      <Card theme={t} style={{ alignItems: 'center', marginBottom: 10 }}>
+        <View style={{ alignSelf: 'flex-start' }}>
+          <H3 theme={t}>A estrela do nome</H3>
+        </View>
+        <PDFEstrelaNome
+          score={p.nota ?? 0}
+          destino={p.numeros.destino ?? 0}
+          expressao={p.numeros.expressao ?? 0}
+          motivacao={p.numeros.motivacao ?? 0}
+          missao={p.numeros.missao ?? 0}
+          impressao={p.numeros.impressao ?? 0}
+        />
+        <Nota theme={t}>No topo, o Destino; em sentido horário, Expressão, Motivação, Missão e Impressão. O significado de cada número está logo abaixo.</Nota>
+      </Card>
+
       <PDFSectionAnchor id="pdf-essencia-expressao" bookmark={{ title: 'Os Números do Nome', fit: true }} />
-      <H2 theme={t}>Os 5 números do seu nome</H2>
+      <View minPresenceAhead={120}>
+        <H2 theme={t}>Os 5 números do seu nome</H2>
+      </View>
       <View style={{ gap: 6 }}>
         {NUMEROS_META.map((m) => {
           const v = p.numeros[m.k] ?? null;

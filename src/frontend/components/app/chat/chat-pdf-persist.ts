@@ -47,7 +47,7 @@ function resolveBebeBloqueios(s: CandidateSuggestion): string[] {
 
 function mapBebePersistItem(
   s: CandidateSuggestion,
-  grupo: 'seu' | 'menina' | 'menino' | 'neutro',
+  grupo: 'seu' | 'harmonizado' | 'menina' | 'menino' | 'neutro',
 ): NomeBebeItemPersistido {
   return {
     nome: s.nome,
@@ -56,6 +56,7 @@ function mapBebePersistItem(
     bloqueios: resolveBebeBloqueios(s),
     ...(typeof s.diasBons === 'number' ? { diasBons: s.diasBons } : {}),
     ...(typeof s.diasTotal === 'number' ? { diasTotal: s.diasTotal } : {}),
+    ...(s.sobrenomesOmitidos && s.sobrenomesOmitidos.length > 0 ? { sobrenomesOmitidos: s.sobrenomesOmitidos } : {}),
     grupo,
   };
 }
@@ -70,8 +71,8 @@ function buildNomesBebePersist(
     .map((s) => mapBebePersistItem(s, 'seu'));
   const sugestoes = suggestions
     .filter(
-      (s): s is CandidateSuggestion & { grupoBebe: 'menina' | 'menino' | 'neutro' } =>
-        s.grupoBebe === 'menina' || s.grupoBebe === 'menino' || s.grupoBebe === 'neutro',
+      (s): s is CandidateSuggestion & { grupoBebe: 'harmonizado' | 'menina' | 'menino' | 'neutro' } =>
+        s.grupoBebe === 'harmonizado' || s.grupoBebe === 'menina' || s.grupoBebe === 'menino' || s.grupoBebe === 'neutro',
     )
     .map((s) => mapBebePersistItem(s, s.grupoBebe));
   return {

@@ -126,9 +126,13 @@ export interface CandidateSuggestion {
   afinidade?: number;
   explicacao?: string;
   /** DEV-326: grupo do caminho do bebê e dias bons da janela de datas. */
-  grupoBebe?: 'seu' | 'menina' | 'menino' | 'neutro';
+  grupoBebe?: 'seu' | 'harmonizado' | 'menina' | 'menino' | 'neutro';
   diasBons?: number;
   diasTotal?: number;
+  /** DEV-359: situação em cada dia da janela do parto (calendário). */
+  calendario?: import('../../../../shared/nome-bebe/calendario').DiaNome[];
+  /** DEV-359: sobrenomes que ficaram fora da sugestão por formarem sequência. */
+  sobrenomesOmitidos?: string[];
   bloqueiosCodigos?: string[];
   scoreVersion?: 'v3';
   radarAxes?: RadarAxesData;

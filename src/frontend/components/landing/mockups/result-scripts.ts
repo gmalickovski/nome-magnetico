@@ -1,5 +1,6 @@
 import type { HarmonySuggestionCardData } from '../ProductResultFrame.js';
-import type { BabyGoodDayItem } from '../../shared/chat-ui/ChatSuggestionCard.js';
+import type { DiaNome } from '../../../../shared/nome-bebe/calendario.js';
+import { CALENDARIO_EXEMPLO_BEBE } from '../../../../shared/nome-bebe/calendario-exemplo.js';
 import type { MockupTheme } from './types.js';
 import type { TimelineStep } from './mockup-timeline-core.js';
 
@@ -137,7 +138,7 @@ export interface ResultThemeScript {
   };
   suggestionsIntro: string;
   suggestions: ResultSuggestionExample[];
-  babyGoodDays?: BabyGoodDayItem[];
+  babyGoodDays?: DiaNome[];
   pdfReportName: string;
   pdfPages: [PdfMockupPageMeta, PdfMockupPageMeta, PdfMockupPageMeta, PdfMockupPageMeta];
   dashboardItems: [DashboardExampleItem, DashboardExampleItem, DashboardExampleItem];
@@ -593,13 +594,7 @@ export const RESULT_SCRIPTS: Record<MockupTheme, ResultThemeScript> = {
         },
       },
     ],
-    babyGoodDays: [
-      { dia: '12/05', nota: 86, bom: true },
-      { dia: '13/05', nota: 72, bom: false },
-      { dia: '14/05', nota: 95, bom: true },
-      { dia: '15/05', nota: 92, bom: true },
-      { dia: '16/05', nota: 89, bom: true },
-    ],
+    babyGoodDays: CALENDARIO_EXEMPLO_BEBE,
     pdfReportName: 'Sofia Lima · Manual para os Pais',
     pdfPages: [
       {

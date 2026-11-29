@@ -15,10 +15,8 @@ export {
 export {
   ChatSuggestionCard,
   ChatSuggestionSectionHeader,
-  ChatBabyGoodDaysStrip,
   type ChatSuggestionCardProps,
   type ChatSuggestionSectionHeaderProps,
-  type BabyGoodDayItem,
 } from './ChatSuggestionCard.js';
 export {
   ChatScorePanelCard,

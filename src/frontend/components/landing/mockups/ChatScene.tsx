@@ -1,6 +1,6 @@
+import { BabyCalendarCard } from './BabyCalendarCard.js';
 import { useEffect, useMemo, useRef } from 'react';
 import {
-  ChatBabyGoodDaysStrip,
   ChatContextChips,
   ChatOptionPills,
   ChatPanelHeader,
@@ -158,7 +158,7 @@ function ChatConversationBody({
     return (
       <div className="space-y-3">
         {script.babyGoodDays && script.babyGoodDays.length > 0 ? (
-          <ChatBabyGoodDaysStrip dias={script.babyGoodDays} />
+          <BabyCalendarCard dias={script.babyGoodDays} />
         ) : null}
 
         {hasArtisticSections ? (

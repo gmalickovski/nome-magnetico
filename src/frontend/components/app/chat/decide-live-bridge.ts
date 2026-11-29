@@ -242,11 +242,19 @@ export function mapCandidate(
     afinidade: typeof raw.afinidade === 'number' ? raw.afinidade : undefined,
     explicacao,
     grupoBebe:
-      raw.grupoBebe === 'seu' || raw.grupoBebe === 'menina' || raw.grupoBebe === 'menino' || raw.grupoBebe === 'neutro'
+      raw.grupoBebe === 'seu' || raw.grupoBebe === 'harmonizado' || raw.grupoBebe === 'menina' || raw.grupoBebe === 'menino' || raw.grupoBebe === 'neutro'
         ? raw.grupoBebe
         : undefined,
     diasBons: typeof raw.diasBons === 'number' ? raw.diasBons : undefined,
     diasTotal: typeof raw.diasTotal === 'number' ? raw.diasTotal : undefined,
+    calendario: Array.isArray(raw.calendario)
+      ? (raw.calendario as import('../../../../shared/nome-bebe/calendario').DiaNome[]).filter(
+          (d) => typeof d?.data === 'string' && ['bom', 'atencao', 'bloqueio'].includes(d?.status),
+        )
+      : undefined,
+    sobrenomesOmitidos: Array.isArray(raw.sobrenomesOmitidos)
+      ? raw.sobrenomesOmitidos.filter((c): c is string => typeof c === 'string')
+      : undefined,
     destaque: explicacao,
     arcanosPositivos: 0,
     dimensoes: { amor: 0, carreira: 0, espiritual: 0 },

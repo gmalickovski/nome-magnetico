@@ -1,48 +1,10 @@
-import { View, Text, StyleSheet, Svg, Polygon, Text as SvgText, G } from '@react-pdf/renderer';
+import { View, Text } from '@react-pdf/renderer';
 import { getScoreTierVisual } from '../../landing/score-tier-visual';
 import { PDF_COLORS } from './PDFTheme';
 import { BODY_FONT } from './PDFFonts';
-
-const GRAY = PDF_COLORS.gray;
-
-const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    marginTop: 0,
-    marginBottom: 8,
-  },
-  legendContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 12,
-    gap: 24,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    borderWidth: 1.5,
-  },
-  legendText: {
-    fontSize: 9,
-    color: GRAY,
-    fontFamily: BODY_FONT,
-  },
-  supportText: {
-    fontSize: 9,
-    color: GRAY,
-    fontFamily: BODY_FONT,
-    textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 1.45,
-    maxWidth: 420,
-  },
-});
+import { PDFEstrelaNome, PDFEstrelaLegenda } from './PDFEstrelaNome';
+import { faixaNotaPapel } from '../layout/pdfLayoutTheme';
+import { NUMERO_NOMES } from '../../../../backend/numerology/interpretations';
 
 export interface DoubleStarNumbers {
   destino: number | null;
@@ -55,162 +17,94 @@ export interface DoubleStarNumbers {
 interface PDFDoubleStarProps {
   nascimento: DoubleStarNumbers;
   harmonizado: DoubleStarNumbers;
-  /** Scores v3 para cores por faixa (HTML / getScoreTierVisual) — não altera geometria */
   scoreNascimento?: number | null;
   scoreHarmonizado?: number | null;
-  /** Largura do SVG (padrão 420; ~210 para layout em 2 colunas). */
+  /** Largura de referência do bloco (padrão 440). */
   svgWidth?: number;
-  /** Omite o texto longo de apoio quando dentro de card compacto. */
+  /** Omite a legenda em cards (quando a página já explica cada número). */
   compact?: boolean;
+  rotuloNascimento?: string;
+  rotuloHarmonizado?: string;
 }
 
-function getStarPoints(cx: number, cy: number, outerR: number, innerR: number): string {
-  const pts: string[] = [];
-  for (let i = 0; i < 5; i++) {
-    const outerAngle = ((-90 + i * 72) * Math.PI) / 180;
-    pts.push(`${cx + outerR * Math.cos(outerAngle)},${cy + outerR * Math.sin(outerAngle)}`);
-    const innerAngle = ((-90 + 36 + i * 72) * Math.PI) / 180;
-    pts.push(`${cx + innerR * Math.cos(innerAngle)},${cy + innerR * Math.sin(innerAngle)}`);
-  }
-  return pts.join(' ');
-}
+const PAPEL: Record<keyof DoubleStarNumbers, { rotulo: string; papel: string }> = {
+  destino: { rotulo: 'Destino', papel: 'o caminho, vem da data' },
+  expressao: { rotulo: 'Expressão', papel: 'como você se apresenta' },
+  motivacao: { rotulo: 'Motivação', papel: 'o que move por dentro' },
+  missao: { rotulo: 'Missão', papel: 'os talentos' },
+  impressao: { rotulo: 'Impressão', papel: 'a primeira impressão' },
+};
 
-function tipPosition(cx: number, cy: number, r: number, i: number) {
-  const angle = ((-90 + i * 72) * Math.PI) / 180;
-  return { x: cx + r * Math.cos(angle), y: cy + r * Math.sin(angle) };
-}
-
+/**
+ * Estrela comparativa, padrão de todos os PDFs (DEV-359): círculos com os números nas pontas,
+ * estrela de fora = nome novo, estrela de dentro = nome de nascimento. Sem texto no desenho:
+ * o nome de cada ponta, o antes e depois e o significado ficam nos cards da legenda.
+ */
 export function PDFDoubleStar({
   nascimento,
   harmonizado,
   scoreNascimento,
   scoreHarmonizado,
-  svgWidth = 420,
+  svgWidth = 440,
   compact = false,
+  rotuloNascimento = 'Nome de nascimento',
+  rotuloHarmonizado = 'Nome novo',
 }: PDFDoubleStarProps) {
-  const W = 510;
-  const H = 430;
-  const cx = W / 2;
-  const cy = H / 2 + 8;
-
-  const innerOuterR = 72;
-  const innerInnerR = innerOuterR * 0.382;
-  const outerOuterR = 145;
-  const outerInnerR = outerOuterR * 0.382;
-
-  const birthVisual =
-    scoreNascimento != null ? getScoreTierVisual(scoreNascimento) : { stroke: '#DC2626', text: '#DC2626', fill: 'rgba(220,38,38,0.12)' };
-  const harmVisual =
-    scoreHarmonizado != null ? getScoreTierVisual(scoreHarmonizado) : { stroke: '#D4AF37', text: '#D4AF37', fill: 'rgba(212,175,55,0.12)' };
-
-  const keys: (keyof DoubleStarNumbers)[] = ['destino', 'expressao', 'motivacao', 'missao', 'impressao'];
-  const labels = ['Destino', 'Expressão', 'Motivação', 'Missão', 'Impressão'];
-
-  const innerPts = getStarPoints(cx, cy, innerOuterR, innerInnerR);
-  const outerPts = getStarPoints(cx, cy, outerOuterR, outerInnerR);
+  const novo = scoreHarmonizado ?? 0;
+  const faixaNovo = faixaNotaPapel(novo);
+  const tierNovo = getScoreTierVisual(novo);
+  const tierNasc = getScoreTierVisual(scoreNascimento ?? 0);
+  const v = (n: number | null) => n ?? 0;
+  const chaves = Object.keys(PAPEL) as (keyof DoubleStarNumbers)[];
 
   return (
-    <View style={[styles.container, compact ? { marginBottom: 0 } : {}]} wrap={false}>
-      <Svg width={svgWidth} height={H * (svgWidth / W)} viewBox={`0 0 ${W} ${H}`}>
-        <Polygon
-          points={outerPts}
-          fill={harmVisual.stroke}
-          fillOpacity={0.12}
-          stroke={harmVisual.stroke}
-          strokeWidth={2}
-        />
-        <Polygon
-          points={innerPts}
-          fill={birthVisual.stroke}
-          fillOpacity={0.15}
-          stroke={birthVisual.stroke}
-          strokeWidth={1.5}
-        />
-
-        {keys.map((key, i) => {
-          const nNasc = nascimento[key];
-          const nHarm = harmonizado[key];
-          const outerTip = tipPosition(cx, cy, outerOuterR + 14, i);
-          const innerTip = tipPosition(cx, cy, innerOuterR + 14, i);
-          const labelPos = tipPosition(cx, cy, outerOuterR + 32, i);
-
-          let anchor: 'middle' | 'start' | 'end' = 'middle';
-          let ldx = 0;
-          let ldy = 0;
-          if (i === 0) {
-            ldy = -4;
-          } else if (i === 1) {
-            anchor = 'start';
-            ldx = 4;
-          } else if (i === 2) {
-            anchor = 'start';
-            ldx = 4;
-            ldy = 6;
-          } else if (i === 3) {
-            anchor = 'end';
-            ldx = -4;
-            ldy = 6;
-          } else if (i === 4) {
-            anchor = 'end';
-            ldx = -4;
-          }
-
-          return (
-            <G key={`star-tip-${i}`}>
-              <SvgText
-                x={labelPos.x + ldx}
-                y={labelPos.y + ldy}
-                fill="#4B5563"
-                style={{ fontSize: 9, fontFamily: 'Helvetica-Bold' }}
-                textAnchor={anchor}
-              >
-                {labels[i]}
-              </SvgText>
-              {nHarm !== null && (
-                <SvgText
-                  x={outerTip.x}
-                  y={outerTip.y + 4}
-                  fill={harmVisual.text}
-                  style={{ fontSize: 14, fontFamily: 'Helvetica-Bold' }}
-                  textAnchor="middle"
-                >
-                  {nHarm}
-                </SvgText>
-              )}
-              {nNasc !== null && (
-                <SvgText
-                  x={innerTip.x}
-                  y={innerTip.y + 3}
-                  fill={birthVisual.text}
-                  style={{ fontSize: 10, fontFamily: 'Helvetica-Bold' }}
-                  textAnchor="middle"
-                >
-                  {nNasc}
-                </SvgText>
-              )}
-            </G>
-          );
-        })}
-      </Svg>
-
-      <View style={[styles.legendContainer, compact ? { marginTop: 6, gap: 12 } : {}]}>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: birthVisual.fill, borderColor: birthVisual.stroke }]} />
-          <Text style={[styles.legendText, compact ? { fontSize: 7.5 } : {}]}>
-            {compact && scoreNascimento != null ? `Nascimento · ${scoreNascimento}` : 'Nome de nascimento'}
-          </Text>
-        </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendDot, { backgroundColor: harmVisual.fill, borderColor: harmVisual.stroke }]} />
-          <Text style={[styles.legendText, compact ? { fontSize: 7.5 } : {}]}>
-            {compact && scoreHarmonizado != null ? `Nome novo · ${scoreHarmonizado}` : 'Assinatura selecionada'}
-          </Text>
-        </View>
+    <View style={{ alignItems: 'center', width: '100%' }}>
+      <View wrap={false} style={{ alignItems: 'center' }}>
+      <PDFEstrelaNome
+        score={novo}
+        destino={v(harmonizado.destino)}
+        expressao={v(harmonizado.expressao)}
+        motivacao={v(harmonizado.motivacao)}
+        missao={v(harmonizado.missao)}
+        impressao={v(harmonizado.impressao)}
+        nascimento={{
+          destino: v(nascimento.destino),
+          expressao: v(nascimento.expressao),
+          motivacao: v(nascimento.motivacao),
+          missao: v(nascimento.missao),
+          impressao: v(nascimento.impressao),
+        }}
+        scoreNascimento={scoreNascimento ?? 0}
+        largura={302}
+      />
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 10, marginBottom: compact ? 0 : 12 }}>
+        {[
+          { cor: tierNasc.stroke, texto: `Dentro · ${rotuloNascimento}${scoreNascimento != null ? ` · nota ${scoreNascimento}` : ''}` },
+          { cor: tierNovo.stroke, texto: `Fora · ${rotuloHarmonizado}${scoreHarmonizado != null ? ` · nota ${scoreHarmonizado}` : ''}` },
+        ].map((l) => (
+          <View key={l.texto} style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <View style={{ width: 10, height: 10, borderRadius: 5, borderWidth: 1.5, borderColor: l.cor, backgroundColor: '#FFFFFF' }} />
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 10, color: PDF_COLORS.gray }}>{l.texto}</Text>
+          </View>
+        ))}
       </View>
       {!compact && (
-        <Text style={styles.supportText}>
-          Compare os valores calculados para cada nome na legenda do gráfico.
-        </Text>
+        <View style={{ width: '100%' }}>
+          <PDFEstrelaLegenda
+            colunas={2}
+            cor={faixaNovo.texto}
+            fundoNumero={faixaNovo.fundo}
+            tinta="#2A2620"
+            corpo="#5C5548"
+            pontas={chaves.map((k) => ({
+              rotulo: PAPEL[k].rotulo,
+              numero: v(harmonizado[k]),
+              antes: nascimento[k],
+              texto: `${PAPEL[k].papel}${harmonizado[k] ? ` · ${NUMERO_NOMES[harmonizado[k]!] ?? ''}` : ''}`,
+            }))}
+          />
+        </View>
       )}
     </View>
   );

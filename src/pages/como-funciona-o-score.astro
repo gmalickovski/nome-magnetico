@@ -98,11 +98,24 @@ const CAMINHOS = [
     titulo: 'Arquétipo: a leitura narrativa do número de Expressão',
     intro: 'O arquétipo é uma **camada narrativa** que o relatório coloca sobre o número de Expressão do nome. Ele ajuda a entender a imagem que o nome projeta e **não altera o cálculo nem a nota**.',
     itens: [
-      '**Como é definido:** cada número de Expressão tem um arquétipo: 1 O Herói, 2 O Cuidador, 3 O Criador, 4 O Construtor, 5 O Explorador, 6 O Amante, 7 O Sábio, 8 O Governante, 9 O Humanista, 11 O Mensageiro e 22 O Arquiteto.',
+      '**Como é definido:** cada número de Expressão tem um arquétipo: 1 O Herói, 2 O Cuidador, 3 O Criador, 4 O Construtor, 5 O Explorador, 6 O Amante (no manual do bebê, O Amoroso), 7 O Sábio, 8 O Governante, 9 O Humanista, 11 O Mensageiro e 22 O Arquiteto.',
       '**No Nome Artístico:** o PDF mostra o arquétipo do nome artístico (a Expressão do nome novo), com a essência dele. É uma referência de imagem para o palco, e por isso costuma ser a parte que mais conversa com quem cria um personagem.',
       '**O que ele não faz:** não entra na nota e não decide quais nomes são sugeridos. A ordem das sugestões usa a nota e a afinidade do número com a sua área.',
     ],
     fecho: 'É uma leitura simbólica, para inspirar a escolha. Para ver o arquétipo do seu nome atual, faça a análise gratuita.',
+  },
+  {
+    n: '14',
+    id: 'manual-do-bebe',
+    titulo: 'No manual do bebê: cores, arcano e família',
+    intro: 'Além dos cinco números, o manual do bebê traz três leituras complementares. Elas **não entram na nota** e não decidem quais nomes são sugeridos.',
+    itens: [
+      '**Cores do nome:** vêm do número de Expressão, a soma de todas as letras do nome completo do bebê, mantendo 11 e 22. Cada número tem o seu conjunto de cores. Como dependem do nome, valem mesmo antes de se saber o dia do nascimento.',
+      '**Arcano regente:** é o número que sobra na ponta do Triângulo da Vida do nome, de 1 a 9, e é diferente dos arcanos calculados pela data de nascimento. Cada número corresponde a um dos Arcanos Maiores, e o manual lê o tema dele no campo das emoções. Depois, cruza o arcano com os cinco números do bebê: quando um deles repete o número do arcano, o tema ganha destaque. A leitura afetiva parte da Motivação, o número que a numerologia liga à vida íntima. Esse cruzamento é uma leitura do Nome Magnético. As cartas nasceram como jogo na Itália do século XV; os sentidos simbólicos e a ligação com a Cabala vieram depois, com autores ocultistas, a partir do século XVIII.',
+      '**Bebê já registrado:** o manual lê o nome do registro, que não muda, inclusive nas cores e no arcano. A harmonização escolhida aparece numa parte própria, comparada com o registro, com as mesmas regras do Nome Social.',
+      '**Convivência em família:** fica à parte dos cinco números. Comparamos a Expressão do nome de nascimento da mãe e do pai com a Expressão do nome do bebê (aqui, os números mestres contam pela soma: 11 vale 2). Se pelo menos um for igual, o texto fala de ritmos parecidos; se nenhum for, de olhares que se completam.',
+    ],
+    fecho: 'São leituras simbólicas, sem comprovação científica: servem para observar e conversar, nunca como rótulo ou diagnóstico da criança.',
   },
 ];
 ---
@@ -407,7 +420,7 @@ const CAMINHOS = [
           </p>
         </section>
 
-        {/* 9 a 12. Como escolhemos os nomes em cada caminho */}
+        {/* 9 a 14. Como escolhemos os nomes em cada caminho e as leituras complementares */}
         {CAMINHOS.map((c) => (
           <section id={c.id} class="nm-floating-card p-5 sm:p-8 space-y-4">
             <div class="flex items-start sm:items-center gap-3">

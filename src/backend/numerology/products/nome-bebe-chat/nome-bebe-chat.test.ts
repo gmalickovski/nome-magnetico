@@ -2,7 +2,15 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { formatDataPt, gerarJanelaDatas, parseDataPt, JANELA_MAXIMA_DIAS } from './janela.ts';
 import { aderenciaEstilo, estilosValidos, poolPorSexo } from './pool.ts';
-import { gerarNomesBebe, ordensDeSobrenomes, quantidadePorGrupo, FRACAO_MINIMA_DIAS_BONS } from './index.ts';
+import {
+  gerarNomesBebe,
+  ordensDeSobrenomes,
+  quantidadePorGrupo,
+  FRACAO_MINIMA_DIAS_BONS,
+  analisarNomeRegistradoBebe,
+  harmonizarNomeRegistradoBebe,
+  MAX_HARMONIZACOES_REGISTRADO,
+} from './index.ts';
 import { avaliarCandidatoLivre, candidatoOfertavel } from '../shared/avaliar-candidato.ts';
 
 /** DEV-326 · motor do caminho do bebê. Sem rede e sem IA. */
@@ -137,10 +145,40 @@ describe('DEV-326 · motor completo', () => {
     assert.equal(r.motivoSemSugestoes, 'data_invalida');
   });
 
-  it('sobrenome que bloqueia todos os nomes explica o motivo', () => {
+  it('DEV-359: sobrenome que já forma sequência nunca gera sugestão com bloqueio', () => {
+    for (const sexo of ['menina', 'menino', 'indefinido'] as const) {
+      const r = gerarNomesBebe({
+        sobrenomes: ['Delanni', 'Vitoria', 'Malickovski'],
+        data: '03/04/2027',
+        modoData: 'janela',
+        sexo,
+        estilos: ['classico', 'moderno'],
+      });
+      assert.equal(r.modoSugestoes, 'sobrenomes_reduzidos');
+      assert.ok(r.sugestoes.length > 0, `${sexo}: precisa ter sugestões`);
+      assert.deepEqual(r.sobrenomesComSequencia, [{ sobrenome: 'Malickovski', codigos: ['444'] }]);
+      for (const s of r.sugestoes) {
+        assert.equal(s.temBloqueio, false, `${s.nomeCompleto} tem bloqueio`);
+        assert.ok(s.score >= 80, `${s.nomeCompleto} abaixo de 80`);
+        assert.notEqual(s.compatibilidade, 'desfavoravel');
+        assert.ok(s.sobrenomesOmitidos?.includes('Malickovski'));
+        assert.ok(!s.nomeCompleto.includes('Malickovski'));
+        assert.match(s.explicacao, /Sem .*Malickovski.* no nome/);
+      }
+    }
+  });
+
+  it('DEV-359: se o único sobrenome forma sequência, não sugere nada e explica o motivo', () => {
     const r = gerarNomesBebe({ ...base, sobrenomes: ['Malickovski'], modoData: 'exata', sexo: 'indefinido' });
     assert.equal(r.semSugestoes, true);
     assert.equal(r.motivoSemSugestoes, 'sobrenomes_bloqueiam');
+  });
+
+  it('DEV-359: sobrenomes livres seguem a regra padrão (zero bloqueio e nota 80+)', () => {
+    const r = gerarNomesBebe(base);
+    assert.equal(r.modoSugestoes, 'padrao');
+    assert.deepEqual(r.sobrenomesComSequencia, []);
+    assert.ok(r.sugestoes.every((s) => !s.temBloqueio && s.score >= 80 && !s.sobrenomesOmitidos));
   });
 
   it('é determinístico', () => {
@@ -171,5 +209,42 @@ describe('DEV-326 · estilo como preferência e grupos sem sugestão', () => {
     const r = gerarNomesBebe({ ...lima, sobrenomes: ['Malickovski'], sexo: 'menina', modoData: 'exata' });
     assert.ok(r.gruposSemSugestoes.includes('menina'));
     assert.equal(r.semSugestoes, true);
+  });
+});
+
+describe('DEV-359 · bebê registrado: harmonização com a lógica do Nome Social', () => {
+  const REGISTRADO = 'Lucas Rocha Prado';
+  const DATA = '08/09/2026';
+  const base = analisarNomeRegistradoBebe(REGISTRADO, DATA)!;
+  const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  it('oferece até 3 formas do mesmo nome, sem bloqueio e com nota maior', () => {
+    const r = harmonizarNomeRegistradoBebe(REGISTRADO, DATA);
+    assert.equal(r.length, 3);
+    for (const s of r) {
+      assert.equal(s.temBloqueio, false, s.nomeCompleto);
+      assert.ok(s.score > base.score && s.score >= 70, `${s.nomeCompleto}: ${s.score}`);
+      assert.equal(s.grupo, 'harmonizado');
+      assert.match(semAcento(s.nomeCompleto), /^luc/);
+      assert.notEqual(s.nomeCompleto, REGISTRADO);
+    }
+  });
+
+  it('"Gerar outras opções" não repete e para no limite de 9', () => {
+    const vistos = [REGISTRADO];
+    for (let i = 0; i < 6; i++) {
+      const r = harmonizarNomeRegistradoBebe(REGISTRADO, DATA, vistos);
+      for (const s of r) {
+        assert.equal(vistos.includes(s.nomeCompleto), false, `repetido: ${s.nomeCompleto}`);
+        vistos.push(s.nomeCompleto);
+      }
+    }
+    assert.ok(vistos.length - 1 <= MAX_HARMONIZACOES_REGISTRADO);
+    assert.deepEqual(harmonizarNomeRegistradoBebe(REGISTRADO, DATA, vistos), []);
+  });
+
+  it('data ou nome inválido não gera opções', () => {
+    assert.deepEqual(harmonizarNomeRegistradoBebe('123', DATA), []);
+    assert.deepEqual(harmonizarNomeRegistradoBebe(REGISTRADO, '31/02/2026'), []);
   });
 });

@@ -1,3 +1,5 @@
+import { ChatArtisticPanel } from './ChatArtisticPanel.js';
+import { montarMapaArtistico, montarLeituraNomeArtistico } from '../../../../shared/interactive-engine/ramos/artistico-mapa.js';
 import { NOME_SOCIAL_MAX_MANUAIS, normalizarChaveNome, validarNomeManual } from '../../../../shared/nome-social/manual-name-limits';
 import { resolveRadarContext } from '../../../../shared/interactive-engine/radar-context';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
@@ -54,6 +56,7 @@ import {
 } from './chat-onboarding-validation.js';
 import { SuggestionPicker } from './SuggestionPicker.js';
 import { ChatSidebarSection } from './ChatSidebarSection.js';
+import { montarLeituraNomeBebe, montarMapaBebe } from '../../../../shared/interactive-engine/ramos/bebe-mapa.js';
 import { ChatSidebarPanelChrome } from './ChatSidebarPanelChrome.js';
 import { isInteractionPending, isOnboardingStepId } from './chat-interaction-pending.js';
 import { ChatStepInteraction, ChatChoicePills } from './ChatStepInteraction.js';
@@ -540,6 +543,12 @@ export function NomeSocialChat({
 
     const saved = userId ? loadChatSession(userId) : null;
     if (saved && saved.messages.length > 0) {
+      // DEV-359: conversa já iniciada não reaplica o ?caminho= da URL. O efeito da DEV-339 roda no
+      // mesmo ciclo, ainda com o estado vazio, e colava "Harmonizar o meu nome" no fim da conversa
+      // restaurada (além de zerar as respostas). Comum no celular, que recarrega a aba sozinho.
+      if (saved.birthConfirmed || Object.keys(saved.answers ?? {}).length > 0) {
+        initialCaminhoAppliedRef.current = true;
+      }
       restoreSession(saved);
     } else {
       applyFreshSession();
@@ -1945,7 +1954,9 @@ export function NomeSocialChat({
       } else {
         setRegenerateNotice(
           maisUma
-            ? 'Não encontrei outros nomes diferentes dos que você já viu. Tente outro estilo.'
+            ? collect.bebeSituacao === 'nasceu_registrado'
+              ? 'Vocês já viram todas as formas harmonizadas deste nome.'
+              : 'Não encontrei outros nomes diferentes dos que você já viu. Tente outro estilo.'
             : babyNamesNotice(data, collect.bebeSituacao) ?? 'Não foi possível calcular os nomes agora. Tente de novo.',
         );
       }
@@ -2088,8 +2099,66 @@ export function NomeSocialChat({
   // Também fica escondido enquanto o caminho não foi escolhido: a escolha vem antes de qualquer nome.
   const aguardandoCaminho =
     caminhoInicialAtivo && isSubscriber && !birthConfirmed && !answers.onboarding_caminho;
-  const ocultaPainelDoUsuario =
-    aguardandoCaminho || (isRamoBebeCollect(collectState) && !activeSuggestion);
+  // DEV-359: no bebê o painel nunca compara com o nome de nascimento de quem usa o chat; o nome
+  // escolhido aparece no próprio painel do bebê.
+  // DEV-359: no nome artístico a referência é o perfil, não o nome civil: o painel do nome de
+  // nascimento sai e entra o painel do perfil artístico.
+  const ramoArtistico = isRamoArtisticoCollect(collectState);
+  const ocultaPainelDoUsuario = aguardandoCaminho || isRamoBebeCollect(collectState) || ramoArtistico;
+  const mapaArtistico = React.useMemo(
+    () => (ramoArtistico ? montarMapaArtistico(collectState) : null),
+    [ramoArtistico, collectState],
+  );
+  const leituraArtistica = React.useMemo(
+    () =>
+      ramoArtistico && activeSuggestion
+        ? montarLeituraNomeArtistico(activeSuggestion.nome, confirmedDate, collectState)
+        : null,
+    [ramoArtistico, activeSuggestion, confirmedDate, collectState],
+  );
+  const artisticPanel =
+    mapaArtistico && (mapaArtistico.etapas > 0 || leituraArtistica) ? (
+      <ChatArtisticPanel mapa={mapaArtistico} selecionado={leituraArtistica} />
+    ) : null;
+  // DEV-359: no caminho do bebê o painel mostra o mapa do bebê conforme a entrevista avança.
+  const mapaBebe = React.useMemo(
+    () => (isRamoBebeCollect(collectState) ? montarMapaBebe(collectState) : null),
+    [collectState],
+  );
+  const babyMapPanel = mapaBebe && mapaBebe.etapas > 0 ? mapaBebe : null;
+  const babySelected = React.useMemo(() => {
+    if (!isRamoBebeCollect(collectState)) return null;
+    const registradoSemEscolha = collectState.bebeSituacao === 'nasceu_registrado' && !activeSuggestion;
+    // DEV-359: bebê registrado já mostra a leitura do nome do registro antes de escolher uma forma.
+    if (registradoSemEscolha) {
+      const doRegistro = suggestions.find((s) => s.grupoBebe === 'seu');
+      const leituraRegistro = doRegistro ? montarLeituraNomeBebe(doRegistro.nome, collectState) : null;
+      return leituraRegistro ? { leitura: leituraRegistro, nota: doRegistro!.score, rotulo: 'Nome registrado' } : null;
+    }
+    if (!activeSuggestion) return null;
+    const leitura = montarLeituraNomeBebe(activeSuggestion.nome, collectState);
+    if (!leitura) return null;
+    // DEV-359: no bebê registrado, a harmonização é comparada com o nome do registro.
+    const base =
+      collectState.bebeSituacao === 'nasceu_registrado' && activeSuggestion.grupoBebe === 'harmonizado'
+        ? suggestions.find((s) => s.grupoBebe === 'seu')
+        : undefined;
+    const leituraBase = base ? montarLeituraNomeBebe(base.nome, collectState) : null;
+    return {
+      leitura,
+      nota: activeSuggestion.score,
+      calendario: activeSuggestion.calendario,
+      registrado: base && leituraBase ? { leitura: leituraBase, nota: base.score } : undefined,
+      rotulo:
+        collectState.bebeSituacao === 'nasceu_registrado'
+          ? activeSuggestion.grupoBebe === 'harmonizado'
+            ? 'Forma harmonizada'
+            : 'Nome registrado'
+          : collectState.bebeSituacao === 'nao_nasceu'
+            ? 'Nome escolhido para o bebê'
+            : 'Nome escolhido',
+    };
+  }, [collectState, activeSuggestion, suggestions]);
   const showScoreCard = Boolean(basePanel) && !ocultaPainelDoUsuario;
   const showStarDetail = birthConfirmed && Boolean(basePanel) && !ocultaPainelDoUsuario;
   const showRadarPanel = shouldShowRadar(collectState) && !ocultaPainelDoUsuario;
@@ -2103,7 +2172,9 @@ export function NomeSocialChat({
     (showScoreCard ? 1 : 0) +
     (showStarDetail ? 1 : 0) +
     (showRadarPanel ? 1 : 0) +
-    (showReadingSummaryPanel && (activeReadingSummary || activeReadingLoading) ? 1 : 0);
+    (showReadingSummaryPanel && (activeReadingSummary || activeReadingLoading) ? 1 : 0) +
+    (babyMapPanel ? 1 : 0) +
+    (artisticPanel ? 1 : 0);
 
   const hasSuggestionsMessage = messages.some((m) => m.type === 'suggestions');
   const freePaywallActive = !paidAccessActive && chatPhase === 'free_paywall';
@@ -2118,7 +2189,7 @@ export function NomeSocialChat({
 
   const chatDockInput = {
     birthConfirmed,
-    canShowSummary: birthConfirmed && Boolean(basePanel),
+    canShowSummary: birthConfirmed && (Boolean(basePanel) || Boolean(babyMapPanel) || Boolean(artisticPanel)),
     profileCollectionComplete,
     hasSuggestionsMessage,
     canRestart: true,
@@ -2134,7 +2205,7 @@ export function NomeSocialChat({
   const chatDockScreen = resolveChatDockScreen(chatDockInput);
 
   const chatDockLayout = chatDockScreen ? buildChatDockLayout(chatDockScreen, chatDockInput) : null;
-  const showReadingAction = birthConfirmed && Boolean(basePanel);
+  const showReadingAction = birthConfirmed && (Boolean(basePanel) || Boolean(babyMapPanel) || Boolean(artisticPanel));
 
   useEffect(() => {
     return () => {
@@ -2468,6 +2539,9 @@ export function NomeSocialChat({
         readingSummary={activeReadingSummary}
         readingSummaryLoading={activeReadingLoading}
         showReadingSummary={showReadingSummaryPanel}
+        babyMap={babyMapPanel}
+        babySelected={babySelected}
+        extraPanel={artisticPanel}
       />
       {freePaywallActive && (
         <ChatPaywallSidebarCta
@@ -2644,6 +2718,7 @@ export function NomeSocialChat({
                       onBack={previousStepFor('fim_coleta') ? handleGoBack : undefined}
                       backLabel={isRamoBebeCollect(collectState) ? 'Voltar à pergunta anterior' : undefined}
                       semTesteManual={isRamoBebeCollect(collectState)}
+                      bebeRegistrado={collectState.bebeSituacao === 'nasceu_registrado'}
                       isRegenerating={isRegenerating}
                       regenerateNotice={regenerateNotice}
                       canRegenerate={!manualLoading && podePedirGerarMais(suggestions.filter(s => s.origem !== 'manual').length)}
@@ -2943,6 +3018,9 @@ export function NomeSocialChat({
         readingSummary={activeReadingSummary}
         readingSummaryLoading={activeReadingLoading}
         showReadingSummary={showReadingSummaryPanel}
+        babyMap={babyMapPanel}
+        babySelected={babySelected}
+        extraPanel={artisticPanel}
         headerFromCard={sheetHeaderFromCard}
         scrollToHarmonizedOnEnter={scrollHarmonizedOnEnter}
         onContentScrollMax={(pct) => {

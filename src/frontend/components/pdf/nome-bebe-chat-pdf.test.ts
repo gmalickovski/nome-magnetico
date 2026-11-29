@@ -7,7 +7,11 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { NomeBebeChatPDF } from './NomeBebeChatPDF.tsx';
-import { gerarNomesBebe } from '../../../backend/numerology/products/nome-bebe-chat/index.ts';
+import {
+  gerarNomesBebe,
+  analisarNomeRegistradoBebe,
+  harmonizarNomeRegistradoBebe,
+} from '../../../backend/numerology/products/nome-bebe-chat/index.ts';
 import { assertPdfOfflineHarnessReady } from './shared/pdfOfflinePrerequisites.ts';
 
 const FORBIDDEN_BABY_SNIPPETS = [
@@ -113,7 +117,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     },
   };
 
-  it('menina + data prevista + 2 pais + bloqueio dos pais: gera 7 páginas com tira dos dias e sem termos proibidos', async () => {
+  it('menina + data prevista + 2 pais + bloqueio dos pais: gera 19 páginas com calendário dos dias e sem termos proibidos', async () => {
     assertPdfOfflineHarnessReady();
     const buf = await renderToBuffer(
       React.createElement(NomeBebeChatPDF, {
@@ -124,7 +128,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     );
     assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-');
     const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 7);
+    assert.equal(pages, 19);
     assertCleanBabyText(text);
     assert.ok(text.includes(escolhidoReal.nomeCompleto));
     assert.match(text, /Mariana/);
@@ -132,9 +136,26 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.match(text, /Dias possíveis do parto/i);
     assert.match(text, /Tem bloqueio:/);
     assert.match(text, /Para guardar/);
+    // DEV-359: calendário com dias reais, convivência à parte da estrela, arcano e arquétipo.
+    assert.match(text, /Junho 2027/);
+    assert.doesNotMatch(text, /\+14/);
+    assert.match(text, /Os cinco números da estrela/i);
+    assert.match(text, /à parte dos cinco\s+números da estrela/);
+    assert.match(text, /Arcano regente/i);
+    assert.match(text, /Arquétipo de /i);
+    assert.match(text, /No campo das emoções/);
+    // Anexos: triângulos complementares e fases, sempre com o texto para os pais.
+    assert.match(text, /Fases do crescimento/i);
+    assert.doesNotMatch(text, /depress|tentaç|ciclo doloroso|apetite|libido/i);
+    assert.match(text, /O arcano e os números/i);
+    assert.match(text, /vida íntima e afetiva/);
+    assert.match(text, /As cores de /i);
+    assert.match(text, /Ideias para usar/i);
+    // Nada interno na tela do cliente: fonte do material, método ou conta.
+    assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Como chegamos|De onde v[eê]m|Dia natalício/i);
   });
 
-  it('menino + data exata + só mãe: gera 7 páginas sem "Dias possíveis do parto"', async () => {
+  it('menino + data exata + só mãe: gera 20 páginas sem "Dias possíveis do parto"', async () => {
     assertPdfOfflineHarnessReady();
     const fixtureMeninoExata = {
       id: 'bebe-2',
@@ -178,14 +199,18 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
       }) as any,
     );
     const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 7);
+    assert.equal(pages, 20);
     assertCleanBabyText(text);
     assert.equal(text.includes('Dias possíveis do parto'), false);
     assert.match(text, /Camila/);
     assert.match(text, /Querido Theo/);
+    // Já nasceu, sem registro: texto de quem chegou.
+    assert.match(text, /Quem chegou/i);
+    assert.match(text, /As cores de Theo/i);
+    assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Como chegamos|De onde v[eê]m|Dia natalício/i);
   });
 
-  it('indefinido (neutro) + bebê registrado sem nomes dos pais: gera 7 páginas com dados mínimos', async () => {
+  it('indefinido (neutro) + bebê registrado sem nomes dos pais: gera 20 páginas com dados mínimos', async () => {
     assertPdfOfflineHarnessReady();
     const fixtureNeutro = {
       id: 'bebe-3',
@@ -213,9 +238,75 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
       }) as any,
     );
     const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 7);
+    assert.equal(pages, 20);
     assertCleanBabyText(text);
     assert.match(text, /Alex Oliveira/);
     assert.match(text, /Para a família/);
+    // Registrado: leitura do nome do registro, sem falar em sugestões nem em escolha.
+    assert.match(text, /como ele está no registro/);
+    assert.match(text, /Registrado/);
+    assert.doesNotMatch(text, /Escolher um nome é/);
+    assert.doesNotMatch(text, /com as sugestões|que vocês pensaram/);
+    assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Como chegamos|De onde v[eê]m|Dia natalício/i);
+  });
+
+  it('bebê registrado com harmonização escolhida: compara o registrado com o harmonizado', async () => {
+    assertPdfOfflineHarnessReady();
+    const dataPt = '08/09/2026';
+    const registrado = analisarNomeRegistradoBebe('Lucas Rocha Prado', dataPt)!;
+    const opcoes = harmonizarNomeRegistradoBebe(registrado.nomeCompleto, dataPt);
+    const escolhido = opcoes[0]!;
+    const item = (s: typeof registrado) => ({
+      nome: s.nomeCompleto,
+      nota: s.score,
+      expressao: s.expressao,
+      bloqueios: s.bloqueios.map((b) => b.codigo),
+      grupo: s.grupo,
+    });
+    const buf = await renderToBuffer(
+      React.createElement(NomeBebeChatPDF, {
+        analysis: {
+          id: 'bebe-4',
+          user_id: 'u-4',
+          nome_completo: escolhido.nomeCompleto,
+          data_nascimento: '2026-09-08',
+          product_type: 'nome_social',
+          status: 'complete',
+          frequencias_numeros: {
+            selectedNomeSocial: escolhido.nomeCompleto,
+            perfilChat: {
+              motivo: 'bebe',
+              bebeMae: 'Mariana Lima Rocha',
+              bebeSituacao: 'nasceu_registrado',
+              bebeData: dataPt,
+              bebeNomeRegistrado: registrado.nomeCompleto,
+            },
+            nomesBebe: {
+              escolhido: escolhido.nomeCompleto,
+              seusNomes: [item(registrado)],
+              sugestoes: opcoes.map(item),
+              janela: null,
+            },
+          },
+        } as any,
+        magneticNames: [],
+        userName: 'Mariana',
+      }) as any,
+    );
+    const { pages, text } = inspectPdf(buf);
+    assert.equal(pages, 25);
+    assertCleanBabyText(text);
+    assert.match(text, /Do registrado ao harmonizado/i);
+    assert.match(text, /Triângulo da Vida do nome harmonizado/i);
+    assert.match(text, /Como usar/);
+    assert.match(text, /como está no registro/);
+    assert.match(text, /As cores de Lucas/i);
+    // Nada de quem ainda vai escolher o nome.
+    assert.doesNotMatch(text, /Escolher um nome é|que vocês pensaram|antes do registro/);
+    assert.match(text, /O que não muda/);
+    assert.match(text, /Harmonização do nome/i);
+    assert.ok(text.includes(registrado.nomeCompleto));
+    assert.ok(text.includes(escolhido.nomeCompleto));
+    assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Como chegamos|De onde v[eê]m/i);
   });
 });

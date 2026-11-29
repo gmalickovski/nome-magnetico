@@ -199,6 +199,11 @@ export const GET: APIRoute = async ({ url, locals }) => {
           pdfProps,
           PDF_TOC_ANCHOR_IDS.nome_social,
         );
+      } else if (pdfResolution.template === 'nome-artistico') {
+        // DEV-359: sumário com números de página (two-pass), como no Nome Social.
+        pdfBuffer = await renderProductPdfBuffer(NomeArtisticoPDF, pdfProps, PDF_TOC_ANCHOR_IDS.nome_artistico);
+      } else if (pdfResolution.template === 'nome-bebe-chat') {
+        pdfBuffer = await renderProductPdfBuffer(NomeBebeChatPDF, pdfProps, PDF_TOC_ANCHOR_IDS.nome_bebe_chat);
       } else {
         pdfBuffer = await renderToBuffer(
           React.createElement(PDFComponent, pdfProps) as any,

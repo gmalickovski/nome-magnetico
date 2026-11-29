@@ -10,7 +10,8 @@ import { mapCandidateToHarmonySuggestion } from './harmony-suggestion-mapper.js'
 import { ChatBackButton } from './ChatBackButton.js';
 import { dividirPorSecao, temSecoesArtisticas } from './artistic-suggestions-client.js';
 import { ORDEM_SECOES_BEBE, dividirPorGrupoBebe, temSecoesBebe } from './baby-suggestions-client.js';
-import { TITULO_SECAO_BEBE } from '../../../../shared/interactive-engine/ramos/bebe.js';
+import { TITULO_SECAO_BEBE, TITULO_SECAO_BEBE_REGISTRADO } from '../../../../shared/interactive-engine/ramos/bebe.js';
+import { CalendarioDiasNome } from '../../shared/chat-ui/CalendarioDiasNome.js';
 
 export interface SuggestionPickerProps {
   suggestions: CandidateSuggestion[];
@@ -34,6 +35,8 @@ export interface SuggestionPickerProps {
   backLabel?: string;
   /** DEV-326: o teste de nome usa o nome de nascimento do usuário; não se aplica ao bebê. */
   semTesteManual?: boolean;
+  /** DEV-359: bebê já registrado, em que o primeiro grupo é o próprio nome do registro. */
+  bebeRegistrado?: boolean;
   className?: string;
 }
 
@@ -58,6 +61,7 @@ export function SuggestionPicker({
   onBack,
   backLabel = 'Voltar ao palpite',
   semTesteManual = false,
+  bebeRegistrado = false,
   className = '',
 }: SuggestionPickerProps) {
   const sistemaRef = useRef<HTMLElement>(null);
@@ -123,6 +127,7 @@ export function SuggestionPicker({
         maiorNota={Boolean(sug.maiorNota)}
         origem={sug.origem === 'manual' ? 'manual' : 'gerado'}
         destaque={sug.destaque}
+        rodape={sug.calendario?.length ? <CalendarioDiasNome dias={sug.calendario} compacto /> : undefined}
         stagger={stagger}
         delayIndex={index}
         onSelect={() => handleCardClick(sug.id)}
@@ -189,7 +194,8 @@ export function SuggestionPicker({
                     {ORDEM_SECOES_BEBE.map((grupo) => {
                       const itens = g[grupo];
                       if (itens.length === 0) return null;
-                      const { titulo, dica } = TITULO_SECAO_BEBE[grupo];
+                      const { titulo, dica } =
+                        bebeRegistrado && grupo === 'seu' ? TITULO_SECAO_BEBE_REGISTRADO : TITULO_SECAO_BEBE[grupo];
                       const de = inicio;
                       inicio += itens.length;
                       return (
@@ -199,7 +205,6 @@ export function SuggestionPicker({
                         </div>
                       );
                     })}
-                    <p className="text-xs text-chat-muted">O relatório em PDF do caminho do bebê ainda não está disponível.</p>
                   </>
                 );
               })()

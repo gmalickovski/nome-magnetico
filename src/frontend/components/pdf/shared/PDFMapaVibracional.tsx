@@ -30,7 +30,7 @@ const styles = StyleSheet.create({
   },
   commentNote: {
     fontFamily: BODY_FONT,
-    fontSize: 9,
+    fontSize: 10,
     lineHeight: 1.55,
     color: '#6B7280',
     fontStyle: 'italic',
@@ -130,8 +130,8 @@ export function PDFMapaVibracional({
   const webSvg = (
     <Svg
       viewBox="0 -4 470 263"
-      width="100%"
-      height={compactWebOnly ? 185 : 240}
+      width={470}
+      height={263}
       style={{ marginTop: compactWebOnly ? 2 : 6, marginBottom: 4 }}
     >
       {[0.25, 0.5, 0.75, 1].map((v) => (
@@ -207,7 +207,7 @@ export function PDFMapaVibracional({
             key={a.key}
             x={p.x}
             y={i === 0 ? 12 : p.y}
-            style={{ fontFamily: BODY_FONT_BOLD, fontSize: 9.5 }}
+            style={{ fontFamily: BODY_FONT_BOLD, fontSize: 11 }}
             textAnchor={i === 0 ? 'middle' : i < 3 ? 'start' : 'end'}
             fill="#2A2620"
           >
@@ -222,7 +222,7 @@ export function PDFMapaVibracional({
     return (
       <View wrap={false} style={{ alignItems: 'center' }}>
         {webSvg}
-        <Text style={{ fontFamily: BODY_FONT, fontSize: 8.5, color: '#6E6658', textAlign: 'center', lineHeight: 1.4, marginTop: 2 }}>
+        <Text style={{ fontFamily: BODY_FONT, fontSize: 10, color: '#6E6658', textAlign: 'center', lineHeight: 1.4, marginTop: 2 }}>
           Quanto mais aberta a teia, mais equilibrado o nome nesses cinco aspectos. Não muda a nota.
         </Text>
       </View>
@@ -248,17 +248,17 @@ export function PDFMapaVibracional({
       <View wrap={false}>
         {webSvg}
 
-        <Text style={[styles.commentNote, { fontSize: 8.5, marginBottom: 2 }]}>
+        <Text style={[styles.commentNote, { fontSize: 10, marginBottom: 2 }]}>
           Nascimento: linha pontilhada discreta e quadrados. Assinatura selecionada: linha contínua em destaque e círculos, sempre por cima.
         </Text>
-        <Text style={[styles.commentNote, { fontSize: 8.5, marginBottom: 8 }]}>
+        <Text style={[styles.commentNote, { fontSize: 10, marginBottom: 8 }]}>
           Cores por faixa de score: nascimento {birthScore}/100 ({birthVisual.label}); assinatura {selectedScore}/100 ({selectedVisual.label}).
         </Text>
 
         <View
           style={[
             styles.row,
-            { backgroundColor: '#F3F4F6', fontFamily: BODY_FONT_BOLD, fontSize: 9.5, color: PDF_COLORS.text },
+            { backgroundColor: '#F3F4F6', fontFamily: BODY_FONT_BOLD, fontSize: 10, color: PDF_COLORS.text },
           ]}
         >
           <Text style={{ flex: 1 }}>Eixo</Text>
@@ -275,7 +275,7 @@ export function PDFMapaVibracional({
               key={a.key}
               style={[
                 styles.row,
-                { fontFamily: BODY_FONT, fontSize: 9.5, backgroundColor: i % 2 ? '#F9FAFB' : '#FFFFFF' },
+                { fontFamily: BODY_FONT, fontSize: 10, backgroundColor: i % 2 ? '#F9FAFB' : '#FFFFFF' },
               ]}
             >
               <Text style={{ flex: 1, fontFamily: BODY_FONT_BOLD, color: deltaTheme.color }}>{a.label}</Text>
@@ -324,7 +324,7 @@ export function PDFMapaVibracional({
                 </Text>
                 <Text
                   style={{
-                    fontSize: 8,
+                    fontSize: 10,
                     fontFamily: BODY_FONT_BOLD,
                     color: deltaTheme.color,
                     marginTop: 4,

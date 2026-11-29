@@ -57,3 +57,18 @@ export function explicarAfinidade(expressao: number, area: string | null | undef
     ? `Este nome favorece ${qualidade}, uma combinação forte para ${rotuloArea}.`
     : `Este nome traz ${qualidade} para o seu trabalho como ${rotuloArea}.`;
 }
+
+/** Como o arquétipo da Expressão costuma aparecer no palco (DEV-359). Leitura simbólica. */
+export const ARQUETIPO_NO_PALCO: Record<number, { presenca: string; publico: string; cuidado: string }> = {
+  1: { presenca: 'Entra em cena com iniciativa e assinatura própria.', publico: 'Tende a ser visto como pioneiro, alguém que abre caminho.', cuidado: 'Não depender só da força pessoal: parcerias ampliam o alcance.' },
+  2: { presenca: 'Brilha em parcerias, duetos e trabalhos em grupo.', publico: 'Tende a gerar proximidade e confiança.', cuidado: 'Não sumir atrás dos outros: a própria voz também precisa de espaço.' },
+  3: { presenca: 'Comunica com carisma, humor e criatividade.', publico: 'Tende a encantar e a ser lembrado pela leveza.', cuidado: 'Foco para concluir projetos em meio a tantas ideias.' },
+  4: { presenca: 'Constrói carreira com consistência e técnica.', publico: 'Tende a ser visto como sólido e confiável.', cuidado: 'Abrir espaço para o improviso e o risco criativo.' },
+  5: { presenca: 'Se reinventa com facilidade e transita entre estilos.', publico: 'Tende a surpreender e a atrair quem busca novidade.', cuidado: 'Manter uma linha reconhecível no meio das mudanças.' },
+  6: { presenca: 'Cria laços afetivos com o público e cuida da estética.', publico: 'Tende a ser recebido com carinho e lealdade.', cuidado: 'Não depender da aprovação de todos.' },
+  7: { presenca: 'Aprofunda temas e trabalha com autoria.', publico: 'Tende a ser respeitado pela profundidade.', cuidado: 'Deixar o público se aproximar, sem se isolar.' },
+  8: { presenca: 'Ocupa o palco com segurança e visão de carreira.', publico: 'Tende a transmitir autoridade e ambição.', cuidado: 'Equilibrar a busca por resultado com o prazer de criar.' },
+  9: { presenca: 'Fala com emoção e mensagens de alcance amplo.', publico: 'Tende a tocar pessoas muito diferentes.', cuidado: 'Proteger a própria energia diante de tanta entrega.' },
+  11: { presenca: 'Inspira com intuição e uma presença quase magnética.', publico: 'Tende a ser visto como alguém que toca algo além do comum.', cuidado: 'Cuidar da sensibilidade para não se esgotar.' },
+  22: { presenca: 'Une visão grande e capacidade de realizar projetos de fôlego.', publico: 'Tende a ser visto como construtor de algo duradouro.', cuidado: 'Dividir os grandes planos em etapas possíveis.' },
+};
