@@ -46,6 +46,8 @@ export async function loadNichePageSsrData(
     '@type': 'Product',
     name: copy.seo.productName,
     description: copy.seo.productDescription,
+    // Exigido em "Listagens do comerciante": capa do PDF de exemplo do nicho (nome fictício).
+    image: `${siteOrigin}/landing/pdf/${copy.id}-1.webp`,
     url: `${siteOrigin}${copy.route}`,
     brand: { '@type': 'Brand', name: 'Nome Magnético' },
     offers: {
