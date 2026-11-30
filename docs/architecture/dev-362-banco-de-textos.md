@@ -200,6 +200,16 @@ Os textos de significado que estavam escritos dentro de componentes e **aparecem
 
 Todos os 351 textos receberam um marcador temporário, e depois foram restaurados (mesma impressão digital de antes). Com a conta de teste logada, nos PDFs gratuito, Nome Social, bebê registrado, bebê que ainda não nasceu e artístico, e nos painéis salvos e do chat dessas rotas, nenhum texto de 40 caracteres ou mais que exista no banco apareceu sem o marcador. Frases curtas e montadas com o nome da pessoa não entram nessa busca. A prova achou uma exceção, já corrigida: o PDF artístico usava nos cartões a frase gravada no momento da análise.
 
+### Produção (30/11/2026)
+
+Ativado a pedido do dono do produto, com o backup do Infra dispensado por ele para esta mudança, que só acrescenta. Executado por Claude pelo conector do Supabase:
+
+1. Migration `20261129191029_dev362_textos_numerologia.sql` aplicada (2 tabelas novas; nenhuma tabela existente alterada).
+2. Carga dos 351 textos em um único `INSERT`: o arquivo gerado do código publicado (`38e9b64`) foi buscado pelo próprio banco com `pg_net` numa branch temporária, já apagada, e só gravado com o MD5 conferido. Nenhuma chave de produção foi usada.
+3. Conferência: 351 publicados, mesma impressão digital do TESTE, 351 linhas de histórico, RLS ligada, acesso só do `service_role`, sem alerta novo de segurança. Os registros mostram o site lendo a tabela com resposta 200.
+
+Rollback: apagar `textos_numerologia_historico` e `textos_numerologia` (o produto volta aos textos do código). `scripts/textos-sync.mts` continua aceitando só o TESTE.
+
 ## 12. Decisões
 
 Aprovadas em 29/11/2026:
