@@ -12,10 +12,10 @@ Quanto maior o nome, menores os números do triângulo. **O desenho não muda** 
 
 | Aparelho | Como funciona |
 |---|---|
-| Celular e tablet | Toque no desenho, em **Ampliar** ou use dois dedos. Amplia dentro do próprio quadro, que mantém o tamanho. Tocar fora ou em **Fechar** volta ao normal. |
-| Computador (mouse e tela a partir de 1024 px) | O desenho do painel não muda. **Ampliar triângulo** abre uma janela com o triângulo inteiro, − e + (arraste para mover) e **Fechar** (Esc e o fundo escuro também fecham). |
+| Celular e tablet | **Sem botão e sem texto.** Em repouso a tela é igual à de antes do zoom existir. Pinça com dois dedos amplia só o triângulo, dentro do quadro, que mantém o tamanho; um dedo move o desenho. Pinça de volta ou toque fora desfaz. |
+| Computador (com mouse) | Um único ícone sutil no canto de baixo do desenho (área vazia do triângulo invertido) abre uma janela com o triângulo inteiro, ícones −, + e ×. Arraste para mover. Em tela de toque a pinça também funciona; no touchpad, a pinça (Ctrl + roda). Esc e o fundo escuro também fecham. |
 
-Cuidados ao alterar:
+Cuidados ao alterar (decisões do dono do produto, 30/11/2026):
+- Não acrescentar botão nem instrução no celular; no computador, só ícones sutis.
 - Os ouvintes de toque são nativos com `passive: false`; sem isso o aparelho amplia a página inteira junto.
-- A linha de controles do celular existe nos dois estados, para nada em volta se mexer.
 - A janela vai para `document.body` por `createPortal`, senão o painel a corta.

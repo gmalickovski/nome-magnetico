@@ -546,7 +546,7 @@ export default function TriangleVisualization({ vida, pessoal, social, destino, 
       ) : (
         <>
           {/* SVG do triângulo */}
-          <div className="w-full min-w-0">
+          <div className="rounded-xl flex justify-center">
             <TrianguloSVG triangulo={triangulo} nome={nome} />
           </div>
 
