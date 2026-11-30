@@ -4,6 +4,8 @@ PDFs, páginas de resultado e painéis do chat leem os textos de significado de 
 
 > **Atenção:** onde existe linha publicada no banco, **mudar o texto só no código não muda o produto**. Mude no banco. Para manter a reserva em dia, repita a mudança no código.
 
+Desde 30/11/2026 o banco está ativo **em produção**: editar uma linha publicada muda o produto em até 10 minutos. Produção só com OK do dono do produto, e texto novo precisa da aprovação do dono do método.
+
 Textos de interface continuam no código (seção 11 do documento de arquitetura). A mesma seção mostra em que campo fica cada texto da estrela e dos triângulos.
 
 ## Como o servidor aplica

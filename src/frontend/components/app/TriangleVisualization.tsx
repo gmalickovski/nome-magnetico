@@ -9,6 +9,7 @@ import { useLeituraTelas } from '../../lib/useLeituraTelas';
 import type { LeituraTelas } from '../../../shared/textos/leitura-telas';
 import { obterInterpretacaoEspecifica } from '../../../utils/blockageInterpretations';
 import { ChatLifeTriangleSvg } from '../shared/chat-ui/ChatLifeTriangleSvg.js';
+import { ZoomTriangulo } from './ZoomTriangulo';
 
 interface Bloqueio {
   codigo: string;
@@ -131,8 +132,20 @@ function getArcanoTransitoResumo(
 // ─────────────────────────────────────────────────────────────────────────────
 // SVG do triângulo (peça compartilhada com mockups em shared/chat-ui)
 // ─────────────────────────────────────────────────────────────────────────────
+const NOME_COMPLETO: Record<string, string> = {
+  vida: 'Triângulo da Vida',
+  pessoal: 'Triângulo Pessoal',
+  social: 'Triângulo Social',
+  destino: 'Triângulo do Destino',
+};
+
 function TrianguloSVG({ triangulo, nome }: { triangulo: TrianguloData; nome: string }) {
-  return <ChatLifeTriangleSvg nome={nome} linhas={triangulo.linhas} />;
+  // A chave zera o zoom quando muda o nome ou o triângulo exibido.
+  return (
+    <ZoomTriangulo key={`${triangulo.tipo}-${nome}`} titulo={`${NOME_COMPLETO[triangulo.tipo] ?? 'Triângulo'} · ${nome}`}>
+      <ChatLifeTriangleSvg nome={nome} linhas={triangulo.linhas} />
+    </ZoomTriangulo>
+  );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -407,12 +420,6 @@ export default function TriangleVisualization({ vida, pessoal, social, destino, 
   const triangulosMap = { vida, pessoal, social, destino };
   const triangulo = triangulosMap[aba];
   const bloqueiosDaAba = bloqueios.filter(b => b.triangulos?.includes(aba));
-
-  const NOME_COMPLETO: Record<string, string> = {
-    pessoal: 'Triângulo Pessoal',
-    social: 'Triângulo Social',
-    destino: 'Triângulo do Destino',
-  };
 
   const isLocked = isFreeAnalysis && aba !== 'vida';
 

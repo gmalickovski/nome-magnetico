@@ -254,6 +254,23 @@ describe('AppLayout.astro e unificação DEV-263 / DEV-282', () => {
     // DEV-359: estrela só com números em círculos (quadro justo) e legenda dos 5 pontos logo abaixo.
     assert.match(frameSrc, /168 92 464 424/);
     assert.match(frameSrc, /Os cinco números da estrela/);
+    // O desenho do triângulo não muda: quem lê amplia.
+    const trianguloSrc = readFileSync(path.join(srcRoot, 'frontend', 'components', 'app', 'TriangleVisualization.tsx'), 'utf8');
+    assert.match(trianguloSrc, /<ZoomTriangulo key=[\s\S]*?<ChatLifeTriangleSvg/);
+    const zoomSrc = readFileSync(path.join(srcRoot, 'frontend', 'components', 'app', 'ZoomTriangulo.tsx'), 'utf8');
+    assert.match(zoomSrc, /!raizRef\.current\?\.contains/);
+    assert.match(zoomSrc, /e\.key !== 'Escape'[\s\S]*?e\.preventDefault\(\)/);
+    // Dois dedos ampliam só o triângulo: o ouvinte precisa poder barrar o zoom da página.
+    assert.match(zoomSrc, /addEventListener\('touchmove', mover, \{ passive: false \}\)/);
+    // No computador o zoom fica numa janela própria, no corpo da página, com botão de fechar.
+    assert.match(zoomSrc, /createPortal\([\s\S]*?<Modal open onClose=\{fecharJanela\}[\s\S]*?document\.body/);
+    assert.match(zoomSrc, /<BotaoIcone ref=\{fecharRef\} rotulo="Fechar" icone="fechar"/);
+    // Controles de janela de zoom: roda do mouse, arraste, duplo clique e ajustar.
+    assert.match(zoomSrc, /addEventListener\('wheel', aoRodar, \{ passive: false \}\)/);
+    assert.match(zoomSrc, /onDoubleClick=[\s\S]*?\{\.\.\.arraste\}/);
+    // No celular não há botão nem texto: só a pinça. O botão é um ícone, apenas com mouse.
+    assert.match(zoomSrc, /\{computador && \(/);
+    assert.doesNotMatch(zoomSrc, /Toque para|Toque fora para|Clique fora/);
     const estilos = [...frameSrc.matchAll(/<style>\{`([\s\S]*?)`\}<\/style>/g)].map((m) => m[1]!);
     assert.ok(estilos.length > 0);
     for (const css of estilos) assert.doesNotMatch(css, /[<>&"']/, 'o SSR escapa estes caracteres e quebra a hidratação');
