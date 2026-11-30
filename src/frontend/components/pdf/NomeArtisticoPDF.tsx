@@ -36,6 +36,7 @@ import {
   QUALIDADE_ARTISTICA_POR_EXPRESSAO,
   afinidadeExpressaoArea,
   explicarAfinidade,
+  textoNoPalco,
 } from '../../../backend/numerology/products/nome-artistico/afinidade-area';
 import {
   AVISO_ARTISTICO_CONTRATOS_TEXT,
@@ -250,10 +251,10 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
   const sintoniaDestino = avaliarCompatibilidade(cincoArt.expressao ?? 1, cincoArt.destino ?? 1);
   const primeiraFrase = (s?: string) => (s ? (s.match(/^[^.!?]+[.!?]/)?.[0] ?? s).trim() : '');
   const numerosArt = [
-    { rotulo: 'Expressão', papel: 'como o nome se apresenta', n: cincoArt.expressao, desc: EXPRESSAO_DESC },
-    { rotulo: 'Motivação', papel: 'o que move por dentro', n: cincoArt.motivacao, desc: MOTIVACAO_DESC },
-    { rotulo: 'Impressão', papel: 'a primeira impressão no público', n: cincoArt.impressao, desc: IMPRESSAO_DESC },
-    { rotulo: 'Missão', papel: 'os talentos que o nome convida a usar', n: cincoArt.missao, desc: MISSAO_DESC },
+    { rotulo: 'Expressão', papel: 'como o nome se apresenta', n: cincoArt.expressao, categoria: 'expressao' as const, desc: EXPRESSAO_DESC },
+    { rotulo: 'Motivação', papel: 'o que move por dentro', n: cincoArt.motivacao, categoria: 'motivacao' as const, desc: MOTIVACAO_DESC },
+    { rotulo: 'Impressão', papel: 'a primeira impressão no público', n: cincoArt.impressao, categoria: 'impressao' as const, desc: IMPRESSAO_DESC },
+    { rotulo: 'Missão', papel: 'os talentos que o nome convida a usar', n: cincoArt.missao, categoria: 'missao' as const, desc: MISSAO_DESC },
   ];
   const mostrarProximos = tipoPedido !== 'diferente' && proximosExibicao.length > 0;
   const mostrarNovos = tipoPedido !== 'proximo' && novosExibicao.length > 0;
@@ -547,11 +548,11 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
             tinta={theme.tinta}
             corpo={theme.tintaSuave}
             pontas={[
-              { rotulo: 'Destino', numero: cincoArt.destino ?? 1, texto: `O caminho, vem da sua data. ${cincoArt.destino ? DESTINO_DESC[cincoArt.destino] : ''}` },
+              { rotulo: 'Destino', numero: cincoArt.destino ?? 1, texto: `O caminho, vem da sua data. ${cincoArt.destino ? textoNoPalco('destino', cincoArt.destino, DESTINO_DESC[cincoArt.destino]) : ''}` },
               ...numerosArt.map((num) => ({
                 rotulo: num.rotulo,
                 numero: num.n ?? 1,
-                texto: `${num.papel.charAt(0).toUpperCase()}${num.papel.slice(1)}. ${num.n ? num.desc[num.n] : ''}`,
+                texto: `${num.papel.charAt(0).toUpperCase()}${num.papel.slice(1)}. ${num.n ? textoNoPalco(num.categoria, num.n, num.desc[num.n]) : ''}`,
               })),
             ]}
           />
@@ -621,7 +622,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
               {trianguloVidaArt?.arcanoRegente} · {arcanoArt.nome} · {arcanoArt.palavraChave}
             </Text>
             <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>
-              {arcanoArt.descricao}
+              {textoNoPalco('arcano', trianguloVidaArt?.arcanoRegente ?? 0, arcanoArt.descricao)}
             </Text>
             <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10, color: '#2E1B6B', marginTop: 6 }}>No palco, o desafio deste arcano</Text>
             <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>{arcanoArt.desafio}</Text>
@@ -647,7 +648,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <Card theme={theme} style={{ padding: 14, marginBottom: 12 }}>
           <H3 theme={theme}>Destino {cincoArt.destino ?? '—'} · vem da sua data e não muda com o nome</H3>
           <H4 theme={theme}>{cincoArt.destino ? (NUMERO_NOMES[cincoArt.destino] ?? '') : ''}</H4>
-          <P theme={theme} size={10}>{cincoArt.destino ? DESTINO_DESC[cincoArt.destino] : ''}</P>
+          <P theme={theme} size={10}>{cincoArt.destino ? textoNoPalco('destino', cincoArt.destino, DESTINO_DESC[cincoArt.destino]) : ''}</P>
           <View style={{ marginTop: 8 }}>
             <Chip
               theme={theme}
@@ -716,7 +717,8 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
                   const ehEscolhido = normalizarNome(item.nome) === escolhidoNorm;
                   const expItem = chaveExpressao(item.expressao);
                   const pesoItem = item.afinidade ?? afinidadeExpressaoArea(expItem, areaId);
-                  const textoCard = item.explicacao?.trim() || explicarAfinidade(expItem, areaId, areaLower);
+                  // DEV-362: monta com o texto publicado atual; a frase salva na análise é só reserva.
+                  const textoCard = explicarAfinidade(expItem, areaId, areaLower) || item.explicacao?.trim();
                   return (
                     <Card key={`${grupo.titulo}-${item.nome}`} theme={theme} style={{ padding: 10 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>

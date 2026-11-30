@@ -16,6 +16,7 @@ import { logError } from '../../backend/utils/error-logger';
 import { getEffectivePrice } from '../../backend/payments/prices';
 import { guardConfirmedEmail } from '../../backend/auth/requireConfirmedEmail';
 import { resolvePdfVariant } from '../../shared/pdf-format';
+import { atualizarTextos, comTextosAtuais } from '../../backend/textos/textos-service';
 
 // Cache em memória para evitar renderizar o mesmo PDF duas vezes seguidas (como aquecimento fetch + window.location no mobile ou re-download próximo)
 const pdfCache = new Map<string, { buffer: Buffer; expiresAt: number }>();
@@ -163,7 +164,9 @@ export const GET: APIRoute = async ({ url, locals }) => {
 
   const cacheVariant = pdfResolution.variant;
   const cacheNameKey = isGratuita ? birthName : selectedSocialName;
-  const cacheKey = `${analysisId}-${cacheVariant}-${cacheNameKey}-${(analysis as any).completed_at ?? ''}`;
+  // DEV-362: textos publicados mais recentes; a versão deles entra na chave do cache.
+  const textos = await atualizarTextos();
+  const cacheKey = `${analysisId}-${cacheVariant}-${cacheNameKey}-${(analysis as any).completed_at ?? ''}-${textos.versao}`;
   const cached = pdfCache.get(cacheKey);
   let pdfBuffer: Buffer;
 
@@ -182,7 +185,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
   } else {
     try {
       const pdfProps = {
-        analysis: analysis as any,
+        analysis: comTextosAtuais(analysis) as any,
         magneticNames,
         userName: firstName,
         upgradeOfferLabel,

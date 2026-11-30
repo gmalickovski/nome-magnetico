@@ -12,6 +12,17 @@ import { avaliarCompatibilidade } from './harmonization';
 import { buildClientBirthNamePanel } from './birth-name-panel';
 import { buildChatReadingSummary } from './chat-reading-summary';
 import { analisarNomeSocial } from './products/nome-social';
+import { analisarNomeRegistradoBebe } from './products/nome-bebe-chat';
+import { montarLeituraNomeBebe, montarMapaBebe } from '../../shared/interactive-engine/ramos/bebe-mapa';
+import { perfilBebeSalvo } from '../../shared/nome-bebe/analise-salva';
+import { calendarioDoNome } from './products/nome-bebe-chat';
+import { gerarJanelaDatas } from './products/nome-bebe-chat/janela';
+import { NOTA_MINIMA_NOME_LIVRE, NOTA_MINIMA_NOME_NOVO } from './products/shared/avaliar-candidato';
+import {
+  montarLeituraNomeArtistico,
+  montarMapaArtistico,
+  type EntradaMapaArtistico,
+} from '../../shared/interactive-engine/ramos/artistico-mapa';
 import {
   computeContextualRadarAxes,
   getRadarAxisLabels,
@@ -196,6 +207,134 @@ export function resolverOrigemNome(
   return 'sistema';
 }
 
+/**
+ * Análise do bebê: monta o mesmo painel do chat. Nunca passa pelos blocos do nome de adulto,
+ * não é nome de nascimento da conta e não pode virar a análise principal do dashboard.
+ * Devolve `null` quando falta dado para a leitura; aí o card fica sem painel.
+ */
+function buildBabyPanel(
+  perfil: NonNullable<ReturnType<typeof perfilBebeSalvo>>,
+  nome: string,
+  score: number | null,
+): { cardData: HarmonySuggestionCardData; panelData: SavedAnalysisPanelData } | null {
+  const chave = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
+  const registrado = perfil.bebeSituacao === 'nasceu_registrado';
+  const nomeRegistro = String(perfil.bebeNomeRegistrado ?? '').trim();
+  const harmonizado = registrado && Boolean(nomeRegistro) && chave(nomeRegistro) !== chave(nome);
+  const leitura = montarLeituraNomeBebe(nome, perfil, harmonizado ? nomeRegistro.split(/\s+/)[0] : undefined);
+  const data = String(perfil.bebeData ?? '');
+  const avaliado = leitura ? analisarNomeRegistradoBebe(nome, data) : null;
+  if (!leitura || !avaliado) return null;
+
+  const base = harmonizado ? analisarNomeRegistradoBebe(nomeRegistro, data) : null;
+  const leituraBase = base ? montarLeituraNomeBebe(base.nomeCompleto, perfil) : null;
+  const nota = score ?? avaliado.score;
+
+  // Data prevista: o mesmo calendário dos dias possíveis do parto que o chat mostra.
+  const janela =
+    perfil.bebeSituacao === 'nao_nasceu' && perfil.bebeDataTipo === 'prevista' ? gerarJanelaDatas(data) : null;
+  const dosPais = (perfil.bebeNomesPais ?? []).some((n) => chave(n) === chave(nome.split(/\s+/)[0] ?? ''));
+  const calendario = janela
+    ? calendarioDoNome(nome, janela.datas, dosPais ? NOTA_MINIMA_NOME_LIVRE : NOTA_MINIMA_NOME_NOVO)
+    : undefined;
+
+  return {
+    cardData: {
+      nome,
+      score: nota,
+      compatibilidade: mapCompat(avaliado.compatibilidade),
+      expressao: avaliado.expressao,
+      destino: avaliado.destino,
+      motivacao: avaliado.motivacao,
+      impressao: avaliado.impressao,
+      missao: avaliado.missao,
+      bloqueios: avaliado.bloqueios.length,
+      vidaBloqueiosCodigos: avaliado.bloqueios
+        .filter((b) => b.triangulos?.includes('vida'))
+        .map((b) => String(b.codigo)),
+    },
+    panelData: {
+      birthPanel: null,
+      harmonizedPanel: null,
+      showScoreCard: false,
+      showStarDetail: false,
+      starPanelData: null,
+      isSuggestion: false,
+      radarAxes: null,
+      radarOverlayAxes: null,
+      radarLabels: undefined,
+      radarShowNumericLabels: false,
+      contextChips: [],
+      showRadar: false,
+      readingSummary: null,
+      showReadingSummary: false,
+      chosenScore: nota,
+      baseScore: base?.score ?? nota,
+      babyMap: montarMapaBebe(perfil),
+      babySelected: {
+        leitura,
+        nota,
+        calendario,
+        registrado: base && leituraBase ? { leitura: leituraBase, nota: base.score } : undefined,
+        rotulo: registrado
+          ? harmonizado
+            ? 'Forma harmonizada'
+            : 'Nome registrado'
+          : perfil.bebeSituacao === 'nao_nasceu'
+            ? 'Nome escolhido para o bebê'
+            : 'Nome escolhido',
+      },
+    },
+  };
+}
+
+/** Nome artístico: o mesmo painel do chat (perfil artístico e leitura do nome escolhido). */
+function buildArtisticPanel(
+  perfil: EntradaMapaArtistico,
+  nome: string,
+  dataPt: string,
+  score: number | null,
+): { cardData: HarmonySuggestionCardData; panelData: SavedAnalysisPanelData } | null {
+  const leitura = montarLeituraNomeArtistico(nome, dataPt, perfil);
+  if (!leitura) return null;
+  const numero = (rotulo: string) => leitura.numeros.find((n) => n.rotulo === rotulo)!.numero;
+  const nota = score ?? leitura.nota;
+  return {
+    cardData: {
+      nome,
+      score: nota,
+      compatibilidade: mapCompat(leitura.sintonia),
+      expressao: numero('Expressão'),
+      destino: numero('Destino'),
+      motivacao: numero('Motivação'),
+      impressao: numero('Impressão'),
+      missao: numero('Missão'),
+      bloqueios: leitura.bloqueios.length,
+      vidaBloqueiosCodigos: leitura.bloqueios,
+    },
+    panelData: {
+      birthPanel: null,
+      harmonizedPanel: null,
+      showScoreCard: false,
+      showStarDetail: false,
+      starPanelData: null,
+      isSuggestion: false,
+      radarAxes: null,
+      radarOverlayAxes: null,
+      radarLabels: undefined,
+      radarShowNumericLabels: false,
+      contextChips: [],
+      showRadar: false,
+      readingSummary: null,
+      showReadingSummary: false,
+      chosenScore: nota,
+      baseScore: nota,
+      artisticMap: montarMapaArtistico(perfil),
+      artisticSelected: { ...leitura, nota },
+    },
+  };
+}
+
 export interface BuildSavedAnalysesOptions {
   /** Resolve a birth card linked from the dashboard using an owned source row. */
   preferredBirthSourceAnalysisId?: string | null;
@@ -331,6 +470,10 @@ export function buildSavedAnalysesItems(
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
   const items: SavedAnalysisItem[] = visibleAnalyses.map((a) => {
+    const perfilBebe = perfilBebeSalvo((a as any).frequencias_numeros);
+    const perfilChat = (a as any).frequencias_numeros?.perfilChat;
+    const perfilArtistico: EntradaMapaArtistico | null =
+      perfilChat?.motivo === 'artistico' ? perfilChat : null;
     const productType = a.product_type ?? 'nome_social';
     const isFreeRow = productType === 'analise_gratuita' || Boolean(a.is_free);
     const freqData = (a as any).frequencias_numeros as any;
@@ -399,7 +542,22 @@ export function buildSavedAnalysesItems(
     let cardData: HarmonySuggestionCardData | null = null;
     let panelData: SavedAnalysisPanelData = emptyPanelData;
 
-    if (a.status === 'complete') {
+    if (a.status === 'complete' && perfilBebe) {
+      try {
+        const painel = buildBabyPanel(perfilBebe, nomeExibido, score);
+        if (painel) ({ cardData, panelData } = painel);
+      } catch (err) {
+        // Sem leitura do bebê o card fica sem painel: nunca cai no painel de adulto.
+        console.warn('[saved-analyses-view] Erro ao montar o painel do bebê:', a.id, err);
+      }
+    } else if (a.status === 'complete' && perfilArtistico && dataPt) {
+      try {
+        const painel = buildArtisticPanel(perfilArtistico, nomeExibido, dataPt, score);
+        if (painel) ({ cardData, panelData } = painel);
+      } catch (err) {
+        console.warn('[saved-analyses-view] Erro ao montar o painel artístico:', a.id, err);
+      }
+    } else if (a.status === 'complete') {
       try {
         if (productType === 'nome_social' || productType === 'analise_gratuita') {
           const { areaFoco, ondeAssinaRaw, contextChips } = extractSocialContext(freqData, rankingSocial);
@@ -594,24 +752,31 @@ export function buildSavedAnalysesItems(
       id: a.id,
       pdfAnalysisId: a.id,
       isSynthetic: false,
-      productType,
-      productName: PRODUCT_LABEL[productType] ?? 'Análise',
+      // O tipo 'nome_bebe' na tela faz o botão pedir o PDF do bebê, não o gratuito de adulto.
+      productType: perfilBebe ? 'nome_bebe' : productType,
+      productName: perfilArtistico
+        ? 'Nome Artístico'
+        : (PRODUCT_LABEL[perfilBebe ? 'nome_bebe' : productType] ?? 'Análise'),
       status: a.status,
       createdAt: a.created_at,
       dateFormatted: new Date(a.created_at).toLocaleDateString('pt-BR'),
       nomeExibido,
-      birthName,
+      birthName: perfilBebe ? null : birthName,
       birthDateFormatted: dataPt,
       score,
       isV3,
       isFree: Boolean(a.is_free),
       isFavorite,
       canFavorite:
-        a.status === 'complete' && productType !== 'analise_gratuita' && !a.is_free,
+        a.status === 'complete' && productType !== 'analise_gratuita' && !a.is_free && !perfilBebe,
       // DEV-317: o nome de nascimento não se exclui (é a base das notas); só se edita nos dados da conta.
       canDelete: !isFreeRow,
       isAnalystGenerated: Boolean(a.is_analyst_generated),
-      origemNome: resolverOrigemNome(isFreeRow, productType, nomeExibido, birthName, rankingSocial),
+      origemNome: perfilBebe
+        ? 'bebe'
+        : perfilArtistico
+          ? 'artistico'
+        : resolverOrigemNome(isFreeRow, productType, nomeExibido, birthName, rankingSocial),
       recalculatedFromVersion: a.recalculated_from_version ?? null,
       parentAnalysisId: a.parent_analysis_id ?? null,
       errorMessage: a.error_message ?? null,

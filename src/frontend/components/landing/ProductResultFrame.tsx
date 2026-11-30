@@ -551,6 +551,37 @@ export function ProductHarmonyStar({
 
   const shouldPlay = isDemo ? (play ?? internalPlay) : (play ?? true);
 
+  const legendRef = useRef<HTMLUListElement>(null);
+  const [legendStacked, setLegendStacked] = useState(false);
+  const legendKey = `${outerNums.join()}|${birthNums.join()}|${variant}`;
+
+  useEffect(() => {
+    const lista = legendRef.current;
+    if (!lista || typeof ResizeObserver === 'undefined') return;
+    // Os quatro de baixo ficam dois por linha. Se o texto de algum não couber em meia linha com a
+    // folga interna do card, todos passam para um por linha, antes de o texto quebrar.
+    const medir = () => {
+      if (!lista.clientWidth) return;
+      const meiaLinha = (lista.clientWidth - parseFloat(getComputedStyle(lista).columnGap || '0')) / 2;
+      const naoCabe = (Array.from(lista.children).slice(1) as HTMLElement[]).some((card) => {
+        const estilo = getComputedStyle(card);
+        const partes = Array.from(card.children) as HTMLElement[];
+        const conteudo =
+          partes.reduce((soma, parte) => soma + parte.offsetWidth, 0) +
+          parseFloat(estilo.columnGap || '0') * (partes.length - 1) +
+          parseFloat(estilo.paddingLeft) +
+          parseFloat(estilo.paddingRight);
+        return conteudo > Math.floor(meiaLinha);
+      });
+      setLegendStacked(naoCabe);
+    };
+    medir();
+    void document.fonts?.ready.then(medir);
+    const observer = new ResizeObserver(medir);
+    observer.observe(lista);
+    return () => observer.disconnect();
+  }, [legendKey]);
+
   return (
     <div ref={rootRef} className="w-full min-w-0 flex flex-col items-center justify-center">
       <div className="harmony-star-wrap w-full">
@@ -632,9 +663,10 @@ export function ProductHarmonyStar({
                   transition: instant ? 'none' : `opacity 700ms cubic-bezier(0.16,1,0.3,1) ${1000 + i * 110}ms`,
                 }}
               >
-                <circle cx={outerPos.x} cy={outerPos.y} r={25} fill="#141414" stroke={outerStrokeVisual.stroke} strokeWidth={2.4} />
+                <circle className="harmony-star-tip-outer" cx={outerPos.x} cy={outerPos.y} r={25} fill="#141414" stroke={outerStrokeVisual.stroke} strokeWidth={2.4} />
                 <text
                   className="harmony-star-num-outer"
+                  data-digitos={String(outerNums[i]).length}
                   x={outerPos.x}
                   y={outerPos.y}
                   fill={outerStrokeVisual.text}
@@ -648,9 +680,10 @@ export function ProductHarmonyStar({
                 </text>
                 {(isDemo || isDual) && (
                   <>
-                    <circle cx={innerPos.x} cy={innerPos.y} r={20} fill="#141414" stroke={birthVisual.stroke} strokeWidth={2} />
+                    <circle className="harmony-star-tip-inner" cx={innerPos.x} cy={innerPos.y} r={20} fill="#141414" stroke={birthVisual.stroke} strokeWidth={2} />
                     <text
                       className="harmony-star-num-inner"
+                      data-digitos={String(birthNums[i]).length}
                       x={innerPos.x}
                       y={innerPos.y}
                       fill={birthVisual.text}
@@ -711,18 +744,26 @@ export function ProductHarmonyStar({
       </div>
 
       <ul
-        className={`w-full grid grid-cols-2 sm:grid-cols-3 gap-2 mt-4 px-2 transition-opacity duration-700 ${shouldPlay ? 'opacity-100' : 'opacity-0'}`}
+        ref={legendRef}
+        data-empilhado={legendStacked}
+        className={`harmony-star-legend w-full mt-4 transition-opacity duration-700 ${shouldPlay ? 'opacity-100' : 'opacity-0'}`}
         aria-label="Os cinco números da estrela"
       >
         {HARMONY_STAR_TIP_LABELS.map((label, i) => (
-          <li key={label} className="flex items-center gap-2 rounded-xl bg-white/[0.04] px-2.5 py-1.5 min-w-0">
+          <li
+            key={label}
+            className={`flex items-center gap-1.5 rounded-xl px-2 py-1.5 min-w-0 ${
+              // Destino não muda com o nome: card centralizado e com fundo dourado suave.
+              i === 0 ? 'justify-center bg-[#f2ca50]/10' : 'harmony-star-legend-par bg-white/[0.04]'
+            }`}
+          >
             <span
               className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold"
               style={{ border: `1.5px solid ${outerStrokeVisual.stroke}`, color: outerStrokeVisual.text }}
             >
               {outerNums[i]}
             </span>
-            <span className="min-w-0 text-xs text-[#e5e2e1]">
+            <span className="shrink-0 whitespace-nowrap text-xs text-[#e5e2e1]">
               {label}
               {(isDemo || isDual) && (
                 <span className="text-gray-400"> · {birthNums[i] === outerNums[i] ? 'igual' : `era ${birthNums[i]}`}</span>
@@ -733,6 +774,23 @@ export function ProductHarmonyStar({
       </ul>
 
       <style>{`
+        /* Destino (não muda) sozinho em cima; os outros quatro em dois por linha. */
+        .harmony-star-legend {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 0.5rem;
+        }
+        /* Sem sinal de maior nem aspas neste bloco: o servidor os escapa e quebra a hidratação. */
+        .harmony-star-legend li {
+          flex: 1 1 100%;
+        }
+        /* Empilhados: o conteúdo de todos os cards fica centralizado, como o do Destino. */
+        .harmony-star-legend[data-empilhado=true] li {
+          justify-content: center;
+        }
+        .harmony-star-legend[data-empilhado=false] .harmony-star-legend-par {
+          flex-basis: calc(50% - 0.25rem);
+        }
         .harmony-star-wrap {
           display: flex;
           justify-content: center;

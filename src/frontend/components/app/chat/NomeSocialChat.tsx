@@ -57,6 +57,7 @@ import {
 import { SuggestionPicker } from './SuggestionPicker.js';
 import { ChatSidebarSection } from './ChatSidebarSection.js';
 import { montarLeituraNomeBebe, montarMapaBebe } from '../../../../shared/interactive-engine/ramos/bebe-mapa.js';
+import { useTextosPainel } from '../../../lib/useTextosPainel';
 import { ChatSidebarPanelChrome } from './ChatSidebarPanelChrome.js';
 import { isInteractionPending, isOnboardingStepId } from './chat-interaction-pending.js';
 import { ChatStepInteraction, ChatChoicePills } from './ChatStepInteraction.js';
@@ -251,6 +252,13 @@ function buildInitialOnboardingMessages(birthName: string, birthDate: string): C
     },
   ];
 }
+
+/**
+ * Quantas sugestões o sistema já mostrou, para o teto de "Gerar outras opções". Nome testado pela
+ * pessoa e nome trazido pelos pais (ou o registrado) são leituras, não sugestões.
+ */
+const contarSugestoesDoSistema = (lista: ReadonlyArray<{ origem?: string; grupoBebe?: string }>) =>
+  lista.filter((s) => s.origem !== 'manual' && s.grupoBebe !== 'seu').length;
 
 export function NomeSocialChat({
   birthName: initialBirthName = '',
@@ -2105,6 +2113,8 @@ export function NomeSocialChat({
   // nascimento sai e entra o painel do perfil artístico.
   const ramoArtistico = isRamoArtisticoCollect(collectState);
   const ocultaPainelDoUsuario = aguardandoCaminho || isRamoBebeCollect(collectState) || ramoArtistico;
+  // DEV-362: textos do banco para os painéis calculados no navegador. O pedido leva só o público.
+  const versaoTextos = useTextosPainel(ramoArtistico ? 'artistico' : isRamoBebeCollect(collectState) ? 'bebe' : null);
   const mapaArtistico = React.useMemo(
     () => (ramoArtistico ? montarMapaArtistico(collectState) : null),
     [ramoArtistico, collectState],
@@ -2114,7 +2124,7 @@ export function NomeSocialChat({
       ramoArtistico && activeSuggestion
         ? montarLeituraNomeArtistico(activeSuggestion.nome, confirmedDate, collectState)
         : null,
-    [ramoArtistico, activeSuggestion, confirmedDate, collectState],
+    [ramoArtistico, activeSuggestion, confirmedDate, collectState, versaoTextos],
   );
   const artisticPanel =
     mapaArtistico && (mapaArtistico.etapas > 0 || leituraArtistica) ? (
@@ -2123,7 +2133,7 @@ export function NomeSocialChat({
   // DEV-359: no caminho do bebê o painel mostra o mapa do bebê conforme a entrevista avança.
   const mapaBebe = React.useMemo(
     () => (isRamoBebeCollect(collectState) ? montarMapaBebe(collectState) : null),
-    [collectState],
+    [collectState, versaoTextos],
   );
   const babyMapPanel = mapaBebe && mapaBebe.etapas > 0 ? mapaBebe : null;
   const babySelected = React.useMemo(() => {
@@ -2136,13 +2146,13 @@ export function NomeSocialChat({
       return leituraRegistro ? { leitura: leituraRegistro, nota: doRegistro!.score, rotulo: 'Nome registrado' } : null;
     }
     if (!activeSuggestion) return null;
-    const leitura = montarLeituraNomeBebe(activeSuggestion.nome, collectState);
-    if (!leitura) return null;
     // DEV-359: no bebê registrado, a harmonização é comparada com o nome do registro.
     const base =
       collectState.bebeSituacao === 'nasceu_registrado' && activeSuggestion.grupoBebe === 'harmonizado'
         ? suggestions.find((s) => s.grupoBebe === 'seu')
         : undefined;
+    const leitura = montarLeituraNomeBebe(activeSuggestion.nome, collectState, base?.nome.split(' ')[0]);
+    if (!leitura) return null;
     const leituraBase = base ? montarLeituraNomeBebe(base.nome, collectState) : null;
     return {
       leitura,
@@ -2158,7 +2168,7 @@ export function NomeSocialChat({
             ? 'Nome escolhido para o bebê'
             : 'Nome escolhido',
     };
-  }, [collectState, activeSuggestion, suggestions]);
+  }, [collectState, activeSuggestion, suggestions, versaoTextos]);
   const showScoreCard = Boolean(basePanel) && !ocultaPainelDoUsuario;
   const showStarDetail = birthConfirmed && Boolean(basePanel) && !ocultaPainelDoUsuario;
   const showRadarPanel = shouldShowRadar(collectState) && !ocultaPainelDoUsuario;
@@ -2196,7 +2206,7 @@ export function NomeSocialChat({
     canRegenerate:
       profileCollectionComplete &&
       suggestions.length > 0 &&
-      podePedirGerarMais(suggestions.filter(s => s.origem !== 'manual').length),
+      podePedirGerarMais(contarSugestoesDoSistema(suggestions)),
     suggestionSelected,
     freePaywallActive,
     summaryPanelOpen: omitRestartFromDockLayout,
@@ -2721,7 +2731,7 @@ export function NomeSocialChat({
                       bebeRegistrado={collectState.bebeSituacao === 'nasceu_registrado'}
                       isRegenerating={isRegenerating}
                       regenerateNotice={regenerateNotice}
-                      canRegenerate={!manualLoading && podePedirGerarMais(suggestions.filter(s => s.origem !== 'manual').length)}
+                      canRegenerate={!manualLoading && podePedirGerarMais(contarSugestoesDoSistema(suggestions))}
                       manualSlot={(
                         <div className="space-y-3">
                         <form

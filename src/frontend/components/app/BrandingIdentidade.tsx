@@ -28,7 +28,7 @@ export default function BrandingIdentidade({ identidade, nomeEmpresa, expressao 
 
       {/* Paleta de Cores */}
       <div>
-        <h3 className="font-cinzel text-sm uppercase tracking-[0.12em] text-[#D4AF37]/80 mb-4">
+        <h3 className="font-inter font-bold text-sm uppercase tracking-[0.16em] text-[#D4AF37]/80 mb-4">
           🎨 Paleta de Cores Numerológica
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -77,7 +77,7 @@ export default function BrandingIdentidade({ identidade, nomeEmpresa, expressao 
 
       {/* Tipografia */}
       <div>
-        <h3 className="font-cinzel text-sm uppercase tracking-[0.12em] text-[#D4AF37]/80 mb-4">
+        <h3 className="font-inter font-bold text-sm uppercase tracking-[0.16em] text-[#D4AF37]/80 mb-4">
           ✍️ Tipografia Recomendada
         </h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -105,7 +105,7 @@ export default function BrandingIdentidade({ identidade, nomeEmpresa, expressao 
 
       {/* Estilo de Logo */}
       <div>
-        <h3 className="font-cinzel text-sm uppercase tracking-[0.12em] text-[#D4AF37]/80 mb-4">
+        <h3 className="font-inter font-bold text-sm uppercase tracking-[0.16em] text-[#D4AF37]/80 mb-4">
           🔷 Estilo & Símbolo do Logotipo
         </h3>
         <div className="rounded-2xl bg-white/5 p-6 space-y-5">

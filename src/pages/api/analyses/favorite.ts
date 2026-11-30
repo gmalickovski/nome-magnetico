@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { supabase } from '../../../backend/db/supabase';
+import { perfilBebeSalvo } from '../../../shared/nome-bebe/analise-salva';
 
 const FavoriteBodySchema = z.object({
   analysisId: z.string().uuid('ID de análise inválido').nullable(),
@@ -36,7 +37,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   if (analysisId !== null) {
     const { data: target, error: targetError } = await supabase
       .from('analyses')
-      .select('id, user_id, product_type, is_free, status')
+      .select('id, user_id, product_type, is_free, status, frequencias_numeros')
       .eq('id', analysisId)
       .eq('user_id', user.id)
       .maybeSingle();
@@ -52,6 +53,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
     if (target.is_free === true || target.product_type === 'analise_gratuita') {
       return jsonResponse(
         { error: 'A análise inicial do nome de nascimento não pode ser favoritada como principal.' },
+        400,
+      );
+    }
+
+    if (perfilBebeSalvo(target.frequencias_numeros)) {
+      return jsonResponse(
+        { error: 'A análise do bebê não pode ser marcada como principal: o destaque é do seu nome.' },
         400,
       );
     }

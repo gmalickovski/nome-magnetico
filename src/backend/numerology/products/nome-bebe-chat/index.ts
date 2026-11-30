@@ -118,6 +118,21 @@ function semAcento(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
+/**
+ * Chaves dos primeiros nomes já mostrados. O chat envia o nome completo, com os sobrenomes em
+ * qualquer ordem ou só parte deles; o banco de nomes guarda só o primeiro nome.
+ */
+function primeirosNomesVistos(vistos: readonly string[], sobrenomes: readonly string[]): Set<string> {
+  const daFamilia = new Set(sobrenomes.flatMap((x) => semAcento(x).split(/\s+/)).filter(Boolean));
+  return new Set(
+    vistos.map((v) => {
+      const partes = semAcento(v).split(/\s+/).filter(Boolean);
+      while (partes.length > 1 && daFamilia.has(partes[partes.length - 1]!)) partes.pop();
+      return partes.join(' ');
+    }),
+  );
+}
+
 /** Todas as ordens dos sobrenomes (até 3). Com mais, só a ordem informada. */
 export function ordensDeSobrenomes(sobrenomes: readonly string[]): string[][] {
   const lista = sobrenomes.map((s) => s.trim()).filter(Boolean);
@@ -341,7 +356,7 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
   const datas = janelaDatas?.datas ?? [entrada.data];
   const centro = janelaDatas?.centro ?? entrada.data;
   const ordens = ordensDeSobrenomes(entrada.sobrenomes);
-  const excluir = new Set((entrada.excluir ?? []).map((n) => semAcento(n.trim())));
+  const excluir = primeirosNomesVistos(entrada.excluir ?? [], entrada.sobrenomes);
   const evitar = new Set((entrada.evitar ?? []).map((n) => semAcento(n.trim())).filter(Boolean));
   const estilos: EstiloNome[] = estilosValidos(entrada.estilos);
   const sobrenomes = entrada.sobrenomes.map((x) => x.trim()).filter(Boolean);

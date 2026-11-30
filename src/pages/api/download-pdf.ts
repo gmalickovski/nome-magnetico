@@ -34,6 +34,7 @@ import {
   readPostHogDistinctIdFromCookie,
 } from '../../backend/analytics/posthog-server';
 import { guardConfirmedEmail } from '../../backend/auth/requireConfirmedEmail';
+import { atualizarTextos } from '../../backend/textos/textos-service';
 
 function toBrazilliandate(dbDate: string): string {
   // dbDate is YYYY-MM-DD
@@ -88,6 +89,8 @@ async function generateLeadPdfBuffer(lead: {
   data_nascimento: string;
   created_at: string | null;
 }): Promise<Buffer> {
+  // DEV-362: antes dos cálculos, para os textos publicados entrarem no resultado.
+  await atualizarTextos();
   const birthDateStr = toBrazilliandate(lead.data_nascimento);
   const fullName = lead.nome_completo;
 

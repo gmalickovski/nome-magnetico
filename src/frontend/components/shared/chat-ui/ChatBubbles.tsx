@@ -27,7 +27,7 @@ export function NmBubble({
         } ${className}`}
       >
         {eyebrow && (
-          <div className="font-cinzel text-xs font-bold tracking-wider uppercase mb-1.5 bg-gradient-to-r from-gold to-brand-spiritual bg-clip-text text-transparent">
+          <div className="font-inter text-xs font-bold tracking-[0.16em] uppercase mb-1.5 bg-gradient-to-r from-gold to-brand-spiritual bg-clip-text text-transparent">
             {eyebrow}
           </div>
         )}

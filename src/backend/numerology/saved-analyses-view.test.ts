@@ -139,3 +139,113 @@ describe('buildSavedAnalysesItems', () => {
     assert.equal(items[1].canDelete, false);
   });
 });
+
+describe('análise do bebê salva (o chat grava como nome_social)', () => {
+  const bebe = (situacao: string, escolhido: string) =>
+    makeBaseAnalysis({
+      id: 'bebe-1',
+      nome_completo: escolhido,
+      data_nascimento: '2026-08-10',
+      frequencias_numeros: {
+        selectedNomeSocial: escolhido,
+        ranking: { nomeNascimento: escolhido, dataNascimento: '10/08/2026' },
+        perfilChat: {
+          motivo: 'bebe',
+          bebeMae: 'Marina Teste Pereira',
+          bebePai: 'Carlos Exemplo Souza',
+          bebeData: '10/08/2026',
+          bebeSituacao: situacao,
+          ...(situacao === 'nasceu_registrado' ? { bebeNomeRegistrado: 'Helena Pereira Souza' } : {}),
+        },
+      },
+    });
+  const montar = (linha: ReturnType<typeof bebe>) =>
+    buildSavedAnalysesItems([linha], {
+      isAdmin: false,
+      profileBirthName: 'Marina Teste Pereira',
+      profileBirthDate: '1992-03-14',
+    });
+
+  it('abre o painel do bebê, sem nenhum bloco do painel adulto', () => {
+    const item = montar(bebe('nasceu_sem_registro', 'Maria Pereira Souza')).find((i) => i.id === 'bebe-1')!;
+    const p = item.panelData;
+    assert.equal(p.babySelected?.leitura.nome, 'Maria Pereira Souza');
+    assert.equal(p.babySelected?.rotulo, 'Nome escolhido');
+    assert.ok(p.babyMap && p.babyMap.etapas > 0);
+    assert.deepEqual(
+      [p.birthPanel, p.harmonizedPanel, p.starPanelData, p.radarAxes, p.readingSummary],
+      [null, null, null, null, null],
+    );
+    assert.deepEqual(
+      [p.showScoreCard, p.showStarDetail, p.showRadar, p.showReadingSummary],
+      [false, false, false, false],
+    );
+  });
+
+  it('não é nome de nascimento da conta, não vira principal e pede o PDF do bebê', () => {
+    const item = montar(bebe('nasceu_sem_registro', 'Maria Pereira Souza')).find((i) => i.id === 'bebe-1')!;
+    assert.equal(item.origemNome, 'bebe');
+    assert.equal(item.productType, 'nome_bebe');
+    assert.equal(item.productName, 'Nome de Bebê');
+    assert.equal(item.birthName, null);
+    assert.equal(item.canFavorite, false);
+    assert.equal(item.canDelete, true);
+    assert.ok(item.cardData && item.score != null);
+  });
+
+  it('o card de nascimento da conta continua sendo o da própria pessoa', () => {
+    const outros = montar(bebe('nasceu_sem_registro', 'Maria Pereira Souza')).filter((i) => i.id !== 'bebe-1');
+    assert.deepEqual(outros.map((i) => i.nomeExibido), ['Marina Teste Pereira']);
+  });
+
+  it('bebê registrado compara a forma harmonizada com o nome do registro', () => {
+    const sel = montar(bebe('nasceu_registrado', 'Helená Pereira Souzã')).find((i) => i.id === 'bebe-1')!
+      .panelData.babySelected!;
+    assert.equal(sel.rotulo, 'Forma harmonizada');
+    assert.equal(sel.registrado?.leitura.nome, 'Helena Pereira Souza');
+    assert.ok(sel.registrado!.nota < sel.nota);
+  });
+});
+
+describe('painel salvo por rota', () => {
+  const montar = (frequencias: Record<string, unknown>, nome: string, iso: string) =>
+    buildSavedAnalysesItems(
+      [makeBaseAnalysis({ id: 'rota-1', nome_completo: nome, data_nascimento: iso, frequencias_numeros: frequencias })],
+      { isAdmin: false, profileBirthName: 'Marina Teste Pereira', profileBirthDate: '1992-03-14' },
+    ).find((i) => i.id === 'rota-1')!;
+
+  it('bebê com data prevista mostra o calendário dos dias do parto', () => {
+    const item = montar(
+      {
+        selectedNomeSocial: 'Maria Pereira Souza',
+        perfilChat: { motivo: 'bebe', bebeData: '10/03/2027', bebeSituacao: 'nao_nasceu', bebeDataTipo: 'prevista' },
+      },
+      'Maria Pereira Souza',
+      '2027-03-10',
+    );
+    assert.equal(item.panelData.babySelected?.calendario?.length, 29);
+  });
+
+  it('nome artístico abre o painel artístico e pede o PDF artístico', () => {
+    const item = montar(
+      {
+        selectedNomeSocial: 'Lira',
+        ranking: { nomeNascimento: 'Marina Teste Pereira', dataNascimento: '14/03/1992' },
+        perfilChat: { motivo: 'artistico', areaArtistica: 'cantor', detalheArtistico: ['pop'], generoPersona: 'feminino' },
+      },
+      'Marina Teste Pereira',
+      '1992-03-14',
+    );
+    const p = item.panelData;
+    assert.equal(p.artisticSelected?.nome, 'Lira');
+    assert.ok(p.artisticMap && p.artisticMap.etapas > 0);
+    assert.deepEqual(
+      [p.birthPanel, p.harmonizedPanel, p.starPanelData, p.radarAxes, p.readingSummary],
+      [null, null, null, null, null],
+    );
+    assert.equal(item.origemNome, 'artistico');
+    assert.equal(item.productName, 'Nome Artístico');
+    assert.equal(item.birthName, 'Marina Teste Pereira');
+    assert.ok(item.cardData && item.score != null);
+  });
+});

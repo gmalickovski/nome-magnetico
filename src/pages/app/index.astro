@@ -49,12 +49,17 @@ import {
   persistenciaScoreFields,
 } from '../../backend/numerology/score';
 import { getScoreVersion } from '../../backend/numerology/score-version';
+import { atualizarTextos, comTextosAtuais } from '../../backend/textos/textos-service';
+import { perfilBebeSalvo } from '../../shared/nome-bebe/analise-salva';
 
 // Verifica parÃ¢metros de URL
 const showFreeUsedModal   = Astro.url.searchParams.get('free_used') === 'true';
 const showCheckoutSuccess = Astro.url.searchParams.get('checkout') === 'success';
 const checkoutProduct     = Astro.url.searchParams.get('produto') ?? null;
 const resumeChat          = Astro.url.searchParams.get('resume') === '1';
+
+// DEV-362: textos publicados mais recentes para os cálculos e cards desta página.
+await atualizarTextos();
 
 if (showCheckoutSuccess && resumeChat && (checkoutProduct === null || checkoutProduct === 'nome_social')) {
   return Astro.redirect('/app/analise/nome-social?checkout=success&produto=nome_social&resume=1');
@@ -98,7 +103,7 @@ try {
   if (foundFreeAnalysis) {
     freeAnalysisStatus = foundFreeAnalysis.status;
     if (foundFreeAnalysis.status === 'complete') {
-      freeAnalysis = foundFreeAnalysis;
+      freeAnalysis = comTextosAtuais(foundFreeAnalysis);
       freeAnalysisId = foundFreeAnalysis.id;
     } else if (foundFreeAnalysis.status === 'pending' || foundFreeAnalysis.status === 'processing') {
       freeAnalysisId = foundFreeAnalysis.id;
@@ -232,15 +237,17 @@ try {
     .eq('status', 'complete')
     .order('created_at', { ascending: false });
 
-  allCompletedAnalyses = userAnalyses ?? [];
+  allCompletedAnalyses = comTextosAtuais(userAnalyses ?? []);
 
-  const paidSocialCandidates = allCompletedAnalyses.filter(
+  // Análise do bebê não é nome do usuário: fica no histórico, fora do destaque e dos slides.
+  const analisesDoUsuario = allCompletedAnalyses.filter((a) => !perfilBebeSalvo(a.frequencias_numeros));
+  const paidSocialCandidates = analisesDoUsuario.filter(
     (a) => a.product_type === 'nome_social' && !a.is_free,
   );
   const favoritedSocial = paidSocialCandidates.find(
     (a) => Boolean((a.frequencias_numeros as Record<string, any> | null)?.is_favorite),
   );
-  const favoritedAnyPaid = allCompletedAnalyses.find(
+  const favoritedAnyPaid = analisesDoUsuario.find(
     (a) =>
       !a.is_free &&
       a.product_type !== 'analise_gratuita' &&
@@ -857,7 +864,7 @@ function buildSynthesizedBirthSlide(
 }
 
 const paidCompletedRows = allCompletedAnalyses.filter(
-  (row) => row.is_free !== true && row.product_type !== 'analise_gratuita',
+  (row) => row.is_free !== true && row.product_type !== 'analise_gratuita' && !perfilBebeSalvo(row.frequencias_numeros),
 );
 
 // Ordem cronológica crescente (mais antiga -> mais recente), empilhadas à direita do nome inicial
@@ -929,9 +936,9 @@ const dashboardHistory: DashboardHistoryRow[] = historySourceRows.map((row) => {
       timeZone: 'America/Sao_Paulo',
     }).format(new Date(row.created_at)),
     score,
-    productType: row.product_type ?? 'nome_social',
+    productType: perfilBebeSalvo(freqData) ? 'nome_bebe' : (row.product_type ?? 'nome_social'),
     isFree: isFreeRow,
-    isFavorite: !isFreeRow && Boolean(freqData?.is_favorite),
+    isFavorite: !isFreeRow && !perfilBebeSalvo(freqData) && Boolean(freqData?.is_favorite),
   };
 });
 

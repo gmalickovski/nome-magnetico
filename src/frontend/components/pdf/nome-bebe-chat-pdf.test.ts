@@ -295,18 +295,20 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     );
     const { pages, text } = inspectPdf(buf);
     assert.equal(pages, 25);
-    assertCleanBabyText(text);
-    assert.match(text, /Do registrado ao harmonizado/i);
-    assert.match(text, /Triângulo da Vida do nome harmonizado/i);
-    assert.match(text, /Como usar/);
-    assert.match(text, /como está no registro/);
-    assert.match(text, /As cores de Lucas/i);
+    // A quebra de linha muda conforme a versão do pdftotext: compara o texto corrido.
+    const corrido = text.replace(/\s+/g, ' ');
+    assertCleanBabyText(corrido);
+    assert.match(corrido, /Do registrado ao harmonizado/i);
+    assert.match(corrido, /Triângulo da Vida do nome harmonizado/i);
+    assert.match(corrido, /Como usar/);
+    assert.match(corrido, /como está no registro/);
+    assert.match(corrido, /As cores de Lucas/i);
     // Nada de quem ainda vai escolher o nome.
-    assert.doesNotMatch(text, /Escolher um nome é|que vocês pensaram|antes do registro/);
-    assert.match(text, /O que não muda/);
-    assert.match(text, /Harmonização do nome/i);
-    assert.ok(text.includes(registrado.nomeCompleto));
-    assert.ok(text.includes(escolhido.nomeCompleto));
-    assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Como chegamos|De onde v[eê]m/i);
+    assert.doesNotMatch(corrido, /Escolher um nome é|que vocês pensaram|antes do registro/);
+    assert.match(corrido, /O que não muda/);
+    assert.match(corrido, /Harmonização do nome/i);
+    assert.ok(corrido.includes(registrado.nomeCompleto));
+    assert.ok(corrido.includes(escolhido.nomeCompleto));
+    assert.doesNotMatch(corrido, /\bcursos?\b|\baulas?\b|método|Como chegamos|De onde v[eê]m/i);
   });
 });

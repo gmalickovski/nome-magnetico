@@ -5,6 +5,8 @@
  */
 
 import { useState } from 'react';
+import { useLeituraTelas } from '../../lib/useLeituraTelas';
+import type { LeituraTelas } from '../../../shared/textos/leitura-telas';
 import { obterInterpretacaoEspecifica } from '../../../utils/blockageInterpretations';
 import { ChatLifeTriangleSvg } from '../shared/chat-ui/ChatLifeTriangleSvg.js';
 
@@ -65,49 +67,17 @@ const LEGENDA_VIDA = [
   { label: 'Bloqueio energético', stroke: '#ef4444', bg: 'rgba(239,68,68,0.25)' },
 ] as const;
 
-const TIPO_LABEL: Record<string, { label: string; descricao: string; emoji: string }> = {
-  vida:    { label: 'Triângulo da Vida',    descricao: 'Aspectos gerais da vida e padrões de existência',   emoji: '🔺' },
-  pessoal: { label: 'Triângulo Pessoal',    descricao: 'Vida íntima, reações internas e sentimentos',        emoji: '💛' },
-  social:  { label: 'Triângulo Social',     descricao: 'Influências externas e como o mundo te percebe',     emoji: '🌐' },
-  destino: { label: 'Triângulo do Destino', descricao: 'Resultados esperados, missão e previsões de vida',   emoji: '⭐' },
+const TIPO_LABEL: Record<string, { label: string; emoji: string }> = {
+  vida:    { label: 'Triângulo da Vida',   emoji: '🔺' },
+  pessoal: { label: 'Triângulo Pessoal',        emoji: '💛' },
+  social:  { label: 'Triângulo Social',     emoji: '🌐' },
+  destino: { label: 'Triângulo do Destino',   emoji: '⭐' },
 };
 
-const TIPO_LABEL_EMPRESA: Record<string, string> = {
-  vida:    'Vibração base do nome — energia central que o negócio projeta ao mercado e como é percebido naturalmente por clientes e parceiros.',
-  pessoal: 'Cultura interna — os valores, a dinâmica da equipe e a forma como os sócios vivenciam a empresa por dentro.',
-  social:  'Posicionamento de mercado — como clientes, concorrentes e o mercado percebem e se relacionam com esta empresa.',
-  destino: 'Missão e legado — o propósito de longo prazo do negócio e o impacto que este nome carrega para o futuro.',
-};
-
-function getDescricao(tipo: string, productType?: string): string {
-  if (productType === 'nome_empresa') return TIPO_LABEL_EMPRESA[tipo] ?? TIPO_LABEL[tipo]!.descricao;
-  return TIPO_LABEL[tipo]!.descricao;
+function getDescricao(leitura: LeituraTelas, tipo: string, productType?: string): string {
+  if (productType === 'nome_empresa') return leitura.trianguloEmpresa[tipo] ?? leitura.trianguloTela[tipo]!;
+  return leitura.trianguloTela[tipo]!;
 }
-
-const ARCANO_RESUMO: Record<number, { vibracao: string; desafio: string }> = {
-  1:  { vibracao: 'Arquétipo do criador consciente: transforma intenção em resultado com magnetismo e liderança. Favorece autonomia, protagonismo e abertura de novos ciclos.', desafio: 'Evitar arrogância e impulsividade — confundir força de vontade com rigidez bloqueia o campo que está pronto para abrir.' },
-  2:  { vibracao: 'Guardiã dos mistérios interiores: opera no silêncio, na intuição profunda e na sabedoria subconsciente. Favorece reflexão, estudo e percepção do que os outros não enxergam.', desafio: 'Evitar passividade e segredos prejudiciais — a percepção acumulada perde sentido quando não é compartilhada.' },
-  3:  { vibracao: 'Governa criatividade, fertilidade e abundância — o que for plantado com cuidado tende a florescer. Favorece expressão genuína, projetos criativos e relacionamentos nutritivos.', desafio: 'Evitar dispersão de energia criativa e apego excessivo ao conforto — o ciclo completo inclui os momentos difíceis.' },
-  4:  { vibracao: 'Vibração da ordem, disciplina e autoridade fundamentada em mérito. Não produz resultados rápidos, mas cria bases que sustentam décadas.', desafio: 'Evitar rigidez e apego ao controle — a estabilidade construída pode se tornar uma prisão quando a flexibilidade é descartada.' },
-  5:  { vibracao: 'Ponte entre o material e o espiritual: governa ensinamento, propósito e transmissão de sabedoria. Favorece estudos aprofundados e o papel de mentor ou referência.', desafio: 'Evitar dogmatismo e dependência de aprovação — quando a sabedoria se fecha em si mesma, deixa de ser sabedoria.' },
-  6:  { vibracao: 'Governa as grandes escolhas e parcerias que definem trajetórias. Favorece relacionamentos significativos quando razão e emoção estão integradas.', desafio: 'Evitar indecisão e dependência afetiva — a incapacidade de honrar as próprias escolhas é o principal obstáculo desta vibração.' },
-  7:  { vibracao: 'Vitória conquistada pelo domínio das forças internas e direcionamento claro da vontade. Favorece superação de obstáculos e foco sob pressão.', desafio: 'Evitar arrogância pós-vitória e dispersão — sem direção clara, a mesma força que produz vitória pode produzir caos.' },
-  8:  { vibracao: 'Lei de causa e efeito: integridade e responsabilidade determinam os resultados com precisão. O campo aqui é altamente sensível à honestidade — não há atalhos, mas também não há injustiças duradouras.', desafio: 'Evitar julgamentos severos e inflexibilidade — a régua que mede os outros com mais rigor do que a si mesma desequilibra o campo.' },
-  9:  { vibracao: 'Sabedoria que vem da experiência vivida, da introspecção e da integração de ciclos encerrados. Favorece retiro, síntese do percorrido e preparação para um novo capítulo.', desafio: 'Evitar isolamento excessivo e arrogância espiritual — a sabedoria guardada apenas para si perde o sentido.' },
-  10: { vibracao: 'Governa os grandes ciclos de virada que redesenham o terreno da vida independentemente da vontade. Favorece adaptação estratégica — quem compreende os ciclos navega com elegância.', desafio: 'Evitar passividade diante das mudanças — a consciência de quem está na roda determina se o movimento é evolução ou repetição.' },
-  11: { vibracao: 'Poder que nasce do domínio amoroso dos próprios impulsos, não da dominação. Favorece autodomínio e influência pelo exemplo — Número Mestre que amplifica tanto talentos quanto desafios.', desafio: 'Evitar uso opressivo da força e negação da vulnerabilidade — negar a fragilidade produz rigidez, que quebra onde a flexibilidade resistiria.' },
-  12: { vibracao: 'Poder da pausa voluntária: suspensão necessária onde o melhor movimento é nenhum movimento. O que parece estagnação frequentemente é gestação de algo novo sob a superfície.', desafio: 'Evitar vitimismo e resistência às pausas necessárias — forçar o movimento quando o campo pede pausa apenas desgasta e atrasa.' },
-  13: { vibracao: 'Transformação radical e irreversível — não fim, mas encerramento de ciclos que libera energia criativa extraordinária. O que precisa se encerrar aqui abre espaço genuinamente novo.', desafio: 'Evitar apego ao passado e resistência ao inevitável — o apego ao que já encerrou adia o florescimento do que está nascendo.' },
-  14: { vibracao: 'Alquimia interior: combinação paciente de opostos para criar equilíbrio. Favorece processos de cura e ajuste fino — pequenas correções consistentes produzem transformações profundas.', desafio: 'Evitar extremos e impaciência — tentar acelerar o processo alquímico geralmente desfaz o que estava sendo construído.' },
-  15: { vibracao: 'Forças inconscientes que, reconhecidas e integradas, se convertem em potência genuína. Favorece liberação de dependências e transformação do que foi suprimido em força consciente.', desafio: 'Evitar escravidão a padrões não examinados — o que não é visto governa; o reconhecimento dissolve o que a negação amplifica.' },
-  16: { vibracao: 'Ruptura súbita de estruturas falsas que revela verdades encobertadas. O que desmorona aqui libera espaço para reconstrução com muito mais integridade.', desafio: 'Evitar reconstruir os mesmos padrões após a queda — usar os mesmos tijolos falsos em outro lugar desperdiça o que a ruptura ensinou.' },
-  17: { vibracao: 'Renovação, esperança fundamentada e generosidade sem cálculo após a tempestade. Favorece expressão autêntica e o potencial de ser referência de clareza para o entorno.', desafio: 'Evitar idealismo ingênuo — a esperança sem ação é fantasia; a Estrela pede que a fé se converta em movimento concreto.' },
-  18: { vibracao: 'Governa o inconsciente, os pressentimentos e a percepção além do racional. Favorece criatividade emergente do subconsciente — o desafio é distinguir intuição genuína de projeção.', desafio: 'Evitar ilusões e confusão entre intuição e medo — o autoengano é o principal inimigo; o antídoto é a disposição radical de ver o que é real.' },
-  19: { vibracao: 'Clareza, vitalidade e potencial de reconhecimento genuíno — uma das energias mais favoráveis do campo. Favorece realização, expansão pública e alegria de viver.', desafio: 'Evitar arrogância e dependência de reconhecimento externo — o Sol que não enxerga sombra está cego para metade da realidade.' },
-  20: { vibracao: 'Despertar para um chamado maior e revisão honesta da própria trajetória. Favorece novos começos e a disposição de responder ao que a vida está pedindo com coragem.', desafio: 'Evitar autojulgamento severo e resistência ao recomeço — o peso do próprio passado não perdoado bloqueia a convocação para o futuro.' },
-  21: { vibracao: 'Conclusão bem-sucedida de um ciclo e integração completa — uma das energias mais favoráveis do campo. Favorece reconhecimento de longo prazo e a sensação de estar no lugar certo.', desafio: 'Evitar estagnação após a conquista — a integração completa é o ponto de partida de uma jornada mais elevada, não o ponto final.' },
-  22: { vibracao: 'Potencial puro: o ponto zero onde tudo é possível e nada está determinado ainda. Número Mestre 22, favorece saltos de fé e novos começos — pede presença e direcionamento consciente.', desafio: 'Evitar falta de direção e desconsideração das consequências — potencial infinito sem intenção se dispersa em infinitas direções e chega a lugar nenhum.' },
-};
 
 const ARCANO_NOMES: Record<number, string> = {
   1: 'O Mago',
@@ -142,17 +112,18 @@ function reduceToArcano(n: number): number {
 }
 
 function getArcanoTransitoResumo(
+  leitura: LeituraTelas,
   numero: number,
   arcanos?: Record<number, ArcanoInfo>
 ): string {
-  if (numero <= 22 && ARCANO_RESUMO[numero]?.vibracao) {
-    return ARCANO_RESUMO[numero]!.vibracao;
+  if (numero <= 22 && leitura.arcanoCiclo[numero]) {
+    return leitura.arcanoCiclo[numero]!;
   }
   const desc = arcanos?.[numero]?.descricao;
   if (desc) return desc;
   const base = reduceToArcano(numero);
   return (
-    ARCANO_RESUMO[base]?.vibracao ??
+    leitura.arcanoCiclo[base] ??
     'O Arcano de Trânsito revela a energia predominante neste ciclo cronológico atual.'
   );
 }
@@ -178,6 +149,7 @@ function TrianguloInfo({
   bloqueiosFiltrados: Bloqueio[];
   abaAtiva: string;
 }) {
+  const leitura = useLeituraTelas();
   const arcanoInfo =
     triangulo.arcanoRegente != null
       ? (arcanos?.[triangulo.arcanoRegente] ?? null)
@@ -188,8 +160,8 @@ function TrianguloInfo({
     (regenteNumero != null ? ARCANO_NOMES[reduceToArcano(regenteNumero)] : undefined);
   const regenteResumo =
     regenteNumero != null
-      ? (ARCANO_RESUMO[regenteNumero]?.vibracao ??
-          ARCANO_RESUMO[reduceToArcano(regenteNumero)]?.vibracao ??
+      ? (leitura.arcanoCiclo[regenteNumero] ??
+          leitura.arcanoCiclo[reduceToArcano(regenteNumero)] ??
           arcanoInfo?.descricao ??
           '')
       : '';
@@ -293,7 +265,7 @@ function TrianguloInfo({
               <div className={`px-4 pb-4 space-y-4 ${arcanoTransito ? 'border-t border-white/5' : 'pt-4'}`}>
                 {arcanoTransito && (
                   <p className="nm-card-text pt-4">
-                    {getArcanoTransitoResumo(arcanoTransito.numero, arcanos)}
+                    {getArcanoTransitoResumo(leitura, arcanoTransito.numero, arcanos)}
                   </p>
                 )}
 
@@ -429,6 +401,7 @@ function BloqueioCard({ bloqueio, contagemNaAba }: { bloqueio: Bloqueio; contage
 // ─────────────────────────────────────────────────────────────────────────────
 export default function TriangleVisualization({ vida, pessoal, social, destino, bloqueios, nome, productType, isFreeAnalysis, arcanos, descricaoDetalhada, onlyVida = false }: Props) {
   const tabs = ['vida', 'pessoal', 'social', 'destino'] as const;
+  const leitura = useLeituraTelas();
   const [aba, setAba] = useState<typeof tabs[number]>('vida');
 
   const triangulosMap = { vida, pessoal, social, destino };
@@ -449,7 +422,7 @@ export default function TriangleVisualization({ vida, pessoal, social, destino, 
       <div className="space-y-5 text-left">
         <div className="space-y-2 text-left">
           <p className="nm-card-text">
-            {descricaoDetalhada?.vida ?? getDescricao('vida', productType)}
+            {descricaoDetalhada?.vida ?? getDescricao(leitura, 'vida', productType)}
           </p>
           <p className="text-xs text-[#e5e2e1]/65 leading-relaxed text-left">
             Entra diretamente no cálculo do Score Cabalístico; os triângulos Pessoal, Social e do Destino ficam completos no seu PDF.
@@ -542,7 +515,7 @@ export default function TriangleVisualization({ vida, pessoal, social, destino, 
           )}
         </div>
         <p className="nm-card-text">
-          {descricaoDetalhada?.[aba] ?? getDescricao(aba, productType)}
+          {descricaoDetalhada?.[aba] ?? getDescricao(leitura, aba, productType)}
         </p>
       </div>
 

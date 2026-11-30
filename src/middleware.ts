@@ -20,6 +20,8 @@ import {
 } from './shared/auth-cookies';
 import { buildAppLoginRedirectPath, redirectPublicAppWithoutSession } from './middleware/app-access';
 import { captureFluxoException, fluxoForPath } from './sentry/fluxo';
+import { rotaUsaTextos } from './backend/textos/rotas';
+import { atualizarTextos } from './backend/textos/textos-service';
 import '../sentry.server.config';
 
 const COOKIE_CLEAR = { path: '/' };
@@ -262,6 +264,9 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
   if (isAdminHost(requestHostname(context.request))) {
     return handleAdminHost(context, next);
   }
+
+  // DEV-362: textos publicados em dia antes das rotas que os usam (cache; nunca lança erro).
+  if (rotaUsaTextos(pathname)) await atualizarTextos();
 
   return handlePublicHost(context, next);
 }

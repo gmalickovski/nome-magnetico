@@ -64,7 +64,7 @@ export function ResultFullscreen({
     >
       <div className="w-full max-w-4xl mx-auto flex items-center justify-between pb-4 border-b border-white/10">
         <div>
-          <span className="text-xs font-cinzel uppercase tracking-widest text-gold">
+          <span className="text-xs font-inter font-bold uppercase tracking-[0.16em] text-gold">
             {isSuggestion ? 'Sugestão Harmonizada' : 'Nome de Nascimento'}
           </span>
           <h2 className="nm-h2 text-chat-ink">{data.nome}</h2>

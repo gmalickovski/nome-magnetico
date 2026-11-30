@@ -28,6 +28,7 @@ import {
 import { isScoreV3 } from '../numerology/score-version';
 import { calcularPotencialAssinaturaPdfGratuito } from '../numerology/products/nome-social-potencial-pdf';
 import { isoBirthDateToPtBr } from './birth-date';
+import { atualizarTextos, comTextosAtuais } from '../textos/textos-service';
 
 export type FreeLeadAnalysisRecord = Record<string, unknown>;
 
@@ -133,10 +134,11 @@ export async function renderFreeLeadPdfBase64(
   const nome = typeof analysis.nome_completo === 'string' ? analysis.nome_completo : '';
   const ctaUrl = buildPotencialCtaUrl(nome);
   const potencialCtaQrDataUrl = await buildPotencialCtaQrDataUrl(ctaUrl);
+  await atualizarTextos();
   const pdfBuffer = await renderProductPdfBuffer(
     NomeAtualPDF,
     {
-      analysis: analysis as never,
+      analysis: comTextosAtuais(analysis) as never,
       magneticNames: [],
       userName,
       potencialCtaQrDataUrl,

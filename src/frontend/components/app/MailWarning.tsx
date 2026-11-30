@@ -73,7 +73,7 @@ export function MailWarning({ email }: { email: string }) {
           <div className="w-full max-w-md rounded-2xl border border-[#D4AF37]/30 bg-slate-900 p-6 shadow-2xl shadow-black/60">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <p className="mb-2 font-cinzel text-xs font-bold uppercase tracking-[0.2em] text-[#D4AF37]">Confirmação enviada</p>
+                <p className="mb-2 font-inter text-xs font-bold uppercase tracking-[0.16em] text-[#D4AF37]">Confirmação enviada</p>
                 <h2 className="font-cinzel text-2xl font-bold text-[#e5e2e1]">Verifique seu e-mail</h2>
               </div>
               <button
