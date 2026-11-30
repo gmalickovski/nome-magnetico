@@ -1,3 +1,6 @@
+import type { LeituraNomeArtistico, MapaArtistico } from '../../../../shared/interactive-engine/ramos/artistico-mapa.js';
+import type { MapaBebe } from '../../../../shared/interactive-engine/ramos/bebe-mapa.js';
+import type { NomeBebeSelecionado } from '../chat/ChatBabyMapPanel.js';
 import type {
   ChatReadingSummary,
   RadarAxesData,
@@ -34,6 +37,12 @@ export interface SavedAnalysisPanelData {
   chosenScore: number | null;
   baseScore: number | null;
   candidateSummary?: SavedAnalysisCandidateRow[];
+  /** Análise do bebê: mesmo painel do chat, no lugar dos blocos do nome de adulto. */
+  babyMap?: MapaBebe | null;
+  babySelected?: NomeBebeSelecionado | null;
+  /** Nome artístico: mesmo painel do chat, sem comparar com o nome civil. */
+  artisticMap?: MapaArtistico | null;
+  artisticSelected?: LeituraNomeArtistico | null;
 }
 
 export interface SavedAnalysisItem {
@@ -56,7 +65,7 @@ export interface SavedAnalysisItem {
   canDelete: boolean;
   isAnalystGenerated: boolean;
   /** DEV-317: de onde veio o nome do card (tag visível em Minhas análises). */
-  origemNome?: 'nascimento' | 'sistema' | 'teste';
+  origemNome?: 'nascimento' | 'sistema' | 'teste' | 'bebe' | 'artistico';
   recalculatedFromVersion: string | null;
   parentAnalysisId: string | null;
   errorMessage: string | null;

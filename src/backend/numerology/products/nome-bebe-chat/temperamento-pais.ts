@@ -169,7 +169,7 @@ export interface ArquetipoBebe extends LeituraTemperamento {
   brincar: string;
 }
 
-const EXTRA_ARQUETIPO_BEBE: Record<number, Pick<ArquetipoBebe, 'imagem' | 'floresce' | 'carinho' | 'brincar'>> = {
+export const EXTRA_ARQUETIPO_BEBE: Record<number, Pick<ArquetipoBebe, 'imagem' | 'floresce' | 'carinho' | 'brincar'>> = {
   1: { imagem: 'O pequeno pioneiro, que quer abrir o caminho.', floresce: ['Coragem para experimentar', 'Vontade de fazer sozinho', 'Energia para começar'], carinho: ['Frustração quando não consegue de primeira', 'Dificuldade de esperar a vez'], brincar: 'Circuitos, desafios curtos e brincadeiras em que pode conduzir.' },
   2: { imagem: 'O coração atento, que sente o clima de quem está perto.', floresce: ['Gentileza com os outros', 'Prazer em brincar junto', 'Escuta atenta'], carinho: ['Engolir a própria vontade para agradar', 'Sofrer com conflitos em casa'], brincar: 'Jogos de cooperação, cuidar de bonecos e histórias lidas juntos.' },
   3: { imagem: 'O pequeno artista, que transforma o dia em história.', floresce: ['Imaginação solta', 'Alegria contagiante', 'Gosto por música, desenho e conversa'], carinho: ['Começar muitas coisas e terminar poucas', 'Precisar de plateia para se sentir bem'], brincar: 'Faz de conta, fantoches, tintas e cantigas.' },

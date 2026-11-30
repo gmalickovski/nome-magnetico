@@ -4,6 +4,7 @@ import { getUserAnalyses } from '../../../backend/db/analyses';
 import { getProfile } from '../../../backend/db/users';
 import { hasActiveSubscription } from '../../../backend/db/subscriptions';
 import { buildSavedAnalysesItems } from '../../../backend/numerology/saved-analyses-view';
+import { comTextosAtuais } from '../../../backend/textos/textos-service';
 import MyAnalysesWorkspace from '../../../frontend/components/app/analises/MyAnalysesWorkspace';
 
 const user = Astro.locals.user;
@@ -12,7 +13,8 @@ if (!user) return Astro.redirect('/auth/login');
 const profile = await getProfile(user.id);
 const isAdmin = profile?.role === 'admin';
 
-const analyses = await getUserAnalyses(user.id);
+// DEV-362: as cópias salvas mostram o texto publicado atual (o middleware já atualizou os textos).
+const analyses = comTextosAtuais(await getUserAnalyses(user.id));
 const initialSelectedId = Astro.url.searchParams.get('id');
 const savedItems = buildSavedAnalysesItems(analyses, {
   preferredBirthSourceAnalysisId: initialSelectedId?.endsWith('__birth') ? initialSelectedId.slice(0, -7) : null,

@@ -41,6 +41,7 @@ import {
   type PdfLayoutTheme,
 } from './pdfLayoutTheme';
 import { Card, Chip, H1, H2, H3, H4, Nota, P, SeloParte } from './PDFLayoutBlocks';
+import { LEITURA } from '../../../../shared/textos/leitura-telas';
 
 export interface CincoNumerosSnapshot {
   destino: number | null;
@@ -1032,19 +1033,10 @@ interface AnexoDimensaoProps {
   theme?: PdfLayoutTheme;
 }
 
-const DIMENSAO_META: Record<'pessoal' | 'social' | 'destino', { titulo: string; descricao: string }> = {
-  pessoal: {
-    titulo: 'Triângulo Pessoal',
-    descricao: 'Vida íntima e reações internas. Cada letra recebe o dia do nascimento reduzido. Em cima o nome de nascimento, embaixo o nome novo.',
-  },
-  social: {
-    titulo: 'Triângulo Social',
-    descricao: 'Influências externas e percepção pública. Cada letra recebe o mês do nascimento reduzido. Em cima o nome de nascimento, embaixo o nome novo.',
-  },
-  destino: {
-    titulo: 'Triângulo do Destino',
-    descricao: 'Resultados e realização de longo prazo. Cada letra recebe a soma reduzida do dia e do mês de nascimento. Em cima o nome de nascimento, embaixo o nome novo.',
-  },
+const DIMENSAO_TITULO: Record<'pessoal' | 'social' | 'destino', string> = {
+  pessoal: 'Triângulo Pessoal',
+  social: 'Triângulo Social',
+  destino: 'Triângulo do Destino',
 };
 
 export function PDFAnexoTrianguloDimensao({
@@ -1058,7 +1050,10 @@ export function PDFAnexoTrianguloDimensao({
   letrasSocial,
   theme = LAYOUT_THEME_PADRAO,
 }: AnexoDimensaoProps) {
-  const meta = DIMENSAO_META[dimensao];
+  const meta = {
+    titulo: DIMENSAO_TITULO[dimensao],
+    descricao: `${LEITURA.trianguloPdf[dimensao]} Em cima o nome de nascimento, embaixo o nome novo.`,
+  };
   const nascLen = triNasc.linhas[0]?.length ?? 1;
   const harmLen = triSocial.linhas[0]?.length ?? 1;
   // DEV-359: um triângulo por linha, na largura inteira (nunca lado a lado).

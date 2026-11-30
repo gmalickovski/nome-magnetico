@@ -25,6 +25,7 @@ import { hasActiveSubscription } from '../../../backend/db/subscriptions';
 import { analisarNomeSocial } from '../../../backend/numerology/products/nome-social';
 import { avaliarNome } from '../../../backend/numerology/score';
 import { AVISO_AUTOCONHECIMENTO } from '../../../shared/legal';
+import { atualizarTextos, comTextosAtuais } from '../../../backend/textos/textos-service';
 
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/auth/login?redirect=' + encodeURIComponent(Astro.url.pathname));
@@ -42,6 +43,9 @@ if (!analysis || analysis.user_id !== user.id) {
 }
 
 analysis = await reconcileStaleAnalysis(analysis);
+// DEV-362: a página mostra os textos publicados mais recentes.
+await atualizarTextos();
+analysis = comTextosAtuais(analysis);
 
 // DEV-317: análise pronta do Nome Social (ou nome de nascimento) abre no painel atual de Minhas análises.
 // Esta página fica só para acompanhar processamento/erro e para produtos antigos.

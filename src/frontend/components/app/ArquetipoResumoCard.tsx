@@ -255,7 +255,7 @@ export function ArquetipoResumoCard({
       aria-label={`Arquétipo ${arquetipo.nome}`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-cinzel text-sm font-semibold uppercase tracking-wide text-[#f2ca50]">
+        <h3 className="font-inter text-sm font-bold uppercase tracking-[0.16em] text-[#f2ca50]">
           <GlossaryInlineTerm slug="arquetipo">Arquétipo</GlossaryInlineTerm>: {arquetipo.nome}
         </h3>
         <span className="text-[11px] text-[#d7c6ff]">

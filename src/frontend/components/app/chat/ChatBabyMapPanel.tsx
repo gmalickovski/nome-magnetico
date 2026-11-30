@@ -4,6 +4,9 @@ import type { LeituraNomeBebe, MapaBebe } from '../../../../shared/interactive-e
 import type { DiaNome } from '../../../../shared/nome-bebe/calendario.js';
 import { CalendarioDiasNome } from '../../shared/chat-ui/CalendarioDiasNome.js';
 import type { CorNome } from '../../../../shared/nome-bebe/cores-nome.js';
+import { compararComRegistro } from '../../../../shared/nome-bebe/comparacao-registro.js';
+import { ChatScorePanelCard } from '../../shared/chat-ui/ChatAnalysisPanel.js';
+import { ProductHarmonyStar } from '../../landing/ProductResultFrame.js';
 
 /**
  * Painel lateral do caminho do bebê (DEV-359).
@@ -79,45 +82,55 @@ function LinkComoCalculamos() {
   );
 }
 
+/** Linha que diz o que a forma harmonizada muda, ou mantém, em relação ao nome registrado. */
+function Comparado({ children }: { children: React.ReactNode }) {
+  return <p className="nm-caption rounded-2xl bg-[#bea5ff]/10 px-3 py-2 text-[#d7c6ff]">{children}</p>;
+}
+
 /** Leitura do nome escolhido, na mesma ordem do manual: estrela, dias, arcano, arquétipo e família. */
 function NomeSelecionadoBebe({ selecionado }: { selecionado: NomeBebeSelecionado }) {
   const { leitura, nota, calendario, registrado, rotulo = 'Nome escolhido' } = selecionado;
-  // No bebê registrado, arcano, arquétipo, cores e família leem o nome do registro, como no manual.
-  const essencia = registrado?.leitura ?? leitura;
+  // Os cartões do bebê leem o nome escolhido. No registrado harmonizado, cada um compara com o registro,
+  // como o painel do Nome Social. O nome da criança nos títulos continua sendo o do registro.
+  const comparacao = registrado ? compararComRegistro(registrado.leitura, leitura) : null;
+  const chamadoDe = registrado?.leitura.primeiroNome ?? leitura.primeiroNome;
   return (
     <>
-      <ReadingTopicCard eyebrow={rotulo} title={leitura.nome} subtitle={`Nota ${nota} · os cinco números da estrela`}>
-        <ul className="grid grid-cols-5 gap-1.5">
-          {leitura.numeros.map((n) => (
-            <li key={n.rotulo} className="flex min-w-0 flex-col items-center gap-0.5 rounded-xl bg-[#141414] px-1 py-2">
-              <span className="font-cinzel text-lg font-bold text-[#f2ca50]">{n.numero}</span>
-              <span className="text-[10px] text-[#e5e2e1]/70">{n.rotulo}</span>
-            </li>
-          ))}
-        </ul>
-      </ReadingTopicCard>
-
-      {registrado && (
-        <ReadingTopicCard
-          eyebrow="O que muda"
-          title="Do registrado ao harmonizado"
-          subtitle="O registro e o Destino continuam os mesmos"
-        >
-          <p className="text-sm text-[#e5e2e1]/70">
-            {registrado.leitura.nome} → <span className="font-semibold text-[#f2ca50]">{leitura.nome}</span>
-          </p>
-          <div className="flex flex-col gap-2">
-            <Linha rotulo="Nota" valor={`${registrado.nota} → ${nota}`} />
-            {leitura.numeros
-              .filter((n) => n.rotulo !== 'Destino')
-              .map((n) => (
-                <Linha
-                  key={n.rotulo}
-                  rotulo={n.rotulo}
-                  valor={`${registrado.leitura.numeros.find((x) => x.rotulo === n.rotulo)?.numero ?? '–'} → ${n.numero}`}
-                />
-              ))}
-          </div>
+      {registrado ? (
+        <>
+          <ChatScorePanelCard
+            birth={{ nome: registrado.leitura.nome, score: registrado.nota }}
+            harmonized={{ nome: leitura.nome, score: nota }}
+            birthEyebrow="Nome registrado (nota hoje)"
+            harmonizedEyebrow="Forma harmonizada"
+          />
+          <ReadingTopicCard
+            eyebrow="Estrela Cabalística"
+            subtitle="Por dentro, o nome registrado; por fora, a forma harmonizada. O registro e o Destino não mudam."
+            className="!overflow-visible"
+          >
+            <ProductHarmonyStar
+              play
+              variant="dual"
+              birthName={registrado.leitura.nome}
+              birthScore={registrado.nota}
+              birthNums={registrado.leitura.numeros.map((n) => n.numero)}
+              harmonizedName={leitura.nome}
+              harmonizedScore={nota}
+              harmonizedNums={leitura.numeros.map((n) => n.numero)}
+            />
+          </ReadingTopicCard>
+        </>
+      ) : (
+        <ReadingTopicCard eyebrow={rotulo} title={leitura.nome} subtitle={`Nota ${nota} · os cinco números da estrela`}>
+          <ul className="grid grid-cols-5 gap-1.5">
+            {leitura.numeros.map((n) => (
+              <li key={n.rotulo} className="flex min-w-0 flex-col items-center gap-0.5 rounded-xl bg-[#141414] px-1 py-2">
+                <span className="font-cinzel text-lg font-bold text-[#f2ca50]">{n.numero}</span>
+                <span className="text-[10px] text-[#e5e2e1]/70">{n.rotulo}</span>
+              </li>
+            ))}
+          </ul>
         </ReadingTopicCard>
       )}
 
@@ -127,17 +140,18 @@ function NomeSelecionadoBebe({ selecionado }: { selecionado: NomeBebeSelecionado
         </ReadingTopicCard>
       )}
 
-      {essencia.arcano && (
+      {leitura.arcano && (
         <ReadingTopicCard
           eyebrow="Arcano regente · ponta do Triângulo da Vida"
-          title={`${essencia.arcano.numero} · ${essencia.arcano.nome}`}
+          title={`${leitura.arcano.numero} · ${leitura.arcano.nome}`}
         >
-          <p className="text-sm font-semibold text-[#f2ca50]">No campo das emoções · {essencia.arcano.tema}</p>
-          <p className="nm-card-text text-gray-300">{essencia.arcano.ladoEmocional}</p>
-          <p className="nm-card-text text-gray-300">O que observar com carinho: {essencia.arcano.observar}</p>
-          <p className="nm-card-text text-gray-300">Como acolher: {essencia.arcano.comoAcolher}</p>
+          {comparacao?.arcano && <Comparado>{comparacao.arcano}</Comparado>}
+          <p className="text-sm font-semibold text-[#f2ca50]">No campo das emoções · {leitura.arcano.tema}</p>
+          <p className="nm-card-text text-gray-300">{leitura.arcano.ladoEmocional}</p>
+          <p className="nm-card-text text-gray-300">O que observar com carinho: {leitura.arcano.observar}</p>
+          <p className="nm-card-text text-gray-300">Como acolher: {leitura.arcano.comoAcolher}</p>
           <ul className="flex flex-col gap-2">
-            {essencia.arcano.conexoes.map((c) => (
+            {leitura.arcano.conexoes.map((c) => (
               <li key={c.chave} className={`rounded-2xl p-3 ${c.repete ? 'bg-[#bea5ff]/10' : 'bg-[#141414]'}`}>
                 <p className="text-sm font-semibold text-[#e5e2e1]">{c.titulo}</p>
                 <p className="nm-caption text-[#e5e2e1]/70">{c.texto}</p>
@@ -149,35 +163,38 @@ function NomeSelecionadoBebe({ selecionado }: { selecionado: NomeBebeSelecionado
       )}
 
       <ReadingTopicCard
-        eyebrow={`Arquétipo do bebê · Expressão ${essencia.arquetipo.expressao}`}
-        title={essencia.arquetipo.nome}
+        eyebrow={`Arquétipo do bebê · Expressão ${leitura.arquetipo.expressao}`}
+        title={leitura.arquetipo.nome}
       >
-        <p className="nm-card-text text-gray-300">{essencia.arquetipo.temperamento}</p>
-        <p className="nm-card-text text-gray-300">Como apoiar: {essencia.arquetipo.comoApoiar}</p>
+        {comparacao && <Comparado>{comparacao.arquetipo}</Comparado>}
+        <p className="nm-card-text text-gray-300">{leitura.arquetipo.temperamento}</p>
+        <p className="nm-card-text text-gray-300">Como apoiar: {leitura.arquetipo.comoApoiar}</p>
       </ReadingTopicCard>
 
       <ReadingTopicCard
         eyebrow="Cores do nome"
-        title={`As cores de ${essencia.primeiroNome}`}
+        title={`As cores de ${chamadoDe}`}
         subtitle="Inspiração para o quarto, o enxoval e as lembranças"
       >
-        <ListaCores cores={essencia.cores} />
+        {comparacao && <Comparado>{comparacao.cores}</Comparado>}
+        <ListaCores cores={leitura.cores} />
         <LinkComoCalculamos />
       </ReadingTopicCard>
 
-      {essencia.convivencia && (
+      {leitura.convivencia && (
         <ReadingTopicCard
           eyebrow="Convivência em família · à parte da estrela"
-          title={`Vocês e ${essencia.primeiroNome}`}
+          title={`Vocês e ${chamadoDe}`}
           className="!bg-[#bea5ff]/10 !border-[#bea5ff]/40"
         >
           <div className="flex flex-wrap gap-1.5">
-            {essencia.convivencia.numeros.map((x) => (
+            {leitura.convivencia.numeros.map((x) => (
               <Chip key={x}>{x}</Chip>
             ))}
           </div>
-          <p className="nm-card-text text-gray-300">{essencia.convivencia.texto}</p>
-          <p className="nm-card-text text-gray-300">{essencia.convivencia.dica}</p>
+          {comparacao && <Comparado>{comparacao.convivencia}</Comparado>}
+          <p className="nm-card-text text-gray-300">{leitura.convivencia.texto}</p>
+          <p className="nm-card-text text-gray-300">{leitura.convivencia.dica}</p>
         </ReadingTopicCard>
       )}
     </>

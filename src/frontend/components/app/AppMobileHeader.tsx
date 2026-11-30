@@ -1,6 +1,9 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import AvatarMenu from './AvatarMenu.js';
 import { CHAT_SESSION_CHANGED_EVENT, hasUnfinishedChatSession } from './chat/chat-session-storage.js';
+
+const CLASSE_BOTAO_ESCRITO =
+  'inline-flex h-8 items-center whitespace-nowrap rounded-full px-4 text-xs font-bold uppercase tracking-wider';
 
 export interface AppMobileHeaderProps {
   nome: string;
@@ -8,6 +11,9 @@ export interface AppMobileHeaderProps {
   userId?: string;
   showAnalysisCta?: boolean;
 }
+
+/** Folga mínima, em px, entre o logo e o botão escrito. */
+const FOLGA_ATE_O_LOGO = 8;
 
 /** Compact visual avatar with a 44px touch target, centered brand and action. */
 export default function AppMobileHeader({ nome, isAdmin, userId, showAnalysisCta = false }: AppMobileHeaderProps) {
@@ -28,6 +34,28 @@ export default function AppMobileHeader({ nome, isAdmin, userId, showAnalysisCta
       document.removeEventListener('astro:page-load', sync);
     };
   }, [userId, showAnalysisCta]);
+
+  // O botão escrito (igual ao do computador) tem prioridade. Só vira círculo com ícone quando não
+  // cabe, sem quebrar o texto, entre o logo centralizado e a borda direita.
+  const textoCta = hasUnfinishedSession ? 'Retomar Análise' : '+ Nova Análise';
+  const colunaRef = useRef<HTMLDivElement>(null);
+  const medidaRef = useRef<HTMLSpanElement>(null);
+  const [cabeTexto, setCabeTexto] = useState(false);
+  useEffect(() => {
+    const coluna = colunaRef.current;
+    const medida = medidaRef.current;
+    if (!coluna || !medida || typeof ResizeObserver === 'undefined') return;
+    const medir = () => {
+      if (!coluna.clientWidth) return;
+      setCabeTexto(medida.offsetWidth + FOLGA_ATE_O_LOGO <= coluna.clientWidth);
+    };
+    medir();
+    void document.fonts?.ready.then(medir);
+    const observer = new ResizeObserver(medir);
+    observer.observe(coluna);
+    return () => observer.disconnect();
+  }, [textoCta, showAnalysisCta]);
+
   return (
     <header className="lg:hidden sticky top-0 z-40 h-[52px] nm-chat-compact-header border-b border-[#D4AF37]/20 bg-[#111111]/80 backdrop-blur-md">
       <div className="mx-auto grid h-full max-w-[1440px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-3">
@@ -38,14 +66,32 @@ export default function AppMobileHeader({ nome, isAdmin, userId, showAnalysisCta
         >
           <img src="/logo-nm-header.svg" alt="Nome Magnético" className="h-9 w-auto max-w-[56vw] object-contain" />
         </a>
-        <div className="min-w-0 justify-self-end">
+        <div ref={colunaRef} className="relative flex min-w-0 w-full justify-end">
+          {showAnalysisCta && userId && (
+            // Régua invisível com a largura real do botão escrito.
+            <span
+              ref={medidaRef}
+              aria-hidden="true"
+              className={`pointer-events-none invisible absolute right-0 top-0 ${CLASSE_BOTAO_ESCRITO}`}
+            >
+              {textoCta}
+            </span>
+          )}
           {showAnalysisCta && userId && (
             <a href="/app/analise/nome-social" data-nm-mobile-header-cta="analise"
               aria-label={hasUnfinishedSession ? 'Retomar análise' : 'Nova análise'}
               title={hasUnfinishedSession ? 'Retomar análise' : 'Nova análise'}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#D4AF37] text-[#131313] transition-colors duration-300 hover:bg-[#f2ca50] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#bea5ff]">
+              className="inline-flex h-11 min-w-11 items-center justify-end rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#bea5ff]">
+              {cabeTexto ? (
+                <span className={`${CLASSE_BOTAO_ESCRITO} bg-[#D4AF37] text-[#131313] transition-colors duration-300 hover:bg-[#f2ca50]`}>
+                  {textoCta}
+                </span>
+              ) : (
+              // Só o ícone: círculo do mesmo tamanho do avatar, dentro da área de toque de 44px.
+              <span className="flex h-11 w-11 items-center justify-center">
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#D4AF37] text-[#131313] transition-colors duration-300 hover:bg-[#f2ca50]">
               {/* DEV-317: mesma folha (família Lucide do sistema); "+" para nova, seta para retomar. */}
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                 <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
                 <path d="M14 2v4a2 2 0 0 0 2 2h4" />
                 {hasUnfinishedSession ? (
@@ -60,6 +106,9 @@ export default function AppMobileHeader({ nome, isAdmin, userId, showAnalysisCta
                   </>
                 )}
               </svg>
+              </span>
+              </span>
+              )}
             </a>
           )}
         </div>

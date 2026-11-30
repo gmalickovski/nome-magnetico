@@ -126,6 +126,26 @@ describe('DEV-326 · motor completo', () => {
     assert.ok(!r.sugestoes.some((s) => s.primeiroNome === 'Sofia'));
   });
 
+  it('"Gerar outras opções": o chat envia o nome completo e nada se repete', () => {
+    const entrada = { ...base, modoData: 'exata' as const, nomesPais: ['Helena'] };
+    const a = gerarNomesBebe(entrada);
+    const vistos = [...a.seusNomes, ...a.sugestoes].map((x) => x.nomeCompleto);
+    const b = gerarNomesBebe({ ...entrada, excluir: vistos });
+    assert.ok(a.sugestoes.length > 0 && b.sugestoes.length > 0);
+    const antes = new Set(a.sugestoes.map((x) => x.primeiroNome));
+    assert.deepEqual(b.sugestoes.filter((x) => antes.has(x.primeiroNome)).map((x) => x.nomeCompleto), []);
+    assert.deepEqual(b.seusNomes, []);
+  });
+
+  it('excluir nome completo com sobrenomes em outra ordem ou reduzidos', () => {
+    const entrada = { ...base, modoData: 'exata' as const };
+    const [primeira] = gerarNomesBebe(entrada).sugestoes;
+    for (const completo of [`${primeira!.primeiroNome} Santos Silva`, `${primeira!.primeiroNome} Santos`]) {
+      const r = gerarNomesBebe({ ...entrada, excluir: [completo] });
+      assert.equal(r.sugestoes.some((x) => x.primeiroNome === primeira!.primeiroNome), false, completo);
+    }
+  });
+
   it('excluir e evitar tiram nomes; estilo traz nomes que combinam', () => {
     const a = gerarNomesBebe(base);
     const vistos = a.sugestoes.map((s) => s.primeiroNome);

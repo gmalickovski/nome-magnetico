@@ -51,11 +51,11 @@
 }
 .nm-app-shell--with-mobile-dock .nm-caption { font-size: var(--nm-type-caption); line-height: 1.5; }
 .nm-app-shell--with-mobile-dock .nm-score-eyebrow {
-  font-family: 'Cinzel', serif;
+  font-family: 'Inter', sans-serif;
   font-size: var(--nm-type-caption);
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   color: #f2ca50;
   line-height: 1.4;
 }
@@ -88,7 +88,24 @@
   font-size: var(--nm-type-chart-number-inner);
   font-weight: 700;
 }
+/*
+ * Círculos das pontas da estrela: menos respiro interno, sem mudar o tamanho dos números.
+ * Na estrela estreita o número é grande em relação ao desenho; 11 e 22 ficam um pouco mais
+ * estreitos (mesma altura) para não encostarem na linha.
+ */
+.nm-app-shell--with-mobile-dock .harmony-star-tip-outer { r: 23px; }
+.nm-app-shell--with-mobile-dock .harmony-star-tip-inner { r: 19px; }
+.nm-app-shell--with-mobile-dock :is(.harmony-star-num-outer, .harmony-star-num-inner)[data-digitos="2"] {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scaleX(0.86);
+}
 @container (min-width: 28rem) {
+  .nm-app-shell--with-mobile-dock .harmony-star-tip-outer { r: 21px; }
+  .nm-app-shell--with-mobile-dock .harmony-star-tip-inner { r: 18px; }
+  .nm-app-shell--with-mobile-dock :is(.harmony-star-num-outer, .harmony-star-num-inner)[data-digitos="2"] {
+    transform: none;
+  }
   .nm-app-shell--with-mobile-dock :is(.harmony-star-label, .nm-radar-label, .harmony-star-num-outer, .nm-radar-value) {
     --nm-type-chart-label: 24px;
     --nm-type-chart-number: var(--nm-type-chart-label);

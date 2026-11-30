@@ -3,6 +3,7 @@ import type { SavedAnalysisItem } from './types.js';
 import { ScoreCardRow } from '../../landing/ScoreCardRow.js';
 import { LifeTriangleBlockBadge } from '../../landing/LifeTriangleBlockBadge.js';
 import { ChatSidebarSection } from '../chat/ChatSidebarSection.js';
+import { ChatArtisticPanel } from '../chat/ChatArtisticPanel.js';
 import {
   MobileReadingBottomSheet,
   type ReadingSheetSnap,
@@ -46,6 +47,8 @@ const ORIGEM_TAG: Record<OrigemNome, { rotulo: string; classe: string }> = {
   nascimento: { rotulo: 'Nome de Nascimento', classe: 'bg-white/[0.06] text-[#e5e2e1]' },
   sistema: { rotulo: 'Sugestões do Sistema', classe: 'bg-[#D4AF37]/15 text-[#D4AF37]' },
   teste: { rotulo: 'Minhas Sugestões', classe: 'bg-[#bea5ff]/15 text-[#d7c6ff]' },
+  bebe: { rotulo: 'Nome do Bebê', classe: 'bg-sky-400/15 text-sky-300' },
+  artistico: { rotulo: 'Nome Artístico', classe: 'bg-[#bea5ff]/15 text-[#d7c6ff]' },
 };
 
 /**
@@ -57,6 +60,8 @@ const FILTROS_ORIGEM: { id: string; rotulo: string; origens: OrigemNome[] }[] = 
   { id: 'social', rotulo: 'Nome Social', origens: ['sistema', 'teste'] },
   { id: 'teste', rotulo: 'Minhas Sugestões', origens: ['teste'] },
   { id: 'sistema', rotulo: 'Sugestões do Sistema', origens: ['sistema'] },
+  { id: 'bebe', rotulo: 'Nome do Bebê', origens: ['bebe'] },
+  { id: 'artistico', rotulo: 'Nome Artístico', origens: ['artistico'] },
 ];
 
 const MOBILE_STACK_QUERY = '(max-width: 767px)';
@@ -124,6 +129,19 @@ function ChipScroller({ children, label }: { children: React.ReactNode; label: s
   );
 }
 
+function painelArtistico(p: SavedAnalysisItem['panelData']) {
+  return p.artisticMap ? <ChatArtisticPanel mapa={p.artisticMap} selecionado={p.artisticSelected ?? null} /> : null;
+}
+
+/** Nome Social sem harmonização baixa o PDF gratuito. O artístico não tem painel harmonizado e tem PDF próprio. */
+function pedePdfGratuito(item: SavedAnalysisItem): boolean {
+  return (
+    item.isFree ||
+    item.productType === 'analise_gratuita' ||
+    (item.productType === 'nome_social' && !item.panelData.harmonizedPanel && !item.panelData.artisticMap)
+  );
+}
+
 function isMobileStackedViewport(): boolean {
   if (typeof window === 'undefined') return false;
   return window.matchMedia(MOBILE_STACK_QUERY).matches;
@@ -136,7 +154,7 @@ function CandidateSummaryBlock({ item }: { item: SavedAnalysisItem }) {
   return (
     <div className="rounded-2xl bg-[#1C1C1C] border border-white/[0.06] p-4 sm:p-5 space-y-3">
       <div>
-        <p className="text-[10px] font-cinzel uppercase tracking-[0.14em] text-[#D4AF37]">
+        <p className="text-[10px] font-inter font-bold uppercase tracking-[0.16em] text-[#D4AF37]">
           Ranking dos candidatos
         </p>
         <p className="text-xs text-[#A0A0A0] mt-0.5">
@@ -219,11 +237,7 @@ function AnalysesRightPanelChrome({
               analysisId={pdfAnalysisId}
               productType={selectedAnalysis.productType}
               isFree={selectedAnalysis.isFree}
-              forceFreePdf={
-                selectedAnalysis.isFree ||
-                selectedAnalysis.productType === 'analise_gratuita' ||
-                (selectedAnalysis.productType === 'nome_social' && !selectedAnalysis.panelData.harmonizedPanel)
-              }
+              forceFreePdf={pedePdfGratuito(selectedAnalysis)}
               isAnalyst={selectedAnalysis.isAnalystGenerated}
               showFab={false}
               showLabel={false}
@@ -527,6 +541,9 @@ export default function MyAnalysesWorkspace({
           showRadar={p.showRadar}
           readingSummary={p.readingSummary}
           showReadingSummary={p.showReadingSummary}
+          babyMap={p.babyMap}
+          babySelected={p.babySelected}
+          extraPanel={painelArtistico(p)}
         />
         <CandidateSummaryBlock item={analysis} />
       </div>
@@ -946,6 +963,9 @@ export default function MyAnalysesWorkspace({
           showRadar={selectedAnalysis.panelData.showRadar}
           readingSummary={selectedAnalysis.panelData.readingSummary}
           showReadingSummary={selectedAnalysis.panelData.showReadingSummary}
+          babyMap={selectedAnalysis.panelData.babyMap}
+          babySelected={selectedAnalysis.panelData.babySelected}
+          extraPanel={painelArtistico(selectedAnalysis.panelData)}
           scrollToHarmonizedOnEnter={Boolean(selectedAnalysis.panelData.harmonizedPanel)}
           headerFromCard={{
             suggestedName: selectedAnalysis.nomeExibido,
@@ -962,10 +982,7 @@ export default function MyAnalysesWorkspace({
                   void startPdfDownload({
                     analysisId: targetPdfId,
                     productType: selectedAnalysis.productType,
-                    forceFreePdf:
-                      selectedAnalysis.isFree ||
-                      selectedAnalysis.productType === 'analise_gratuita' ||
-                      (selectedAnalysis.productType === 'nome_social' && !selectedAnalysis.panelData.harmonizedPanel),
+                    forceFreePdf: pedePdfGratuito(selectedAnalysis),
                   });
                 },
                 pdfModel: {

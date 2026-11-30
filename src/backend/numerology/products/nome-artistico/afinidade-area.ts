@@ -72,3 +72,17 @@ export const ARQUETIPO_NO_PALCO: Record<number, { presenca: string; publico: str
   11: { presenca: 'Inspira com intuição e uma presença quase magnética.', publico: 'Tende a ser visto como alguém que toca algo além do comum.', cuidado: 'Cuidar da sensibilidade para não se esgotar.' },
   22: { presenca: 'Une visão grande e capacidade de realizar projetos de fôlego.', publico: 'Tende a ser visto como construtor de algo duradouro.', cuidado: 'Dividir os grandes planos em etapas possíveis.' },
 };
+
+export type CategoriaNoPalco = 'destino' | 'expressao' | 'motivacao' | 'impressao' | 'missao' | 'arcano';
+
+/**
+ * Textos próprios do nome artístico para os cinco números e os arcanos (DEV-362). Vêm do banco de
+ * textos (público `artistico`). Vazio, vale o texto geral.
+ */
+export const TEXTOS_NO_PALCO: Record<CategoriaNoPalco, Record<number, { titulo: string; texto: string }>> = {
+  destino: {}, expressao: {}, motivacao: {}, impressao: {}, missao: {}, arcano: {},
+};
+
+export function textoNoPalco(categoria: CategoriaNoPalco, numero: number, geral: string | undefined): string {
+  return TEXTOS_NO_PALCO[categoria][numero]?.texto ?? geral ?? '';
+}

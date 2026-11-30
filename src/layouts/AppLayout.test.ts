@@ -153,7 +153,11 @@ describe('AppLayout.astro e unificação DEV-263 / DEV-282', () => {
     const mobileHeader = readFileSync(path.join(srcRoot, 'frontend', 'components', 'app', 'AppMobileHeader.tsx'), 'utf8');
     assert.match(mobileHeader, /lg:hidden/);
     assert.match(mobileHeader, /href="\/app\/analise\/nome-social"/);
-    // DEV-317: no celular o botão é só ícone, com o nome no aria-label.
+    // DEV-317: o nome da ação fica no aria-label. DEV-362: o botão escrito tem prioridade quando cabe;
+    // senão, círculo com ícone do tamanho do avatar. O texto nunca quebra.
+    assert.match(mobileHeader, /cabeTexto \?/);
+    assert.match(mobileHeader, /whitespace-nowrap/);
+    assert.match(mobileHeader, /h-8 w-8 items-center justify-center rounded-full bg-\[#D4AF37\]/);
     assert.match(mobileHeader, /aria-label=\{hasUnfinishedSession \? 'Retomar análise' : 'Nova análise'\}/);
     assert.match(readFileSync(analisesFile, 'utf8'), /showMobileAnalysisCta=\{!isLocked && hasAnyPaidAccess\}/);
 
@@ -250,6 +254,9 @@ describe('AppLayout.astro e unificação DEV-263 / DEV-282', () => {
     // DEV-359: estrela só com números em círculos (quadro justo) e legenda dos 5 pontos logo abaixo.
     assert.match(frameSrc, /168 92 464 424/);
     assert.match(frameSrc, /Os cinco números da estrela/);
+    const estilos = [...frameSrc.matchAll(/<style>\{`([\s\S]*?)`\}<\/style>/g)].map((m) => m[1]!);
+    assert.ok(estilos.length > 0);
+    for (const css of estilos) assert.doesNotMatch(css, /[<>&"']/, 'o SSR escapa estes caracteres e quebra a hidratação');
     assert.match(frameSrc, /isDemo \? 'mt-8 sm:mt-10' : 'mt-5 sm:mt-6'/);
 
     const radarSrc = readFileSync(path.join(srcRoot, 'frontend', 'components', 'app', 'chat', 'ReadingRadar.tsx'), 'utf8');
@@ -258,7 +265,7 @@ describe('AppLayout.astro e unificação DEV-263 / DEV-282', () => {
     assert.match(radarSrc, /function splitRadarLabelLines/);
 
     const starPanelSrc = readFileSync(path.join(srcRoot, 'frontend', 'components', 'app', 'chat', 'ChatHarmonyStarPanel.tsx'), 'utf8');
-    assert.match(starPanelSrc, /STAR_DIMENSION_NUMBER_MEANINGS/);
+    assert.match(starPanelSrc, /leitura\.significadoEstrela\[item\.key\]/);
     assert.match(starPanelSrc, /nm-reading-item-title[\s\S]*?text-\[#f2ca50\]/);
     assert.match(starPanelSrc, /activeVisual\.text/);
 

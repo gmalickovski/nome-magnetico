@@ -82,7 +82,7 @@ O chat grava toda análise do bebê como `product_type = nome_social` com `perfi
 Decisão do dono do produto (28/11/2026): no bebê registrado vale a lógica do Nome Social, comparando o nome de nascimento (o do registro) com o nome harmonizado escolhido. O registro não muda.
 
 - **Motor:** `harmonizarNomeRegistradoBebe` chama o motor do Nome Social sem alterá-lo: nenhuma opção com bloqueio e nota acima da do nome registrado, 3 por rodada, até 9. O primeiro nome é sempre mantido (acento ou grafia podem mudar), regra própria deste caminho.
-- **Chat e painel:** grupo "Harmonização do nome registrado"; ao escolher, o painel mostra "O que muda". Arcano, arquétipo, cores e família continuam lendo o nome registrado.
+- **Chat e painel:** grupo "Harmonização do nome registrado"; ao escolher, o painel mostra "O que muda". No **painel** (chat e Minhas análises), decisão do dono do produto (29/11/2026): junta a harmonização do Nome Social (notas lado a lado e estrela dupla) com os cartões do bebê, que leem a forma harmonizada e dizem o que mudou em relação ao registro (`src/shared/nome-bebe/comparacao-registro.ts`). No **PDF**, arcano, arquétipo, cores e família continuam lendo o nome registrado.
 - **PDF:** o manual lê o nome registrado. Depois da Parte 3 entra "Harmonização do nome" (comparação em estrela e tabela; Triângulo da Vida do harmonizado e como usar). Não há comparação com nomes não registrados na Parte 2.
 - **Sem forma harmonizada** (ou sem escolha): o manual é só a leitura do registro.
 

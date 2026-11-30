@@ -92,6 +92,7 @@ React Component → fetch /api/endpoint → Astro API route → backend/service 
 - `/acesso/resgatar` → requer session — efetiva o resgate do trial
 - `/api/redeem-trial` → requer session — endpoint para resgatar código trial via POST
 - `/api/teste-bloqueio` → público, rate limit por IP (3/hora)
+- `/api/textos?publico=geral|bebe|artistico` → requer session; texto completo só com assinatura ativa (DEV-362)
 - Todo o resto → público
 
 ---
@@ -327,6 +328,12 @@ Os textos do glossário (`/glossario` e `/app/glossario`, e os termos clicáveis
 - Editar, criar, publicar e despublicar: no admin (`/glossario`) ou por agente direto na tabela via Supabase MCP. Ver `docs/sops/glossario-edicao.md`.
 - Campos: `slug`, `term`, `summary`, `definition_markdown`, `category`, `synonyms`, `exact_case_aliases`, `related_slugs`, `related_number`, `tags`, `meta_title`, `meta_description`, `sort_order`, `is_published`.
 - Cache de 10 min no servidor; o admin invalida ao salvar.
+
+---
+
+## Textos da numerologia (fonte: banco, DEV-362)
+
+PDFs, páginas de resultado e painéis do chat leem os textos de significado de `public.textos_numerologia`; o código é a reserva. **Onde há linha publicada, mudar só o código não muda o produto.** Antes de montar PDF, página ou e-mail, chamar `await atualizarTextos()` e usar `comTextosAtuais(analise)`. Edição: `docs/sops/textos-numerologia-edicao.md`. Painéis do bebê e artístico, a estrela e os triângulos usam `GET /api/textos`; rotas novas entram em `src/backend/textos/rotas.ts`.
 
 ---
 

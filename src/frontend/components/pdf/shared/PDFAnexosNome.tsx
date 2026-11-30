@@ -9,6 +9,7 @@ import type { Style } from '@react-pdf/types';
 import { BODY_FONT, BODY_FONT_BOLD, TITLE_FONT } from './PDFFonts';
 import { TrianguloPiramideInline } from './PDFMarkdownRenderer';
 import { PDFSectionAnchor } from './PDFSectionAnchor';
+import { LEITURA } from '../../../../shared/textos/leitura-telas';
 import { getArcano } from '../../../../backend/numerology/arcanos';
 import { ARCANO_BEBE, textoArcanoBebe } from '../../../../backend/numerology/products/nome-bebe-chat/temperamento-pais';
 import type { TodosTriangulos, Triangulo } from '../../../../backend/numerology/triangle';
@@ -24,10 +25,10 @@ export interface TemaAnexos {
   destaque: string;
 }
 
-const DIMENSOES: Array<{ k: 'pessoal' | 'social' | 'destino'; titulo: string; bebe: string; artista: string }> = [
-  { k: 'pessoal', titulo: 'Triângulo Pessoal', bebe: 'O mundo de dentro: como tende a sentir e reagir. Cada letra recebe o dia do nascimento.', artista: 'O lado íntimo de quem sobe ao palco: como você tende a sentir e reagir. Cada letra recebe o dia do nascimento.' },
-  { k: 'social', titulo: 'Triângulo Social', bebe: 'O mundo de fora: como os outros tendem a perceber. Cada letra recebe o mês do nascimento.', artista: 'A imagem pública: como o público tende a perceber o nome. Cada letra recebe o mês do nascimento.' },
-  { k: 'destino', titulo: 'Triângulo do Destino', bebe: 'Os caminhos de longo prazo. Cada letra recebe a soma do dia e do mês do nascimento.', artista: 'Os resultados de longo prazo da carreira. Cada letra recebe a soma do dia e do mês do nascimento.' },
+const DIMENSOES: Array<{ k: 'pessoal' | 'social' | 'destino'; titulo: string }> = [
+  { k: 'pessoal', titulo: 'Triângulo Pessoal' },
+  { k: 'social', titulo: 'Triângulo Social' },
+  { k: 'destino', titulo: 'Triângulo do Destino' },
 ];
 
 function letrasDe(nome: string): string[] {
@@ -149,7 +150,7 @@ export function PDFAnexosNome({
           <Page key={d.k} size="A4" style={pageStyle}>
             {ordem === 0 && <PDFSectionAnchor id="pdf-anexos" bookmark={{ title: 'Anexos', fit: true }} />}
             <Cabecalho titulo={d.titulo} rotulo={`Anexos · leitura complementar · ${ordem + 1} de 3`} tema={tema} nomeCabecalho={nomeCabecalho} />
-            {p(contexto === 'bebe' ? d.bebe : d.artista)}
+            {p((contexto === 'bebe' ? LEITURA.trianguloBebe : LEITURA.trianguloArtistico)[d.k]!)}
             <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, alignItems: 'center' }} wrap={false}>
               <TrianguloPiramideInline data={tri} label="" cellSize={cell} letras={letras} />
               <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: tri.sequenciasNegativas.length > 0 ? '#92400E' : '#047857', marginTop: 6 }}>

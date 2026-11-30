@@ -244,7 +244,12 @@ export interface LeituraNomeBebe {
   convivencia: { texto: string; dica: string; numeros: string[] } | null;
 }
 
-export function montarLeituraNomeBebe(nomeCompleto: string, e: EntradaMapaBebe): LeituraNomeBebe | null {
+export function montarLeituraNomeBebe(
+  nomeCompleto: string,
+  e: EntradaMapaBebe,
+  /** Como a criança é chamada, quando o nome lido é uma forma harmonizada do registro. */
+  chamadoDe?: string,
+): LeituraNomeBebe | null {
   const nome = limpa(nomeCompleto);
   const data = limpa(e.bebeData);
   if (!nome || !parseDataPt(data)) return null;
@@ -262,7 +267,7 @@ export function montarLeituraNomeBebe(nomeCompleto: string, e: EntradaMapaBebe):
       .filter((x) => x && nomeValido(x))
       .map((x) => ({ quem: x.split(' ')[0]!, n: calcularExpressao(x) }));
     const conv = cuidam.length
-      ? textoConvivenciaPaisBebe(cuidam.map((c) => c.n), n.expressao, n.destino, primeiro)
+      ? textoConvivenciaPaisBebe(cuidam.map((c) => c.n), n.expressao, n.destino, chamadoDe || primeiro)
       : null;
     return {
       nome,
@@ -300,7 +305,10 @@ export function montarLeituraNomeBebe(nomeCompleto: string, e: EntradaMapaBebe):
         ? {
             texto: g(conv.texto),
             dica: g(conv.dica),
-            numeros: [...cuidam.map((c) => `${c.quem} · Expressão ${c.n}`), `${primeiro} · Expressão ${n.expressao}`],
+            numeros: [
+              ...cuidam.map((c) => `${c.quem} · Expressão ${c.n}`),
+              `${chamadoDe || primeiro} · Expressão ${n.expressao}`,
+            ],
           }
         : null,
     };
