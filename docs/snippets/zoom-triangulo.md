@@ -13,7 +13,7 @@ Quanto maior o nome, menores os números do triângulo. **O desenho não muda** 
 | Aparelho | Como funciona |
 |---|---|
 | Celular e tablet | **Sem botão e sem texto.** Em repouso a tela é igual à de antes do zoom existir. Pinça com dois dedos amplia só o triângulo, dentro do quadro, que mantém o tamanho; um dedo move o desenho. Pinça de volta ou toque fora desfaz. |
-| Computador (com mouse) | Um único ícone sutil no canto de baixo do desenho (área vazia do triângulo invertido) abre uma janela com o triângulo inteiro, ícones −, + e ×. Arraste para mover. Em tela de toque a pinça também funciona; no touchpad, a pinça (Ctrl + roda). Esc e o fundo escuro também fecham. |
+| Computador (com mouse) | Um único ícone sutil no canto de baixo do desenho (área vazia do triângulo invertido) abre uma janela com o triângulo inteiro. Controles: roda do mouse (aproxima no ponto do cursor, em qualquer parte da janela), arraste depois do zoom, duplo clique, ícones −, +, ajustar e ×, teclado (+, −, 0 e setas) e pinça no touchpad ou na tela de toque. Esc e o fundo escuro fecham. |
 
 Cuidados ao alterar (decisões do dono do produto, 30/11/2026):
 - Não acrescentar botão nem instrução no celular; no computador, só ícones sutis.

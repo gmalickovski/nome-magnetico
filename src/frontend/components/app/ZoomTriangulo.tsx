@@ -16,8 +16,16 @@ const CONSULTA_COMPUTADOR = '(hover: hover) and (pointer: fine)';
 /** Tamanho, em px na tela, que os números alcançam no zoom máximo dentro do quadro. */
 const NUMERO_NO_MAXIMO_PX = 28;
 /** Janela do computador: até quantas vezes o tamanho inicial dá para ampliar. */
-const MAXIMO_NA_JANELA = 4;
+const MAXIMO_NA_JANELA = 6;
 const PASSO = 1.3;
+/** Janela do computador: quanto cada seta do teclado desloca o desenho, em px. */
+const PASSO_DAS_SETAS = 80;
+const SETAS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
 
 const entre = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const useEfeitoDeLayout = typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -27,6 +35,7 @@ const ICONE =
 
 const DESENHOS = {
   ampliar: 'M15 4h5v5M20 4l-6 6M9 20H4v-5M4 20l6-6',
+  ajustar: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5',
   menos: 'M5 12h14',
   mais: 'M5 12h14M12 5v14',
   fechar: 'M6 6l12 12M18 6L6 18',
@@ -91,7 +100,9 @@ function useArrasteComMouse(ativo: boolean) {
   };
   return {
     onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!ativo || e.pointerType !== 'mouse') return;
+      if (!ativo || e.pointerType !== 'mouse' || e.button !== 0) return;
+      // Sem isto o navegador tenta selecionar ou arrastar o próprio desenho.
+      e.preventDefault();
       ultimo.current = { x: e.clientX, y: e.clientY };
       e.currentTarget.setPointerCapture(e.pointerId);
     },
@@ -200,34 +211,68 @@ function TrianguloNaJanela({ titulo, fechar, children }: { titulo: string; fecha
     if (quadro && conteudo && focoRef.current) rolarAte(quadro, conteudo, focoRef.current);
   }, [zoom]);
 
+  /** Último zoom pedido; a roda manda vários eventos antes de a tela redesenhar. */
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
   const aplicar = (alvo: number, clientX?: number, clientY?: number) => {
+    const novo = entre(alvo, 1, MAXIMO_NA_JANELA);
+    if (novo === zoomRef.current) return;
     if (quadroRef.current && conteudoRef.current) {
       focoRef.current = focoEm(quadroRef.current, conteudoRef.current, clientX, clientY);
     }
-    setZoom(entre(alvo, 1, MAXIMO_NA_JANELA));
+    zoomRef.current = novo;
+    setZoom(novo);
   };
+  const ajustar = () => aplicar(1);
 
-  // Tela de toque: a mesma pinça do celular. No touchpad, a pinça chega como roda com Ctrl.
+  // Tela de toque: a mesma pinça do celular.
   usePinca(quadroRef, { zoom, limite: () => MAXIMO_NA_JANELA, aplicar: (alvo, _maximo, x, y) => aplicar(alvo, x, y) });
-  const rodaRef = useRef({ zoom, aplicar });
-  rodaRef.current = { zoom, aplicar };
+
+  // Roda do mouse e teclado, com o cursor em qualquer ponto da janela.
+  const raizRef = useRef<HTMLDivElement>(null);
+  const controlesRef = useRef({ aplicar, ajustar });
+  controlesRef.current = { aplicar, ajustar };
   useEffect(() => {
-    const quadro = quadroRef.current;
-    if (!quadro) return;
-    const aoRolar = (e: WheelEvent) => {
-      if (!e.ctrlKey) return;
+    const janela = raizRef.current?.closest('[data-nm-modal="true"]') as HTMLElement | null;
+    if (!janela) return;
+    const aoRodar = (e: WheelEvent) => {
       e.preventDefault();
-      const atual = rodaRef.current;
-      atual.aplicar(atual.zoom * Math.exp(-entre(e.deltaY, -50, 50) / 100), e.clientX, e.clientY);
+      // Fora da janela, no fundo escuro, a roda não faz nada.
+      if (e.target === janela.firstElementChild) return;
+      const emPx = e.deltaY * (e.deltaMode === 1 ? 33 : 1);
+      // A pinça do touchpad chega como roda com Ctrl, em passos bem menores.
+      const fator = Math.exp(-entre(emPx, -100, 100) * (e.ctrlKey ? 0.01 : 0.0018));
+      const quadro = quadroRef.current?.getBoundingClientRect();
+      if (!quadro) return;
+      controlesRef.current.aplicar(
+        zoomRef.current * fator,
+        entre(e.clientX, quadro.left, quadro.right),
+        entre(e.clientY, quadro.top, quadro.bottom),
+      );
     };
-    quadro.addEventListener('wheel', aoRolar, { passive: false });
-    return () => quadro.removeEventListener('wheel', aoRolar);
+    const aoTeclar = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const quadro = quadroRef.current;
+      const seta = SETAS[e.key];
+      if (e.key === '+' || e.key === '=') controlesRef.current.aplicar(zoomRef.current * PASSO);
+      else if (e.key === '-') controlesRef.current.aplicar(zoomRef.current / PASSO);
+      else if (e.key === '0') controlesRef.current.ajustar();
+      else if (seta && quadro) quadro.scrollBy(seta[0] * PASSO_DAS_SETAS, seta[1] * PASSO_DAS_SETAS);
+      else return;
+      e.preventDefault();
+    };
+    janela.addEventListener('wheel', aoRodar, { passive: false });
+    window.addEventListener('keydown', aoTeclar);
+    return () => {
+      janela.removeEventListener('wheel', aoRodar);
+      window.removeEventListener('keydown', aoTeclar);
+    };
   }, []);
 
   const arraste = useArrasteComMouse(zoom > 1);
 
   return (
-    <div className="flex h-[calc(92vh-3rem)] flex-col gap-4 text-left">
+    <div ref={raizRef} className="flex h-[calc(92vh-3rem)] flex-col gap-4 text-left">
       <div className="flex items-center justify-between gap-4">
         <h3 className="min-w-0 truncate font-cinzel text-lg font-bold text-[#e5e2e1]">{titulo}</h3>
         <div className="flex shrink-0 items-center gap-1">
@@ -238,16 +283,22 @@ function TrianguloNaJanela({ titulo, fechar, children }: { titulo: string; fecha
             disabled={zoom >= MAXIMO_NA_JANELA - 0.001}
             onClick={() => aplicar(zoom * PASSO)}
           />
+          <BotaoIcone rotulo="Ajustar à janela" icone="ajustar" disabled={zoom <= 1.001} onClick={ajustar} />
           <BotaoIcone ref={fecharRef} rotulo="Fechar" icone="fechar" onClick={fechar} />
         </div>
       </div>
       <div
         ref={quadroRef}
         data-nm-janela-quadro=""
-        className={`flex min-h-0 flex-1 overflow-auto overscroll-contain rounded-2xl bg-[#141414] select-none ${
-          zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+        // Sem barras de rolagem: move-se arrastando, como num visualizador de imagem.
+        className={`flex min-h-0 flex-1 overflow-auto overscroll-contain rounded-2xl bg-[#141414] select-none [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${
+          zoom > 1 ? 'cursor-grab active:cursor-grabbing' : 'cursor-zoom-in'
         }`}
         style={{ touchAction: 'pan-x pan-y' }}
+        // Duplo clique aproxima no ponto clicado; no máximo, volta a mostrar o triângulo inteiro.
+        onDoubleClick={(e) =>
+          zoom >= MAXIMO_NA_JANELA - 0.001 ? ajustar() : aplicar(zoom * PASSO * PASSO, e.clientX, e.clientY)
+        }
         {...arraste}
       >
         {/* m-auto centraliza quando cabe e não corta o começo quando passa do tamanho. */}

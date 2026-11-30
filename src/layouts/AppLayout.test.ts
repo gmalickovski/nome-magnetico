@@ -265,6 +265,9 @@ describe('AppLayout.astro e unificação DEV-263 / DEV-282', () => {
     // No computador o zoom fica numa janela própria, no corpo da página, com botão de fechar.
     assert.match(zoomSrc, /createPortal\([\s\S]*?<Modal open onClose=\{fecharJanela\}[\s\S]*?document\.body/);
     assert.match(zoomSrc, /<BotaoIcone ref=\{fecharRef\} rotulo="Fechar" icone="fechar"/);
+    // Controles de janela de zoom: roda do mouse, arraste, duplo clique e ajustar.
+    assert.match(zoomSrc, /addEventListener\('wheel', aoRodar, \{ passive: false \}\)/);
+    assert.match(zoomSrc, /onDoubleClick=[\s\S]*?\{\.\.\.arraste\}/);
     // No celular não há botão nem texto: só a pinça. O botão é um ícone, apenas com mouse.
     assert.match(zoomSrc, /\{computador && \(/);
     assert.doesNotMatch(zoomSrc, /Toque para|Toque fora para|Clique fora/);
