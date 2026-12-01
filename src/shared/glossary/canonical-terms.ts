@@ -35,7 +35,7 @@ export interface GlossaryTermEntry {
 export const GLOSSARY_CATEGORY_LABELS: Record<GlossaryCategory, string> = {
   numeros: 'Números Principais',
   calculo: 'Cálculo & Nota',
-  triangulos: 'Os 4 Triângulos',
+  triangulos: 'Triângulos (Vida e complementares)',
   bloqueios: 'Bloqueios Energéticos',
   karma: 'Lições & Débitos Kármicos',
   assinatura: 'Harmonização & Assinatura',
@@ -354,7 +354,7 @@ Sem suporte estrutural nos triângulos, a carga do 22 pode se converter em sobre
     category: 'triangulos',
     aliases: ['Triângulo da Vida', 'Triângulo Básico', 'Pirâmide da Vida'],
     relatedNumber: null,
-    tags: ['4 Triângulos', 'Base da Nota', 'Estrutura'],
+    tags: ['Triângulos', 'Base da Nota', 'Estrutura'],
     relatedSlugs: ['triangulo-pessoal', 'triangulo-social', 'bloqueios-energeticos'],
     shortSummary:
       'Construído apenas com o valor puro de cada letra do nome; revela a estrutura fundamental do nome e concentra os bloqueios que pesam na nota.',
@@ -372,7 +372,7 @@ No motor cabalístico do Nome Magnético, as sequências de três ou mais algari
     category: 'triangulos',
     aliases: ['Triângulo Pessoal', 'Pirâmide Pessoal'],
     relatedNumber: null,
-    tags: ['4 Triângulos', 'Vida Íntima', 'Reações Internas'],
+    tags: ['Triângulos', 'Vida Íntima', 'Reações Internas'],
     relatedSlugs: ['triangulo-da-vida', 'triangulo-social', 'triangulo-do-destino'],
     shortSummary:
       'Calculado somando o dia reduzido de nascimento ao valor das letras; espelha a vida íntima, afetiva e as reações emocionais internas.',
@@ -390,7 +390,7 @@ Sequências repetidas aqui funcionam como **reflexos complementares**, sinalizan
     category: 'triangulos',
     aliases: ['Triângulo Social', 'Pirâmide Social'],
     relatedNumber: null,
-    tags: ['4 Triângulos', 'Visibilidade', 'Relacionamentos'],
+    tags: ['Triângulos', 'Visibilidade', 'Relacionamentos'],
     relatedSlugs: ['triangulo-da-vida', 'triangulo-pessoal', 'triangulo-do-destino'],
     shortSummary:
       'Soma o mês reduzido de nascimento às letras do nome; revela como clientes, parceiros e o mundo externo percebem e respondem a você.',
@@ -408,7 +408,7 @@ Sequências de atrito nessa pirâmide costumam coincidir com sensação de invis
     category: 'triangulos',
     aliases: ['Triângulo do Destino', 'Pirâmide do Destino'],
     relatedNumber: null,
-    tags: ['4 Triângulos', 'Colheita', 'Resultados'],
+    tags: ['Triângulos', 'Colheita', 'Resultados'],
     relatedSlugs: ['triangulo-da-vida', 'triangulo-social', 'arcano-regente'],
     shortSummary:
       'Combina a soma reduzida de dia e mês de nascimento com as letras do nome; mapeia materialização, colheita e previsões de ciclo.',
@@ -437,12 +437,12 @@ Atritos nessa camada frequentemente aparecem quando há muita dedicação diári
     tags: ['Bloqueios', 'Triângulos', 'Travamentos'],
     relatedSlugs: ['bloqueio-444', 'bloqueio-888', 'triangulo-da-vida'],
     shortSummary:
-      'Repetições de três ou mais números idênticos lado a lado (ex.: 111 a 999) em qualquer linha dos 4 triângulos numerológicos.',
+      'Repetições de três ou mais números idênticos lado a lado (ex.: 111 a 999) em qualquer linha do Triângulo da Vida ou das leituras complementares.',
     definitionMarkdown: `### Como surgem os bloqueios
 
 Sempre que o mesmo algarismo aparece **três ou mais vezes em sequência** (como 333, 444 ou 888) na base ou nas reduções internas dos triângulos do nome, cria-se um ponto de estagnação vibratória chamado **Bloqueio Energético**.
 
-### Por que analisar todos os 4 triângulos
+### Por que olhar também as leituras complementares
 
 Uma variação de nome só pode ser considerada verdadeiramente limpa quando elimina repetições tanto no **Triângulo da Vida** quanto nos triângulos **Pessoal, Social e de Destino**.`,
   },
@@ -701,11 +701,11 @@ O **19** (que reduz ao 1) chama à autonomia responsável: conquistar protagonis
     tags: ['Harmonização', 'Nome Social', 'Score'],
     relatedSlugs: ['tensao-vibracional', 'assinatura-magnetica', 'bloqueios-energeticos'],
     shortSummary:
-      'Processo técnico de compor ou ajustar a assinatura para eliminar bloqueios nos 4 triângulos e alinhar Expressão, Destino e Motivação.',
+      'Processo técnico de compor ou ajustar a assinatura para eliminar bloqueios no Triângulo da Vida (e nas leituras complementares) e alinhar Expressão, Destino e Motivação.',
     definitionMarkdown: `### Critérios formais objetivos
 
 A harmonização do Nome Magnético utiliza exclusivamente critérios matemáticos e formais:
-1. Eliminação total de bloqueios repetidos nos **4 Triângulos**.
+1. Eliminação total de bloqueios repetidos no **Triângulo da Vida** e nas leituras complementares.
 2. Compatibilidade **Harmônica** (ou ao menos Neutra) entre **Expressão** e **Destino**.
 3. Redução de **Débitos Kármicos variáveis** e equilíbrio das **Tendências Ocultas** e **Lições Kármicas**.
 

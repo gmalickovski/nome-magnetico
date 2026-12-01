@@ -112,7 +112,7 @@ export function GenerateFigure({ active = true }: FigureProps) {
 
   return (
     <FigureFrame
-      label="Os quatro triângulos cabalísticos"
+      label="Triângulo da Vida e leituras complementares"
       className={active ? 'opacity-100 scale-100' : 'opacity-40 scale-95'}
     >
       {layers.map((layer) => (

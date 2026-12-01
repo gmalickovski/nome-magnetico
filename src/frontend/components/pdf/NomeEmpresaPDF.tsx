@@ -437,14 +437,14 @@ export function NomeEmpresaPDF({ analysis, magneticNames }: ProductPDFProps) {
       {/* ── PÁGINA 4: OS 4 TRIÂNGULOS ─────────────────────────────────────── */}
       {hasTriangulos && (
         <Page size="A4" style={styles.page}>
-          <PDFPageHeader subtitle={`${nomeParaExibir} — Os 4 Triângulos Numerológicos`} />
+          <PDFPageHeader subtitle={`${nomeParaExibir} — Triângulo da Vida e leituras complementares`} />
 
           <Text style={styles.hugeTitle}>Geometria do Crescimento</Text>
 
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>A Geometria Sagrada no Business</Text>
             <Text style={{ ...styles.bodyText, marginBottom: 8 }}>
-              Os Quatro Triângulos Numerológicos formam a anatomia vibratória e a estrutura arquitetônica do nome da sua empresa. Na Numerologia Cabalística, o nome da marca funciona como um campo de atração contínuo: cada vez que é pronunciado, escrito ou veiculado, ele irradia uma frequência de posicionamento. Para compreender a real profundidade e as nuances dessa frequência no mercado, dividimos o estudo do nome corporativo em quatro "Pirâmides de Fluxo", onde cada camada mapeia um aspecto diferente do seu negócio.
+              O Triângulo da Vida, com as três leituras complementares, forma a anatomia vibratória e a estrutura arquitetônica do nome da sua empresa. Na Numerologia Cabalística, o nome da marca funciona como um campo de atração contínuo: cada vez que é pronunciado, escrito ou veiculado, ele irradia uma frequência de posicionamento. Para compreender a real profundidade e as nuances dessa frequência no mercado, dividimos o estudo do nome corporativo em quatro "Pirâmides de Fluxo", onde cada camada mapeia um aspecto diferente do seu negócio.
             </Text>
             <Text style={{ ...styles.bodyText, marginBottom: 16 }}>
               A leitura desses triângulos funciona de forma sequencial e estratégica. Eles desdobram as influências desde a fundação financeira e vital da empresa, passando pelo seu universo de cultura interna, pela forma como o mercado externo a posicionará, até culminar no propósito corporativo maior que ela inevitavelmente alcançará. A seguir, detalharemos cada uma dessas quatro engrenagens essenciais.

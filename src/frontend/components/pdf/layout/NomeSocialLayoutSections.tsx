@@ -163,11 +163,11 @@ function buildComparisonRows(props: NomeSocialSharedLayoutProps): ComparisonRow[
   const bloqSinal: SignalKind = bSocial < bNasc ? 'melhorou' : bSocial > bNasc ? 'atencao' : 'igual';
   const bloqSentido =
     bSocial === 0 && bNasc > 0
-      ? 'Nenhuma sequência repetida nos 4 triângulos.'
+      ? 'Nenhuma sequência repetida no Triângulo da Vida nem nas leituras complementares.'
       : bSocial < bNasc
         ? `Reduziu de ${bNasc} para ${bSocial} ${pl(bSocial, 'sequência repetida', 'sequências repetidas')}.`
         : bSocial === 0
-          ? 'Segue sem sequências repetidas nos 4 triângulos.'
+          ? 'Segue sem sequências repetidas no Triângulo da Vida nem nas leituras complementares.'
           : `${bSocial} ${pl(bSocial, 'sequência repetida ainda ativa', 'sequências repetidas ainda ativas')}.`;
 
   const cRankNasc = compatRank(compatNasc);
@@ -369,10 +369,10 @@ export function PDFResumoNomeSocial(props: NomeSocialSharedLayoutProps) {
     bloqueiosVidaSocial === 0 && bloqueiosVidaNasc > 0
       ? `1. ${pl(bloqueiosVidaNasc, 'A sequência repetida', `As ${bloqueiosVidaNasc} sequências repetidas`)} do Triângulo da Vida não ${pl(bloqueiosVidaNasc, 'aparece', 'aparecem')} no nome novo.`
       : bloqueiosSocial.length < bloqueiosNasc.length
-        ? `1. Os bloqueios nos 4 triângulos caem de ${bloqueiosNasc.length} para ${bloqueiosSocial.length}.`
+        ? `1. As sequências repetidas (Triângulo da Vida e leituras complementares) caem de ${bloqueiosNasc.length} para ${bloqueiosSocial.length}.`
         : bloqueiosSocial.length === 0
-          ? '1. Os 4 triângulos seguem livres de sequências repetidas.'
-          : `1. O nome mantém ${bloqueiosSocial.length} ${pl(bloqueiosSocial.length, 'sequência repetida', 'sequências repetidas')} nos 4 triângulos.`;
+          ? '1. Sem sequências repetidas no Triângulo da Vida nem nas leituras complementares.'
+          : `1. O nome mantém ${bloqueiosSocial.length} ${pl(bloqueiosSocial.length, 'sequência repetida', 'sequências repetidas')} entre o Triângulo da Vida e as leituras complementares.`;
 
   const frase2 =
     cincoNumNasc.expressao !== cincoNumSocial.expressao
@@ -420,7 +420,7 @@ export function PDFResumoNomeSocial(props: NomeSocialSharedLayoutProps) {
               {bloqueiosSocial.length}
             </Text>
           </View>
-          <Nota theme={theme}>nos 4 triângulos</Nota>
+          <Nota theme={theme}>Vida e complementares</Nota>
         </Card>
 
         <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ flex: 1 }}>
@@ -1003,7 +1003,7 @@ export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
           ) : (
             <Card theme={theme} alt style={{ padding: 10 }}>
               <P theme={theme} size={8.5}>
-                Os arcanos regentes dos 4 triângulos permanecem iguais aos do nome de nascimento.
+                Os arcanos regentes do Triângulo da Vida e das leituras complementares permanecem iguais aos do nome de nascimento.
               </P>
             </Card>
           )}

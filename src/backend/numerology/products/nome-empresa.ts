@@ -358,7 +358,7 @@ export function analisarNomeEmpresa(
   const justificativa: string[] = [];
 
   if (bloqueios.length === 0) {
-    justificativa.push('✓ Sem bloqueios em nenhum dos 4 triângulos');
+    justificativa.push('✓ Sem bloqueios no Triângulo da Vida nem nas leituras complementares');
   } else {
     justificativa.push(`✗ ${bloqueios.length} bloqueio(s): ${bloqueios.map(b => b.codigo).join(', ')}`);
   }
