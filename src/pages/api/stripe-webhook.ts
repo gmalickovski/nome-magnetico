@@ -45,6 +45,7 @@ import { shouldNotifyAdminSlackForProvider } from '../../backend/payments/admin-
 import { supabase } from '../../backend/db/supabase';
 import { parseChatCheckoutMetadata } from '../../backend/payments/chat-checkout-metadata';
 import { notifyStripeChargeback } from '../../backend/payments/chargeback';
+import { parseChatCaminho } from '../../shared/analytics-funnel';
 
 export const POST: APIRoute = async ({ request }) => {
   const signature = request.headers.get('stripe-signature');
@@ -131,6 +132,7 @@ export const POST: APIRoute = async ({ request }) => {
       paid_attribution_ref?: string;
       ph_distinct_id?: string;
       ph_session_id?: string;
+      ph_caminho?: string;
       ph_analytics_consent?: string;
       purchase_kind?: string;
       chosen_signature?: string;
@@ -185,6 +187,8 @@ export const POST: APIRoute = async ({ request }) => {
         promo_code: session.metadata?.coupon_code ?? '',
       };
       if (paymentMethod) properties.payment_method = paymentMethod;
+      const caminho = parseChatCaminho(session.metadata?.ph_caminho);
+      if (caminho) properties.caminho = caminho;
       if (product) {
         properties.product = product;
         properties.product_type = product;

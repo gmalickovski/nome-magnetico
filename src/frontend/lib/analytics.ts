@@ -20,6 +20,9 @@
  */
 
 import { readLocalStorage } from '../../utils/browser-storage';
+import { eventoLevaCaminho, parseChatCaminho, type ChatCaminho } from '../../shared/analytics-funnel.js';
+
+const CAMINHO_STORAGE_KEY = 'nm-chat-caminho';
 
 type AnalyticsEvent =
   // --- Funil principal ---
@@ -123,10 +126,32 @@ function capturePostHog(event: AnalyticsEvent, data?: EventData): void {
 export function capturePostHogEvent(event: string, properties?: Record<string, unknown>): void {
   if (typeof window === 'undefined' || isAdminBrowser() || !hasAnalyticsConsent()) return;
   try {
-    window.posthog?.capture?.(event, properties);
+    const caminho = eventoLevaCaminho(event) ? getFunnelCaminho() : undefined;
+    window.posthog?.capture?.(event, caminho ? { caminho, ...properties } : properties);
   } catch {
     // analytics não pode quebrar a UI
   }
+}
+
+/** Guarda o caminho do chat na aba (só com consentimento) para acompanhar o funil até o checkout. */
+export function setFunnelCaminho(value: string): void {
+  if (typeof window === 'undefined' || !hasAnalyticsConsent()) return;
+  const caminho = parseChatCaminho(value);
+  if (!caminho) return;
+  try { window.sessionStorage.setItem(CAMINHO_STORAGE_KEY, caminho); } catch {}
+}
+
+export function getFunnelCaminho(): ChatCaminho | undefined {
+  if (typeof window === 'undefined' || !hasAnalyticsConsent()) return undefined;
+  try { return parseChatCaminho(window.sessionStorage.getItem(CAMINHO_STORAGE_KEY)); } catch { return undefined; }
+}
+
+/** Entrada no checkout (página ou modal). Espera o PostHog carregar, se preciso. */
+export function captureCheckoutViewed(productType: string, surface: 'pagina' | 'modal'): void {
+  if (typeof window === 'undefined') return;
+  const send = () => capturePostHogEvent('checkout_viewed', { product_type: productType, surface });
+  if (typeof window.posthog?.capture === 'function') send();
+  else window.addEventListener('nm-posthog-ready', send, { once: true });
 }
 
 /** Início real do checkout, no POST /api/create-checkout. */

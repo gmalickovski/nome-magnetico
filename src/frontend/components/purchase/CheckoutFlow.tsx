@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { PriceInfo, ActivePromotion } from '../../../backend/payments/prices';
-import { captureViewOffer, track, trackBeginCheckout } from '../../lib/analytics';
+import { captureCheckoutViewed, captureViewOffer, track, trackBeginCheckout } from '../../lib/analytics';
 import {
   checkoutFailureMessage,
   isCheckoutEmailNotConfirmed,
@@ -91,6 +91,10 @@ export function CheckoutFlow({ productType, isLoggedIn, isOwned, paymentLinks, h
   useEffect(() => {
     if (!isOwned) captureViewOffer();
   }, [isOwned]);
+
+  useEffect(() => {
+    if (!isOwned) captureCheckoutViewed(productType, 'pagina');
+  }, [isOwned, productType]);
 
   async function triggerCheckout(type: ProductType, couponCode: string | undefined, finalCents: number) {
     setLoading(type);

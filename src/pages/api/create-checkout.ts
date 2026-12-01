@@ -34,12 +34,16 @@ import {
 import { guardConfirmedEmail } from '../../backend/auth/requireConfirmedEmail';
 import type { User } from '@supabase/supabase-js';
 
+import { CHAT_CAMINHOS } from '../../shared/analytics-funnel';
+
 const schema = z.object({
   product_type: z.enum(PRODUCT_TYPES),
   couponCode: z.string().optional(),
   ph_distinct_id: z.string().optional(),
   ph_session_id: z.string().trim().max(200).optional(),
   ph_analytics_consent: z.literal(true).optional(),
+  /** DEV-345: caminho do chat; valor fora da lista é ignorado. */
+  caminho: z.enum(CHAT_CAMINHOS).optional().catch(undefined),
   renewal: z.union([z.literal(1), z.literal('1'), z.literal(true)]).optional(),
   etapa: z.string().max(32).optional(),
   /** Centavos exibidos na página — se divergir, devolve price_changed antes do Stripe */
@@ -356,6 +360,7 @@ export async function createCheckoutResponse(args: {
       paidAttributionRef: isRenewal ? undefined : await createPaidCheckoutReference(request),
       phDistinctId,
       phSessionId,
+      phCaminho: phDistinctId ? parsed.data.caminho : undefined,
       purchaseKind: isRenewal ? 'renewal' : 'new',
       utmCampaign: resolvedUtmCampaign,
       utmSource: resolvedUtmSource,
