@@ -24,6 +24,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
+#variable_conflict use_column
 DECLARE
   v_ticket_id UUID;
   v_ticket_number TEXT;
@@ -54,7 +55,7 @@ BEGIN
     'open',
     now()
   )
-  RETURNING id, public.support_tickets.ticket_number, public.support_tickets.created_at
+  RETURNING public.support_tickets.id, public.support_tickets.ticket_number, public.support_tickets.created_at
   INTO v_ticket_id, v_ticket_number, v_created_at;
 
   INSERT INTO public.support_messages (
@@ -79,7 +80,7 @@ BEGIN
     p_content,
     v_created_at
   )
-  RETURNING id INTO v_message_id;
+  RETURNING public.support_messages.id INTO v_message_id;
 
   v_event_id := COALESCE(NULLIF(TRIM(COALESCE(p_event_id, '')), ''), 'ticket_created:' || v_ticket_id::text);
   v_payload := jsonb_build_object(
@@ -116,8 +117,8 @@ BEGIN
     5,
     v_created_at
   )
-  ON CONFLICT (event_id) DO NOTHING
-  RETURNING id INTO v_outbox_id;
+  ON CONFLICT ON CONSTRAINT support_outbox_events_event_id_key DO NOTHING
+  RETURNING public.support_outbox_events.id INTO v_outbox_id;
 
   IF v_outbox_id IS NULL THEN
     SELECT o.id INTO v_outbox_id
@@ -160,6 +161,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
+#variable_conflict use_column
 DECLARE
   v_ticket public.support_tickets%ROWTYPE;
   v_dup_msg_id UUID;
@@ -230,7 +232,7 @@ BEGIN
     p_content,
     v_occurred_at
   )
-  RETURNING id INTO v_msg_id;
+  RETURNING public.support_messages.id INTO v_msg_id;
 
   v_should_reopen := v_ticket.status IN ('resolved', 'closed');
 
@@ -244,7 +246,7 @@ BEGIN
     reopened_at = CASE WHEN v_should_reopen THEN v_now ELSE public.support_tickets.reopened_at END,
     reopen_count = CASE WHEN v_should_reopen THEN COALESCE(public.support_tickets.reopen_count, 0) + 1 ELSE COALESCE(public.support_tickets.reopen_count, 0) END,
     resolved_at = CASE WHEN v_should_reopen THEN NULL ELSE public.support_tickets.resolved_at END
-  WHERE id = v_ticket.id;
+  WHERE public.support_tickets.id = v_ticket.id;
 
   RETURN QUERY SELECT
     CASE WHEN v_should_reopen THEN 'reopened'::text ELSE 'appended'::text END,
@@ -287,6 +289,7 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_temp
 AS $$
+#variable_conflict use_column
 DECLARE
   v_ticket public.support_tickets%ROWTYPE;
   v_msg public.support_messages%ROWTYPE;
@@ -332,13 +335,13 @@ BEGIN
         resolved_at = NULL,
         last_message_at = GREATEST(COALESCE(public.support_tickets.last_message_at, v_msg.created_at), v_msg.created_at),
         updated_at = v_now
-      WHERE id = v_ticket.id;
+      WHERE public.support_tickets.id = v_ticket.id;
     ELSE
       UPDATE public.support_tickets
       SET
         last_message_at = GREATEST(COALESCE(public.support_tickets.last_message_at, v_msg.created_at), v_msg.created_at),
         updated_at = v_now
-      WHERE id = v_ticket.id;
+      WHERE public.support_tickets.id = v_ticket.id;
     END IF;
   ELSE
     v_duplicate := false;
@@ -380,7 +383,7 @@ BEGIN
       reopened_at = CASE WHEN v_should_reopen THEN v_now ELSE public.support_tickets.reopened_at END,
       reopen_count = CASE WHEN v_should_reopen THEN COALESCE(public.support_tickets.reopen_count, 0) + 1 ELSE COALESCE(public.support_tickets.reopen_count, 0) END,
       resolved_at = CASE WHEN v_should_reopen THEN NULL ELSE public.support_tickets.resolved_at END
-    WHERE id = v_ticket.id;
+    WHERE public.support_tickets.id = v_ticket.id;
   END IF;
 
   v_event_id := 'customer_reply:' || v_ticket.id::text || ':' || v_msg.id::text;
@@ -432,8 +435,8 @@ BEGIN
     5,
     v_now
   )
-  ON CONFLICT (event_id) DO NOTHING
-  RETURNING id INTO v_outbox_id;
+  ON CONFLICT ON CONSTRAINT support_outbox_events_event_id_key DO NOTHING
+  RETURNING public.support_outbox_events.id INTO v_outbox_id;
 
   IF v_outbox_id IS NULL THEN
     SELECT o.id INTO v_outbox_id
