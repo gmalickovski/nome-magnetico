@@ -265,13 +265,149 @@ export async function enqueueAndDispatchSupportEvent(
   return { row, delivery };
 }
 
+export interface ReconcileOutboxResult {
+  reconciledCount: number;
+  reconciledEventIds: string[];
+}
+
+/**
+ * Reconcilia chamados de formulário e respostas pelo painel que por falha parcial
+ * ainda não possuem linha correspondente na tabela `support_outbox_events`.
+ */
+export async function reconcileMissingOutboxEvents(
+  db: SupabaseClient = defaultSupabase,
+  limit = 50,
+): Promise<ReconcileOutboxResult> {
+  const reconciledEventIds: string[] = [];
+
+  const { data: formTickets } = await db
+    .from('support_tickets')
+    .select('id, ticket_number, subject, source, contact_email, contact_name, user_id, created_at')
+    .eq('source', 'form')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  for (const ticket of (formTickets ?? []) as Array<Record<string, unknown>>) {
+    const ticketId = String(ticket.id);
+    const eventId = `ticket_created:${ticketId}`;
+
+    const { data: existingOutbox } = await db
+      .from('support_outbox_events')
+      .select('id')
+      .eq('event_id', eventId)
+      .maybeSingle();
+
+    if (existingOutbox) continue;
+
+    const { data: firstMsg } = await db
+      .from('support_messages')
+      .select('id, content')
+      .eq('ticket_id', ticketId)
+      .eq('sender_type', 'customer')
+      .order('created_at', { ascending: true })
+      .limit(1)
+      .maybeSingle();
+
+    if (!firstMsg) continue;
+
+    await enqueueSupportEvent(
+      {
+        eventId,
+        eventType: 'support.ticket_created',
+        ticketId,
+        messageId: String(firstMsg.id),
+        data: {
+          ticketNumber: ticket.ticket_number ? String(ticket.ticket_number) : '',
+          subject: String(ticket.subject ?? ''),
+          source: 'form',
+          contactEmail: ticket.contact_email ? String(ticket.contact_email) : '',
+          contactName: ticket.contact_name ? String(ticket.contact_name) : null,
+          isAuthenticated: Boolean(ticket.user_id),
+          userId: ticket.user_id ? String(ticket.user_id) : null,
+          content: String(firstMsg.content ?? ''),
+          reconciled: true,
+        },
+      },
+      db,
+    );
+    reconciledEventIds.push(eventId);
+  }
+
+  const { data: panelMessages } = await db
+    .from('support_messages')
+    .select('id, ticket_id, content, created_at')
+    .eq('channel', 'panel')
+    .eq('sender_type', 'customer')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+
+  for (const msg of (panelMessages ?? []) as Array<Record<string, unknown>>) {
+    const ticketId = String(msg.ticket_id);
+    const messageId = String(msg.id);
+    const eventId = `customer_reply:${ticketId}:${messageId}`;
+
+    const { data: existingOutbox } = await db
+      .from('support_outbox_events')
+      .select('id')
+      .eq('event_id', eventId)
+      .maybeSingle();
+
+    if (existingOutbox) continue;
+
+    const { data: ticket } = await db
+      .from('support_tickets')
+      .select(
+        'id, ticket_number, subject, status, reopened_at, notion_page_id, slack_thread_ts, slack_channel_id, gmail_thread_id',
+      )
+      .eq('id', ticketId)
+      .maybeSingle();
+
+    if (!ticket) continue;
+
+    const reopened = Boolean(
+      ticket.reopened_at && String(ticket.reopened_at) >= String(msg.created_at ?? ''),
+    );
+
+    await enqueueSupportEvent(
+      {
+        eventId,
+        eventType: reopened ? 'support.ticket_reopened' : 'support.customer_replied',
+        ticketId,
+        messageId,
+        data: {
+          ticketNumber: ticket.ticket_number ? String(ticket.ticket_number) : '',
+          subject: String(ticket.subject ?? ''),
+          channel: 'panel',
+          reopened,
+          notionPageId: ticket.notion_page_id ?? null,
+          slackThreadTs: ticket.slack_thread_ts ?? null,
+          slackChannelId: ticket.slack_channel_id ?? null,
+          gmailThreadId: ticket.gmail_thread_id ?? null,
+          sendOpenConfirmation: false,
+          content: String(msg.content ?? ''),
+          reconciled: true,
+        },
+      },
+      db,
+    );
+    reconciledEventIds.push(eventId);
+  }
+
+  return {
+    reconciledCount: reconciledEventIds.length,
+    reconciledEventIds,
+  };
+}
+
 export interface ReplayOutboxOptions {
   limit?: number;
   eventId?: string;
   includeUncertain?: boolean;
+  skipReconcile?: boolean;
 }
 
 export interface ReplayOutboxSummary {
+  reconciled: number;
   processed: number;
   sent: number;
   failed: number;
@@ -286,6 +422,7 @@ export async function replayPendingSupportEvents(
   fetchImpl: typeof fetch = fetch,
 ): Promise<ReplayOutboxSummary> {
   const summary: ReplayOutboxSummary = {
+    reconciled: 0,
     processed: 0,
     sent: 0,
     failed: 0,
@@ -293,6 +430,11 @@ export async function replayPendingSupportEvents(
     deadLetter: 0,
     skipped: 0,
   };
+
+  if (!options.eventId && !options.skipReconcile) {
+    const rec = await reconcileMissingOutboxEvents(db, options.limit ?? 50);
+    summary.reconciled = rec.reconciledCount;
+  }
 
   let rows: SupportOutboxRow[] = [];
 

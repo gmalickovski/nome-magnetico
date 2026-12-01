@@ -4,14 +4,20 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   dispatchSupportEvent,
   enqueueAndDispatchSupportEvent,
+  reconcileMissingOutboxEvents,
   replayPendingSupportEvents,
   type SupportOutboxRow,
 } from './outbox';
 
-function createMemoryOutboxDb() {
+function createMemoryOutboxDb(seed?: {
+  tickets?: Array<Record<string, unknown>>;
+  messages?: Array<Record<string, unknown>>;
+}) {
   const rows: SupportOutboxRow[] = [];
+  const tickets = seed?.tickets ?? [];
+  const messages = seed?.messages ?? [];
 
-  const from = (_table: string) => {
+  const from = (table: string) => {
     let filters: Record<string, unknown> = {};
     let inStatuses: string[] | null = null;
     let lteNextRetry: string | null = null;
@@ -19,13 +25,19 @@ function createMemoryOutboxDb() {
     let pendingInsert: Record<string, unknown> | null = null;
     let pendingUpdate: Record<string, unknown> | null = null;
 
+    const getStore = (): Array<Record<string, unknown>> => {
+      if (table === 'support_tickets') return tickets;
+      if (table === 'support_messages') return messages;
+      return rows as unknown as Array<Record<string, unknown>>;
+    };
+
     const matchRows = () =>
-      rows.filter((r) => {
+      getStore().filter((r) => {
         for (const [k, v] of Object.entries(filters)) {
-          if ((r as unknown as Record<string, unknown>)[k] !== v) return false;
+          if (r[k] !== v) return false;
         }
-        if (inStatuses && !inStatuses.includes(r.status)) return false;
-        if (lteNextRetry && r.next_retry_at > lteNextRetry) return false;
+        if (inStatuses && !inStatuses.includes(String(r.status))) return false;
+        if (lteNextRetry && String(r.next_retry_at) > lteNextRetry) return false;
         return true;
       });
 
@@ -225,5 +237,54 @@ describe('support outbox durável (DEV-365)', { concurrency: false }, () => {
     );
     assert.equal(explicitReplay.sent, 1);
     assert.equal(called, 1);
+  });
+
+  it('reconcilia e entrega chamado/resposta que nunca chegou a ter linha na outbox', async () => {
+    const { db, rows } = createMemoryOutboxDb({
+      tickets: [
+        {
+          id: 'tkt-orphan-1',
+          ticket_number: 'TKT-0500',
+          subject: 'Falha parcial antes da outbox',
+          source: 'form',
+          status: 'open',
+          contact_email: 'ana@example.com',
+          contact_name: 'Ana',
+          user_id: null,
+          created_at: '2026-12-01T10:00:00.000Z',
+        },
+      ],
+      messages: [
+        {
+          id: 'msg-orphan-1',
+          ticket_id: 'tkt-orphan-1',
+          channel: 'form',
+          sender_type: 'customer',
+          content: 'Mensagem inicial sem linha na outbox',
+          created_at: '2026-12-01T10:00:00.000Z',
+        },
+        {
+          id: 'msg-orphan-panel-2',
+          ticket_id: 'tkt-orphan-1',
+          channel: 'panel',
+          sender_type: 'customer',
+          content: 'Resposta pelo painel sem linha na outbox',
+          created_at: '2026-12-01T10:05:00.000Z',
+        },
+      ],
+    });
+
+    assert.equal(rows.length, 0);
+    const rec = await reconcileMissingOutboxEvents(db);
+    assert.equal(rec.reconciledCount, 2);
+    assert.deepEqual(rec.reconciledEventIds, [
+      'ticket_created:tkt-orphan-1',
+      'customer_reply:tkt-orphan-1:msg-orphan-panel-2',
+    ]);
+
+    const okFetch = (async () => new Response('{}', { status: 200 })) as typeof fetch;
+    const replay = await replayPendingSupportEvents({}, db, okFetch);
+    assert.equal(replay.processed, 2);
+    assert.equal(replay.sent, 2);
   });
 });

@@ -4,7 +4,11 @@ import { z } from 'zod';
 import { readServerEnv } from '../../../backend/env/runtime';
 import { sendSmtpMail } from '../../../backend/notifications/smtp';
 import { supabase } from '../../../backend/db/supabase';
-import { enqueueAndDispatchSupportEvent } from '../../../backend/support/outbox';
+import {
+  dispatchSupportEvent,
+  enqueueAndDispatchSupportEvent,
+  type SupportOutboxRow,
+} from '../../../backend/support/outbox';
 import { captureFluxoException } from '../../../sentry/fluxo';
 
 const DEFAULT_SUPPORT_INBOX = 'suporte@nomemagnetico.com.br';
@@ -156,76 +160,153 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     nome = typeof profile?.nome === 'string' ? profile.nome.trim() : '';
   }
 
-  const { data: ticket, error: ticketError } = await supabase
-    .from('support_tickets')
-    .insert({
-      subject: parsed.data.assunto,
-      contact_email: email,
-      contact_name: nome,
-      user_id: userId,
-      source: 'form',
-    })
-    .select('id, ticket_number')
-    .single();
+  const eventData = {
+    subject: parsed.data.assunto,
+    source: 'form',
+    contactEmail: email,
+    contactName: nome || null,
+    isAuthenticated: Boolean(userId),
+    userId,
+    content: parsed.data.mensagem,
+  };
 
-  if (ticketError || !ticket?.id) {
-    console.error('[support/contact] falha ao gravar ticket', ticketError?.code ?? 'sem-codigo');
-    captureFluxoException('suporte_contato', new Error('Falha ao gravar ticket'));
-    return json({ error: 'Não foi possível enviar sua mensagem. Tente novamente.' }, 500);
-  }
+  let ticketId = '';
+  let ticketNumber = '';
+  let outboxRow: SupportOutboxRow | null = null;
+  let usedAtomicRpc = false;
 
-  const { data: insertedMessage, error: messageError } = await supabase
-    .from('support_messages')
-    .insert({
-      ticket_id: ticket.id,
-      author_id: userId,
-      is_admin: false,
-      visibility: 'public',
-      channel: 'form',
-      sender_type: 'customer',
-      delivery_status: 'sent',
-      content: parsed.data.mensagem,
-    })
-    .select('id')
-    .single();
+  const maybeRpc = (supabase as unknown as {
+    rpc?: (
+      fn: string,
+      params: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+  }).rpc;
 
-  if (messageError) {
-    console.error('[support/contact] falha ao gravar mensagem', messageError.code ?? 'sem-codigo');
-    const { error: deleteError } = await supabase.from('support_tickets').delete().eq('id', ticket.id);
-    if (deleteError) {
-      console.error('[support/contact] falha ao desfazer ticket sem mensagem', deleteError.code ?? 'sem-codigo');
-    }
-    captureFluxoException('suporte_contato', new Error('Falha ao gravar mensagem'));
-    return json({ error: 'Não foi possível enviar sua mensagem. Tente novamente.' }, 500);
-  }
-
-  const ticketNumber = ticket.ticket_number == null ? '' : String(ticket.ticket_number);
-  const ticketId = String(ticket.id);
-  const messageId = insertedMessage?.id ? String(insertedMessage.id) : null;
-
-  try {
-    await enqueueAndDispatchSupportEvent({
-      eventId: `ticket_created:${ticketId}`,
-      eventType: 'support.ticket_created',
-      ticketId,
-      messageId,
-      data: {
-        ticketNumber,
-        subject: parsed.data.assunto,
-        source: 'form',
-        contactEmail: email,
-        contactName: nome || null,
-        isAuthenticated: Boolean(userId),
-        userId,
-        content: parsed.data.mensagem,
-      },
+  if (typeof maybeRpc === 'function') {
+    usedAtomicRpc = true;
+    const { data: rpcData, error: rpcError } = await maybeRpc.call(supabase, 'create_support_ticket_atomic', {
+      p_subject: parsed.data.assunto,
+      p_contact_email: email,
+      p_contact_name: nome || null,
+      p_user_id: userId,
+      p_source: 'form',
+      p_content: parsed.data.mensagem,
+      p_event_id: null,
+      p_event_data: eventData,
     });
-  } catch (outboxError) {
-    console.error('[support/contact] falha ao enfileirar evento outbox', ticketId, outboxError);
+
+    const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+    if (rpcError || !row?.ticket_id) {
+      console.error('[support/contact] falha atômica ao gravar ticket/outbox', rpcError?.code ?? 'sem-codigo');
+      captureFluxoException('suporte_contato', new Error('Falha atômica ao gravar ticket'));
+      return json({ error: 'Não foi possível enviar sua mensagem. Tente novamente.' }, 500);
+    }
+
+    ticketId = String(row.ticket_id);
+    ticketNumber = row.ticket_number == null ? '' : String(row.ticket_number);
+    const eventId = String(row.event_id ?? `ticket_created:${ticketId}`);
+    const messageId = row.message_id ? String(row.message_id) : null;
+    const occurredAt = String(row.created_at ?? new Date().toISOString());
+
+    outboxRow = {
+      id: String(row.outbox_row_id ?? ''),
+      event_id: eventId,
+      event_version: 1,
+      event_type: 'support.ticket_created',
+      ticket_id: ticketId,
+      message_id: messageId,
+      payload: {
+        eventVersion: 1,
+        eventId,
+        eventType: 'support.ticket_created',
+        ticketId,
+        messageId,
+        occurredAt,
+        data: { ...eventData, ticketNumber },
+      },
+      status: 'pending',
+      attempts: 0,
+      max_attempts: 5,
+      next_retry_at: occurredAt,
+      last_error: null,
+      sent_at: null,
+    };
+  } else {
+    const { data: ticket, error: ticketError } = await supabase
+      .from('support_tickets')
+      .insert({
+        subject: parsed.data.assunto,
+        contact_email: email,
+        contact_name: nome,
+        user_id: userId,
+        source: 'form',
+      })
+      .select('id, ticket_number')
+      .single();
+
+    if (ticketError || !ticket?.id) {
+      console.error('[support/contact] falha ao gravar ticket', ticketError?.code ?? 'sem-codigo');
+      captureFluxoException('suporte_contato', new Error('Falha ao gravar ticket'));
+      return json({ error: 'Não foi possível enviar sua mensagem. Tente novamente.' }, 500);
+    }
+
+    const { data: insertedMessage, error: messageError } = await supabase
+      .from('support_messages')
+      .insert({
+        ticket_id: ticket.id,
+        author_id: userId,
+        is_admin: false,
+        visibility: 'public',
+        channel: 'form',
+        sender_type: 'customer',
+        delivery_status: 'sent',
+        content: parsed.data.mensagem,
+      })
+      .select('id')
+      .single();
+
+    if (messageError) {
+      console.error('[support/contact] falha ao gravar mensagem', messageError.code ?? 'sem-codigo');
+      const { error: deleteError } = await supabase.from('support_tickets').delete().eq('id', ticket.id);
+      if (deleteError) {
+        console.error('[support/contact] falha ao desfazer ticket sem mensagem', deleteError.code ?? 'sem-codigo');
+      }
+      captureFluxoException('suporte_contato', new Error('Falha ao gravar mensagem'));
+      return json({ error: 'Não foi possível enviar sua mensagem. Tente novamente.' }, 500);
+    }
+
+    ticketNumber = ticket.ticket_number == null ? '' : String(ticket.ticket_number);
+    ticketId = String(ticket.id);
+    const messageId = insertedMessage?.id ? String(insertedMessage.id) : null;
+
     try {
-      captureFluxoException('suporte_contato', outboxError);
-    } catch (captureError) {
-      console.error('[support/contact] falha ao registrar erro outbox', captureError);
+      await enqueueAndDispatchSupportEvent({
+        eventId: `ticket_created:${ticketId}`,
+        eventType: 'support.ticket_created',
+        ticketId,
+        messageId,
+        data: { ...eventData, ticketNumber },
+      });
+    } catch (outboxError) {
+      console.error('[support/contact] falha ao enfileirar evento outbox', ticketId, outboxError);
+      try {
+        captureFluxoException('suporte_contato', outboxError);
+      } catch (captureError) {
+        console.error('[support/contact] falha ao registrar erro outbox', captureError);
+      }
+    }
+  }
+
+  if (usedAtomicRpc && outboxRow) {
+    try {
+      await dispatchSupportEvent(outboxRow, supabase);
+    } catch (outboxError) {
+      console.error('[support/contact] falha ao despachar evento outbox', ticketId, outboxError);
+      try {
+        captureFluxoException('suporte_contato', outboxError);
+      } catch (captureError) {
+        console.error('[support/contact] falha ao registrar erro outbox', captureError);
+      }
     }
   }
 

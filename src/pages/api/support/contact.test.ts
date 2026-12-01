@@ -22,6 +22,8 @@ let failEmail = false;
 let rateCount = 0;
 let profileNome: string | null = 'Ana Silva';
 let profileRole = 'admin';
+let rpcMode: 'disabled' | 'ok' | 'error' = 'disabled';
+const rpcCalls: Array<{ fn: string; params: Record<string, unknown> }> = [];
 const actorId = '08ebe101-b62a-4783-83dd-1e195b8f5105';
 const ticketId = 'e9563cd5-ec4f-4b7d-8fc2-d8ab00d194c0';
 const savedTicket = {
@@ -141,7 +143,31 @@ mock.module('nodemailer', {
 
 mock.module('../../../backend/db/supabase', {
   namedExports: {
-    supabase: { from },
+    supabase: {
+      from,
+      get rpc() {
+        if (rpcMode === 'disabled') return undefined;
+        return async (fn: string, params: Record<string, unknown>) => {
+          rpcCalls.push({ fn, params });
+          if (rpcMode === 'error') {
+            return { data: null, error: { code: 'P0001', message: 'atomic_fail' } };
+          }
+          return {
+            data: [
+              {
+                ticket_id: 'ticket-atomic-1',
+                ticket_number: 'TKT-9001',
+                message_id: 'msg-atomic-1',
+                event_id: 'ticket_created:ticket-atomic-1',
+                outbox_row_id: 'outbox-atomic-1',
+                created_at: '2026-12-01T15:00:00.000Z',
+              },
+            ],
+            error: null,
+          };
+        };
+      },
+    },
   },
 });
 
@@ -249,6 +275,8 @@ describe('POST /api/support/contact', { concurrency: false }, () => {
     captured.length = 0;
     failEmail = false;
     rateCount = 0;
+    rpcMode = 'disabled';
+    rpcCalls.length = 0;
     profileNome = 'Ana Silva';
     process.env.SMTP_HOST = 'email-smtp.example.com';
     process.env.SMTP_PORT = '465';
@@ -427,5 +455,22 @@ describe('POST /api/support/contact', { concurrency: false }, () => {
     assert.equal(body.error, 'Mensagem deve ter ao menos 10 caracteres');
     assert.equal(dbCalls.length, 0);
     assert.equal(sent.length, 0);
+  });
+
+  it('usa create_support_ticket_atomic quando RPC está disponível e falha fechado em erro transacional', async () => {
+    rpcMode = 'ok';
+    const okRes = await call(publicBody);
+    assert.equal(okRes.status, 200);
+    assert.deepEqual(await okRes.json(), { ok: true, ticketNumber: 'TKT-9001' });
+    assert.equal(rpcCalls.length, 1);
+    assert.equal(rpcCalls[0].fn, 'create_support_ticket_atomic');
+    assert.equal(inserts('support_tickets').length, 0);
+
+    rpcMode = 'error';
+    const errRes = await call(publicBody);
+    assert.equal(errRes.status, 500);
+    assert.equal(inserts('support_tickets').length, 0);
+    assert.equal(inserts('support_messages').length, 0);
+    assert.equal(inserts('support_outbox_events').length, 0);
   });
 });
