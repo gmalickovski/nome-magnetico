@@ -154,6 +154,14 @@ export function captureCheckoutViewed(productType: string, surface: 'pagina' | '
   else window.addEventListener('nm-posthog-ready', send, { once: true });
 }
 
+/** Volta do Stripe com sucesso (só UX; a receita vem do purchase do webhook). Espera o PostHog carregar. */
+export function capturePurchaseReturn(productType: string | null): void {
+  if (typeof window === 'undefined') return;
+  const send = () => capturePostHogEvent('purchase_complete', productType ? { product_type: productType } : {});
+  if (typeof window.posthog?.capture === 'function') send();
+  else window.addEventListener('nm-posthog-ready', send, { once: true });
+}
+
 /** Início real do checkout, no POST /api/create-checkout. */
 export function captureBeginCheckout(
   productType: string,

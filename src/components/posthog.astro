@@ -240,15 +240,6 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
     }
 
     var path = pagePath();
-    // Retorno visual da compra (UX). A receita continua vindo do purchase do webhook.
-    if (path === '/obrigado') {
-      var sendReturn = function () {
-        if (nmStorageGet('nm-cookie-consent') === 'all') capture('purchase_complete', {});
-      };
-      if (typeof window.posthog?.capture === 'function') sendReturn();
-      else window.addEventListener('nm-posthog-ready', sendReturn, { once: true });
-    }
-
     var SCROLL_PATHS = ['/', '/nome-social', '/nome-artistico', '/nome-bebe', '/analise-gratuita', '/precos', '/comprar', '/como-funciona-o-score'];
     if (SCROLL_PATHS.indexOf(path) !== -1) {
       var fired = { 25: false, 50: false, 75: false, 100: false };

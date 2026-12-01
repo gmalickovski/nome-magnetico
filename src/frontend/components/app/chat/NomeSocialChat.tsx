@@ -169,7 +169,7 @@ import { ChatFreeBirthAnalysisBody } from './ChatFreeBirthAnalysisBody.js';
 import { ChatFreePaywallBubble } from './ChatFreePaywallBubble.js';
 import { ChatPaywallStickyDesktop } from './ChatPaywallStickyDesktop.js';
 import { ChatPaywallSidebarCta } from './ChatPaywallSidebarCta.js';
-import { capturePostHogEvent, setFunnelCaminho } from '../../../lib/analytics.js';
+import { capturePostHogEvent, capturePurchaseReturn, setFunnelCaminho } from '../../../lib/analytics.js';
 import { fetchWithAuth } from '../../../lib/auth-fetch.js';
 import { Button } from '../../ui/Button.js';
 import { Modal } from '../../ui/Modal.js';
@@ -1118,6 +1118,7 @@ export function NomeSocialChat({
       return;
     }
 
+    if (isCheckoutReturn) capturePurchaseReturn(params.get('produto'));
     stripCheckoutSuccessQuery();
     let cancelled = false;
     setPaymentPendingNotice(null);
