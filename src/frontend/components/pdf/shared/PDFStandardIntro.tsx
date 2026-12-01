@@ -157,7 +157,7 @@ export function PDFStandardIntro({
             <View style={{ marginBottom: 14 }}>
               {[
                 ['5 Números Principais', 'Os pilares da sua identidade vibracional: Expressão, Destino, Motivação, Missão e Impressão.'],
-                ['4 Triângulos Numerológicos', 'O mapa completo — Vida, Pessoal, Social e Destino — cada um revelando uma dimensão diferente da sua jornada.'],
+                ['Triângulo da Vida', 'O cálculo principal do nome. Pessoal, Social e Destino entram como leituras complementares, cada uma revelando uma dimensão da sua jornada.'],
                 ['Bloqueios Energéticos', 'Sequências repetidas nos triângulos que travam resultados (-15 pts cada no score).'],
                 ['Débitos Kármicos', 'Padrões gravados na sua data de nascimento que exigem integração nesta vida (-12 pts cada).'],
                 ['Lições Kármicas', 'Vibrações ausentes no nome — qualidades a desenvolver (-1 pt cada).'],
@@ -173,7 +173,7 @@ export function PDFStandardIntro({
             </View>
           ) : (
             <Text style={[styles.bodyText, { color: textColor }]}>
-              As informações apresentadas a seguir não são adivinhações. Usamos cálculos lógicos e estritos. Primeiro, o nosso sistema cruza as letras e descobre os <Text style={[styles.bold, { color: boldColor }]}>5 Números Principais</Text> (Expressão, Destino, Motivação, Missão e Impressão), que são os pilares da sua análise. Depois, montamos <Text style={[styles.bold, { color: boldColor }]}>4 Triângulos Numerológicos</Text> — Vida, Pessoal, Social e Destino — que mostram o mapa completo de como as coisas funcionam em cada dimensão da sua vida.
+              As informações apresentadas a seguir não são adivinhações. Usamos cálculos lógicos e estritos. Primeiro, o nosso sistema cruza as letras e descobre os <Text style={[styles.bold, { color: boldColor }]}>5 Números Principais</Text> (Expressão, Destino, Motivação, Missão e Impressão), que são os pilares da sua análise. Depois, montamos o <Text style={[styles.bold, { color: boldColor }]}>Triângulo da Vida</Text>, o cálculo principal, e as leituras complementares Pessoal, Social e Destino, que mostram o mapa completo de como as coisas funcionam em cada dimensão da sua vida.
               {'\n\n'}
               Também verificamos os <Text style={[styles.bold, { color: boldColor }]}>Bloqueios Energéticos</Text> (sequências repetidas que paralisam a vida), os <Text style={[styles.bold, { color: boldColor }]}>Débitos Kármicos</Text> (padrões fixos da data de nascimento), as <Text style={[styles.bold, { color: boldColor }]}>Lições Kármicas</Text> (vibrações ausentes que criam pontos cegos) e as <Text style={[styles.bold, { color: boldColor }]}>Tendências Ocultas</Text> (excessos que distorcem comportamentos). Por fim, avaliamos a <Text style={[styles.bold, { color: boldColor }]}>Compatibilidade Vibracional</Text> entre o Número de Expressão e o Número de Destino — que pode ser Harmônica/Favorável, Neutra ou Tensão Vibracional, usando a Tabela de Alquimia Operativa da Numerologia Cabalística.
             </Text>

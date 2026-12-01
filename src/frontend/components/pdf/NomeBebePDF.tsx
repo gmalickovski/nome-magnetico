@@ -467,9 +467,9 @@ export function NomeBebePDF({ analysis, magneticNames }: ProductPDFProps) {
           )}
           {hasTriangulos && (
             <View style={!(debitos.length > 0 || licoes.length > 0 || tendencias.length > 0) ? styles.section : { ...styles.section, marginTop: 12 }} minPresenceAhead={350}>
-              <Text style={styles.hugeTitle}>A Geometria da Alma (Os 4 Triângulos)</Text>
+              <Text style={styles.hugeTitle}>A Geometria da Alma (Triângulo da Vida e leituras complementares)</Text>
               <Text style={{ ...styles.bodyText, marginBottom: 8 }}>
-                Os Quatro Triângulos Numerológicos formam a anatomia vibratória e a estrutura geométrica do nome. Na Numerologia Cabalística, o nome funciona como um campo de força contínuo: cada vez que é pronunciado ou escrito, ele irradia uma frequência específica. Para compreender a real profundidade e as nuances dessa frequência, dividimos o estudo do nome em quatro "Pirâmides de Fluxo", onde cada camada mapeia um aspecto diferente da jornada da sua criança.
+                O Triângulo da Vida, com as três leituras complementares, forma a anatomia vibratória e a estrutura geométrica do nome. Na Numerologia Cabalística, o nome funciona como um campo de força contínuo: cada vez que é pronunciado ou escrito, ele irradia uma frequência específica. Para compreender a real profundidade e as nuances dessa frequência, dividimos o estudo do nome em quatro "Pirâmides de Fluxo", onde cada camada mapeia um aspecto diferente da jornada da sua criança.
               </Text>
               <Text style={{ ...styles.bodyText, marginBottom: 16 }}>
                 A leitura desses triângulos funciona de forma orgânica e reveladora. Eles desdobram as influências desde a fundação energética e vital, passando pelo universo íntimo e emocional, pela forma como o mundo externo perceberá a criança, até culminar no propósito maior que o destino inevitavelmente atrairá. A seguir, detalharemos cada uma dessas quatro dimensões essenciais.

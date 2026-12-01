@@ -73,7 +73,7 @@ A análise numerológica profissional para **${nome_completo}** foi calculada co
 [/INTRO_NUMEROS]
 
 [INTRO_BLOQUEIOS]
-Os triângulos cabalísticos de ${firstName} foram analisados minuciosamente. Conseguimos detectar e harmonizar bloqueios energéticos nas sequências numéricas dos 4 triângulos (Vida, Pessoal, Social e Destino), neutralizando as tensões acumuladas.
+Os triângulos cabalísticos de ${firstName} foram analisados minuciosamente. Conseguimos detectar e harmonizar bloqueios energéticos nas sequências numéricas do Triângulo da Vida e das leituras complementares (Pessoal, Social e Destino), neutralizando as tensões acumuladas.
 [/INTRO_BLOQUEIOS]
 
 [INTRO_ARCANOS]
@@ -101,7 +101,7 @@ O relatório completo de análise de nome para bebê foi elaborado com extremo c
 [/INTRO_NUMEROS]
 
 [INTRO_BLOQUEIOS]
-Analisamos todos os 4 triângulos numerológicos dos nomes sugeridos para seu bebê. A triagem minuciosa de bloqueios garante uma escolha limpa e harmônica, permitindo que a criança cresça com caminhos de comunicação e afetividade plenamente abertos.
+Analisamos o Triângulo da Vida e as leituras complementares dos nomes sugeridos para seu bebê. A triagem minuciosa de bloqueios garante uma escolha limpa e harmônica, permitindo que a criança cresça com caminhos de comunicação e afetividade plenamente abertos.
 [/INTRO_BLOQUEIOS]
 
 [INTRO_ARCANOS]
@@ -117,7 +117,7 @@ O mapeamento numerológico corporativo estruturado pelo analista avalia o alinha
 [/INTRO_NUMEROS]
 
 [INTRO_BLOQUEIOS]
-Todos os 4 triângulos empresariais dos nomes candidatos foram checados. Escolher um nome livre de bloqueios numéricos recorrentes neutraliza tensões de comunicação corporativa, perdas inesperadas ou instabilidades de marca.
+O Triângulo da Vida e as leituras complementares dos nomes candidatos foram checados. Escolher um nome livre de bloqueios numéricos recorrentes neutraliza tensões de comunicação corporativa, perdas inesperadas ou instabilidades de marca.
 [/INTRO_BLOQUEIOS]
 
 [INTRO_ARCANOS]
