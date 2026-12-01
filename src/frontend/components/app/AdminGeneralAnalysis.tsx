@@ -924,7 +924,7 @@ export default function AdminGeneralAnalysis() {
                     {/* TRIÂNGULOS */}
                     <div className="mb-3 px-1">
                       <p className="font-cinzel text-xs uppercase tracking-[0.15em] text-[#D4AF37]/70 mb-1">Mapa de Triângulos</p>
-                      <h3 className="font-cinzel text-lg font-bold text-white">Os 4 Triângulos Numerológicos</h3>
+                      <h3 className="font-cinzel text-lg font-bold text-white">Triângulo da Vida e Leituras Complementares</h3>
                     </div>
                     <div className="rounded-2xl bg-white/[0.03] p-4 sm:p-6 mb-10">
                       <TriangleVisualization

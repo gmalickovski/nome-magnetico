@@ -137,7 +137,7 @@ export function buildSelectedSocialSummary({
     `Diagnostico de bloqueios: ${bloqueioText}.`,
     compatText,
     '',
-    'O relatorio usa os quatro triangulos cabalisticos, os cinco numeros principais e os criterios formais de compatibilidade para comparar o nome social escolhido com a base de nascimento.',
+    'O relatorio usa o Triangulo da Vida como calculo principal (Pessoal, Social e Destino entram como leitura complementar), os cinco numeros principais e os criterios formais de compatibilidade para comparar o nome social escolhido com a base de nascimento.',
   ].filter(Boolean).join('\n');
 }
 

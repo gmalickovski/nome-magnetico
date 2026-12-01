@@ -273,3 +273,21 @@ Tabela de referência para queries na extensão:
 | Blog — cliques CTA | `eventCount` | `date`, `customEvent:origin_article`, `customEvent:destination_url` | `eventName == blog_cta_click` |
 
 > Para dimensões customizadas, o prefixo `customEvent:` é obrigatório na API do GA4.
+
+## Navegação, checkout e caminho do chat (DEV-345)
+
+| Evento ou propriedade | Quando | Precisa de consentimento |
+| --- | --- | --- |
+| `nm_pagina_anterior` em `$pageview` | toda visualização: caminho da página anterior no site, `(direto)` ou `(externo)`. Vem do navegador, sem gravar nada | não (segue a regra do `$pageview`) |
+| `checkout_viewed` (`product_type`, `surface`: `pagina` ou `modal`) | entrada na página de checkout ou abertura do modal | sim |
+| `begin_checkout` | sessão Stripe criada | sim |
+| `purchase_complete` (`product_type`, `caminho`) | volta do Stripe com sucesso: `/app` (aviso) ou o chat (`/app/analise/nome-social`, compra feita pelo chat). Só UX | sim |
+| `purchase` | webhook Stripe, fonte da receita | sim (metadata) |
+| `suggestions_shown`, `gerar_mais_clicked`, `artistic_section_viewed`, `baby_window_viewed` | chat | sim |
+| `caminho` (`dia_a_dia`, `artistico`, `bebe`) | eventos do funil, metadata `ph_caminho` do Stripe e `purchase` | sim |
+
+`artistic_section_viewed` indica que a seção foi entregue na tela, não que foi rolada até ficar visível. O mesmo retorno também dispara `purchase_complete` no GA4.
+
+**Limite:** sem consentimento total o PostHog usa memória, e cada carregamento de página abre pessoa e sessão novas. Nesse grupo, `nm_pagina_anterior` mostra as transições agregadas, mas não a jornada de uma pessoa.
+
+Funil sugerido: `chat_caminho_escolhido` → `chat_completed` → `suggestion_selected` → `nm_paywall_cta_clicked` → `checkout_viewed` → `begin_checkout` → `purchase`, quebrado por `caminho`.

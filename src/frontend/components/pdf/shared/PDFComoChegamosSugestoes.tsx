@@ -9,8 +9,8 @@ import { BODY_FONT, BODY_FONT_BOLD, TITLE_FONT } from './PDFFonts';
 import { LAYOUT_THEME_PADRAO, type PdfLayoutTheme } from '../layout/pdfLayoutTheme';
 
 const PASSOS: Array<[string, string, string]> = [
-  ['1', 'Calculamos o seu nome de nascimento', 'Cinco números, quatro triângulos, lições, tendências e débitos kármicos, sempre a partir das letras e da data de nascimento.'],
-  ['2', 'Procuramos bloqueios', 'Sequências repetidas nos quatro triângulos. Toda sugestão deste relatório vem sem bloqueio.'],
+  ['1', 'Calculamos o seu nome de nascimento', 'Cinco números, o Triângulo da Vida e três leituras complementares, lições, tendências e débitos kármicos, sempre a partir das letras e da data de nascimento.'],
+  ['2', 'Procuramos bloqueios', 'Sequências repetidas no Triângulo da Vida, o cálculo principal. Toda sugestão deste relatório vem sem bloqueio também nas leituras complementares.'],
   ['3', 'Comparamos Expressão e Destino', 'O nome precisa conversar bem com a data de nascimento. Opções em Tensão Vibracional não são sugeridas.'],
   ['4', 'Damos uma nota de 0 a 100', 'A nota resume os pontos acima e serve para ordenar as opções. Quanto mais perto de 100, melhor a combinação com a sua data.'],
   ['5', 'Respeitamos o seu contexto', 'As respostas do chat (como você assina, onde usa o nome e o que quer manter) orientam quais variações aparecem primeiro.'],
@@ -18,7 +18,7 @@ const PASSOS: Array<[string, string, string]> = [
 
 /** Passos do PDF gratuito: só o cálculo do nome de nascimento, sem sugestões. */
 export const PASSOS_NOTA_GRATUITO: Array<[string, string, string]> = [
-  ['1', 'Calculamos o seu nome de nascimento', 'Cinco números, quatro triângulos, lições, tendências e débitos kármicos, a partir das letras e da data de nascimento.'],
+  ['1', 'Calculamos o seu nome de nascimento', 'Cinco números, o Triângulo da Vida e três leituras complementares, lições, tendências e débitos kármicos, a partir das letras e da data de nascimento.'],
   ['2', 'Procuramos bloqueios', 'Sequências de três ou mais números iguais no Triângulo da Vida.'],
   ['3', 'Comparamos Expressão e Destino', 'Mostra se o nome conversa bem com a data de nascimento.'],
   ['4', 'Damos uma nota de 0 a 100', 'Resume os pontos acima. Quanto mais perto de 100, melhor a combinação do nome com a sua data.'],

@@ -10,6 +10,7 @@ it('emite begin_checkout uma vez após confirmar o preço e criar a sessão Stri
       captureBeginCheckout: (...args: unknown[]) => events.push(args),
       getPostHogDistinctId: () => 'visitor',
       getPostHogSessionId: () => id,
+      getFunnelCaminho: () => 'bebe',
     },
   });
   const fetchMock = mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
@@ -27,6 +28,7 @@ it('emite begin_checkout uma vez após confirmar o preço e criar a sessão Stri
     assert.equal(requests[1].ph_session_id, id);
     assert.equal(requests[1].ph_distinct_id, 'visitor');
     assert.equal(requests[1].ph_analytics_consent, true);
+    assert.equal(requests[1].caminho, 'bebe');
     assert.deepEqual(events, [['nome_social', 'card', 97, id]]);
   } finally {
     fixture.restore();

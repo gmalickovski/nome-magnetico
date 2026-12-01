@@ -1009,6 +1009,20 @@ const onlyFreeAnalysisDashboard = !!freeAnalysis && !bestSocialAnalysis;
           if (typeof window.gtag === 'function') {
             window.gtag('event', 'purchase_complete', _checkoutProduct ? { produto: _checkoutProduct } : undefined);
           }
+          // DEV-345: retorno visual da compra no PostHog (UX). A receita vem do purchase do webhook.
+          function sendPostHogReturn() {
+            try {
+              if (localStorage.getItem('nm-cookie-consent') !== 'all') return;
+              if (localStorage.getItem('nm-user-role') === 'admin') return;
+              if (typeof window.posthog?.capture !== 'function') return;
+              var props = _checkoutProduct ? { product_type: _checkoutProduct } : {};
+              var caminho = sessionStorage.getItem('nm-chat-caminho');
+              if (caminho === 'dia_a_dia' || caminho === 'artistico' || caminho === 'bebe') props.caminho = caminho;
+              window.posthog.capture('purchase_complete', props);
+            } catch (e) {}
+          }
+          if (typeof window.posthog?.capture === 'function') sendPostHogReturn();
+          else window.addEventListener('nm-posthog-ready', sendPostHogReturn, { once: true });
           var banner = document.getElementById('checkout-success-banner');
           var dismissBtn = document.getElementById('dismiss-success-banner');
           function dismissBanner() {
