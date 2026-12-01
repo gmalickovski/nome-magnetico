@@ -9,6 +9,7 @@ export type SupportOutboxEventType =
 
 export type SupportOutboxStatus =
   | 'pending'
+  | 'processing'
   | 'sent'
   | 'uncertain'
   | 'failed'
@@ -38,6 +39,9 @@ export interface SupportOutboxRow {
   next_retry_at: string;
   last_error: string | null;
   sent_at: string | null;
+  locked_at?: string | null;
+  locked_by?: string | null;
+  lease_expires_at?: string | null;
 }
 
 export interface EnqueueSupportEventInput {
@@ -56,6 +60,14 @@ export interface DispatchSupportEventResult {
 
 const BACKOFF_SECONDS = [30, 120, 600, 1800, 7200];
 const WEBHOOK_TIMEOUT_MS = 10_000;
+const DEFAULT_LEASE_SECONDS = 120;
+
+export interface DispatchSupportEventOptions {
+  alreadyClaimed?: boolean;
+  workerId?: string;
+  leaseSeconds?: number;
+  includeUncertain?: boolean;
+}
 
 export function nextRetryIso(attemptNumber: number, nowMs = Date.now()): string {
   const idx = Math.max(0, Math.min(attemptNumber - 1, BACKOFF_SECONDS.length - 1));
@@ -132,15 +144,197 @@ export async function enqueueSupportEvent(
   return inserted as SupportOutboxRow;
 }
 
+async function claimSingleOutboxRowFallback(
+  rowId: string,
+  allowedStatuses: SupportOutboxStatus[],
+  workerId: string,
+  leaseSeconds: number,
+  db: SupabaseClient,
+): Promise<SupportOutboxRow | null> {
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const leaseIso = new Date(nowMs + leaseSeconds * 1000).toISOString();
+  const leasePatch = {
+    status: 'processing' as const,
+    locked_at: nowIso,
+    locked_by: workerId,
+    lease_expires_at: leaseIso,
+    updated_at: nowIso,
+  };
+
+  if (allowedStatuses.length > 0) {
+    const { data: claimed, error } = await db
+      .from('support_outbox_events')
+      .update(leasePatch)
+      .eq('id', rowId)
+      .in('status', allowedStatuses)
+      .select('*')
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`support_outbox_claim_failed:${error.code ?? 'unknown'}`);
+    }
+    if (claimed) {
+      return claimed as SupportOutboxRow;
+    }
+  }
+
+  const { data: reclaimed, error: reclaimError } = await db
+    .from('support_outbox_events')
+    .update(leasePatch)
+    .eq('id', rowId)
+    .eq('status', 'processing')
+    .lte('lease_expires_at', nowIso)
+    .select('*')
+    .maybeSingle();
+
+  if (reclaimError) {
+    throw new Error(`support_outbox_reclaim_failed:${reclaimError.code ?? 'unknown'}`);
+  }
+  return (reclaimed as SupportOutboxRow | null) ?? null;
+}
+
+async function claimSupportOutboxEvents(
+  options: {
+    limit?: number;
+    eventId?: string;
+    includeUncertain?: boolean;
+    workerId?: string;
+    leaseSeconds?: number;
+  },
+  db: SupabaseClient,
+): Promise<SupportOutboxRow[]> {
+  const limit = Math.min(Math.max(options.limit ?? 25, 1), 100);
+  const leaseSeconds = Math.min(
+    Math.max(options.leaseSeconds ?? DEFAULT_LEASE_SECONDS, 5),
+    3600,
+  );
+  const workerId = options.workerId?.trim() || 'outbox-replay';
+
+  const maybeRpc = (db as unknown as {
+    rpc?: (
+      fn: string,
+      params: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+  }).rpc;
+
+  if (typeof maybeRpc === 'function') {
+    const { data: rpcData, error: rpcError } = await maybeRpc.call(
+      db,
+      'claim_support_outbox_events_atomic',
+      {
+        p_limit: limit,
+        p_event_id: options.eventId ?? null,
+        p_include_uncertain: Boolean(options.includeUncertain),
+        p_worker_id: workerId,
+        p_lease_seconds: leaseSeconds,
+      },
+    );
+
+    if (rpcError) {
+      throw new Error(
+        `support_outbox_claim_atomic_failed:${rpcError.code ?? rpcError.message ?? 'unknown'}`,
+      );
+    }
+
+    const rows = Array.isArray(rpcData)
+      ? rpcData
+      : rpcData
+        ? [rpcData]
+        : [];
+    return rows.filter(
+      (item): item is SupportOutboxRow =>
+        Boolean(item && typeof item === 'object' && typeof (item as SupportOutboxRow).event_id === 'string'),
+    );
+  }
+
+  const nowIso = new Date().toISOString();
+
+  if (options.eventId) {
+    const { data, error } = await db
+      .from('support_outbox_events')
+      .select('*')
+      .eq('event_id', options.eventId)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`support_outbox_query_failed:${error.code ?? 'unknown'}`);
+    }
+    if (!data) return [];
+
+    const allowed: SupportOutboxStatus[] = options.includeUncertain
+      ? ['pending', 'failed', 'uncertain']
+      : ['pending', 'failed'];
+    const claimed = await claimSingleOutboxRowFallback(
+      String((data as SupportOutboxRow).id),
+      allowed,
+      workerId,
+      leaseSeconds,
+      db,
+    );
+    return claimed ? [claimed] : [];
+  }
+
+  const { data: readyRows, error: readyError } = await db
+    .from('support_outbox_events')
+    .select('*')
+    .in('status', ['pending', 'failed'])
+    .lte('next_retry_at', nowIso)
+    .order('created_at', { ascending: true })
+    .limit(limit);
+
+  if (readyError) {
+    throw new Error(`support_outbox_query_failed:${readyError.code ?? 'unknown'}`);
+  }
+
+  const { data: expiredProcessingRows, error: expiredError } = await db
+    .from('support_outbox_events')
+    .select('*')
+    .eq('status', 'processing')
+    .lte('lease_expires_at', nowIso)
+    .order('created_at', { ascending: true })
+    .limit(limit);
+
+  if (expiredError) {
+    throw new Error(`support_outbox_query_failed:${expiredError.code ?? 'unknown'}`);
+  }
+
+  const candidates = new Map<string, SupportOutboxRow>();
+  for (const row of [...(readyRows ?? []), ...(expiredProcessingRows ?? [])] as SupportOutboxRow[]) {
+    if (!candidates.has(row.id) && candidates.size < limit) {
+      candidates.set(row.id, row);
+    }
+  }
+
+  const claimedRows: SupportOutboxRow[] = [];
+  for (const candidate of candidates.values()) {
+    const claimed = await claimSingleOutboxRowFallback(
+      candidate.id,
+      ['pending', 'failed'],
+      workerId,
+      leaseSeconds,
+      db,
+    );
+    if (claimed) {
+      claimedRows.push(claimed);
+    }
+  }
+  return claimedRows;
+}
+
 export async function dispatchSupportEvent(
   eventRow: SupportOutboxRow,
   db: SupabaseClient = defaultSupabase,
   fetchImpl: typeof fetch = fetch,
+  options: DispatchSupportEventOptions = {},
 ): Promise<DispatchSupportEventResult> {
   if (eventRow.status === 'sent') {
     return { eventId: eventRow.event_id, status: 'sent' };
   }
-  if (eventRow.status === 'uncertain' || eventRow.status === 'dead_letter') {
+  if (
+    (eventRow.status === 'uncertain' && !options.includeUncertain) ||
+    eventRow.status === 'dead_letter'
+  ) {
     return { eventId: eventRow.event_id, status: eventRow.status };
   }
 
@@ -155,7 +349,32 @@ export async function dispatchSupportEvent(
     return { eventId: eventRow.event_id, status: 'skipped_not_configured' };
   }
 
-  const nextAttempts = (eventRow.attempts ?? 0) + 1;
+  let activeRow = eventRow;
+  if (!options.alreadyClaimed) {
+    const claimed = await claimSupportOutboxEvents(
+      {
+        limit: 1,
+        eventId: eventRow.event_id,
+        includeUncertain: Boolean(options.includeUncertain),
+        workerId: options.workerId ?? 'outbox-dispatch',
+        leaseSeconds: options.leaseSeconds ?? DEFAULT_LEASE_SECONDS,
+      },
+      db,
+    );
+
+    if (claimed.length === 0) {
+      const { data: current } = await db
+        .from('support_outbox_events')
+        .select('status')
+        .eq('event_id', eventRow.event_id)
+        .maybeSingle();
+      const currentStatus = (current?.status as SupportOutboxStatus | undefined) ?? 'processing';
+      return { eventId: eventRow.event_id, status: currentStatus };
+    }
+    activeRow = claimed[0];
+  }
+
+  const nextAttempts = (activeRow.attempts ?? 0) + 1;
   const nowIso = new Date().toISOString();
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (secret) {
@@ -166,7 +385,7 @@ export async function dispatchSupportEvent(
     const response = await fetchImpl(url, {
       method: 'POST',
       headers,
-      body: JSON.stringify(eventRow.payload),
+      body: JSON.stringify(activeRow.payload),
       signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
     });
 
@@ -178,23 +397,26 @@ export async function dispatchSupportEvent(
           attempts: nextAttempts,
           sent_at: nowIso,
           last_error: null,
+          locked_at: null,
+          locked_by: null,
+          lease_expires_at: null,
           updated_at: nowIso,
         })
-        .eq('id', eventRow.id);
+        .eq('id', activeRow.id);
 
       logOutbox({
-        eventId: eventRow.event_id,
-        eventType: eventRow.event_type,
-        ticketId: eventRow.ticket_id,
+        eventId: activeRow.event_id,
+        eventType: activeRow.event_type,
+        ticketId: activeRow.ticket_id,
         status: 'sent',
         attempts: nextAttempts,
         httpStatus: response.status,
       });
 
-      return { eventId: eventRow.event_id, status: 'sent', httpStatus: response.status };
+      return { eventId: activeRow.event_id, status: 'sent', httpStatus: response.status };
     }
 
-    const terminal = nextAttempts >= (eventRow.max_attempts ?? 5);
+    const terminal = nextAttempts >= (activeRow.max_attempts ?? 5);
     const nextStatus: SupportOutboxStatus = terminal ? 'dead_letter' : 'failed';
 
     await db
@@ -204,25 +426,28 @@ export async function dispatchSupportEvent(
         attempts: nextAttempts,
         next_retry_at: terminal ? nowIso : nextRetryIso(nextAttempts),
         last_error: `http_${response.status}`,
+        locked_at: null,
+        locked_by: null,
+        lease_expires_at: null,
         updated_at: nowIso,
       })
-      .eq('id', eventRow.id);
+      .eq('id', activeRow.id);
 
     logOutbox({
-      eventId: eventRow.event_id,
-      eventType: eventRow.event_type,
-      ticketId: eventRow.ticket_id,
+      eventId: activeRow.event_id,
+      eventType: activeRow.event_type,
+      ticketId: activeRow.ticket_id,
       status: nextStatus,
       attempts: nextAttempts,
       httpStatus: response.status,
     });
 
-    return { eventId: eventRow.event_id, status: nextStatus, httpStatus: response.status };
+    return { eventId: activeRow.event_id, status: nextStatus, httpStatus: response.status };
   } catch (err) {
     const isTimeout =
       err instanceof Error &&
       (err.name === 'TimeoutError' || err.name === 'AbortError');
-    const terminal = nextAttempts >= (eventRow.max_attempts ?? 5);
+    const terminal = nextAttempts >= (activeRow.max_attempts ?? 5);
     const nextStatus: SupportOutboxStatus = isTimeout
       ? 'uncertain'
       : terminal
@@ -238,20 +463,23 @@ export async function dispatchSupportEvent(
         next_retry_at:
           isTimeout || terminal ? nowIso : nextRetryIso(nextAttempts),
         last_error: errorCode,
+        locked_at: null,
+        locked_by: null,
+        lease_expires_at: null,
         updated_at: nowIso,
       })
-      .eq('id', eventRow.id);
+      .eq('id', activeRow.id);
 
     logOutbox({
-      eventId: eventRow.event_id,
-      eventType: eventRow.event_type,
-      ticketId: eventRow.ticket_id,
+      eventId: activeRow.event_id,
+      eventType: activeRow.event_type,
+      ticketId: activeRow.ticket_id,
       status: nextStatus,
       attempts: nextAttempts,
       errorCode,
     });
 
-    return { eventId: eventRow.event_id, status: nextStatus };
+    return { eventId: activeRow.event_id, status: nextStatus };
   }
 }
 
@@ -404,6 +632,8 @@ export interface ReplayOutboxOptions {
   eventId?: string;
   includeUncertain?: boolean;
   skipReconcile?: boolean;
+  workerId?: string;
+  leaseSeconds?: number;
 }
 
 export interface ReplayOutboxSummary {
@@ -436,45 +666,30 @@ export async function replayPendingSupportEvents(
     summary.reconciled = rec.reconciledCount;
   }
 
-  let rows: SupportOutboxRow[] = [];
-
-  if (options.eventId) {
-    const { data, error } = await db
-      .from('support_outbox_events')
-      .select('*')
-      .eq('event_id', options.eventId)
-      .maybeSingle();
-
-    if (error) {
-      throw new Error(`support_outbox_query_failed:${error.code ?? 'unknown'}`);
-    }
-    if (data) {
-      const row = data as SupportOutboxRow;
-      if (row.status === 'uncertain' && options.includeUncertain) {
-        row.status = 'failed';
-      }
-      rows = [row];
-    }
-  } else {
-    const nowIso = new Date().toISOString();
-    const limit = Math.min(Math.max(options.limit ?? 25, 1), 100);
-    const { data, error } = await db
-      .from('support_outbox_events')
-      .select('*')
-      .in('status', ['pending', 'failed'])
-      .lte('next_retry_at', nowIso)
-      .order('created_at', { ascending: true })
-      .limit(limit);
-
-    if (error) {
-      throw new Error(`support_outbox_query_failed:${error.code ?? 'unknown'}`);
-    }
-    rows = (data ?? []) as SupportOutboxRow[];
+  const { url } = getSupportWebhookConfig();
+  if (!url) {
+    return summary;
   }
+
+  const workerId = options.workerId?.trim() || 'outbox-replay';
+  const rows = await claimSupportOutboxEvents(
+    {
+      limit: options.limit,
+      eventId: options.eventId,
+      includeUncertain: options.includeUncertain,
+      workerId,
+      leaseSeconds: options.leaseSeconds,
+    },
+    db,
+  );
 
   for (const row of rows) {
     summary.processed += 1;
-    const result = await dispatchSupportEvent(row, db, fetchImpl);
+    const result = await dispatchSupportEvent(row, db, fetchImpl, {
+      alreadyClaimed: true,
+      workerId,
+      includeUncertain: options.includeUncertain,
+    });
     if (result.status === 'sent') summary.sent += 1;
     else if (result.status === 'failed') summary.failed += 1;
     else if (result.status === 'uncertain') summary.uncertain += 1;
