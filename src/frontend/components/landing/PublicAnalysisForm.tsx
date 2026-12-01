@@ -374,6 +374,13 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
                     >
                       Fechar
                     </button>
+                    <a
+                      href="/como-funciona-o-score"
+                      data-cta-id="resultado_gratis_como_calculamos"
+                      className="block text-center text-xs text-[#D4AF37] underline underline-offset-4 hover:text-[#f2ca50] transition-colors duration-700"
+                    >
+                      Como calculamos a nota
+                    </a>
                   </div>
 
                   <p className="mt-4 text-[11px] text-gray-500 text-center leading-relaxed">
@@ -408,6 +415,13 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
                     >
                       Fechar
                     </button>
+                    <a
+                      href="/como-funciona-o-score"
+                      data-cta-id="resultado_gratis_como_calculamos"
+                      className="block text-center text-xs text-[#D4AF37] underline underline-offset-4 hover:text-[#f2ca50] transition-colors duration-700"
+                    >
+                      Como calculamos a nota
+                    </a>
                   </div>
                 </>
               )}

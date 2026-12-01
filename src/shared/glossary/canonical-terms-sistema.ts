@@ -184,7 +184,7 @@ No **Triângulo da Vida**, cada sequência desconta pontos da nota. Nos outros t
 
 O Triângulo da Vida mostra o quadro geral e é o que pesa na nota. Os reflexos nos outros três triângulos indicam onde o padrão se manifesta: vida íntima (Pessoal), relação com o mundo (Social) ou resultados (Destino).
 
-Uma sugestão de nome só é oferecida se tiver **zero bloqueios nos quatro triângulos**.`,
+Uma sugestão de nome só é oferecida se tiver **zero bloqueios no Triângulo da Vida** (e, por consequência, nas leituras complementares).`,
   },
   // ── Nota e compatibilidade ────────────────────────────────────────────────
   {
@@ -330,7 +330,7 @@ O Nome Magnético **não muda documentos**. A harmonização acontece no nome qu
 
 ### Regras de toda sugestão
 
-1. Zero bloqueios nos quatro triângulos.
+1. Zero bloqueios no Triângulo da Vida e nas leituras complementares.
 2. Nota mínima de 70 e sempre acima da nota do nome de nascimento.
 3. Grafia natural do português.`,
   },
@@ -480,7 +480,7 @@ O potencial vem da melhor sugestão válida para o seu nome e a sua data. A dife
       'Análise de nomes candidatos para um bebê, com o sobrenome da família e a data de nascimento, ranqueados pela nota.',
     definitionMarkdown: `### O que é avaliado
 
-Para cada candidato: os quatro triângulos e bloqueios, a compatibilidade com o Destino do bebê, Lições Kármicas e a nota de 0 a 100. O melhor nome é destacado.`,
+Para cada candidato: o Triângulo da Vida, as leituras complementares e os bloqueios, a compatibilidade com o Destino do bebê, Lições Kármicas e a nota de 0 a 100. O melhor nome é destacado.`,
   },
   {
     slug: 'nome-empresarial',

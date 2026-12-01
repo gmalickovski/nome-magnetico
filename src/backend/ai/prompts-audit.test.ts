@@ -61,7 +61,7 @@ describe('DEV-304 · system prompt com as regras atuais', () => {
 
   it('regras de nomes: só nomes dos dados, sem bloqueio, nota mínima 70, maior nota sempre aparece', () => {
     assert.match(SYSTEM_KABBALISTIC, /NUNCA cria, sugere, completa ou compara com nomes que não estejam nos dados/);
-    assert.match(SYSTEM_KABBALISTIC, /sem bloqueios nos 4 triângulos e com nota de pelo menos 70/);
+    assert.match(SYSTEM_KABBALISTIC, /sem bloqueios no Triângulo da Vida \(e, por consequência, nas leituras complementares\) e com nota de pelo menos 70/);
     assert.match(SYSTEM_KABBALISTIC, /opção de maior nota sempre aparece/);
     assert.match(SYSTEM_KABBALISTIC, /não há opção válida/);
   });

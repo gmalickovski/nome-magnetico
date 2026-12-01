@@ -63,10 +63,11 @@ export function PDFResumoGratuito(p: GratuitoLayoutProps) {
   const t = p.theme;
   const faixa = p.nota != null ? faixaNotaPapel(p.nota) : null;
   const bloqueiosVida = p.bloqueios.filter((b) => b.triangulos?.includes('vida')).length;
+  const bloqueiosSoComplementares = p.bloqueios.length - bloqueiosVida;
   const frases = [
     p.bloqueios.length === 0
-      ? '1. O nome de nascimento não tem sequências repetidas nos 4 triângulos.'
-      : `1. O nome de nascimento tem ${p.bloqueios.length} ${pl(p.bloqueios.length, 'sequência repetida', 'sequências repetidas')} nos 4 triângulos${bloqueiosVida > 0 ? `, ${bloqueiosVida} no Triângulo da Vida` : ''}.`,
+      ? '1. O nome de nascimento não tem sequências repetidas no Triângulo da Vida nem nas leituras complementares.'
+      : `1. O nome de nascimento tem ${bloqueiosVida} ${pl(bloqueiosVida, 'sequência repetida', 'sequências repetidas')} no Triângulo da Vida, o cálculo principal${bloqueiosSoComplementares > 0 ? `. Os triângulos complementares mostram mais ${bloqueiosSoComplementares}` : ''}.`,
     p.compatibilidade
       ? `2. A Expressão ${p.numeros.expressao ?? ''} e o Destino ${p.numeros.destino ?? ''} formam uma relação ${rotuloCompatibilidade(p.compatibilidade).toLowerCase()}.`
       : '2. A Expressão e o Destino aparecem na estrela dos 5 números.',
@@ -92,8 +93,8 @@ export function PDFResumoGratuito(p: GratuitoLayoutProps) {
         </Card>
         <Card theme={t} fundo={p.bloqueios.length > 0 ? COR_FIXA.bloqueioFundo : undefined} style={{ flex: 1 }}>
           <Nota theme={t}>BLOQUEIOS</Nota>
-          <Text style={{ fontFamily: t.fonteTitulo, fontSize: 24, color: p.bloqueios.length > 0 ? COR_FIXA.bloqueioTexto : t.tinta, marginTop: 4 }}>{p.bloqueios.length}</Text>
-          <Nota theme={t}>nos 4 triângulos</Nota>
+          <Text style={{ fontFamily: t.fonteTitulo, fontSize: 24, color: p.bloqueios.length > 0 ? COR_FIXA.bloqueioTexto : t.tinta, marginTop: 4 }}>{p.bloqueios.filter((b) => b.triangulos?.includes('vida')).length}</Text>
+          <Nota theme={t}>no Triângulo da Vida</Nota>
         </Card>
         <Card theme={t} fundo={COR_FIXA.arcanoFundo} style={{ flex: 1 }}>
           <Nota theme={t}>COMPATIBILIDADE</Nota>
@@ -299,7 +300,7 @@ export function PDFParte1Gratuito(p: GratuitoLayoutProps) {
 export function PDFMapaMostrouGratuito(p: GratuitoLayoutProps) {
   const t = p.theme;
   const itens: Array<{ n: number; titulo: string; texto: string; fundo?: string; cor?: string }> = [
-    { n: p.bloqueios.length, titulo: pl(p.bloqueios.length, 'bloqueio', 'bloqueios'), texto: 'Sequências repetidas nos 4 triângulos: pontos que pedem mais atenção.', fundo: p.bloqueios.length > 0 ? COR_FIXA.bloqueioFundo : undefined, cor: p.bloqueios.length > 0 ? COR_FIXA.bloqueioTexto : undefined },
+    { n: p.bloqueios.filter((b) => b.triangulos?.includes('vida')).length, titulo: pl(p.bloqueios.filter((b) => b.triangulos?.includes('vida')).length, 'bloqueio', 'bloqueios'), texto: 'Sequências repetidas no Triângulo da Vida, o cálculo principal: pontos que pedem mais atenção.', fundo: p.bloqueios.length > 0 ? COR_FIXA.bloqueioFundo : undefined, cor: p.bloqueios.length > 0 ? COR_FIXA.bloqueioTexto : undefined },
     { n: p.debitos.length, titulo: pl(p.debitos.length, 'débito kármico', 'débitos kármicos'), texto: 'Padrões a equilibrar ao longo da vida. Os que vêm da data não mudam com o nome.' },
     { n: p.licoes.length, titulo: pl(p.licoes.length, 'lição kármica', 'lições kármicas'), texto: 'Números ausentes no nome: qualidades para desenvolver com prática.' },
     { n: p.tendencias.length, titulo: pl(p.tendencias.length, 'tendência oculta', 'tendências ocultas'), texto: 'Números em excesso: qualidades que pedem equilíbrio.', fundo: p.tendencias.length > 0 ? COR_FIXA.arcanoFundo : undefined, cor: p.tendencias.length > 0 ? COR_FIXA.arcanoTexto : undefined },

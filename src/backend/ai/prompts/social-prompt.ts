@@ -156,7 +156,7 @@ Analise as tendências ocultas (excessos vibracionais): se foram neutralizadas, 
 [/INTRO_TENDENCIAS]
 
 [INTRO_ARCANOS]
-Analise os Arcanos dos 4 triângulos: quais Arcanos Regentes e de Trânsito foram alterados pela harmonização e o que essa mudança representa em termos de força universal que governa cada dimensão da vida.
+Analise os Arcanos do Triângulo da Vida e das leituras complementares: quais Arcanos Regentes e de Trânsito foram alterados pela harmonização e o que essa mudança representa em termos de força universal que governa cada dimensão da vida.
 [/INTRO_ARCANOS]
 
 ---

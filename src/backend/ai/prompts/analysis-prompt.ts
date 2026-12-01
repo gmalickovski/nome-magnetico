@@ -62,7 +62,7 @@ export function buildAnalysisPrompt(params: AnalysisPromptParams): string {
             );
           })
           .join('\n')
-      : 'Nenhum bloqueio detectado em nenhum dos 4 triângulos.';
+      : 'Nenhum bloqueio detectado no Triângulo da Vida nem nas leituras complementares.';
 
   // Lições kármicas
   const licoesTexto =
@@ -118,11 +118,11 @@ export function buildAnalysisPrompt(params: AnalysisPromptParams): string {
 | Arcano Regente (Triângulo da Vida) | ${arcanoRegente ?? '—'} |
 ${todosTriangulos.vida.arcanoAtual?.numero ? `| Arcano de Trânsito Atual | ${todosTriangulos.vida.arcanoAtual.numero} (período de ${todosTriangulos.vida.arcanoAtual.periodo}) |` : ''}
 
-## Arcanos Regentes dos 4 Triângulos
+## Arcanos Regentes (Triângulo da Vida e leituras complementares)
 
 ${arcanosTriangulos}
 
-## Bloqueios Energéticos (sequências negativas nos 4 triângulos)
+## Bloqueios Energéticos (sequências negativas no Triângulo da Vida e nas leituras complementares)
 
 ${bloqueiosTexto}
 
@@ -189,9 +189,9 @@ O que a soma de Destino + Expressão revela como vocação máxima. Este número
 
 ---
 
-## 🔺 3. Os 4 Triângulos — Geometria da Alma
+## 🔺 3. Triângulo da Vida e Leituras Complementares — Geometria da Alma
 
-Após o título da seção, prossiga diretamente com a análise individual de cada triângulo. ${isFreeAnalysis ? `Para cada um dos 4 triângulos, escreva 2 parágrafos diagnósticos (máx 120 palavras cada). Foque em REVELAR o que o Arcano Regente de cada triângulo indica e quais padrões ele cria na vida de ${primeiroNome} — SEM soluções ou antídotos, apenas o diagnóstico. Não mencione harmonização ou mudança de nome nesta seção.` : `Escreva um parágrafo introdutório de 2 frases sobre os 4 triângulos como estrutura geral, depois para cada triângulo escreva 2 parágrafos reveladores:`}
+Após o título da seção, prossiga diretamente com a análise individual de cada triângulo. ${isFreeAnalysis ? `Para o Triângulo da Vida (cálculo principal) e para cada leitura complementar, escreva 2 parágrafos diagnósticos (máx 120 palavras cada). Foque em REVELAR o que o Arcano Regente de cada triângulo indica e quais padrões ele cria na vida de ${primeiroNome} — SEM soluções ou antídotos, apenas o diagnóstico. Não mencione harmonização ou mudança de nome nesta seção.` : `Escreva um parágrafo introdutório de 2 frases sobre o Triângulo da Vida como cálculo principal e os outros três como leituras complementares, depois para cada triângulo escreva 2 parágrafos reveladores:`}
 
 ### Triângulo da Vida (Arcano **${todosTriangulos.vida.arcanoRegente ?? '—'}**)
 A vibração base que permeia toda a trajetória de vida. Padrões que se repetem em diferentes fases e contextos. O que o Arcano **${todosTriangulos.vida.arcanoRegente ?? '—'}** revela como tema central dominante desta encarnação.
@@ -227,7 +227,7 @@ Para CADA bloqueio, escreva um subitem "**Custo da Inércia:**" descrevendo como
 - Um texto altamente explicativo e detalhado para que qualquer usuário possa compreender facilmente em quais partes/áreas de sua vida (como carreira, finanças, relacionamentos e realização pessoal) aquele bloqueio interfere no seu dia a dia e como limita seus resultados.
 - Adicione, obrigatoriamente, um parágrafo integrado logo abaixo criando uma relação totalmente personalizada do bloqueio com o triângulo específico no qual o bloqueio foi detectado (seja no Triângulo da Vida, Pessoal, Social ou do Destino) — descrevendo como a energia desse setor específico direciona e amplifica as dificuldades daquele bloqueio na vida do usuário.
 **ATENÇÃO CRÍTICA:** Não mencione, não sugira e não inclua QUALQUER referência a "antídoto", ações práticas paliativas ou soluções temporárias para os bloqueios nesta seção, uma vez que este relatório já visa à Harmonização definitiva do Nome Social, sendo esta a única solução real e permanente.`
-  : `**Celebre a ausência de bloqueios:** Escreva 2 parágrafos sobre o que significa ter os 4 triângulos limpos. Que tipo de fluidez, resiliência e facilidade isso cria na vida de ${primeiroNome}.`
+  : `**Celebre a ausência de bloqueios:** Escreva 2 parágrafos sobre o que significa ter o Triângulo da Vida e as leituras complementares livres de sequências. Que tipo de fluidez, resiliência e facilidade isso cria na vida de ${primeiroNome}.`
 }
 
 ${isFreeAnalysis && bloqueios.length > 0 ? `

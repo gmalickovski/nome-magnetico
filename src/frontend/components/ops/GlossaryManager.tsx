@@ -25,7 +25,7 @@ type Term = {
 const CATEGORIAS: Array<[string, string]> = [
   ['numeros', 'Números Principais'],
   ['calculo', 'Cálculo & Nota'],
-  ['triangulos', 'Os 4 Triângulos'],
+  ['triangulos', 'Triângulos (Vida e complementares)'],
   ['bloqueios', 'Bloqueios Energéticos'],
   ['karma', 'Lições & Débitos Kármicos'],
   ['assinatura', 'Harmonização & Assinatura'],

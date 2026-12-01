@@ -33,7 +33,7 @@ export function buildBabyAnalysisPrompt(params: BabyPromptParams): string {
     if (!nome) return '(sem dados de nome para análise)';
 
     const bloqueioInfo = nome.bloqueios.length === 0
-      ? '✓ Sem bloqueios em nenhum dos 4 triângulos'
+      ? '✓ Sem bloqueios no Triângulo da Vida nem nas leituras complementares'
       : `⚠ ${nome.bloqueios.length} bloqueio(s): ${nome.bloqueios.map(b => `${b.codigo} — ${b.titulo}`).join(', ')}`;
 
     const licaoInfo = nome.licoesCarmicas.length === 0
@@ -112,7 +112,7 @@ Escreva 3 parágrafos sobre este bloqueio específico para os pais:
 
 ---` : `## 🌟 3. A Leveza do Caminho
 
-O nome **${nome.nomeCompleto}** não carrega bloqueios nos 4 triângulos numerológicos — um presente raro e precioso. Escreva 3 parágrafos sobre o fluxo energético favorável que este nome proporciona, como esse fluxo se manifesta em facilidade de expressão, clareza de propósito e abertura para as oportunidades da vida.
+O nome **${nome.nomeCompleto}** não carrega bloqueios no Triângulo da Vida nem nas leituras complementares — um presente raro e precioso. Escreva 3 parágrafos sobre o fluxo energético favorável que este nome proporciona, como esse fluxo se manifesta em facilidade de expressão, clareza de propósito e abertura para as oportunidades da vida.
 
 ---`}
 

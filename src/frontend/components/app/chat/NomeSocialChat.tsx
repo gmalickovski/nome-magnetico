@@ -169,7 +169,7 @@ import { ChatFreeBirthAnalysisBody } from './ChatFreeBirthAnalysisBody.js';
 import { ChatFreePaywallBubble } from './ChatFreePaywallBubble.js';
 import { ChatPaywallStickyDesktop } from './ChatPaywallStickyDesktop.js';
 import { ChatPaywallSidebarCta } from './ChatPaywallSidebarCta.js';
-import { capturePostHogEvent } from '../../../lib/analytics.js';
+import { capturePostHogEvent, capturePurchaseReturn, setFunnelCaminho } from '../../../lib/analytics.js';
 import { fetchWithAuth } from '../../../lib/auth-fetch.js';
 import { Button } from '../../ui/Button.js';
 import { Modal } from '../../ui/Modal.js';
@@ -1118,6 +1118,7 @@ export function NomeSocialChat({
       return;
     }
 
+    if (isCheckoutReturn) capturePurchaseReturn(params.get('produto'));
     stripCheckoutSuccessQuery();
     let cancelled = false;
     setPaymentPendingNotice(null);
@@ -1350,6 +1351,7 @@ export function NomeSocialChat({
         );
       } else if (data.previewTop3 && data.previewTop3.length > 0) {
         setSuggestions(data.previewTop3);
+        capturePostHogEvent('suggestions_shown', { quantidade: data.previewTop3.length, rodada: 'primeira' });
         setScrollSistemaToken((n) => n + 1);
       }
     }
@@ -1522,6 +1524,7 @@ export function NomeSocialChat({
     if (loading) return;
     setAnswers((prev) => ({ ...prev, onboarding_caminho: id }));
     appendUserBubble(label, 'onboarding_caminho');
+    setFunnelCaminho(id);
     capturePostHogEvent('chat_caminho_escolhido', { caminho: id });
     const escolhido = applyQuestionnaireStep(
       { ...INITIAL_COLLECT_STATE, fluxoMotivoAtivo: true },
@@ -1917,6 +1920,11 @@ export function NomeSocialChat({
       if (!res.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Erro ao criar os nomes artísticos');
       const candidatos = mapArtisticNamesToCandidates(data);
       if (candidatos.length > 0) {
+        capturePostHogEvent('suggestions_shown', { quantidade: candidatos.length, rodada: maisUma ? 'mais' : 'primeira' });
+        for (const secao of ['proximos', 'novos'] as const) {
+          const lista = (data as unknown as Record<string, unknown>)[secao];
+          if (Array.isArray(lista) && lista.length > 0) capturePostHogEvent('artistic_section_viewed', { secao, quantidade: lista.length });
+        }
         setSuggestions((prev) => mergeChatSuggestionsCumulative(prev, candidatos));
         setActiveSuggestionId(null);
         if (!maisUma) setScrollSistemaToken((n) => n + 1);
@@ -1955,6 +1963,8 @@ export function NomeSocialChat({
       setBabyJanela(data.janela ?? null);
       const candidatos = mapBabyNamesToCandidates(data);
       if (candidatos.length > 0) {
+        capturePostHogEvent('suggestions_shown', { quantidade: candidatos.length, rodada: maisUma ? 'mais' : 'primeira' });
+        if (data.janela) capturePostHogEvent('baby_window_viewed', { dias_total: data.janela.dias });
         setSuggestions((prev) => mergeChatSuggestionsCumulative(prev, candidatos));
         setActiveSuggestionId(null);
         if (!maisUma) setScrollSistemaToken((n) => n + 1);
@@ -1978,6 +1988,7 @@ export function NomeSocialChat({
 
   const handleRegenerate = async () => {
     if (manualLock.current || isRegenerating) return;
+    capturePostHogEvent('gerar_mais_clicked', { ja_mostradas: suggestions.length });
     if (isRamoBebeCollect(collectState)) {
       // DEV-326: "Gerar outras opções" do caminho do bebê usa o motor próprio e não depende da certidão.
       setRegenerateNotice(null);
@@ -2044,6 +2055,7 @@ export function NomeSocialChat({
 
       const novos = mapRegenerateApiToCandidates(data, 3);
       if (novos.length > 0) {
+        capturePostHogEvent('suggestions_shown', { quantidade: novos.length, rodada: 'mais' });
         setSuggestions((prev) => mergeChatSuggestionsCumulative(prev, novos));
         setActiveSuggestionId(null);
       } else {
