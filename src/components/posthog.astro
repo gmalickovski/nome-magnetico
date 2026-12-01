@@ -76,9 +76,29 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
     return pathname;
   }
 
+  // DEV-345: página anterior no próprio site, lida do navegador (nada é gravado no aparelho).
+  // Vale mesmo sem cookie de consentimento, quando cada página abre como uma sessão nova.
+  function nmPreviousPage(props) {
+    try {
+      var previous = props.$prev_pageview_pathname;
+      if (!previous) {
+        if (!document.referrer) return '(direto)';
+        var ref = new URL(document.referrer);
+        var strip = function (host) { return host.replace(/^www\./, ''); };
+        if (strip(ref.hostname) !== strip(window.location.hostname)) return '(externo)';
+        previous = ref.pathname;
+      }
+      return nmNormalizeResultadoPath(previous)
+        .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, ':id');
+    } catch (e) {
+      return '(direto)';
+    }
+  }
+
   function nmSanitizePostHogEvent(event) {
     if (!event || !event.properties) return event;
     var props = event.properties;
+    if (event.event === '$pageview') props.nm_pagina_anterior = nmPreviousPage(props);
     if (typeof props.$pathname === 'string') {
       props.$pathname = nmNormalizeResultadoPath(props.$pathname);
     }
@@ -220,7 +240,8 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
     }
 
     var path = pagePath();
-    if (path === '/' || path === '/nome-social' || path === '/analise-gratuita') {
+    var SCROLL_PATHS = ['/', '/nome-social', '/nome-artistico', '/nome-bebe', '/analise-gratuita', '/precos', '/comprar', '/como-funciona-o-score'];
+    if (SCROLL_PATHS.indexOf(path) !== -1) {
       var fired = { 25: false, 50: false, 75: false, 100: false };
       var marks = [25, 50, 75, 100];
 

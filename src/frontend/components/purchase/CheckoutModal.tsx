@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import type { PriceInfo } from '../../../backend/payments/prices';
 import { readLinkedCoupon } from '../../../shared/checkout-coupon-link';
-import { captureViewOffer, track } from '../../lib/analytics';
+import { captureCheckoutViewed, captureViewOffer, track } from '../../lib/analytics';
 import type { SellableProductType } from '../../../shared/product-labels';
 
 type ProductType = SellableProductType;
@@ -57,6 +57,10 @@ interface Props {
  * A escolha cartão/PIX acontece no Stripe Checkout padrão.
  */
 export function CheckoutModal({ productType, priceInfo, onClose, onTriggerCard, autoconhecimentoAviso }: Props) {
+  useEffect(() => {
+    captureCheckoutViewed(productType, 'modal');
+  }, [productType]);
+
   const [step, setStep] = useState<Step>('review');
   const [couponCode, setCouponCode] = useState('');
   const [couponLoading, setCouponLoading] = useState(false);

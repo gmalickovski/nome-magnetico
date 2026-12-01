@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+/** Extrai as funções do snippet inline do PostHog para testar sem navegador (DEV-345). */
+const source = readFileSync(new URL('./posthog.astro', import.meta.url), 'utf8');
+const inicio = source.indexOf('  function nmNormalizeResultadoPath');
+const fim = source.indexOf('  function nmFlushIdentify');
+assert.ok(inicio > 0 && fim > inicio, 'funções do snippet não encontradas');
+
+function carregar(referrer: string, host = 'nomemagnetico.com.br') {
+  const factory = new Function(
+    'document',
+    'window',
+    `${source.slice(inicio, fim)}\nreturn nmSanitizePostHogEvent;`,
+  ) as (d: unknown, w: unknown) => (e: { event: string; properties: Record<string, unknown> }) => { properties: Record<string, unknown> };
+  return factory({ referrer }, { location: { hostname: host } });
+}
+
+const pagina = (sanitize: ReturnType<typeof carregar>, props: Record<string, unknown> = {}) =>
+  sanitize({ event: '$pageview', properties: props }).properties.nm_pagina_anterior;
+
+test('sem referrer: acesso direto', () => {
+  assert.equal(pagina(carregar('')), '(direto)');
+});
+
+test('referrer de outro site: externo, sem guardar o endereço', () => {
+  assert.equal(pagina(carregar('https://www.google.com/search?q=nome')), '(externo)');
+});
+
+test('referrer do próprio site, com e sem www: caminho sem query', () => {
+  assert.equal(pagina(carregar('https://www.nomemagnetico.com.br/precos?utm_source=x')), '/precos');
+});
+
+test('página anterior do SDK tem ids trocados por :id', () => {
+  const s = carregar('');
+  assert.equal(pagina(s, { $prev_pageview_pathname: '/app/resultado/1f0e2b9c-1111-4222-8333-444455556666' }), '/app/resultado/:id');
+  assert.equal(pagina(s, { $prev_pageview_pathname: '/app/x/1f0e2b9c-1111-4222-8333-444455556666/pdf' }), '/app/x/:id/pdf');
+});
+
+test('só o $pageview recebe a propriedade', () => {
+  const s = carregar('');
+  assert.equal(s({ event: 'cta_click', properties: {} }).properties.nm_pagina_anterior, undefined);
+});
