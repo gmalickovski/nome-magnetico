@@ -9,7 +9,8 @@
   "meta": {
     "issue": "DEV-365",
     "environment": "TESTE",
-    "autoConfirmDefault": false
+    "autoConfirmDefault": false,
+    "referenceLogicModule": "scripts/n8n/dev365-support-workflow.mjs"
   },
   "nodes": [
     {
@@ -17,28 +18,11 @@
       "name": "Sticky — DEV-365 Homologação TESTE",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-1200, -320],
+      "position": [-1320, -360],
       "parameters": {
-        "content": "## [MLK]-[SUP]-Triagem NM v2 (TESTE / DEV-365)\n\n- **Estado:** INATIVO por padrão (homologação controlada em TESTE).\n- **Confirmação automática:** `AUTO_CONFIRM_ENABLED = false` até OK explícito do Guilherme.\n- **App Base URL (TESTE):** configurar `NM_TESTE_BASE_URL` e `NM_SUPPORT_INTERNAL_SECRET` nas variáveis de ambiente do n8n ou no nó Config.\n- **Credenciais:** placeholders `REDACTED` — selecionar credenciais de TESTE/autorizadas após importar no n8n.",
-        "height": 220,
-        "width": 520
-      }
-    },
-    {
-      "id": "trigger-schedule",
-      "name": "Schedule 1 min (Gmail)",
-      "type": "n8n-nodes-base.scheduleTrigger",
-      "typeVersion": 1.2,
-      "position": [-1160, 0],
-      "parameters": {
-        "rule": {
-          "interval": [
-            {
-              "field": "minutes",
-              "minutesInterval": 1
-            }
-          ]
-        }
+        "content": "## [MLK]-[SUP]-Triagem NM v2 (TESTE / DEV-365)\n\n- **Estado:** INATIVO por padrão (homologação controlada em TESTE).\n- **Sem fallbacks reais:** exige todas as variáveis `NM_TESTE_*`; bloqueia produção (`bhxneaeuhybtucmbmpvg`, Notion prod, Slack `C0CBVMKAYQ2`).\n- **Confirmação automática:** `NM_SUPPORT_AUTO_CONFIRM_ENABLED=false` por padrão.\n- **Entradas separadas:** Webhook (lê `body`, persiste aceite antes de 2xx) vs Schedule Gmail (`nextPageToken`, loop 1-a-1 isolado por item).\n- **Reserva atômica:** todo envio Slack/Gmail/Notion exige `claimed === true` e grava `providerRef`.",
+        "height": 250,
+        "width": 660
       }
     },
     {
@@ -46,47 +30,127 @@
       "name": "Webhook Suporte Outbox (v2 TESTE)",
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
-      "position": [-1160, 260],
+      "position": [-1260, 280],
       "webhookId": "REDACTED",
       "parameters": {
         "httpMethod": "POST",
         "path": "nm-support-v2-teste",
+        "responseMode": "responseNode",
         "authentication": "headerAuth",
         "options": {}
       },
       "credentials": {
-        "httpHeaderAuth": {
-          "id": "REDACTED",
-          "name": "[NM] X-Internal-Secret"
-        }
+        "httpHeaderAuth": { "id": "REDACTED", "name": "[NM] X-Internal-Secret" }
       }
     },
     {
-      "id": "config-node",
-      "name": "Config TESTE & Guardrails",
+      "id": "wh-validate-cfg-payload",
+      "name": "Webhook: validar config TESTE + body",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [-900, 120],
+      "position": [-1000, 280],
       "parameters": {
-        "jsCode": "const env = typeof $env !== 'undefined' ? $env : {};\nreturn items.map((item) => ({\n  json: {\n    ...item.json,\n    _cfg: {\n      environment: 'TESTE',\n      autoConfirmEnabled: String(env.NM_SUPPORT_AUTO_CONFIRM_ENABLED || 'false') === 'true',\n      appBaseUrl: (env.NM_TESTE_BASE_URL || 'https://teste.nomemagnetico.com.br').replace(/\\/$/, ''),\n      supabaseUrl: (env.NM_TESTE_SUPABASE_URL || 'https://kbqrkkltjvmxomrgsrbc.supabase.co').replace(/\\/$/, ''),\n      mailbox: 'suporte@nomemagnetico.com.br',\n      gmailLabelName: 'Nome Magnético/Suporte',\n      notionTicketsDbId: env.NM_TESTE_NOTION_TICKETS_DB_ID || 'e8f3eb07-d850-4559-a652-c226b8ca9b34',\n      notionContactsDbId: env.NM_TESTE_NOTION_CONTACTS_DB_ID || '5fd39900-e456-4b3a-84e3-b5948979014c',\n      slackChannelId: env.NM_TESTE_SLACK_CHANNEL_ID || 'C0CBVMKAYQ2',\n      slackOnCallMention: '<@U0CBPKPB76F>',\n      overlapSeconds: 180\n    }\n  }\n}));"
+        "jsCode": "const env = typeof $env !== 'undefined' ? $env : {};\nconst required = [\n  'NM_TESTE_BASE_URL',\n  'NM_TESTE_SUPABASE_URL',\n  'NM_TESTE_SUPPORT_MAILBOX',\n  'NM_TESTE_ALLOWED_RECIPIENTS',\n  'NM_TESTE_NOTION_TICKETS_DB_ID',\n  'NM_TESTE_NOTION_CONTACTS_DB_ID',\n  'NM_TESTE_SLACK_CHANNEL_ID',\n];\nfor (const k of required) {\n  if (!env[k] || !String(env[k]).trim()) throw new Error(`config_missing:${k}`);\n}\nconst baseUrl = new URL(String(env.NM_TESTE_BASE_URL).trim()).toString().replace(/\\/$/, '');\nif (/nomemagnetico\\.com\\.br$/i.test(new URL(baseUrl).hostname) && !/teste/i.test(baseUrl)) {\n  throw new Error('config_forbidden_prod:NM_TESTE_BASE_URL');\n}\nif (String(env.NM_TESTE_SUPABASE_URL).includes('bhxneaeuhybtucmbmpvg')) {\n  throw new Error('config_forbidden_prod:NM_TESTE_SUPABASE_URL');\n}\nif (String(env.NM_TESTE_NOTION_TICKETS_DB_ID).replace(/-/g, '') === 'e8f3eb07d8504559a652c226b8ca9b34') {\n  throw new Error('config_forbidden_prod:NM_TESTE_NOTION_TICKETS_DB_ID');\n}\nif (String(env.NM_TESTE_NOTION_CONTACTS_DB_ID).replace(/-/g, '') === '5fd39900e4564b3a84e3b5948979014c') {\n  throw new Error('config_forbidden_prod:NM_TESTE_NOTION_CONTACTS_DB_ID');\n}\nif (String(env.NM_TESTE_SLACK_CHANNEL_ID).trim() === 'C0CBVMKAYQ2') {\n  throw new Error('config_forbidden_prod:NM_TESTE_SLACK_CHANNEL_ID');\n}\nconst cfg = {\n  appBaseUrl: baseUrl,\n  supabaseUrl: String(env.NM_TESTE_SUPABASE_URL).trim().replace(/\\/$/, ''),\n  mailbox: String(env.NM_TESTE_SUPPORT_MAILBOX).trim().toLowerCase(),\n  senderAlias: String(env.NM_TESTE_SUPPORT_SENDER_ALIAS || env.NM_TESTE_SUPPORT_MAILBOX).trim().toLowerCase(),\n  allowedRecipients: String(env.NM_TESTE_ALLOWED_RECIPIENTS).split(',').map(s => s.trim().toLowerCase()).filter(Boolean),\n  notionTicketsDbId: String(env.NM_TESTE_NOTION_TICKETS_DB_ID).trim(),\n  notionContactsDbId: String(env.NM_TESTE_NOTION_CONTACTS_DB_ID).trim(),\n  slackChannelId: String(env.NM_TESTE_SLACK_CHANNEL_ID).trim(),\n  slackOnCallMention: env.NM_TESTE_SLACK_ONCALL_MENTION || null,\n  autoConfirmEnabled: String(env.NM_SUPPORT_AUTO_CONFIRM_ENABLED || 'false') === 'true',\n};\nconst uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;\nreturn items.map((item) => {\n  const payload = item.json.body ?? item.json;\n  const valid =\n    payload &&\n    payload.eventVersion === 1 &&\n    ['support.ticket_created', 'support.customer_replied', 'support.ticket_reopened'].includes(payload.eventType) &&\n    typeof payload.eventId === 'string' &&\n    payload.eventId.trim().length > 0 &&\n    uuidRe.test(String(payload.ticketId || ''));\n  return {\n    json: {\n      valid,\n      _cfg: cfg,\n      channelType: 'outbox_event',\n      eventVersion: payload?.eventVersion,\n      eventId: payload?.eventId,\n      eventType: payload?.eventType,\n      ticketId: payload?.ticketId,\n      messageId: payload?.messageId || null,\n      ticketNumber: payload?.data?.ticketNumber || '',\n      subject: payload?.data?.subject || 'Contato pelo site',\n      contactEmail: String(payload?.data?.contactEmail || '').trim().toLowerCase(),\n      contactName: payload?.data?.contactName || '',\n      content: String(payload?.data?.content || ''),\n      reopened: Boolean(payload?.data?.reopened),\n      notionPageId: payload?.data?.notionPageId || null,\n      slackThreadTs: payload?.data?.slackThreadTs || null,\n      slackChannelId: payload?.data?.slackChannelId || cfg.slackChannelId,\n      gmailThreadId: payload?.data?.gmailThreadId || null,\n      sendOpenConfirmation: payload?.data?.sendOpenConfirmation !== false,\n    },\n  };\n});"
       }
     },
     {
-      "id": "gmail-cursor",
-      "name": "Gmail: calcular janela + cursor",
-      "type": "n8n-nodes-base.code",
+      "id": "wh-if-valid",
+      "name": "Webhook: evento válido?",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [-640, 0],
+      "position": [-760, 280],
       "parameters": {
-        "jsCode": "const staticData = $getWorkflowStaticData('global');\nconst nowSec = Math.floor(Date.now() / 1000);\nconst overlap = $json._cfg?.overlapSeconds ?? 180;\nconst lastCursorSec = typeof staticData.lastGmailEpochSec === 'number'\n  ? staticData.lastGmailEpochSec\n  : nowSec - 900;\nconst afterEpochSec = Math.max(0, lastCursorSec - overlap);\nstaticData.pendingGmailEpochSec = nowSec;\nreturn [{\n  json: {\n    ...$json,\n    gmailQuery: `label:\"Nome Magnético/Suporte\" after:${afterEpochSec}`,\n    includeSpamTrash: false,\n    maxResults: 50\n  }\n}];"
+        "conditions": { "boolean": [{ "value1": "={{ $json.valid }}", "operation": "isTrue" }] }
       }
     },
     {
-      "id": "gmail-list",
-      "name": "Gmail: listar (lidas e não lidas, paginado)",
+      "id": "wh-respond-400",
+      "name": "Webhook: responder 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [-520, 440],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, error: 'Evento inválido' }) }}",
+        "options": { "responseCode": 400 }
+      }
+    },
+    {
+      "id": "wh-claim-ack",
+      "name": "Webhook: persistir aceite (outbox_ack)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [-400, 0],
+      "position": [-520, 260],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json._cfg.appBaseUrl + '/api/internal/support/ingest' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'claim_effect', effectKey: 'outbox_ack:' + $json.eventId, ticketId: $json.ticketId, effectType: 'outbox_ack', destination: 'n8n_webhook' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "REDACTED", "name": "[NM] X-Internal-Secret" }
+      }
+    },
+    {
+      "id": "wh-complete-ack",
+      "name": "Webhook: confirmar aceite (sent)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-280, 260],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Webhook: validar config TESTE + body').item.json._cfg.appBaseUrl + '/api/internal/support/ingest' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'complete_effect', effectKey: 'outbox_ack:' + $('Webhook: validar config TESTE + body').item.json.eventId, status: 'sent', providerRef: $('Webhook: validar config TESTE + body').item.json.eventId, destination: 'n8n_webhook' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "REDACTED", "name": "[NM] X-Internal-Secret" }
+      }
+    },
+    {
+      "id": "wh-respond-200",
+      "name": "Webhook: responder 200 após persistência",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [-40, 260],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: true, accepted: true, eventId: $('Webhook: validar config TESTE + body').item.json.eventId }) }}",
+        "options": { "responseCode": 200 }
+      }
+    },
+    {
+      "id": "trigger-schedule",
+      "name": "Schedule 1 min (Gmail)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [-1260, -20],
+      "parameters": {
+        "rule": { "interval": [{ "field": "minutes", "minutesInterval": 1 }] }
+      }
+    },
+    {
+      "id": "gmail-validate-cursor",
+      "name": "Gmail: validar config TESTE + cursor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-1000, -20],
+      "parameters": {
+        "jsCode": "const env = typeof $env !== 'undefined' ? $env : {};\nconst required = [\n  'NM_TESTE_BASE_URL',\n  'NM_TESTE_SUPABASE_URL',\n  'NM_TESTE_SUPPORT_MAILBOX',\n  'NM_TESTE_ALLOWED_RECIPIENTS',\n  'NM_TESTE_NOTION_TICKETS_DB_ID',\n  'NM_TESTE_NOTION_CONTACTS_DB_ID',\n  'NM_TESTE_SLACK_CHANNEL_ID',\n  'NM_TESTE_GMAIL_LABEL',\n];\nfor (const k of required) {\n  if (!env[k] || !String(env[k]).trim()) throw new Error(`config_missing:${k}`);\n}\nif (String(env.NM_TESTE_SUPABASE_URL).includes('bhxneaeuhybtucmbmpvg')) throw new Error('config_forbidden_prod:NM_TESTE_SUPABASE_URL');\nif (String(env.NM_TESTE_SLACK_CHANNEL_ID).trim() === 'C0CBVMKAYQ2') throw new Error('config_forbidden_prod:NM_TESTE_SLACK_CHANNEL_ID');\nconst staticData = $getWorkflowStaticData('global');\nconst nowSec = Math.floor(Date.now() / 1000);\nconst overlap = Number(env.NM_TESTE_GMAIL_OVERLAP_SEC || 180);\nconst lastCursorSec = typeof staticData.lastGmailEpochSec === 'number' ? staticData.lastGmailEpochSec : nowSec - 900;\nconst afterEpochSec = Math.max(0, lastCursorSec - overlap);\nreturn [{\n  json: {\n    gmailQuery: `label:\"${String(env.NM_TESTE_GMAIL_LABEL).trim()}\" after:${afterEpochSec}`,\n    _cfg: {\n      appBaseUrl: String(env.NM_TESTE_BASE_URL).trim().replace(/\\/$/, ''),\n      supabaseUrl: String(env.NM_TESTE_SUPABASE_URL).trim().replace(/\\/$/, ''),\n      mailbox: String(env.NM_TESTE_SUPPORT_MAILBOX).trim().toLowerCase(),\n      senderAlias: String(env.NM_TESTE_SUPPORT_SENDER_ALIAS || env.NM_TESTE_SUPPORT_MAILBOX).trim().toLowerCase(),\n      allowedRecipients: String(env.NM_TESTE_ALLOWED_RECIPIENTS).split(',').map(s => s.trim().toLowerCase()).filter(Boolean),\n      notionTicketsDbId: String(env.NM_TESTE_NOTION_TICKETS_DB_ID).trim(),\n      notionContactsDbId: String(env.NM_TESTE_NOTION_CONTACTS_DB_ID).trim(),\n      slackChannelId: String(env.NM_TESTE_SLACK_CHANNEL_ID).trim(),\n      slackOnCallMention: env.NM_TESTE_SLACK_ONCALL_MENTION || null,\n      autoConfirmEnabled: String(env.NM_SUPPORT_AUTO_CONFIRM_ENABLED || 'false') === 'true',\n    }\n  }\n}];"
+      }
+    },
+    {
+      "id": "gmail-list-paginated",
+      "name": "Gmail: listar todas as páginas (nextPageToken)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-760, -20],
       "parameters": {
         "method": "GET",
         "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages",
@@ -103,35 +167,47 @@
         "options": {
           "pagination": {
             "pagination": {
-              "paginationMode": "responseContainsNextURL",
-              "requestInterval": 250
+              "paginationMode": "updateParameterInEachRequest",
+              "parameters": {
+                "parameters": [
+                  { "type": "qs", "name": "pageToken", "value": "={{ $response.body.nextPageToken }}" }
+                ]
+              },
+              "paginationCompleteWhen": "other",
+              "completeExpression": "={{ !$response.body.nextPageToken }}",
+              "requestInterval": 200
             }
           }
         }
       },
       "credentials": {
-        "googleOAuth2Api": {
-          "id": "REDACTED",
-          "name": "Gmail - MLK suporte"
-        }
+        "googleOAuth2Api": { "id": "REDACTED", "name": "Gmail - MLK suporte" }
       }
     },
     {
-      "id": "gmail-expand-ids",
-      "name": "Gmail: extrair novos IDs (dedupe janela)",
+      "id": "gmail-extract-ids",
+      "name": "Gmail: extrair pendentes (sem avançar cursor)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [-160, 0],
+      "position": [-520, -20],
       "parameters": {
-        "jsCode": "const staticData = $getWorkflowStaticData('global');\nconst seen = Array.isArray(staticData.recentGmailIds) ? staticData.recentGmailIds : [];\nconst seenSet = new Set(seen);\nconst out = [];\nfor (const item of items) {\n  const messages = Array.isArray(item.json.messages) ? item.json.messages : [];\n  for (const m of messages) {\n    if (m.id && !seenSet.has(m.id)) {\n      seenSet.add(m.id);\n      out.push({ json: { gmailMessageId: m.id, _cfg: item.json._cfg } });\n    }\n  }\n}\nif (typeof staticData.pendingGmailEpochSec === 'number') {\n  staticData.lastGmailEpochSec = staticData.pendingGmailEpochSec;\n}\nstaticData.recentGmailIds = [...seenSet].slice(-500);\nreturn out;"
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nconst processed = new Set(Array.isArray(staticData.processedGmailIds) ? staticData.processedGmailIds : []);\nconst cfg = $('Gmail: validar config TESTE + cursor').item.json._cfg;\nconst out = [];\nfor (const page of items) {\n  for (const m of (page.json.messages || [])) {\n    if (m.id && !processed.has(m.id)) {\n      out.push({ json: { gmailMessageId: m.id, _cfg: cfg } });\n    }\n  }\n}\nreturn out;"
       }
+    },
+    {
+      "id": "split-in-batches",
+      "name": "Loop 1 por vez (item isolado)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [-280, -20],
+      "parameters": { "batchSize": 1, "options": {} }
     },
     {
       "id": "gmail-get-message",
-      "name": "Gmail: ler mensagem completa",
+      "name": "Gmail: ler mensagem do item",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [80, 0],
+      "position": [-40, -20],
       "parameters": {
         "method": "GET",
         "url": "=https://gmail.googleapis.com/gmail/v1/users/me/messages/{{ $json.gmailMessageId }}?format=full",
@@ -139,45 +215,35 @@
         "nodeCredentialType": "googleOAuth2Api"
       },
       "credentials": {
-        "googleOAuth2Api": {
-          "id": "REDACTED",
-          "name": "Gmail - MLK suporte"
-        }
+        "googleOAuth2Api": { "id": "REDACTED", "name": "Gmail - MLK suporte" }
       }
     },
     {
-      "id": "normalize-and-filter",
-      "name": "Normalizar + filtrar bounces/loops/cópia SMTP",
+      "id": "normalize-item",
+      "name": "Normalizar item (sem misturar lote)",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [340, 120],
+      "position": [220, 120],
       "parameters": {
-        "jsCode": "function headerMap(headers = []) {\n  const map = {};\n  for (const h of headers) {\n    if (h?.name) map[String(h.name).toLowerCase()] = String(h.value || '');\n  }\n  return map;\n}\nfunction extractEmail(raw = '') {\n  const m = String(raw).match(/<([^>]+)>/);\n  return (m ? m[1] : String(raw)).trim().toLowerCase();\n}\nfunction extractName(raw = '') {\n  const m = String(raw).match(/^\\s*\"?([^\"<]+?)\"?\\s*</);\n  return m ? m[1].trim() : '';\n}\nfunction decodeBody(payload) {\n  if (!payload) return '';\n  if (payload.body?.data && (!payload.mimeType || payload.mimeType === 'text/plain')) {\n    return Buffer.from(payload.body.data.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');\n  }\n  if (Array.isArray(payload.parts)) {\n    for (const p of payload.parts) {\n      const txt = decodeBody(p);\n      if (txt) return txt;\n    }\n  }\n  return '';\n}\n\nconst results = [];\nfor (const item of items) {\n  const j = item.json;\n  const cfg = j._cfg || $('Config TESTE & Guardrails').first().json._cfg;\n\n  // Fluxo 1: Evento vindo do Webhook durável (Outbox do app)\n  if (j.eventType && j.ticketId) {\n    results.push({\n      json: {\n        ignore: false,\n        channelType: 'outbox_event',\n        eventVersion: j.eventVersion || 1,\n        eventId: j.eventId,\n        eventType: j.eventType,\n        ticketId: j.ticketId,\n        messageId: j.messageId || null,\n        ticketNumber: j.data?.ticketNumber || '',\n        subject: j.data?.subject || 'Contato pelo site',\n        contactEmail: String(j.data?.contactEmail || '').trim().toLowerCase(),\n        contactName: j.data?.contactName || '',\n        content: j.data?.content || '',\n        _cfg: cfg\n      }\n    });\n    continue;\n  }\n\n  // Fluxo 2: Mensagem vinda do Gmail\n  const headers = headerMap(j.payload?.headers || []);\n  const fromRaw = headers['from'] || '';\n  const fromEmail = extractEmail(fromRaw);\n  const replyToEmail = extractEmail(headers['reply-to'] || '');\n  const toCombined = `${headers['to'] || ''} ${headers['delivered-to'] || ''} ${headers['x-original-to'] || ''}`.toLowerCase();\n  const autoSubmitted = (headers['auto-submitted'] || '').toLowerCase();\n  const precedence = (headers['precedence'] || '').toLowerCase();\n  const xAutoreply = headers['x-autoreply'] || headers['x-autorespond'] || '';\n  const nmSource = (headers['x-nm-source'] || '').toLowerCase();\n  const labelIds = Array.isArray(j.labelIds) ? j.labelIds : [];\n\n  const isBounce = !fromEmail || /mailer-daemon|postmaster|noreply|no-reply/.test(fromEmail);\n  const isAutoReply = (autoSubmitted && autoSubmitted !== 'no') || /bulk|auto_reply|junk/.test(precedence) || Boolean(xAutoreply);\n  const isSelfSent = labelIds.includes('SENT') || fromEmail === cfg.mailbox || fromEmail === 'contato@nomemagnetico.com.br';\n  const isFormSmtpCopy = nmSource === 'form' || /^\\[Contato NM\\]/i.test(headers['subject'] || '');\n  const hasAlias = toCombined.includes(cfg.mailbox);\n\n  if (isBounce || isAutoReply || isSelfSent || isFormSmtpCopy || !hasAlias) {\n    results.push({\n      json: {\n        ignore: true,\n        ignoreReason: isBounce ? 'bounce' : isAutoReply ? 'auto_reply' : isSelfSent ? 'self_sent' : isFormSmtpCopy ? 'form_smtp_copy' : 'not_support_alias',\n        gmailMessageId: j.id\n      }\n    });\n    continue;\n  }\n\n  const content = (decodeBody(j.payload) || j.snippet || '').trim();\n  const isReply = Boolean(headers['in-reply-to'] || headers['references']);\n\n  results.push({\n    json: {\n      ignore: !content,\n      ignoreReason: content ? null : 'empty_body',\n      channelType: isReply ? 'gmail_reply' : 'gmail_new',\n      gmailMessageId: j.id,\n      gmailThreadId: j.threadId,\n      mimeMessageId: headers['message-id'] || null,\n      inReplyTo: headers['in-reply-to'] || null,\n      referencesHeader: headers['references'] || null,\n      contactEmail: fromEmail,\n      replyToEmail: replyToEmail || null,\n      unexpectedReplyTo: Boolean(replyToEmail && replyToEmail !== fromEmail),\n      contactName: extractName(fromRaw),\n      subject: headers['subject'] || '(Sem assunto)',\n      content,\n      receivedAt: j.internalDate ? new Date(Number(j.internalDate)).toISOString() : new Date().toISOString(),\n      _cfg: cfg\n    }\n  });\n}\nreturn results;"
+        "jsCode": "const item = $input.item.json;\nconst cfg = item._cfg || $('Loop 1 por vez (item isolado)').item.json._cfg;\nif (item.channelType === 'outbox_event') return [{ json: item }];\nconst headers = {};\nfor (const h of (item.payload?.headers || [])) {\n  if (h?.name) headers[String(h.name).toLowerCase()] = String(h.value || '');\n}\nconst fromRaw = headers.from || '';\nconst fromMatch = fromRaw.match(/<([^>]+)>/);\nconst fromEmail = (fromMatch ? fromMatch[1] : fromRaw).trim().toLowerCase();\nconst replyToEmail = (headers['reply-to'] || '').match(/<([^>]+)>/)?.[1]?.trim().toLowerCase() || String(headers['reply-to'] || '').trim().toLowerCase();\nconst toCombined = `${headers.to || ''} ${headers['delivered-to'] || ''} ${headers['x-original-to'] || ''}`.toLowerCase();\nconst autoSubmitted = (headers['auto-submitted'] || '').toLowerCase();\nconst precedence = (headers.precedence || '').toLowerCase();\nconst nmSource = (headers['x-nm-source'] || '').toLowerCase();\nconst labels = Array.isArray(item.labelIds) ? item.labelIds : [];\nconst ignore =\n  !fromEmail ||\n  /mailer-daemon|postmaster|noreply|no-reply/.test(fromEmail) ||\n  (autoSubmitted && autoSubmitted !== 'no') ||\n  /bulk|auto_reply|junk/.test(precedence) ||\n  Boolean(headers['x-autoreply'] || headers['x-autorespond']) ||\n  labels.includes('SENT') ||\n  fromEmail === cfg.mailbox ||\n  fromEmail === cfg.senderAlias ||\n  fromEmail === 'contato@nomemagnetico.com.br' ||\n  nmSource === 'form' ||\n  /^\\[Contato NM\\]/i.test(headers.subject || '') ||\n  !(toCombined.includes(cfg.mailbox) || toCombined.includes(cfg.senderAlias));\nreturn [{\n  json: {\n    ignore,\n    _cfg: cfg,\n    channelType: 'gmail_inbound',\n    gmailMessageId: item.id,\n    gmailThreadId: item.threadId,\n    mimeMessageId: headers['message-id'] || null,\n    inReplyTo: headers['in-reply-to'] || null,\n    referencesHeader: headers.references || null,\n    contactEmail: fromEmail,\n    unexpectedReplyTo: Boolean(replyToEmail && replyToEmail !== fromEmail),\n    contactName: (fromRaw.match(/^\\s*\"?([^\"<]+?)\"?\\s*</)?.[1] || '').trim(),\n    subject: headers.subject || '(Sem assunto)',\n    content: item.snippet || '',\n    internalDateSec: item.internalDate ? Math.floor(Number(item.internalDate) / 1000) : Math.floor(Date.now() / 1000),\n    receivedAt: item.internalDate ? new Date(Number(item.internalDate)).toISOString() : new Date().toISOString(),\n  }\n}];"
       }
     },
     {
-      "id": "if-valid-entry",
-      "name": "Entrada válida?",
+      "id": "if-valid-item",
+      "name": "Item válido?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [600, 120],
+      "position": [460, 120],
       "parameters": {
-        "conditions": {
-          "boolean": [
-            {
-              "value1": "={{ $json.ignore }}",
-              "operation": "isFalse"
-            }
-          ]
-        }
+        "conditions": { "boolean": [{ "value1": "={{ $json.ignore }}", "operation": "isFalse" }] }
       }
     },
     {
-      "id": "persist-canonical",
-      "name": "App API: persistir/correlacionar chamado canônico",
+      "id": "ingest-canonical",
+      "name": "App API: persistir / correlacionar item",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [860, 120],
+      "position": [700, 120],
       "parameters": {
         "method": "POST",
         "url": "={{ $json._cfg.appBaseUrl + '/api/internal/support/ingest' }}",
@@ -185,43 +251,47 @@
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ $json.channelType === 'gmail_new' ? JSON.stringify({ action: 'create_from_email', mailbox: $json._cfg.mailbox, gmailMessageId: $json.gmailMessageId, gmailThreadId: $json.gmailThreadId, mimeMessageId: $json.mimeMessageId, contactEmail: $json.contactEmail, contactName: $json.contactName || null, subject: $json.subject, content: $json.content, receivedAt: $json.receivedAt }) : ($json.channelType === 'gmail_reply' ? JSON.stringify({ action: 'correlate_email_reply', mailbox: $json._cfg.mailbox, gmailMessageId: $json.gmailMessageId, gmailThreadId: $json.gmailThreadId, mimeMessageId: $json.mimeMessageId, inReplyTo: $json.inReplyTo, referencesHeader: $json.referencesHeader, senderEmail: $json.contactEmail, content: $json.content, receivedAt: $json.receivedAt }) : JSON.stringify({ action: 'claim_effect', effectKey: 'outbox_ack:' + $json.eventId, ticketId: $json.ticketId, effectType: 'outbox_ack' })) }}"
+        "jsonBody": "={{ $json.channelType === 'gmail_inbound' ? ($json.gmailThreadId || $json.inReplyTo || $json.referencesHeader ? JSON.stringify({ action: 'correlate_email_reply', mailbox: $json._cfg.mailbox, gmailMessageId: $json.gmailMessageId, gmailThreadId: $json.gmailThreadId, mimeMessageId: $json.mimeMessageId, inReplyTo: $json.inReplyTo, referencesHeader: $json.referencesHeader, senderEmail: $json.contactEmail, content: $json.content, receivedAt: $json.receivedAt }) : JSON.stringify({ action: 'create_from_email', mailbox: $json._cfg.mailbox, gmailMessageId: $json.gmailMessageId, gmailThreadId: $json.gmailThreadId, mimeMessageId: $json.mimeMessageId, contactEmail: $json.contactEmail, contactName: $json.contactName || null, subject: $json.subject, content: $json.content, receivedAt: $json.receivedAt })) : JSON.stringify({ action: 'get_ticket_refs', ticketId: $json.ticketId }) }}"
       },
       "credentials": {
-        "httpHeaderAuth": {
-          "id": "REDACTED",
-          "name": "[NM] X-Internal-Secret"
-        }
+        "httpHeaderAuth": { "id": "REDACTED", "name": "[NM] X-Internal-Secret" }
       }
     },
     {
-      "id": "claim-slack-effect",
-      "name": "Ledger: reservar efeito Slack imediato",
+      "id": "claim-slack-initial",
+      "name": "Ledger: reservar Slack (claimed=true)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1120, -40],
+      "position": [960, -60],
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Entrada válida?').first().json._cfg.appBaseUrl + '/api/internal/support/ingest' }}",
+        "url": "={{ $('Normalizar item (sem misturar lote)').item.json._cfg.appBaseUrl + '/api/internal/support/ingest' }}",
         "authentication": "predefinedCredentialType",
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ action: 'claim_effect', effectKey: 'slack_initial:' + ($json.ticketId || $('Entrada válida?').first().json.ticketId) + ':' + ($json.messageId || $('Entrada válida?').first().json.messageId || $('Entrada válida?').first().json.gmailMessageId || 'open'), ticketId: $json.ticketId || $('Entrada válida?').first().json.ticketId, effectType: 'slack_alert', destination: $('Entrada válida?').first().json._cfg.slackChannelId }) }}"
+        "jsonBody": "={{ JSON.stringify({ action: 'claim_effect', effectKey: 'slack_initial:' + ($json.ticketId || $('Normalizar item (sem misturar lote)').item.json.ticketId), ticketId: $json.ticketId || $('Normalizar item (sem misturar lote)').item.json.ticketId, effectType: 'slack_alert', destination: $('Normalizar item (sem misturar lote)').item.json._cfg.slackChannelId }) }}"
       },
       "credentials": {
-        "httpHeaderAuth": {
-          "id": "REDACTED",
-          "name": "[NM] X-Internal-Secret"
-        }
+        "httpHeaderAuth": { "id": "REDACTED", "name": "[NM] X-Internal-Secret" }
       }
     },
     {
-      "id": "slack-immediate",
-      "name": "Slack: alerta imediato sem PII",
+      "id": "if-slack-claimed",
+      "name": "Slack: claimed === true?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1200, -60],
+      "parameters": {
+        "conditions": { "boolean": [{ "value1": "={{ $json.claimed }}", "operation": "isTrue" }] }
+      }
+    },
+    {
+      "id": "slack-send-initial",
+      "name": "Slack: alerta imediato sem PII (TESTE)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1380, -40],
+      "position": [1440, -60],
       "parameters": {
         "method": "POST",
         "url": "https://slack.com/api/chat.postMessage",
@@ -229,38 +299,188 @@
         "nodeCredentialType": "httpHeaderAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ channel: $('Entrada válida?').first().json._cfg.slackChannelId, text: '🎫 *[NM Suporte · TESTE]* Novo evento no chamado `' + ($('App API: persistir/correlacionar chamado canônico').first().json.ticketNumber || $('Entrada válida?').first().json.ticketNumber || 'TKT-?') + '`\\n• *Origem:* ' + $('Entrada válida?').first().json.channelType + '\\n• *ID interno:* `' + ($('App API: persistir/correlacionar chamado canônico').first().json.ticketId || $('Entrada válida?').first().json.ticketId) + '`\\n• *Triagem:* em andamento', unfurl_links: false }) }}"
+        "jsonBody": "={{ JSON.stringify({ channel: $('Normalizar item (sem misturar lote)').item.json._cfg.slackChannelId, text: '🎫 *[NM Suporte · TESTE]* Chamado `' + ($('App API: persistir / correlacionar item').item.json.ticketNumber || $('Normalizar item (sem misturar lote)').item.json.ticketNumber || 'TKT-?') + '`\\n• *Origem:* ' + $('Normalizar item (sem misturar lote)').item.json.channelType + '\\n• *ID:* `' + ($('App API: persistir / correlacionar item').item.json.ticketId || $('Normalizar item (sem misturar lote)').item.json.ticketId) + '`', unfurl_links: false }) }}"
       },
       "credentials": {
-        "httpHeaderAuth": {
-          "id": "REDACTED",
-          "name": "Slack - Studio MLK Ops (Bearer)"
-        }
+        "httpHeaderAuth": { "id": "REDACTED", "name": "Slack - Studio MLK Ops (Bearer)" }
       }
     },
     {
-      "id": "build-confirmation-mime",
-      "name": "Montar confirmação fixa + checar AUTO_CONFIRM_ENABLED",
-      "type": "n8n-nodes-base.code",
-      "typeVersion": 2,
-      "position": [1120, 220],
+      "id": "slack-link-complete",
+      "name": "App API: vincular slack_thread_ts + complete",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1680, -60],
       "parameters": {
-        "jsCode": "const entry = $('Entrada válida?').first().json;\nconst ingest = $('App API: persistir/correlacionar chamado canônico').first().json;\nconst isNewTicket = (entry.channelType === 'gmail_new' && ingest.action === 'created') || (entry.channelType === 'outbox_event' && entry.eventType === 'support.ticket_created');\nconst canSend = Boolean(entry._cfg?.autoConfirmEnabled) && isNewTicket && !entry.unexpectedReplyTo && Boolean(entry.contactEmail) && !entry.contactEmail.endsWith('@nomemagnetico.com.br');\nconst firstName = (entry.contactName || '').trim().split(/\\s+/)[0] || '';\nconst greeting = firstName && /^[A-Za-zÀ-ÿ-]{2,30}$/.test(firstName) ? `Olá, ${firstName}!` : 'Olá!';\nconst ticketNumber = ingest.ticketNumber || entry.ticketNumber || '';\nconst subject = entry.channelType === 'gmail_new'\n  ? (/^re:/i.test(entry.subject) ? entry.subject : `Re: ${entry.subject}`)\n  : `[Nome Magnético] Recebemos sua mensagem (${ticketNumber || 'Suporte'})`;\nconst textBody = `${greeting}\\n\\nRecebemos sua mensagem. Seu chamado é ${ticketNumber || 'registrado em nossa fila'}.\\nSe quiser acrescentar algo, responda a este e-mail.\\n\\nEquipe Nome Magnético`;\nconst lines = [\n  `From: Nome Magnético Suporte <suporte@nomemagnetico.com.br>`,\n  `Reply-To: suporte@nomemagnetico.com.br`,\n  `To: ${entry.contactEmail}`,\n  `Subject: =?UTF-8?B?${Buffer.from(subject, 'utf8').toString('base64')}?=`,\n  'MIME-Version: 1.0',\n  'Content-Type: text/plain; charset=\"UTF-8\"',\n  'Content-Transfer-Encoding: base64'\n];\nif (entry.mimeMessageId) {\n  lines.push(`In-Reply-To: ${entry.mimeMessageId}`);\n  lines.push(`References: ${[entry.referencesHeader, entry.mimeMessageId].filter(Boolean).join(' ')}`);\n}\nlines.push('', Buffer.from(textBody, 'utf8').toString('base64'));\nconst raw = Buffer.from(lines.join('\\r\\n'), 'utf8').toString('base64').replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');\nreturn [{\n  json: {\n    canSend,\n    ticketId: ingest.ticketId || entry.ticketId,\n    effectKey: 'auto_confirm:' + (ingest.ticketId || entry.ticketId),\n    to: entry.contactEmail,\n    raw,\n    threadId: entry.gmailThreadId || undefined\n  }\n}];"
+        "method": "POST",
+        "url": "={{ $('Normalizar item (sem misturar lote)').item.json._cfg.appBaseUrl + '/api/internal/support/ingest' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'link_providers', ticketId: $('App API: persistir / correlacionar item').item.json.ticketId || $('Normalizar item (sem misturar lote)').item.json.ticketId, slackThreadTs: $json.ts, slackChannelId: $('Normalizar item (sem misturar lote)').item.json._cfg.slackChannelId }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "REDACTED", "name": "[NM] X-Internal-Secret" }
       }
     },
     {
-      "id": "if-auto-confirm",
-      "name": "Enviar confirmação automática?",
+      "id": "claim-notion-sync",
+      "name": "Ledger: reservar Notion",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 120],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Normalizar item (sem misturar lote)').item.json._cfg.appBaseUrl + '/api/internal/support/ingest' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'claim_effect', effectKey: 'notion_sync:' + ($('Normalizar item (sem misturar lote)').item.json.eventId || $('Normalizar item (sem misturar lote)').item.json.gmailMessageId || $json.ticketId), ticketId: $json.ticketId || $('Normalizar item (sem misturar lote)').item.json.ticketId, effectType: 'notion_sync', destination: $('Normalizar item (sem misturar lote)').item.json._cfg.notionTicketsDbId }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "REDACTED", "name": "[NM] X-Internal-Secret" }
+      }
+    },
+    {
+      "id": "if-notion-claimed",
+      "name": "Notion: claimed === true?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2,
-      "position": [1380, 220],
+      "position": [1200, 120],
+      "parameters": {
+        "conditions": { "boolean": [{ "value1": "={{ $json.claimed }}", "operation": "isTrue" }] }
+      }
+    },
+    {
+      "id": "notion-upsert-ticket",
+      "name": "Notion: criar ou atualizar ticket (TESTE)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1440, 120],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/pages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ parent: { database_id: $('Normalizar item (sem misturar lote)').item.json._cfg.notionTicketsDbId }, properties: { Assunto: { title: [{ text: { content: '[' + ($('App API: persistir / correlacionar item').item.json.ticketNumber || 'TKT') + '] ' + $('Normalizar item (sem misturar lote)').item.json.subject } }] }, Status: { select: { name: 'Triagem' } } } }) }}"
+      },
+      "credentials": {
+        "notionApi": { "id": "REDACTED", "name": "Studio MLK" }
+      }
+    },
+    {
+      "id": "faq-read-active",
+      "name": "Supabase TESTE: ler FAQ ativa",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1680, 120],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Normalizar item (sem misturar lote)').item.json._cfg.supabaseUrl + '/rest/v1/faq_items?select=slug,question,answer_markdown&is_active=eq.true&order=slug' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi"
+      },
+      "credentials": {
+        "supabaseApi": { "id": "REDACTED", "name": "Supabase TESTE - Nome Magnético" }
+      }
+    },
+    {
+      "id": "ai-triage-and-draft",
+      "name": "IA: classificar prioridade e rascunho",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1920, 120],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'openai/gpt-oss-120b', temperature: 0.2, messages: [{ role: 'system', content: 'Classifique em P0/P1/P2/P3 e gere rascunho de apoio para aprovação humana sem expor PII.' }, { role: 'user', content: $('Normalizar item (sem misturar lote)').item.json.subject + '\\n\\n' + $('Normalizar item (sem misturar lote)').item.json.content }] }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "REDACTED", "name": "Groq - MLK suporte (Bearer)" }
+      }
+    },
+    {
+      "id": "gmail-create-draft",
+      "name": "Gmail: criar rascunho p/ aprovação humana",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2160, 120],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ message: { threadId: $('Normalizar item (sem misturar lote)').item.json.gmailThreadId || undefined, raw: Buffer.from('From: ' + $('Normalizar item (sem misturar lote)').item.json._cfg.senderAlias + '\\r\\nTo: ' + $('Normalizar item (sem misturar lote)').item.json.contactEmail + '\\r\\nSubject: Re: ' + $('Normalizar item (sem misturar lote)').item.json.subject + '\\r\\n\\r\\n[RASCUNHO PARA APROVAÇÃO HUMANA]\\n' + ($json.choices?.[0]?.message?.content || 'Revisão manual necessária.')).toString('base64').replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'') } }) }}"
+      },
+      "credentials": {
+        "googleOAuth2Api": { "id": "REDACTED", "name": "Gmail - MLK suporte" }
+      }
+    },
+    {
+      "id": "slack-thread-triage-update",
+      "name": "Slack: atualizar mesma thread (+plantão P0/P1)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2400, 120],
+      "continueOnFail": true,
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $('Normalizar item (sem misturar lote)').item.json._cfg.slackChannelId, thread_ts: $('Slack: alerta imediato sem PII (TESTE)').item.json.ts || $('App API: persistir / correlacionar item').item.json.slackThreadTs, text: '📋 *Triagem concluída* para `' + ($('App API: persistir / correlacionar item').item.json.ticketNumber || 'TKT') + '`. Rascunho preparado no Gmail.', unfurl_links: false }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "REDACTED", "name": "Slack - Studio MLK Ops (Bearer)" }
+      }
+    },
+    {
+      "id": "claim-confirm-effect",
+      "name": "Ledger: reservar confirmação Gmail",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [960, 320],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Normalizar item (sem misturar lote)').item.json._cfg.appBaseUrl + '/api/internal/support/ingest' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'claim_effect', effectKey: 'auto_confirm:' + ($json.ticketId || $('Normalizar item (sem misturar lote)').item.json.ticketId), ticketId: $json.ticketId || $('Normalizar item (sem misturar lote)').item.json.ticketId, effectType: 'gmail_auto_confirm', destination: $('Normalizar item (sem misturar lote)').item.json.contactEmail }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "REDACTED", "name": "[NM] X-Internal-Secret" }
+      }
+    },
+    {
+      "id": "if-confirm-claimed-and-enabled",
+      "name": "Confirmar: claimed && AUTO_CONFIRM_ENABLED?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1200, 320],
       "parameters": {
         "conditions": {
           "boolean": [
-            {
-              "value1": "={{ $json.canSend }}",
-              "operation": "isTrue"
-            }
+            { "value1": "={{ $json.claimed }}", "operation": "isTrue" },
+            { "value1": "={{ $('Normalizar item (sem misturar lote)').item.json._cfg.autoConfirmEnabled }}", "operation": "isTrue" },
+            { "value1": "={{ $('Normalizar item (sem misturar lote)').item.json._cfg.allowedRecipients.includes($('Normalizar item (sem misturar lote)').item.json.contactEmail) }}", "operation": "isTrue" }
           ]
         }
       }
@@ -270,7 +490,7 @@
       "name": "Gmail: enviar confirmação (alias suporte@)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1640, 220],
+      "position": [1440, 320],
       "parameters": {
         "method": "POST",
         "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
@@ -278,61 +498,145 @@
         "nodeCredentialType": "googleOAuth2Api",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify($json.threadId ? { raw: $json.raw, threadId: $json.threadId } : { raw: $json.raw }) }}"
+        "jsonBody": "={{ JSON.stringify({ threadId: $('Normalizar item (sem misturar lote)').item.json.gmailThreadId || undefined, raw: Buffer.from('From: Nome Magnético Suporte <' + $('Normalizar item (sem misturar lote)').item.json._cfg.senderAlias + '>\\r\\nReply-To: ' + $('Normalizar item (sem misturar lote)').item.json._cfg.senderAlias + '\\r\\nTo: ' + $('Normalizar item (sem misturar lote)').item.json.contactEmail + '\\r\\nSubject: [Nome Magnético] Recebemos sua mensagem (' + ($('App API: persistir / correlacionar item').item.json.ticketNumber || 'Suporte') + ')\\r\\n\\r\\nOlá! Recebemos sua mensagem. Seu chamado é ' + ($('App API: persistir / correlacionar item').item.json.ticketNumber || 'registrado') + '. Se quiser acrescentar algo, responda a este e-mail.').toString('base64').replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'') }) }}"
       },
       "credentials": {
-        "googleOAuth2Api": {
-          "id": "REDACTED",
-          "name": "Gmail - MLK suporte"
-        }
+        "googleOAuth2Api": { "id": "REDACTED", "name": "Gmail - MLK suporte" }
+      }
+    },
+    {
+      "id": "gmail-confirm-link-providers",
+      "name": "App API: vincular threadId/Message-ID pós-confirmação",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1680, 320],
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Normalizar item (sem misturar lote)').item.json._cfg.appBaseUrl + '/api/internal/support/ingest' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ action: 'link_providers', ticketId: $('App API: persistir / correlacionar item').item.json.ticketId || $('Normalizar item (sem misturar lote)').item.json.ticketId, gmailMailbox: $('Normalizar item (sem misturar lote)').item.json._cfg.mailbox, gmailThreadId: $json.threadId, gmailMessageId: $json.id }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": { "id": "REDACTED", "name": "[NM] X-Internal-Secret" }
+      }
+    },
+    {
+      "id": "advance-cursor-item",
+      "name": "Gmail: marcar item processado e avançar cursor",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2660, 120],
+      "parameters": {
+        "jsCode": "const item = $('Normalizar item (sem misturar lote)').item.json;\nif (item.channelType === 'gmail_inbound' && item.gmailMessageId) {\n  const staticData = $getWorkflowStaticData('global');\n  const processed = new Set(Array.isArray(staticData.processedGmailIds) ? staticData.processedGmailIds : []);\n  processed.add(item.gmailMessageId);\n  staticData.processedGmailIds = [...processed].slice(-1000);\n  if (typeof item.internalDateSec === 'number') {\n    staticData.lastGmailEpochSec = Math.max(Number(staticData.lastGmailEpochSec || 0), item.internalDateSec);\n  }\n}\nreturn [$input.item];"
       }
     }
   ],
   "connections": {
-    "Schedule 1 min (Gmail)": {
-      "main": [[{ "node": "Config TESTE & Guardrails", "type": "main", "index": 0 }]]
-    },
     "Webhook Suporte Outbox (v2 TESTE)": {
-      "main": [[{ "node": "Config TESTE & Guardrails", "type": "main", "index": 0 }]]
+      "main": [[{ "node": "Webhook: validar config TESTE + body", "type": "main", "index": 0 }]]
     },
-    "Config TESTE & Guardrails": {
+    "Webhook: validar config TESTE + body": {
+      "main": [[{ "node": "Webhook: evento válido?", "type": "main", "index": 0 }]]
+    },
+    "Webhook: evento válido?": {
+      "main": [
+        [{ "node": "Webhook: persistir aceite (outbox_ack)", "type": "main", "index": 0 }],
+        [{ "node": "Webhook: responder 400", "type": "main", "index": 0 }]
+      ]
+    },
+    "Webhook: persistir aceite (outbox_ack)": {
+      "main": [[{ "node": "Webhook: confirmar aceite (sent)", "type": "main", "index": 0 }]]
+    },
+    "Webhook: confirmar aceite (sent)": {
+      "main": [[{ "node": "Webhook: responder 200 após persistência", "type": "main", "index": 0 }]]
+    },
+    "Webhook: responder 200 após persistência": {
+      "main": [[{ "node": "Normalizar item (sem misturar lote)", "type": "main", "index": 0 }]]
+    },
+    "Schedule 1 min (Gmail)": {
+      "main": [[{ "node": "Gmail: validar config TESTE + cursor", "type": "main", "index": 0 }]]
+    },
+    "Gmail: validar config TESTE + cursor": {
+      "main": [[{ "node": "Gmail: listar todas as páginas (nextPageToken)", "type": "main", "index": 0 }]]
+    },
+    "Gmail: listar todas as páginas (nextPageToken)": {
+      "main": [[{ "node": "Gmail: extrair pendentes (sem avançar cursor)", "type": "main", "index": 0 }]]
+    },
+    "Gmail: extrair pendentes (sem avançar cursor)": {
+      "main": [[{ "node": "Loop 1 por vez (item isolado)", "type": "main", "index": 0 }]]
+    },
+    "Loop 1 por vez (item isolado)": {
+      "main": [
+        [],
+        [{ "node": "Gmail: ler mensagem do item", "type": "main", "index": 0 }]
+      ]
+    },
+    "Gmail: ler mensagem do item": {
+      "main": [[{ "node": "Normalizar item (sem misturar lote)", "type": "main", "index": 0 }]]
+    },
+    "Normalizar item (sem misturar lote)": {
+      "main": [[{ "node": "Item válido?", "type": "main", "index": 0 }]]
+    },
+    "Item válido?": {
+      "main": [[{ "node": "App API: persistir / correlacionar item", "type": "main", "index": 0 }]]
+    },
+    "App API: persistir / correlacionar item": {
       "main": [[
-        { "node": "Gmail: calcular janela + cursor", "type": "main", "index": 0 },
-        { "node": "Normalizar + filtrar bounces/loops/cópia SMTP", "type": "main", "index": 0 }
+        { "node": "Ledger: reservar Slack (claimed=true)", "type": "main", "index": 0 },
+        { "node": "Ledger: reservar Notion", "type": "main", "index": 0 },
+        { "node": "Ledger: reservar confirmação Gmail", "type": "main", "index": 0 }
       ]]
     },
-    "Gmail: calcular janela + cursor": {
-      "main": [[{ "node": "Gmail: listar (lidas e não lidas, paginado)", "type": "main", "index": 0 }]]
+    "Ledger: reservar Slack (claimed=true)": {
+      "main": [[{ "node": "Slack: claimed === true?", "type": "main", "index": 0 }]]
     },
-    "Gmail: listar (lidas e não lidas, paginado)": {
-      "main": [[{ "node": "Gmail: extrair novos IDs (dedupe janela)", "type": "main", "index": 0 }]]
+    "Slack: claimed === true?": {
+      "main": [[{ "node": "Slack: alerta imediato sem PII (TESTE)", "type": "main", "index": 0 }]]
     },
-    "Gmail: extrair novos IDs (dedupe janela)": {
-      "main": [[{ "node": "Gmail: ler mensagem completa", "type": "main", "index": 0 }]]
+    "Slack: alerta imediato sem PII (TESTE)": {
+      "main": [[{ "node": "App API: vincular slack_thread_ts + complete", "type": "main", "index": 0 }]]
     },
-    "Gmail: ler mensagem completa": {
-      "main": [[{ "node": "Normalizar + filtrar bounces/loops/cópia SMTP", "type": "main", "index": 0 }]]
+    "App API: vincular slack_thread_ts + complete": {
+      "main": [[{ "node": "Slack: atualizar mesma thread (+plantão P0/P1)", "type": "main", "index": 0 }]]
     },
-    "Normalizar + filtrar bounces/loops/cópia SMTP": {
-      "main": [[{ "node": "Entrada válida?", "type": "main", "index": 0 }]]
+    "Ledger: reservar Notion": {
+      "main": [[{ "node": "Notion: claimed === true?", "type": "main", "index": 0 }]]
     },
-    "Entrada válida?": {
-      "main": [[{ "node": "App API: persistir/correlacionar chamado canônico", "type": "main", "index": 0 }]]
+    "Notion: claimed === true?": {
+      "main": [[{ "node": "Notion: criar ou atualizar ticket (TESTE)", "type": "main", "index": 0 }]]
     },
-    "App API: persistir/correlacionar chamado canônico": {
-      "main": [[
-        { "node": "Ledger: reservar efeito Slack imediato", "type": "main", "index": 0 },
-        { "node": "Montar confirmação fixa + checar AUTO_CONFIRM_ENABLED", "type": "main", "index": 0 }
-      ]]
+    "Notion: criar ou atualizar ticket (TESTE)": {
+      "main": [[{ "node": "Supabase TESTE: ler FAQ ativa", "type": "main", "index": 0 }]]
     },
-    "Ledger: reservar efeito Slack imediato": {
-      "main": [[{ "node": "Slack: alerta imediato sem PII", "type": "main", "index": 0 }]]
+    "Supabase TESTE: ler FAQ ativa": {
+      "main": [[{ "node": "IA: classificar prioridade e rascunho", "type": "main", "index": 0 }]]
     },
-    "Montar confirmação fixa + checar AUTO_CONFIRM_ENABLED": {
-      "main": [[{ "node": "Enviar confirmação automática?", "type": "main", "index": 0 }]]
+    "IA: classificar prioridade e rascunho": {
+      "main": [[{ "node": "Gmail: criar rascunho p/ aprovação humana", "type": "main", "index": 0 }]]
     },
-    "Enviar confirmação automática?": {
+    "Gmail: criar rascunho p/ aprovação humana": {
+      "main": [[{ "node": "Slack: atualizar mesma thread (+plantão P0/P1)", "type": "main", "index": 0 }]]
+    },
+    "Slack: atualizar mesma thread (+plantão P0/P1)": {
+      "main": [[{ "node": "Gmail: marcar item processado e avançar cursor", "type": "main", "index": 0 }]]
+    },
+    "Ledger: reservar confirmação Gmail": {
+      "main": [[{ "node": "Confirmar: claimed && AUTO_CONFIRM_ENABLED?", "type": "main", "index": 0 }]]
+    },
+    "Confirmar: claimed && AUTO_CONFIRM_ENABLED?": {
       "main": [[{ "node": "Gmail: enviar confirmação (alias suporte@)", "type": "main", "index": 0 }]]
+    },
+    "Gmail: enviar confirmação (alias suporte@)": {
+      "main": [[{ "node": "App API: vincular threadId/Message-ID pós-confirmação", "type": "main", "index": 0 }]]
+    },
+    "App API: vincular threadId/Message-ID pós-confirmação": {
+      "main": [[{ "node": "Gmail: marcar item processado e avançar cursor", "type": "main", "index": 0 }]]
+    },
+    "Gmail: marcar item processado e avançar cursor": {
+      "main": [[{ "node": "Loop 1 por vez (item isolado)", "type": "main", "index": 0 }]]
     }
   }
 }

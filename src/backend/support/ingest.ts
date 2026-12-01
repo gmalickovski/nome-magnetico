@@ -33,13 +33,12 @@ export interface CreateFromEmailInput {
   receivedAt?: string | null;
 }
 
-export type CreateFromEmailResult =
-  | {
-      action: 'created' | 'duplicate';
-      ticketId: string;
-      ticketNumber: string | null;
-      messageId: string | null;
-    };
+export type CreateFromEmailResult = {
+  action: 'created' | 'duplicate';
+  ticketId: string;
+  ticketNumber: string | null;
+  messageId: string | null;
+};
 
 export async function createTicketFromEmail(
   input: CreateFromEmailInput,
@@ -308,6 +307,60 @@ export async function correlateEmailReply(
       action: 'review_ambiguous',
       reason: 'unexpected_sender',
       ticketId: ticket.id,
+    };
+  }
+
+  const maybeRpc = (db as unknown as {
+    rpc?: (
+      fn: string,
+      params: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+  }).rpc;
+
+  if (typeof maybeRpc === 'function') {
+    const { data: rpcData, error: rpcError } = await maybeRpc.call(
+      db,
+      'correlate_support_email_reply_atomic',
+      {
+        p_ticket_id: ticket.id,
+        p_mailbox: mailbox,
+        p_gmail_message_id: input.gmailMessageId,
+        p_gmail_thread_id: input.gmailThreadId ?? null,
+        p_mime_message_id: input.mimeMessageId ?? null,
+        p_in_reply_to: input.inReplyTo ?? null,
+        p_references_header: input.referencesHeader ?? null,
+        p_content: input.content,
+        p_received_at: occurredAt,
+      },
+    );
+
+    if (rpcError) {
+      throw new Error(`support_correlate_atomic_failed:${rpcError.code ?? rpcError.message ?? 'unknown'}`);
+    }
+
+    const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
+    if (!row) {
+      throw new Error('support_correlate_atomic_empty');
+    }
+
+    if (row.action === 'duplicate') {
+      return {
+        action: 'duplicate',
+        ticketId: String(row.ticket_id),
+        messageId: String(row.message_id),
+      };
+    }
+
+    return {
+      action: row.reopened ? 'reopened' : 'appended',
+      ticketId: String(row.ticket_id),
+      ticketNumber: row.ticket_number ?? null,
+      messageId: String(row.message_id),
+      reopened: Boolean(row.reopened),
+      previousStatus: String(row.previous_status),
+      notionPageId: row.notion_page_id ?? null,
+      slackThreadTs: row.slack_thread_ts ?? null,
+      slackChannelId: row.slack_channel_id ?? null,
     };
   }
 
@@ -667,4 +720,87 @@ export async function linkTicketProviders(
   if (error) {
     throw new Error(`support_link_providers_failed:${error.code ?? 'unknown'}`);
   }
+}
+
+export async function getTicketProviderRefs(
+  ticketId: string,
+  db: SupabaseClient = defaultSupabase,
+): Promise<{
+  ticketId: string;
+  ticketNumber: string | null;
+  status: string;
+  contactEmail: string | null;
+  contactName: string | null;
+  notionPageId: string | null;
+  slackThreadTs: string | null;
+  slackChannelId: string | null;
+  gmailMailbox: string | null;
+  gmailThreadId: string | null;
+  gmailMessageId: string | null;
+  mimeMessageId: string | null;
+} | null> {
+  const { data, error } = await db
+    .from('support_tickets')
+    .select(
+      'id, ticket_number, status, contact_email, contact_name, notion_page_id, slack_thread_ts, slack_channel_id, gmail_mailbox, gmail_thread_id, gmail_message_id, mime_message_id',
+    )
+    .eq('id', ticketId)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`support_get_refs_failed:${error.code ?? 'unknown'}`);
+  }
+  if (!data) return null;
+
+  return {
+    ticketId: String(data.id),
+    ticketNumber: data.ticket_number ?? null,
+    status: String(data.status),
+    contactEmail: data.contact_email ?? null,
+    contactName: data.contact_name ?? null,
+    notionPageId: data.notion_page_id ?? null,
+    slackThreadTs: data.slack_thread_ts ?? null,
+    slackChannelId: data.slack_channel_id ?? null,
+    gmailMailbox: data.gmail_mailbox ?? null,
+    gmailThreadId: data.gmail_thread_id ?? null,
+    gmailMessageId: data.gmail_message_id ?? null,
+    mimeMessageId: data.mime_message_id ?? null,
+  };
+}
+
+export async function reconcileSupportEffect(
+  input: {
+    effectKey: string;
+    confirmedSent: boolean;
+    providerRef?: string | null;
+    destination?: string | null;
+    lastError?: string | null;
+  },
+  db: SupabaseClient = defaultSupabase,
+): Promise<{ status: 'sent' | 'failed'; providerRef: string | null }> {
+  const nextStatus = input.confirmedSent ? 'sent' : 'failed';
+  const patch: Record<string, unknown> = {
+    status: nextStatus,
+    updated_at: new Date().toISOString(),
+  };
+  if (input.providerRef !== undefined) patch.provider_ref = input.providerRef;
+  if (input.destination !== undefined) patch.destination = input.destination;
+  patch.last_error = input.confirmedSent ? null : (input.lastError ?? 'reconciled_not_sent');
+
+  const { data, error } = await db
+    .from('support_effect_ledger')
+    .update(patch)
+    .eq('effect_key', input.effectKey)
+    .eq('status', 'uncertain')
+    .select('status, provider_ref')
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`support_effect_reconcile_failed:${error.code ?? 'unknown'}`);
+  }
+
+  return {
+    status: (data?.status as 'sent' | 'failed') ?? nextStatus,
+    providerRef: (data?.provider_ref as string | null) ?? input.providerRef ?? null,
+  };
 }

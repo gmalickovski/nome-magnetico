@@ -393,5 +393,48 @@ describe('POST /api/internal/support/ingest (DEV-365)', { concurrency: false }, 
     const r3 = await c3.json();
     assert.equal(r3.claimed, false);
     assert.equal(r3.reason, 'needs_reconciliation');
+
+    const rec = await callIngest({
+      action: 'reconcile_effect',
+      effectKey: `slack_initial:${ticketId}`,
+      confirmedSent: false,
+      lastError: 'not_found_in_slack',
+    });
+    assert.equal(rec.status, 200);
+    assert.equal((await rec.json()).status, 'failed');
+
+    const c4 = await callIngest({
+      action: 'claim_effect',
+      effectKey: `slack_initial:${ticketId}`,
+      ticketId,
+      effectType: 'slack_alert',
+    });
+    assert.equal((await c4.json()).claimed, true);
+  });
+
+  it('correlaciona resposta Gmail sem In-Reply-To nem References quando gmailThreadId já está vinculado', async () => {
+    await callIngest({
+      action: 'create_from_email',
+      mailbox: 'suporte@nomemagnetico.com.br',
+      gmailMessageId: 'gm-30',
+      gmailThreadId: 'th-30',
+      contactEmail: 'cliente30@example.com',
+      subject: 'Dúvida',
+      content: 'Mensagem inicial.',
+    });
+
+    const reply = await callIngest({
+      action: 'correlate_email_reply',
+      mailbox: 'suporte@nomemagnetico.com.br',
+      gmailMessageId: 'gm-31',
+      gmailThreadId: 'th-30',
+      inReplyTo: null,
+      referencesHeader: null,
+      senderEmail: 'cliente30@example.com',
+      content: 'Resposta sem headers de referência.',
+    });
+    const body = await reply.json();
+    assert.equal(body.action, 'appended');
+    assert.equal(messages.length, 2);
   });
 });

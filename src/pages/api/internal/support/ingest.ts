@@ -6,7 +6,9 @@ import {
   completeSupportEffect,
   correlateEmailReply,
   createTicketFromEmail,
+  getTicketProviderRefs,
   linkTicketProviders,
+  reconcileSupportEffect,
   recordTeamReply,
 } from '../../../../backend/support/ingest';
 
@@ -68,6 +70,15 @@ const completeEffectSchema = z.object({
   lastError: z.string().max(300).nullable().optional(),
 });
 
+const reconcileEffectSchema = z.object({
+  action: z.literal('reconcile_effect'),
+  effectKey: z.string().min(1).max(200),
+  confirmedSent: z.boolean(),
+  providerRef: z.string().nullable().optional(),
+  destination: z.string().nullable().optional(),
+  lastError: z.string().max(300).nullable().optional(),
+});
+
 const linkProvidersSchema = z.object({
   action: z.literal('link_providers'),
   ticketId: z.string().uuid(),
@@ -80,13 +91,20 @@ const linkProvidersSchema = z.object({
   mimeMessageId: z.string().nullable().optional(),
 });
 
+const getTicketRefsSchema = z.object({
+  action: z.literal('get_ticket_refs'),
+  ticketId: z.string().uuid(),
+});
+
 const ingestSchema = z.discriminatedUnion('action', [
   createFromEmailSchema,
   correlateEmailReplySchema,
   recordTeamReplySchema,
   claimEffectSchema,
   completeEffectSchema,
+  reconcileEffectSchema,
   linkProvidersSchema,
+  getTicketRefsSchema,
 ]);
 
 function json(body: object, status = 200): Response {
@@ -127,9 +145,18 @@ export const POST: APIRoute = async ({ request }) => {
         await completeSupportEffect(data);
         return json({ ok: true });
       }
+      case 'reconcile_effect': {
+        const result = await reconcileSupportEffect(data);
+        return json({ ok: true, ...result });
+      }
       case 'link_providers': {
         await linkTicketProviders(data);
         return json({ ok: true });
+      }
+      case 'get_ticket_refs': {
+        const refs = await getTicketProviderRefs(data.ticketId);
+        if (!refs) return json({ error: 'Chamado não encontrado' }, 404);
+        return json({ ok: true, ...refs });
       }
     }
   } catch (err) {
