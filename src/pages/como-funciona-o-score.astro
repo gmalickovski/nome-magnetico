@@ -118,6 +118,38 @@ const CAMINHOS = [
     fecho: 'São leituras simbólicas, sem comprovação científica: servem para observar e conversar, nunca como rótulo ou diagnóstico da criança.',
   },
 ];
+
+// Dados estruturados de FAQ (DEV-350). Só perguntas respondidas no próprio texto da página.
+const FAQ_SCHEMA = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: [
+    {
+      q: 'Como as letras do nome viram números?',
+      a: 'Pela tabela da Numerologia Cabalística: A, I, Q, J e Y valem 1; B, K e R valem 2; C, G, L e S valem 3; D, M e T valem 4; E, H e N valem 5; U, V, W, X e Ç valem 6; O e Z valem 7; F e P valem 8. Os acentos somam ou multiplicam o valor da letra.',
+    },
+    {
+      q: 'Quais números o cálculo usa?',
+      a: 'Cinco números principais: Expressão (todas as letras), Destino (data de nascimento), Motivação (vogais), Impressão (consoantes) e Missão (Destino somado à Expressão).',
+    },
+    {
+      q: 'O que é o Triângulo da Vida?',
+      a: 'É o cálculo principal: os valores das letras ficam em linha e são somados de dois em dois, linha a linha, até a ponta. Três números iguais em sequência (111, 222… 999) formam um bloqueio. Os triângulos Pessoal, Social e Destino aparecem no PDF como leitura complementar.',
+    },
+    {
+      q: 'Como a nota de 0 a 100 é calculada?',
+      a: 'A nota parte de 100 e desconta pontos por bloqueios no Triângulo da Vida, pela tensão entre Expressão e Destino, por dívidas kármicas do nome, por tendências ocultas e por lições kármicas. As faixas vão de Crítico (0 a 19) a Excelente (90 a 100).',
+    },
+    {
+      q: 'Quais nomes o sistema sugere?',
+      a: 'Só nomes sem bloqueio. Nomes novos precisam de nota 80 ou mais, e variações do seu nome, de 70 ou mais. Os nomes que você digita são calculados do mesmo jeito e mostram o bloqueio, se houver.',
+    },
+  ].map(({ q, a }) => ({
+    '@type': 'Question',
+    name: q,
+    acceptedAnswer: { '@type': 'Answer', text: a },
+  })),
+};
 ---
 
 <LandingLayout
@@ -125,6 +157,7 @@ const CAMINHOS = [
   description={DESCRIPTION}
   keywords="como calculamos a nota do nome, como funciona a nota numerologia, tabela cabalística das letras, triângulo da vida, nota de 0 a 100, janela de datas, nome artístico numerologia, nome do bebê numerologia"
 >
+  <script type="application/ld+json" set:html={JSON.stringify(FAQ_SCHEMA)} />
   <LandingHeader client:load />
 
   <main class="bg-[#111111] pb-24">
