@@ -11,9 +11,11 @@ interface SelectProps {
   options: SelectOption[];
   className?: string;
   placeholder?: string;
+  /** Formato pílula, igual ao Input pill. */
+  pill?: boolean;
 }
 
-export function Select({ value, onChange, options, className = '', placeholder = 'Selecione...' }: SelectProps) {
+export function Select({ value, onChange, options, className = '', placeholder = 'Selecione...', pill = false }: SelectProps) {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -35,10 +37,10 @@ export function Select({ value, onChange, options, className = '', placeholder =
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         className={`
-          w-full bg-gray-900/50 border rounded-xl pl-5 pr-4 py-3.5 text-left text-white
+          w-full border ${pill ? 'rounded-full bg-black/40 py-3' : 'rounded-xl bg-gray-900/50 py-3.5'} pl-5 pr-4 text-left text-white
           focus:outline-none focus:ring-2 focus:ring-[#D4AF37] focus:border-transparent
           transition duration-300 flex items-center justify-between
-          ${isOpen ? 'border-[#D4AF37] ring-2 ring-[#D4AF37]' : 'border-gray-700 hover:border-gray-500'}
+          ${isOpen ? 'border-[#D4AF37] ring-2 ring-[#D4AF37]' : pill ? 'border-white/10 hover:border-white/20' : 'border-gray-700 hover:border-gray-500'}
         `}
       >
         <span className={selectedOption ? 'text-white' : 'text-gray-500'}>
