@@ -48,6 +48,57 @@ export async function createTicketFromEmail(
   const contactEmail = normalizeEmail(input.contactEmail);
   const occurredAt = input.receivedAt || new Date().toISOString();
 
+  const maybeRpc = (db as unknown as {
+    rpc?: (
+      fn: string,
+      params: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
+  }).rpc;
+
+  if (typeof maybeRpc === 'function') {
+    const { data: rpcData, error: rpcError } = await maybeRpc.call(
+      db,
+      'create_support_ticket_from_email_atomic',
+      {
+        p_mailbox: mailbox,
+        p_gmail_message_id: input.gmailMessageId,
+        p_gmail_thread_id: input.gmailThreadId,
+        p_mime_message_id: input.mimeMessageId ?? null,
+        p_contact_email: contactEmail,
+        p_contact_name: input.contactName?.trim() || null,
+        p_subject: input.subject.trim(),
+        p_content: input.content,
+        p_received_at: occurredAt,
+      },
+    );
+
+    if (rpcError) {
+      throw new Error(
+        `support_ingest_atomic_failed:${rpcError.code ?? rpcError.message ?? 'unknown'}`,
+      );
+    }
+
+    const row = (Array.isArray(rpcData) ? rpcData[0] : rpcData) as
+      | {
+          action?: string;
+          ticket_id?: string;
+          ticket_number?: string | null;
+          message_id?: string | null;
+        }
+      | undefined;
+
+    if (!row?.ticket_id) {
+      throw new Error('support_ingest_atomic_empty');
+    }
+
+    return {
+      action: row.action === 'duplicate' ? 'duplicate' : 'created',
+      ticketId: String(row.ticket_id),
+      ticketNumber: row.ticket_number ?? null,
+      messageId: row.message_id ? String(row.message_id) : null,
+    };
+  }
+
   const { data: existingMessage } = await db
     .from('support_messages')
     .select('id, ticket_id')

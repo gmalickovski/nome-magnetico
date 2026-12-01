@@ -227,7 +227,16 @@ function createFrom() {
   };
 }
 
-const mockSupabase = { from: createFrom() } as unknown as SupabaseClient;
+let mockRpcHandler:
+  | ((fn: string, params: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>)
+  | undefined;
+
+const mockSupabase = {
+  from: createFrom(),
+  get rpc() {
+    return mockRpcHandler;
+  },
+} as unknown as SupabaseClient;
 
 mock.module('../../../../backend/db/supabase', {
   namedExports: { supabase: mockSupabase },
@@ -250,6 +259,7 @@ async function callIngest(body: unknown, secret = 'segredo-interno-teste') {
 describe('POST /api/internal/support/ingest (DEV-365)', { concurrency: false }, () => {
   beforeEach(() => {
     resetDb();
+    mockRpcHandler = undefined;
     process.env.INTERNAL_API_SECRET = 'segredo-interno-teste';
   });
 
@@ -436,5 +446,149 @@ describe('POST /api/internal/support/ingest (DEV-365)', { concurrency: false }, 
     const body = await reply.json();
     assert.equal(body.action, 'appended');
     assert.equal(messages.length, 2);
+  });
+
+  it('usa create_support_ticket_from_email_atomic com rollback total em falha da mensagem e dedupe', async () => {
+    let failOnMessage = false;
+    const rpcCalls: Array<{ fn: string; params: Record<string, unknown> }> = [];
+
+    mockRpcHandler = async (fn, params) => {
+      rpcCalls.push({ fn, params });
+      if (fn !== 'create_support_ticket_from_email_atomic') {
+        return { data: null, error: { code: '42883', message: 'unknown_fn' } };
+      }
+
+      const mailbox = String(params.p_mailbox);
+      const gmailMessageId = String(params.p_gmail_message_id);
+      const dupMsg = messages.find((m) => m.gmail_message_id === gmailMessageId);
+      if (dupMsg) {
+        const dupTicket = tickets.find((t) => t.id === dupMsg.ticket_id);
+        return {
+          data: [
+            {
+              action: 'duplicate',
+              ticket_id: dupMsg.ticket_id,
+              ticket_number: dupTicket?.ticket_number ?? null,
+              message_id: dupMsg.id,
+            },
+          ],
+          error: null,
+        };
+      }
+
+      // Simula transação atômica com rollback caso falhe ao inserir a mensagem
+      const snapshotTickets = [...tickets];
+      const snapshotMessages = [...messages];
+      try {
+        seq += 1;
+        const ticketId = `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`;
+        const ticketNumber = `TKT-${seq}`;
+        tickets.push({
+          id: ticketId,
+          ticket_number: ticketNumber,
+          subject: String(params.p_subject),
+          status: 'open',
+          contact_email: String(params.p_contact_email),
+          contact_name: (params.p_contact_name as string) ?? null,
+          user_id: null,
+          source: 'email',
+          gmail_mailbox: mailbox,
+          gmail_message_id: gmailMessageId,
+          gmail_thread_id: String(params.p_gmail_thread_id),
+          mime_message_id: (params.p_mime_message_id as string) ?? null,
+          notion_page_id: null,
+          slack_thread_ts: null,
+          slack_channel_id: null,
+          reopened_at: null,
+          reopen_count: 0,
+          resolved_at: null,
+          last_message_at: String(params.p_received_at),
+          updated_at: String(params.p_received_at),
+        });
+        if (failOnMessage) {
+          throw new Error('message_insert_failed');
+        }
+        const messageId = `10000000-0000-4000-8000-${String(seq).padStart(12, '0')}`;
+        messages.push({
+          id: messageId,
+          ticket_id: ticketId,
+          author_id: null,
+          is_admin: false,
+          visibility: 'public',
+          channel: 'email',
+          sender_type: 'customer',
+          delivery_status: 'sent',
+          gmail_message_id: gmailMessageId,
+          gmail_thread_id: String(params.p_gmail_thread_id),
+          mime_message_id: (params.p_mime_message_id as string) ?? null,
+          in_reply_to: null,
+          references_header: null,
+          content: String(params.p_content),
+          created_at: String(params.p_received_at),
+        });
+        return {
+          data: [
+            {
+              action: 'created',
+              ticket_id: ticketId,
+              ticket_number: ticketNumber,
+              message_id: messageId,
+            },
+          ],
+          error: null,
+        };
+      } catch {
+        tickets.splice(0, tickets.length, ...snapshotTickets);
+        messages.splice(0, messages.length, ...snapshotMessages);
+        return { data: null, error: { code: 'XX000', message: 'message_insert_failed' } };
+      }
+    };
+
+    // 1. Falha ao gravar 1a mensagem -> rollback completo, zero tickets órfãos
+    failOnMessage = true;
+    const failedRes = await callIngest({
+      action: 'create_from_email',
+      mailbox: 'suporte@nomemagnetico.com.br',
+      gmailMessageId: 'gm-atomic-fail',
+      gmailThreadId: 'th-atomic-fail',
+      contactEmail: 'cliente@example.com',
+      subject: 'Falha atômica',
+      content: 'Conteúdo inicial',
+    });
+    assert.equal(failedRes.status, 500);
+    assert.equal(tickets.length, 0);
+    assert.equal(messages.length, 0);
+
+    // 2. Sucesso -> cria ticket + 1a mensagem na mesma transação RPC
+    failOnMessage = false;
+    const okRes = await callIngest({
+      action: 'create_from_email',
+      mailbox: 'suporte@nomemagnetico.com.br',
+      gmailMessageId: 'gm-atomic-ok',
+      gmailThreadId: 'th-atomic-ok',
+      contactEmail: 'ClienteAtomic@Example.com',
+      subject: 'Sucesso atômico',
+      content: 'Primeira mensagem atômica.',
+    });
+    assert.equal(okRes.status, 200);
+    const created = await okRes.json();
+    assert.equal(created.action, 'created');
+    assert.equal(tickets.length, 1);
+    assert.equal(messages.length, 1);
+    assert.equal(rpcCalls.some((c) => c.fn === 'create_support_ticket_from_email_atomic'), true);
+
+    // 3. Reenvio -> deduplica via RPC
+    const dupRes = await callIngest({
+      action: 'create_from_email',
+      mailbox: 'suporte@nomemagnetico.com.br',
+      gmailMessageId: 'gm-atomic-ok',
+      gmailThreadId: 'th-atomic-ok',
+      contactEmail: 'clienteatomic@example.com',
+      subject: 'Sucesso atômico',
+      content: 'Primeira mensagem atômica.',
+    });
+    assert.equal(dupRes.status, 200);
+    assert.equal((await dupRes.json()).action, 'duplicate');
+    assert.equal(tickets.length, 1);
   });
 });
