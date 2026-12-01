@@ -61,6 +61,10 @@ const tickets: TicketRow[] = [];
 const messages: MessageRow[] = [];
 const outbox: OutboxRow[] = [];
 let seq = 1;
+let failMessageInsert = false;
+let failTicketUpdate = false;
+let failOutboxInsert = false;
+let rpcHandler: ((fn: string, params: Record<string, unknown>) => Promise<unknown>) | null = null;
 
 function seedData() {
   tickets.length = 0;
@@ -197,13 +201,14 @@ function createMockFrom() {
       return [];
     };
 
+    const normTs = (val: unknown) => String(val ?? '').replace(/\+00:00$/, 'Z');
     const queryRows = () => {
       let result = getStore().filter((row) => filters.every((fn) => fn(row)));
       if (orders.length > 0) {
         result = [...result].sort((a, b) => {
           for (const ord of orders) {
-            const av = String(a[ord.col] ?? '');
-            const bv = String(b[ord.col] ?? '');
+            const av = ord.col === 'created_at' ? normTs(a[ord.col]) : String(a[ord.col] ?? '');
+            const bv = ord.col === 'created_at' ? normTs(b[ord.col]) : String(b[ord.col] ?? '');
             if (av !== bv) {
               return ord.ascending ? av.localeCompare(bv) : bv.localeCompare(av);
             }
@@ -222,6 +227,7 @@ function createMockFrom() {
         return { error: null };
       }
       if (table === 'support_messages') {
+        if (failMessageInsert) return { data: null, error: { code: 'XX000', message: 'msg_fail' } };
         const dup = messages.find(
           (m) =>
             pendingInsert!.client_request_id &&
@@ -247,6 +253,7 @@ function createMockFrom() {
         return { data: created, error: null };
       }
       if (table === 'support_outbox_events') {
+        if (failOutboxInsert) return { data: null, error: { code: 'XX000', message: 'outbox_fail' } };
         const dup = outbox.find((o) => o.event_id === pendingInsert!.event_id);
         if (dup) return { data: null, error: { code: '23505' } };
         seq += 1;
@@ -290,7 +297,7 @@ function createMockFrom() {
         if (m) {
           const [, ltDate, eqDate, ltId] = m;
           filters.push((row) => {
-            const c = String(row.created_at ?? '');
+            const c = normTs(row.created_at);
             const id = String(row.id ?? '');
             return c < ltDate || (c === eqDate && id < ltId);
           });
@@ -330,6 +337,9 @@ function createMockFrom() {
           return Promise.resolve(doInsert()).then(onFulfilled, onRejected);
         }
         if (pendingUpdate) {
+          if (table === 'support_tickets' && failTicketUpdate) {
+            return Promise.resolve({ error: { code: 'XX000', message: 'ticket_update_fail' } }).then(onFulfilled, onRejected);
+          }
           const list = queryRows();
           for (const row of list) Object.assign(row, pendingUpdate);
           return Promise.resolve({ error: null }).then(onFulfilled, onRejected);
@@ -341,7 +351,12 @@ function createMockFrom() {
   };
 }
 
-const mockDb = { from: createMockFrom() } as unknown as SupabaseClient;
+const mockDb = {
+  from: createMockFrom(),
+  get rpc() {
+    return rpcHandler ?? undefined;
+  },
+} as unknown as SupabaseClient;
 
 mock.module('../../../../backend/db/supabase', {
   namedExports: { supabase: mockDb },
@@ -386,6 +401,10 @@ async function callReply(
 describe('Área do cliente — detalhe e resposta de chamados (DEV-366)', { concurrency: false }, () => {
   beforeEach(() => {
     seedData();
+    failMessageInsert = false;
+    failTicketUpdate = false;
+    failOutboxInsert = false;
+    rpcHandler = null;
     delete process.env.SUPPORT_PANEL_REPLY_DISABLED;
     delete process.env.N8N_WEBHOOK_SUPPORT;
   });
@@ -493,5 +512,116 @@ describe('Área do cliente — detalhe e resposta de chamados (DEV-366)', { conc
       clientRequestId: '88888888-8888-4888-8888-888888888888',
     });
     assert.equal(postRes.status, 503);
+  });
+
+  it('Ponto 7: repara reabertura e outbox em retentativas após falhas parciais sem duplicar mensagem nem reabertura', async () => {
+    tickets[0].status = 'closed';
+    const reqId = '12121212-1212-4121-8121-121212121212';
+
+    // Falha 1: erro ao gravar mensagem
+    failMessageInsert = true;
+    const f1 = await callReply(ownedTicketId, ownerId, { content: 'Retorno teste', clientRequestId: reqId });
+    assert.equal(f1.status, 500);
+    assert.equal(messages.filter((m) => m.client_request_id === reqId).length, 0);
+    assert.equal(tickets[0].status, 'closed');
+
+    // Falha 2: grava mensagem, mas falha ao atualizar/reabrir ticket
+    failMessageInsert = false;
+    failTicketUpdate = true;
+    const f2 = await callReply(ownedTicketId, ownerId, { content: 'Retorno teste', clientRequestId: reqId });
+    assert.equal(f2.status, 500);
+    assert.equal(messages.filter((m) => m.client_request_id === reqId).length, 1);
+    assert.equal(tickets[0].status, 'closed');
+    assert.equal(outbox.length, 0);
+
+    // Falha 3: retentativa reabre o ticket, mas falha ao gravar outbox
+    failTicketUpdate = false;
+    failOutboxInsert = true;
+    const f3 = await callReply(ownedTicketId, ownerId, { content: 'Retorno teste', clientRequestId: reqId });
+    assert.equal(f3.status, 500);
+    assert.equal(messages.filter((m) => m.client_request_id === reqId).length, 1);
+    assert.equal(tickets[0].status, 'open');
+    assert.equal(tickets[0].reopen_count, 1);
+    assert.equal(outbox.length, 0);
+
+    // Recuperação: retentativa repara a outbox mantendo 1 mensagem e reopen_count=1
+    failOutboxInsert = false;
+    const okRes = await callReply(ownedTicketId, ownerId, { content: 'Retorno teste', clientRequestId: reqId });
+    assert.equal(okRes.status, 200);
+    assert.equal(messages.filter((m) => m.client_request_id === reqId).length, 1);
+    assert.equal(tickets[0].status, 'open');
+    assert.equal(tickets[0].reopen_count, 1);
+    assert.equal(outbox.length, 1);
+    assert.equal(outbox[0].event_type, 'support.ticket_reopened');
+
+    // Testa também caminho RPC atômico
+    let rpcCalled = 0;
+    rpcHandler = async (fn, params) => {
+      rpcCalled += 1;
+      assert.equal(fn, 'reply_customer_support_ticket_atomic');
+      return {
+        data: [{
+          found: true,
+          duplicate: false,
+          reopened: false,
+          ticket_status: 'open',
+          previous_status: 'open',
+          message_id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+          sender_type: 'customer',
+          channel: 'panel',
+          content: params.p_content,
+          created_at: '2026-12-01T15:00:00.123456Z',
+          event_id: 'customer_reply:rpc:1',
+          outbox_row_id: 'outbox-rpc-1',
+        }],
+        error: null,
+      };
+    };
+    const rpcRes = await callReply(ownedTicketId, ownerId, {
+      content: 'Via RPC atômica',
+      clientRequestId: '34343434-3434-4343-8343-343434343434',
+    });
+    assert.equal(rpcRes.status, 201);
+    assert.equal(rpcCalled, 1);
+  });
+
+  it('Ponto 8: preserva microssegundos no cursor entre mensagens no mesmo milissegundo sem pular nem duplicar', async () => {
+    messages.length = 0;
+    // 32 mensagens no mesmo milissegundo `2026-11-30T09:00:00.123xxxZ` (incluindo +00:00 e empate de microssegundo)
+    for (let i = 1; i <= 32; i += 1) {
+      const micro = String(i <= 28 ? 123000 + i * 10 : 123456).padStart(6, '0');
+      const tz = i % 2 === 0 ? '+00:00' : 'Z';
+      messages.push({
+        id: `ffff0000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+        ticket_id: ownedTicketId,
+        author_id: ownerId,
+        is_admin: false,
+        visibility: 'public',
+        channel: 'panel',
+        sender_type: 'customer',
+        delivery_status: 'sent',
+        client_request_id: null,
+        content: `Micro ${i}`,
+        created_at: `2026-11-30T09:00:00.${micro}${tz}`,
+      });
+    }
+
+    const p1Res = await callGet(ownedTicketId, ownerId);
+    assert.equal(p1Res.status, 200);
+    const p1 = (await p1Res.json()).ticket;
+    assert.equal(p1.messages.length, 30);
+    assert.equal(p1.hasOlderMessages, true);
+    // Verifica que os 6 dígitos de microssegundos foram preservados no nextCursor (não truncados para .123Z)
+    assert.match(p1.nextCursor, /\.123\d{3}Z\|/);
+
+    const p2Res = await callGet(ownedTicketId, ownerId, p1.nextCursor);
+    assert.equal(p2Res.status, 200);
+    const p2 = (await p2Res.json()).ticket;
+    assert.equal(p2.messages.length, 2);
+    assert.equal(p2.hasOlderMessages, false);
+
+    const seenIds = [...p2.messages, ...p1.messages].map((m: { id: string }) => m.id);
+    assert.equal(seenIds.length, 32);
+    assert.equal(new Set(seenIds).size, 32);
   });
 });
