@@ -2,7 +2,7 @@
 
 > **Decisão de produto e marketing (24/11/2026):** o cálculo principal é o **Triângulo da Vida**. Landing, anúncios, e-mails, FAQ, glossário e blog falam só dele e **nunca** em "4 triângulos". Os triângulos Pessoal, Social e Destino aparecem apenas como **leitura complementar, informação extra no PDF**. Regra de vocabulário: `docs/sops/copy-triangulos.md`.
 >
-> **Estado do código na mesma data:** `calcularTodosTriangulos` ainda calcula os 4 triângulos e `detectarBloqueios(todos)` ainda barra sugestões (Nome Social, Artístico e Bebê) com bloqueio em qualquer um deles. A nota v3 já desconta sequências só do Triângulo da Vida (`descontosSequenciasVida`). Alinhar o filtro e o PDF à decisão é a DEV-352. Até lá, a descrição técnica abaixo vale para o código; a copy segue a decisão.
+> **Estado do código (01/12/2026, DEV-352):** o motor calcula os 4 triângulos e descarta sugestões com bloqueio em qualquer um deles. Isso equivale a filtrar só pelo Triângulo da Vida: Pessoal, Social e Destino somam a mesma constante a todas as letras, então as repetições caem nas mesmas posições (0 divergências em 100 mil nomes testados). Toda sugestão dos três caminhos sai livre nos 4; os **códigos** (111 a 999) podem diferir entre triângulos. A nota v3 desconta só as sequências do Triângulo da Vida. PDFs, telas, prompts da IA e glossário reserva já tratam Pessoal, Social e Destino como leitura complementar. **Não mexer no filtro** (decisão do Guilherme, 01/12/2026).
 
 ## Os 4 Triângulos (referência técnica)
 

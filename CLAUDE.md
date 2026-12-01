@@ -159,7 +159,7 @@ F P       = 8
 ### Triângulo da Vida (cálculo principal) e leituras complementares
 **Regra de copy e marketing (decisão de 24/11/2026):** o texto público fala só do **Triângulo da Vida**. Nunca escrever "4 triângulos" em landing, anúncios, e-mails, FAQ, glossário ou blog. Os triângulos Pessoal, Social e Destino aparecem apenas como **leitura complementar, informação extra no PDF**. Detalhe em `docs/sops/copy-triangulos.md`.
 
-> **Estado do código (24/11/2026):** `calcularTodosTriangulos` ainda calcula os 4 e `detectarBloqueios(todos)` ainda barra sugestões com bloqueio em qualquer um deles; a nota v3 desconta sequências só do Triângulo da Vida. Alinhar o motor à regra é a DEV-352.
+> **Estado do código (01/12/2026, DEV-352):** o motor calcula os 4 triângulos e descarta sugestões com bloqueio em qualquer um deles. Isso equivale a filtrar só pelo Triângulo da Vida: Pessoal, Social e Destino somam a mesma constante a todas as letras, então as repetições caem nas mesmas posições (0 divergências em 100 mil nomes testados). Toda sugestão dos três caminhos sai livre nos 4; os **códigos** (111 a 999) podem diferir entre triângulos. A nota v3 desconta só as sequências do Triângulo da Vida. PDFs, telas, prompts da IA e glossário reserva já tratam Pessoal, Social e Destino como leitura complementar. **Não mexer no filtro** (decisão do Guilherme, 01/12/2026).
 
 Os 4 triângulos (referência técnica):
 
@@ -170,7 +170,7 @@ Os 4 triângulos (referência técnica):
 | **Social** | letra + mês de nascimento (reduzido) | Influências externas, percepção do mundo |
 | **Destino** | letra + (dia+mês reduzidos) | Resultados, missão, previsões |
 
-Para copy e para a nota, valem os bloqueios do **Triângulo da Vida**. Hoje o motor ainda consolida os 4 (ver DEV-352). Cada bloqueio inclui `aspectoSaude`.
+Para copy e para a nota, valem os bloqueios do **Triângulo da Vida**. Cada bloqueio inclui `aspectoSaude` e `triangulos[]`.
 
 ### Bloqueios (sequências repetidas ≥3 em qualquer triângulo)
 111=Iniciação, 222=Associação, 333=Expressão, 444=Estruturação,
@@ -189,7 +189,7 @@ Cada bloqueio tem: `codigo`, `titulo`, `descricao`, `aspectoSaude`, `triangulos[
 ### Harmonização de Nomes — Score e Compatibilidade
 
 O sistema usa **score 0–100** (calculado em `harmonization.ts`) e **4 tipos de compatibilidade** Expressão × Destino.
-Esses critérios são compartilhados pelos 3 produtos: `nome_social`, `nome_bebe` e `nome_empresa`.
+Esses critérios são compartilhados pelos três caminhos do chat (dia a dia, artístico e bebê).
 
 #### Faixas de Score
 | Faixa | Tier | Cor UI |
@@ -219,32 +219,22 @@ Esses critérios são compartilhados pelos 3 produtos: `nome_social`, `nome_bebe
 
 ## Produtos
 
-```typescript
-type ProductType = 'nome_social' | 'nome_bebe' | 'nome_empresa'
-```
+**Um único produto vendido: `nome_social`** (`SELLABLE_PRODUCT_TYPES` em `src/shared/product-labels.ts`). Dentro dele, o chat do Jev tem **três caminhos**, escolhidos na primeira pergunta (`onboarding_caminho`). Cada caminho tem **motor, painel e PDF próprios**; mudar um não altera os outros.
 
-### `nome_social` — Nome Social (produto principal)
-- Analisa nome de nascimento + data de nascimento
-- Calcula 5 números + Triângulo da Vida (+ leituras complementares no PDF) + bloqueios + lições kármics + tendências ocultas
-- Sugere variações do nome sem bloqueios e compatíveis com Expressão × Destino
-- Gera guia de implementação da nova assinatura
-- Módulo: `src/backend/ai/brain.ts` (funções: `generateAnalysis`, `generateSuggestions`, `generateGuide`)
+| Caminho (`caminho`) | Motor | Painel e PDF | Doc |
+|---|---|---|---|
+| `dia_a_dia`: harmonizar o meu nome | `products/nome-social.ts` | painel do chat + `NomeSocialPDF` | `docs/architecture/score-e-compatibilidade.md` |
+| `artistico`: criar um nome artístico (próximos e totalmente novos) | `products/nome-artistico/` (`/api/artistic-names`) | painel artístico + `NomeArtisticoPDF` | `docs/architecture/dev-321-nome-artistico-motor.md` |
+| `bebe`: nome do bebê, **duas versões**: ainda não nasceu (data prevista e Janela de Datas) e já registrado (lê o registro e compara com a forma harmonizada) | `products/nome-bebe-chat/` (`/api/baby-names`) | `ChatBabyMapPanel` + `NomeBebeChatPDF` | `docs/architecture/dev-326-caminho-bebe-chat.md` |
 
-### `nome_bebe` — Nome para Bebê
-- Input: sobrenome da família + data de nascimento do bebê + lista de nomes candidatos
-- Para cada candidato: calcula o Triângulo da Vida (+ complementares) + detecta bloqueios + verifica compatibilidade Expressão × Destino do bebê + lições kármics
-- Rankeia por score 0–100 e aponta o melhor nome
-- Módulo: `src/backend/numerology/products/nome-bebe.ts`
-- Prompt IA: `src/backend/ai/prompts/baby-prompt.ts`
-- Brain: `generateBabyAnalysis(params, userId, analysisId)`
+Regras comuns: sugestão sem bloqueio; nomes novos com nota 80+ e variações com 70+; nomes digitados pela pessoa seguem só o cálculo padrão.
 
-### `nome_empresa` — Nome Empresarial
-- Input: nome do sócio principal + data de nascimento do sócio + data de fundação (opcional) + nomes candidatos
-- Analisa compatibilidade com Destino do sócio E Destino da empresa (data de fundação)
-- Penalidade extra por tendência oculta do 8 (excesso de materialismo)
-- Módulo: `src/backend/numerology/products/nome-empresa.ts`
-- Prompt IA: `src/backend/ai/prompts/company-prompt.ts`
-- Brain: `generateCompanyAnalysis(params, userId, analysisId)`
+**Textos de significado vêm do banco** (`public.textos_numerologia`, com versões por público: geral, bebê e artístico; DEV-362). O código é só reserva. Ver a seção "Textos da numerologia" abaixo.
+
+### Produtos descontinuados (não usar em copy nem em código novo)
+- **`nome_empresa` (Nome Empresarial) não existe mais.** `/nome-empresarial` e `/app/analise/nome-empresa` redirecionam para o Nome Social.
+- **`nome_bebe` antigo** (formulário com lista de candidatos) foi substituído pelo caminho `bebe` do chat. `/app/analise/nome-bebe` redireciona.
+- Os tipos `nome_bebe` e `nome_empresa` continuam em `PRODUCT_TYPES`, no banco (`baby_name_inputs`, `company_name_inputs`) e nos templates `NomeBebePDF` / `NomeEmpresaPDF` **só para abrir análises antigas**. Os módulos `products/nome-bebe.ts`, `products/nome-empresa.ts`, `BabyNameForm`, `CompanyNameForm` e os prompts `baby-prompt.ts` / `company-prompt.ts` são legado.
 
 ### Modelo de negócio
 Pagamento único por ciclo de 30 dias (não recorrente)
@@ -271,8 +261,8 @@ Pagamento único por ciclo de 30 dias (não recorrente)
 - `subscriptions` — acesso (stripe_session_id, asaas_payment_id, payment_provider, starts_at, ends_at, is_active computed); campo `metadata JSONB` para produtos específicos
 - `analyses` — análises completas (status: pending/processing/complete/error); campos expandidos: `triangulo_vida`, `triangulo_pessoal`, `triangulo_social`, `triangulo_destino`, `licoes_carmicas`, `tendencias_ocultas`, `frequencias_numeros`, `nome_harmonizado`, `expressao_harmonizada`
 - `magnetic_names` — nomes sugeridos com scores
-- `baby_name_inputs` — dados específicos do produto nome_bebe (sobrenome_familia, data_nascimento_bebe, nomes_candidatos[])
-- `company_name_inputs` — dados específicos do produto nome_empresa (nome_socio_principal, data_fundacao, nomes_candidatos[])
+- `baby_name_inputs` — legado do nome_bebe antigo (só análises antigas) (sobrenome_familia, data_nascimento_bebe, nomes_candidatos[])
+- `company_name_inputs` — legado do nome_empresa descontinuado (só análises antigas) (nome_socio_principal, data_fundacao, nomes_candidatos[])
 - `ai_config` — configuração de IA editável em runtime
 - `ai_usage` — log de uso (loop guard)
 - `support_tickets` + `support_messages` — suporte
@@ -377,8 +367,8 @@ O n8n recebe o evento via webhook e processa o envio. Webhooks configurados:
 - `KarmicLessons` — exibe lições kármics com cards expansíveis por número
 - `HiddenTendencies` — exibe tendências ocultas + barra de frequências 1–8
 - `SignatureEvaluation` — critérios objetivos da assinatura (sem radiestesia)
-- `BabyNameForm` — formulário completo para produto nome_bebe
-- `CompanyNameForm` — formulário completo para produto nome_empresa
+- `BabyNameForm` / `CompanyNameForm` — legado (produtos descontinuados; o bebê agora é o caminho `bebe` do chat)
+- `ChatBabyMapPanel` — painel do caminho do bebê (não nasceu e registrado)
 - `CompatibilityBadge` — badge de compatibilidade Expressão × Destino com tooltip CSS; props: `compatibilidade`, `size`, `showTooltip`
 
 ---
@@ -424,7 +414,7 @@ Guia: `docs/devops/sentry.md`.
 9. Ao criar página nova → consultar Paper MCP para layout antes de codar
 10. Ao criar componente novo → verificar se existe em `src/frontend/components/ui/` ou `src/frontend/components/app/`
 11. **NUNCA** mencionar radiestesia, pêndulo ou técnicas radiestésicas — o projeto usa APENAS critérios formais objetivos
-12. Copy e marketing falam só do Triângulo da Vida; Pessoal, Social e Destino são leitura complementar no PDF (24/11/2026, `docs/sops/copy-triangulos.md`). O motor ainda usa `calcularTodosTriangulos` de `triangle.ts` (alinhamento na DEV-352)
+12. Copy e marketing falam só do Triângulo da Vida; Pessoal, Social e Destino são leitura complementar no PDF (24/11/2026, `docs/sops/copy-triangulos.md`). O motor calcula os 4 (`calcularTodosTriangulos`) e isso equivale a filtrar pelo Triângulo da Vida (DEV-352); não mexer no filtro
 13. **DOCUMENTAÇÃO OBRIGATÓRIA**: Todo novo processo, componente reutilizável ou decisão de arquitetura deve ser documentada na pasta `docs/` seguindo a estrutura exata: `architecture/`, `sops/`, `snippets/` ou `devops/`. Nunca crie arquivos `.md` soltos na raiz do `docs/`.
 14. **Bot Suporte = FAQ + status mínimo de cliente.** A role `support_bot` só faz `SELECT` em `support_faq.support_faq_v` e `EXECUTE` em `support_faq.support_lookup_contact(text)`. Sem `GRANT` em perfis, assinaturas, leads, análises, auth ou HQ. Não expor ids de pagamento, valores, PDF ou texto de análise. Não criar senha na migration.
 

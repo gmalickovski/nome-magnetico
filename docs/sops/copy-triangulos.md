@@ -18,14 +18,14 @@
 
 Landing, páginas de caminho, anúncios, e-mails (Brevo), FAQs (`faq_items`), glossário (`glossary_terms`), blog, metas de SEO, mockups da landing e textos de PDF voltados ao cliente.
 
-Telas de resultado dentro do app (`NomeAtualResultado`, `NomeSocialResultado`, etc.) e textos geradas por IA ainda citam os 4 triângulos: tratar na DEV-352.
+Telas de resultado, PDFs, prompts da IA e glossário reserva foram atualizados em 01/12/2026 (DEV-352). Os textos publicados no banco (`glossary_terms`, `textos_numerologia`) já não usavam a expressão.
 
 ## Estado do código (para não prometer o que o motor não faz)
 
-- `calcularTodosTriangulos` ainda calcula os 4.
-- `detectarBloqueios(todos)` ainda barra sugestões com bloqueio em qualquer triângulo (Nome Social em `nome-social.ts`, Artístico e Bebê em `products/shared/avaliar-candidato.ts`).
-- Se o filtro passar a olhar só o Triângulo da Vida, algumas sugestões hoje descartadas passarão a aparecer; a regra de qualidade (nota 80+ para nomes novos, 70+ para variações) continua.
-- Alinhamento do motor, do PDF e do prompt da IA: **DEV-352**.
+- O motor calcula os 4 e descarta sugestões com bloqueio em qualquer um. Isso equivale a filtrar só pelo Triângulo da Vida: os outros três somam a mesma constante às letras, então as repetições caem nas mesmas posições (DEV-352, 0 divergências em 100 mil nomes).
+- Por isso, toda sugestão pode ser descrita como "sem bloqueio no Triângulo da Vida nem nas leituras complementares".
+- Os **códigos** podem diferir entre triângulos (ex.: Vida 111, complementar 999). No nome de nascimento, contar os do Triângulo da Vida e citar à parte os que só aparecem nos complementares.
+- Regra de qualidade: nota 80+ para nomes novos, 70+ para variações. Não mexer no filtro.
 
 ## Checagem antes de publicar copy
 
