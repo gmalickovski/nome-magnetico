@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { readServerEnv } from '../../../backend/env/runtime';
 import { sendSmtpMail } from '../../../backend/notifications/smtp';
 import { supabase } from '../../../backend/db/supabase';
+import { enqueueAndDispatchSupportEvent } from '../../../backend/support/outbox';
 import { captureFluxoException } from '../../../sentry/fluxo';
 
 const DEFAULT_SUPPORT_INBOX = 'suporte@nomemagnetico.com.br';
@@ -136,10 +137,10 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       return json({ error: 'Email é obrigatório.' }, 400);
     }
     nome = parsed.data.nome.trim();
-    email = parsed.data.email.trim();
+    email = parsed.data.email.trim().toLowerCase();
   } else {
     userId = user.id;
-    email = user.email?.trim() ?? '';
+    email = user.email?.trim().toLowerCase() ?? '';
     nome = '';
   }
 
@@ -173,12 +174,20 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     return json({ error: 'Não foi possível enviar sua mensagem. Tente novamente.' }, 500);
   }
 
-  const { error: messageError } = await supabase.from('support_messages').insert({
-    ticket_id: ticket.id,
-    author_id: userId,
-    is_admin: false,
-    content: parsed.data.mensagem,
-  });
+  const { data: insertedMessage, error: messageError } = await supabase
+    .from('support_messages')
+    .insert({
+      ticket_id: ticket.id,
+      author_id: userId,
+      is_admin: false,
+      visibility: 'public',
+      channel: 'form',
+      sender_type: 'customer',
+      delivery_status: 'sent',
+      content: parsed.data.mensagem,
+    })
+    .select('id')
+    .single();
 
   if (messageError) {
     console.error('[support/contact] falha ao gravar mensagem', messageError.code ?? 'sem-codigo');
@@ -192,29 +201,65 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
 
   const ticketNumber = ticket.ticket_number == null ? '' : String(ticket.ticket_number);
   const ticketId = String(ticket.id);
+  const messageId = insertedMessage?.id ? String(insertedMessage.id) : null;
 
   try {
-    await sendSmtpMail({
-      to: supportInbox(),
-      replyTo: email || undefined,
-      subject: contactAlertSubject(parsed.data.assunto, nome),
-      text: alertText({
+    await enqueueAndDispatchSupportEvent({
+      eventId: `ticket_created:${ticketId}`,
+      eventType: 'support.ticket_created',
+      ticketId,
+      messageId,
+      data: {
         ticketNumber,
-        ticketId,
-        name: nome,
-        email,
-        message: parsed.data.mensagem,
-        sentAt: new Date(),
-      }),
+        subject: parsed.data.assunto,
+        source: 'form',
+        contactEmail: email,
+        contactName: nome || null,
+        isAuthenticated: Boolean(userId),
+        userId,
+        content: parsed.data.mensagem,
+      },
     });
-  } catch (error) {
-    console.error('[support/contact] falha ao enviar aviso do ticket', ticketId, error);
+  } catch (outboxError) {
+    console.error('[support/contact] falha ao enfileirar evento outbox', ticketId, outboxError);
     try {
-      captureFluxoException('suporte_contato', error);
+      captureFluxoException('suporte_contato', outboxError);
     } catch (captureError) {
-      console.error('[support/contact] falha ao registrar aviso', captureError);
+      console.error('[support/contact] falha ao registrar erro outbox', captureError);
     }
   }
 
-  return json({ ok: true });
+  const disableLegacySmtp = readServerEnv('SUPPORT_DISABLE_LEGACY_SMTP_COPY') === 'true';
+
+  if (!disableLegacySmtp) {
+    try {
+      await sendSmtpMail({
+        to: supportInbox(),
+        replyTo: email || undefined,
+        subject: contactAlertSubject(parsed.data.assunto, nome),
+        text: alertText({
+          ticketNumber,
+          ticketId,
+          name: nome,
+          email,
+          message: parsed.data.mensagem,
+          sentAt: new Date(),
+        }),
+        headers: {
+          'X-NM-Source': 'form',
+          'X-NM-Ticket-Id': ticketId,
+          ...(ticketNumber ? { 'X-NM-Ticket-Number': ticketNumber } : {}),
+        },
+      });
+    } catch (error) {
+      console.error('[support/contact] falha ao enviar aviso do ticket', ticketId, error);
+      try {
+        captureFluxoException('suporte_contato', error);
+      } catch (captureError) {
+        console.error('[support/contact] falha ao registrar aviso', captureError);
+      }
+    }
+  }
+
+  return json({ ok: true, ...(ticketNumber ? { ticketNumber } : {}) });
 };

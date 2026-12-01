@@ -2,8 +2,15 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { beforeEach, describe, it, mock } from 'node:test';
 
-type DbCall = { table: string; op: 'insert' | 'delete'; payload?: unknown };
-type SentMail = { from?: string; to?: string; subject?: string; text?: string; replyTo?: string };
+type DbCall = { table: string; op: 'insert' | 'update' | 'delete'; payload?: unknown };
+type SentMail = {
+  from?: string;
+  to?: string;
+  subject?: string;
+  text?: string;
+  replyTo?: string;
+  headers?: Record<string, string>;
+};
 type TransportOptions = { host?: string; port?: number; secure?: boolean; auth?: { user?: string } };
 
 const dbCalls: DbCall[] = [];
@@ -18,8 +25,11 @@ let profileRole = 'admin';
 const actorId = '08ebe101-b62a-4783-83dd-1e195b8f5105';
 const ticketId = 'e9563cd5-ec4f-4b7d-8fc2-d8ab00d194c0';
 const savedTicket = {
-  id: ticketId, subject: 'Assunto fictício', ticket_number: 'TKT-0042',
-  status: 'open', created_at: '2026-11-22T12:00:00.000Z',
+  id: ticketId,
+  subject: 'Assunto fictício',
+  ticket_number: 'TKT-0042',
+  status: 'open',
+  created_at: '2026-11-22T12:00:00.000Z',
 };
 const queries: Array<{ table: string; fields?: string; filters: Record<string, unknown>; range?: number[] }> = [];
 
@@ -27,6 +37,7 @@ function from(table: string) {
   const query: typeof queries[number] = { table, filters: {} };
   queries.push(query);
   let payload: unknown;
+  let op: 'insert' | 'update' | null = null;
   const finish = () => {
     if (table === 'support_contact_rate_limits') {
       return payload === undefined ? { count: rateCount, error: null } : { error: null };
@@ -34,8 +45,14 @@ function from(table: string) {
     if (table === 'profiles') {
       return { data: { nome: profileNome }, error: null };
     }
-    if (table === 'support_tickets' && payload !== undefined) {
+    if (table === 'support_tickets' && op === 'insert') {
       return { data: { id: 'ticket-1', ticket_number: 4821 }, error: null };
+    }
+    if (table === 'support_messages' && op === 'insert') {
+      return { data: { id: 'msg-1' }, error: null };
+    }
+    if (table === 'support_outbox_events' && op === 'insert') {
+      return { data: { id: 'outbox-1', ...(payload as Record<string, unknown>) }, error: null };
     }
     return { error: null };
   };
@@ -57,14 +74,23 @@ function from(table: string) {
       return Promise.resolve({ data: [savedTicket], error: null });
     },
     maybeSingle() {
-      const data = table === 'profiles'
-        ? { id: actorId, role: profileRole, nome: profileNome }
-        : query.filters.id === ticketId ? { ...savedTicket, contact_email: null } : null;
+      if (table === 'support_outbox_events') {
+        return Promise.resolve({ data: null, error: null });
+      }
+      const data =
+        table === 'profiles'
+          ? { id: actorId, role: profileRole, nome: profileNome }
+          : query.filters.id === ticketId
+            ? { ...savedTicket, contact_email: null }
+            : null;
       return Promise.resolve({ data, error: null });
     },
     limit() {
       const data = ['segundo', 'primeiro'].map((content) => ({
-        id: content, content, is_admin: false, created_at: savedTicket.created_at,
+        id: content,
+        content,
+        is_admin: false,
+        created_at: savedTicket.created_at,
       }));
       return Promise.resolve({ data, error: null });
     },
@@ -72,8 +98,15 @@ function from(table: string) {
       return builder;
     },
     insert(row: unknown) {
+      op = 'insert';
       payload = row;
       dbCalls.push({ table, op: 'insert', payload: row });
+      return builder;
+    },
+    update(row: unknown) {
+      op = 'update';
+      payload = row;
+      dbCalls.push({ table, op: 'update', payload: row });
       return builder;
     },
     delete() {
@@ -224,12 +257,14 @@ describe('POST /api/support/contact', { concurrency: false }, () => {
     process.env.SMTP_FROM = 'contato@example.com';
     process.env.RATE_LIMIT_SALT = 'test-salt';
     delete process.env.SUPPORT_INBOX_EMAIL;
+    delete process.env.SUPPORT_DISABLE_LEGACY_SMTP_COPY;
+    delete process.env.N8N_WEBHOOK_SUPPORT;
   });
 
-  it('grava ticket e mensagem e envia o aviso', async () => {
+  it('grava ticket, mensagem, evento no outbox e envia o aviso com headers verificáveis', async () => {
     const response = await call(publicBody);
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { ok: true });
+    assert.deepEqual(await response.json(), { ok: true, ticketNumber: '4821' });
 
     assert.deepEqual(inserts('support_tickets')[0]?.payload, {
       subject: 'Dúvida sobre os planos',
@@ -244,8 +279,18 @@ describe('POST /api/support/contact', { concurrency: false }, () => {
       ticket_id: 'ticket-1',
       author_id: null,
       is_admin: false,
+      visibility: 'public',
+      channel: 'form',
+      sender_type: 'customer',
+      delivery_status: 'sent',
       content: publicBody.mensagem,
     });
+
+    const outboxInsert = inserts('support_outbox_events')[0]?.payload as Record<string, unknown>;
+    assert.equal(outboxInsert.event_id, 'ticket_created:ticket-1');
+    assert.equal(outboxInsert.event_type, 'support.ticket_created');
+    assert.equal(outboxInsert.ticket_id, 'ticket-1');
+    assert.equal(outboxInsert.message_id, 'msg-1');
 
     assert.deepEqual(inserts('support_contact_rate_limits')[0]?.payload, {
       ip_hash: hashIp('203.0.113.10'),
@@ -259,6 +304,11 @@ describe('POST /api/support/contact', { concurrency: false }, () => {
     assert.equal(sent[0]?.to, 'suporte@nomemagnetico.com.br');
     assert.equal(sent[0]?.replyTo, 'ana@example.com');
     assert.equal(sent[0]?.subject, '[Contato NM] Dúvida sobre os planos — Ana');
+    assert.deepEqual(sent[0]?.headers, {
+      'X-NM-Source': 'form',
+      'X-NM-Ticket-Id': 'ticket-1',
+      'X-NM-Ticket-Number': '4821',
+    });
     assert.match(sent[0]?.text ?? '', /Nome: Ana/);
     assert.match(sent[0]?.text ?? '', /E-mail: ana@example.com/);
     assert.match(sent[0]?.text ?? '', /Data: \d{2}\/\d{2}\/\d{4}/);
@@ -266,6 +316,16 @@ describe('POST /api/support/contact', { concurrency: false }, () => {
     assert.match(sent[0]?.text ?? '', /Id: ticket-1/);
     assert.match(sent[0]?.text ?? '', /Preciso de ajuda com o acesso da minha conta\./);
     assert.equal(captured.length, 0);
+  });
+
+  it('suprime a cópia SMTP legada quando SUPPORT_DISABLE_LEGACY_SMTP_COPY=true', async () => {
+    process.env.SUPPORT_DISABLE_LEGACY_SMTP_COPY = 'true';
+    const response = await call(publicBody);
+
+    assert.equal(response.status, 200);
+    assert.equal(inserts('support_tickets').length, 1);
+    assert.equal(inserts('support_outbox_events').length, 1);
+    assert.equal(sent.length, 0);
   });
 
   it('usa SUPPORT_INBOX_EMAIL quando a env está preenchida', async () => {
@@ -317,6 +377,10 @@ describe('POST /api/support/contact', { concurrency: false }, () => {
       ticket_id: 'ticket-1',
       author_id: 'user-1',
       is_admin: false,
+      visibility: 'public',
+      channel: 'form',
+      sender_type: 'customer',
+      delivery_status: 'sent',
       content: 'O botão de entrar não responde no celular.',
     });
     assert.equal(sent[0]?.to, 'suporte@nomemagnetico.com.br');
@@ -332,7 +396,7 @@ describe('POST /api/support/contact', { concurrency: false }, () => {
     const response = await call(publicBody);
 
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { ok: true });
+    assert.deepEqual(await response.json(), { ok: true, ticketNumber: '4821' });
     assert.equal(inserts('support_tickets').length, 1);
     assert.equal(inserts('support_messages').length, 1);
     assert.equal(sent.length, 0);

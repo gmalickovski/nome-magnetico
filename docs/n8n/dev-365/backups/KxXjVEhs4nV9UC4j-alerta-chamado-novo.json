@@ -1,0 +1,299 @@
+{
+  "updatedAt": "2026-11-05T20:31:52.333Z",
+  "createdAt": "2026-10-29T14:52:17.917Z",
+  "id": "KxXjVEhs4nV9UC4j",
+  "name": "[MLK]-[SUP]-Alerta chamado novo",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "name": "Agendamento",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "id": "36c1334e-28dd-42c0-a983-746180657506"
+    },
+    {
+      "name": "Janela desde última execução",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst st = $getWorkflowStaticData('global');\nconst now = new Date();\nconst since = st.lastRun || new Date(now.getTime() - 10*60000).toISOString();\nreturn [{ json: { since, now: now.toISOString() } }];"
+      },
+      "id": "326c5ead-583b-4a0b-80d1-d3bcee69ec90"
+    },
+    {
+      "name": "Notion: tickets novos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/e8f3eb07-d850-4559-a652-c226b8ca9b34/query",
+        "authentication": "predefinedCredentialType",
+        "options": {
+          "timeout": 20000
+        },
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ page_size: 100, filter: { timestamp: 'created_time', created_time: { on_or_after: $json.since } }, sorts: [{ timestamp: 'created_time', direction: 'ascending' }] }) }}"
+      },
+      "credentials": {
+        "notionApi": {
+          "id": "REDACTED",
+          "name": "Studio MLK"
+        }
+      },
+      "id": "c325c869-dccd-46fd-9c97-2566d407aa79"
+    },
+    {
+      "name": "Extrair tickets + dedup",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst st = $getWorkflowStaticData('global');\nconst win = $('Janela desde última execução').first().json;\nst.seen = st.seen || {};\nconst now = Date.now();\nfor (const k of Object.keys(st.seen)) if (now - st.seen[k] > 24*3600e3) delete st.seen[k];\nconst res = ($input.first().json.results) || [];\nconst out = [];\nfor (const p of res) {\n  if (st.seen[p.id]) continue;\n  st.seen[p.id] = now;\n  const pr = p.properties || {};\n  const u = pr['Ticket ID'] && pr['Ticket ID'].unique_id;\n  const tid = u ? `${u.prefix ? u.prefix + '-' : ''}${u.number}` : '?';\n  const assunto = ((pr['Assunto'] && pr['Assunto'].title) || []).map(t => t.plain_text).join('');\n  const m = assunto.match(/\\b(SUP|TKT)-\\d+\\b/);\n  const status = (pr['Status'] && pr['Status'].select && pr['Status'].select.name) || 'sem status';\n  const rel = (pr['Produto'] && pr['Produto'].relation) || [];\n  out.push({ json: { ticket: m ? `${m[0]} (${tid})` : tid, status, productId: rel[0] ? rel[0].id : 'none' } });\n}\nst.lastRun = win.now;\nreturn out;"
+      },
+      "id": "204bbc99-2d5a-4d87-aff3-5a88fc65676e"
+    },
+    {
+      "name": "Notion: nome do produto",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "alwaysOutputData": true,
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput",
+      "position": [
+        880,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.notion.com/v1/pages/{{ $json.productId }}",
+        "authentication": "predefinedCredentialType",
+        "options": {
+          "timeout": 20000
+        },
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "notionApi": {
+          "id": "REDACTED",
+          "name": "Studio MLK"
+        }
+      },
+      "id": "eb2c78e6-f59b-465b-8bc3-c8a4bbb1c478"
+    },
+    {
+      "name": "Montar mensagens",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        0
+      ],
+      "parameters": {
+        "jsCode": "\nconst src = $('Extrair tickets + dedup').all();\nconst pages = $input.all();\nconst out = [];\nsrc.forEach((s, i) => {\n  const pg = (pages[i] && pages[i].json) || {};\n  let produto = 'não informado';\n  for (const v of Object.values(pg.properties || {})) if (v.type === 'title') { produto = v.title.map(t => t.plain_text).join('') || produto; break; }\n  const t = s.json;\n  const esc = /^Escalado/i.test(t.status);\n  const text = `*[SUP] Chamado novo* ${esc ? '🚨 ' : ''}\\n• ID: ${t.ticket}\\n• produto: ${produto}\\n• status: ${t.status}`;\n  out.push({ json: { channel: 'C0CBVMKAYQ2', text } });\n  if (esc) out.push({ json: { channel: 'C0CBEFW2X6K', text } });\n});\nreturn out;"
+      },
+      "id": "f4ad43bd-ccb3-43a4-948a-ef2d75ec1ca4"
+    },
+    {
+      "name": "Slack - enviar alerta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "position": [
+        1320,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "genericCredentialType",
+        "options": {
+          "timeout": 20000
+        },
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: $json.channel, text: $json.text, unfurl_links: false }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REDACTED",
+          "name": "Slack - Studio MLK Ops (Bearer)"
+        }
+      },
+      "id": "df3013c7-afb4-40ac-a5ca-c6f91a464773"
+    }
+  ],
+  "connections": {
+    "Agendamento": {
+      "main": [
+        [
+          {
+            "node": "Janela desde última execução",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Janela desde última execução": {
+      "main": [
+        [
+          {
+            "node": "Notion: tickets novos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion: tickets novos": {
+      "main": [
+        [
+          {
+            "node": "Extrair tickets + dedup",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extrair tickets + dedup": {
+      "main": [
+        [
+          {
+            "node": "Notion: nome do produto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion: nome do produto": {
+      "main": [
+        [
+          {
+            "node": "Montar mensagens",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar mensagens": {
+      "main": [
+        [
+          {
+            "node": "Slack - enviar alerta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "America/Sao_Paulo",
+    "executionOrder": "v1",
+    "availableInMCP": true
+  },
+  "staticData": {
+    "node:Agendamento": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    },
+    "global": {
+      "seen": {},
+      "lastRun": "2026-12-01T17:13:44.157Z"
+    }
+  },
+  "meta": null,
+  "nodeGroups": [],
+  "versionId": "2da73e2c-db8d-4d0f-a7db-debc199e9501",
+  "activeVersionId": "2da73e2c-db8d-4d0f-a7db-debc199e9501",
+  "versionCounter": 2,
+  "triggerCount": 1,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-10-29T14:52:17.917Z",
+      "createdAt": "2026-10-29T14:52:17.917Z",
+      "role": "workflow:owner",
+      "workflowId": "KxXjVEhs4nV9UC4j",
+      "projectId": "mo32tEzhFsL9E0Rl",
+      "project": {
+        "updatedAt": "2025-08-19T16:07:43.056Z",
+        "createdAt": "2025-08-19T16:06:00.906Z",
+        "id": "mo32tEzhFsL9E0Rl",
+        "name": "Guilherme Malickovski Correa <admin@studiomlk.com.br>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "474a6a2d-5ea3-4077-a726-dd09ae8316c8"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}
