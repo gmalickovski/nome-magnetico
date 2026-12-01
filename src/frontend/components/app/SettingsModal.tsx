@@ -2,6 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DateInput } from '../ui/DateInput';
 import { Select } from '../ui/Select';
+import { Button } from '../ui/Button';
+import { Input } from '../ui/Input';
+import { Pill } from '../ui/Pill';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { resetAnalytics } from '../../lib/analytics';
 
@@ -108,7 +111,7 @@ export function SettingsModal({
         setInternalMessages(data.messages ?? []);
         onNotificationsSeen?.();
       })
-      .catch(() => setError('Erro ao carregar notificacoes.'))
+      .catch(() => setError('Erro ao carregar notificações.'))
       .finally(() => setNotificationLoading(false));
   }, [open, activeTab, setError, onNotificationsSeen]);
 
@@ -123,11 +126,11 @@ export function SettingsModal({
         body: JSON.stringify({ redirect: '/app' }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? 'Erro ao reenviar confirmacao.');
+      if (!res.ok) throw new Error(data.error ?? 'Erro ao reenviar confirmação.');
       setEmailSendStatus('sent');
-      setMessage('E-mail de confirmacao enviado.');
+      setMessage('E-mail de confirmação enviado.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Erro ao reenviar confirmacao.');
+      setError(err instanceof Error ? err.message : 'Erro ao reenviar confirmação.');
       setEmailSendStatus('idle');
     }
   }
@@ -142,7 +145,7 @@ export function SettingsModal({
         throw new Error('Confirme seu e-mail antes de alterar a senha.');
       }
       if (password.length < 8) throw new Error('A senha deve ter pelo menos 8 caracteres.');
-      if (password !== passwordConfirm) throw new Error('As senhas nao coincidem.');
+      if (password !== passwordConfirm) throw new Error('As senhas não coincidem.');
 
       const { error: updateError } = await supabaseBrowser.auth.updateUser({ password });
       if (updateError) throw updateError;
@@ -198,7 +201,7 @@ export function SettingsModal({
   const tabs: { id: TabType; label: string; icon: React.ReactNode }[] = [
     {
       id: 'notificacoes',
-      label: 'Notificacoes',
+      label: 'Notificações',
       icon: (
         <span className="relative">
           <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -255,200 +258,198 @@ export function SettingsModal({
     }
   ];
 
-  return createPortal(
-    <div className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/75 p-0 sm:p-4 backdrop-blur-sm">
-      {/* Container principal (full no mobile, max-w no desktop) */}
-      <div className="flex flex-col md:flex-row w-full h-full sm:h-auto sm:max-h-[85vh] sm:max-w-4xl bg-[#151515] sm:rounded-2xl sm:border sm:border-[#D4AF37]/20 shadow-2xl shadow-black/80 overflow-hidden">
-        
-        {/* Header Mobile - Visível apenas em telas menores */}
-        <div className="flex md:hidden items-center justify-between p-4 border-b border-white/5 bg-[#111]">
-          <h2 className="font-cinzel text-lg font-bold text-[#e5e2e1]">Configurações</h2>
-          <button
-            onClick={onClose}
-            className="p-2 text-gray-400 hover:text-white"
-          >
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        </div>
+  const activeLabel = tabs.find(t => t.id === activeTab)?.label ?? '';
 
-        {/* Sidebar / Top Nav Mobile */}
-        <div className="flex-shrink-0 md:w-64 bg-[#111] md:border-r border-white/5 flex flex-col">
-          {/* Título Desktop */}
-          <div className="hidden md:flex items-center justify-between p-6 pb-2">
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[100000] flex items-center justify-center bg-black/70 p-0 sm:p-4 backdrop-blur-md"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Configurações"
+      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
+    >
+      {/* Folha flutuante: vidro sobre o fundo, sem borda, sombra ambiente */}
+      <div className="flex h-full w-full flex-col overflow-hidden bg-[#131313]/90 shadow-[0_20px_50px_rgba(0,0,0,0.6)] backdrop-blur-[30px] sm:h-auto sm:max-h-[85vh] sm:max-w-4xl sm:rounded-2xl md:flex-row">
+
+        {/* Navegação: pílulas (horizontal no celular, coluna no computador) */}
+        <aside className="flex flex-shrink-0 flex-col bg-[#0e0e0e]/80 md:w-64">
+          <div className="flex items-center justify-between px-5 pt-5 pb-3 md:px-6 md:pt-7">
             <div>
-              <p className="font-inter text-[10px] font-bold uppercase tracking-[0.2em] text-[#D4AF37]">Conta</p>
-              <h2 className="mt-1 font-cinzel text-xl font-bold text-[#e5e2e1]">Configurações</h2>
+              <p className="font-inter text-[11px] font-medium uppercase tracking-[0.1em] text-[#d7c6ff]">Conta</p>
+              <h2 className="mt-1 font-cinzel text-xl font-bold tracking-wide text-[#e5e2e1]">Configurações</h2>
             </div>
+            <Button variant="ghost" size="icon" pill onClick={onClose} aria-label="Fechar" className="md:hidden">
+              <CloseIcon />
+            </Button>
           </div>
 
-          {/* Abas */}
-          <nav className="flex md:flex-col overflow-x-auto md:overflow-visible p-2 md:p-4 gap-1 md:gap-2 border-b md:border-b-0 border-white/5 custom-scrollbar">
+          <nav
+            aria-label="Seções das configurações"
+            className="custom-scrollbar flex gap-2 overflow-x-auto px-5 pb-4 md:flex-col md:overflow-visible md:px-4 md:pb-6"
+          >
             {tabs.map(tab => (
-              <button
+              <Pill
                 key={tab.id}
+                size="lg"
+                selected={activeTab === tab.id}
                 onClick={() => { setActiveTab(tab.id); setMessage(''); setError(''); }}
-                className={`flex flex-shrink-0 items-center gap-3 px-4 py-3 md:py-2.5 rounded-xl text-sm font-medium transition-colors ${
-                  activeTab === tab.id 
-                    ? 'bg-[#D4AF37]/10 text-[#D4AF37]' 
-                    : 'text-gray-400 hover:text-gray-200 hover:bg-white/5'
-                }`}
+                className="flex-shrink-0 gap-2.5 md:w-full md:justify-start"
               >
                 {tab.icon}
-                {tab.label}
-              </button>
+                <span className="whitespace-nowrap">{tab.label}</span>
+              </Pill>
             ))}
-            
           </nav>
-        </div>
+        </aside>
 
-        {/* Content Area */}
-        <div className="flex-1 overflow-y-auto p-5 md:p-8 custom-scrollbar relative bg-[#151515]">
-          {/* Botão fechar desktop */}
-          <button
-            onClick={onClose}
-            className="hidden md:block absolute top-6 right-6 p-2 rounded-full text-gray-500 hover:text-white hover:bg-white/5 transition"
-          >
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
+        {/* Conteúdo */}
+        <section className="custom-scrollbar relative flex-1 overflow-y-auto bg-[#131313] px-5 py-6 md:px-10 md:py-8">
+          <div className="mb-6 hidden items-start justify-between gap-4 md:flex">
+            <p className="font-inter text-[11px] font-medium uppercase tracking-[0.1em] text-[#76746a]">{activeLabel}</p>
+            <Button variant="ghost" size="icon" pill onClick={onClose} aria-label="Fechar" className="-mt-2 -mr-2">
+              <CloseIcon />
+            </Button>
+          </div>
 
-          {/* Mensagens de Erro/Sucesso globais */}
           {(message || error) && (
-            <div className={`mb-6 rounded-xl p-4 text-sm ring-1 ${error ? 'bg-red-500/10 text-red-300 ring-red-500/25' : 'bg-emerald-500/10 text-emerald-300 ring-emerald-500/25'}`}>
+            <div
+              role={error ? 'alert' : 'status'}
+              className={`mb-6 rounded-2xl px-5 py-4 text-sm ${error ? 'bg-red-500/10 text-red-300' : 'bg-emerald-500/10 text-emerald-300'}`}
+            >
               {error || message}
             </div>
           )}
 
           {/* ABA: PERFIL */}
           {activeTab === 'perfil' && (
-            <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 max-w-lg">
-              <h3 className="mb-6 font-cinzel text-2xl font-bold text-[#D4AF37]">Meu Perfil</h3>
+            <div className="max-w-lg animate-fade-in">
+              <SectionTitle>Meu Perfil</SectionTitle>
               <form onSubmit={saveAccount} className="space-y-5">
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-300">Nome</label>
-                  <input
-                    value={profile.nome}
-                    onChange={e => setProfile(prev => ({ ...prev, nome: e.target.value }))}
-                    className="input-dark w-full"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-300">Telefone</label>
-                  <input
-                    value={profile.phone}
-                    onChange={e => setProfile(prev => ({ ...prev, phone: e.target.value }))}
-                    className="input-dark w-full"
-                    placeholder="Opcional"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-500">E-mail</label>
-                  <input value={profile.email} className="input-dark w-full opacity-60" disabled />
-                  <p className="mt-1 text-xs text-gray-500">O e-mail não pode ser alterado no momento.</p>
-                </div>
-                <button type="submit" disabled={loading} className="btn-primary w-full py-3 mt-2 disabled:opacity-60">
-                  {loading ? 'Salvando...' : 'Salvar Alterações'}
-                </button>
+                <Input
+                  label="Nome"
+                  pill
+                  value={profile.nome}
+                  onChange={e => setProfile(prev => ({ ...prev, nome: e.target.value }))}
+                  required
+                />
+                <Input
+                  label="Telefone"
+                  pill
+                  value={profile.phone}
+                  onChange={e => setProfile(prev => ({ ...prev, phone: e.target.value }))}
+                  placeholder="Opcional"
+                />
+                <Input
+                  label="E-mail"
+                  pill
+                  value={profile.email}
+                  disabled
+                  className="opacity-60"
+                  hint="O e-mail não pode ser alterado no momento."
+                />
+                <Button type="submit" pill loading={loading} className="mt-2 w-full">
+                  Salvar alterações
+                </Button>
               </form>
             </div>
           )}
 
-          {/* ABA: ANÁLISE */}
+          {/* ABA: ASSINATURA */}
           {activeTab === 'assinatura' && (
-            <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 max-w-2xl">
-              <h3 className="mb-2 font-cinzel text-2xl font-bold text-[#D4AF37]">Assinatura e Acessos</h3>
-              <p className="mb-6 text-sm leading-relaxed text-gray-400">Veja quais produtos estao ativos, quando vencem e quanto tempo ainda resta.</p>
+            <div className="max-w-2xl animate-fade-in">
+              <SectionTitle subtitle="Veja quais produtos estão ativos, quando vencem e quanto tempo ainda resta.">
+                Assinatura e acessos
+              </SectionTitle>
               {subscriptionLoading ? (
-                <p className="text-sm text-gray-400">Carregando acessos...</p>
+                <p className="text-sm text-[#76746a]">Carregando acessos...</p>
               ) : subscriptions.length === 0 ? (
-                <div className="rounded-2xl bg-white/5 p-5 text-sm text-gray-400 ring-1 ring-white/10">Nenhum produto ativo ou historico de acesso encontrado.</div>
+                <Sheet><p className="text-sm text-[#76746a]">Nenhum produto ativo ou histórico de acesso encontrado.</p></Sheet>
               ) : (
                 <div className="space-y-3">
                   {subscriptions.map(item => (
-                    <div key={item.id} className="rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
+                    <Sheet key={item.id}>
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                           <p className="font-cinzel text-lg font-bold text-[#e5e2e1]">{item.product_label}</p>
-                          <p className="mt-1 text-xs font-bold uppercase tracking-[0.14em] text-gray-500">{item.access_label}</p>
+                          <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.1em] text-[#76746a]">{item.access_label}</p>
                         </div>
-                        <span className={`w-fit rounded-full px-3 py-1 text-xs font-bold ${item.is_active ? 'bg-emerald-500/12 text-emerald-300 ring-1 ring-emerald-500/25' : 'bg-red-500/10 text-red-300 ring-1 ring-red-500/20'}`}>
+                        <span className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${item.is_active ? 'bg-emerald-500/12 text-emerald-300' : 'bg-red-500/10 text-red-300'}`}>
                           {item.is_active ? `${item.days_left} dia${item.days_left === 1 ? '' : 's'} restantes` : 'Expirado'}
                         </span>
                       </div>
-                      <p className="mt-3 text-sm text-gray-400">Vencimento: {new Date(item.ends_at).toLocaleDateString('pt-BR')}</p>
+                      <p className="mt-3 text-sm text-[#e5e2e1]/70">Vencimento: {new Date(item.ends_at).toLocaleDateString('pt-BR')}</p>
                       {!emailConfirmed && (
-                        <button
+                        <Button
                           type="button"
+                          size="sm"
+                          pill
                           onClick={resendConfirmation}
                           disabled={emailSendStatus === 'sending'}
-                          className="mt-4 inline-flex items-center justify-center rounded-full bg-[#D4AF37] px-4 py-2 text-xs font-black uppercase tracking-[0.08em] text-[#131313] transition hover:bg-[#f2ca50] disabled:cursor-not-allowed disabled:opacity-60"
+                          className="mt-4"
                         >
                           {emailSendStatus === 'sending' ? 'Enviando...' : emailSendStatus === 'sent' ? 'E-mail enviado' : 'Verificar e-mail'}
-                        </button>
+                        </Button>
                       )}
-                    </div>
+                    </Sheet>
                   ))}
                 </div>
               )}
             </div>
           )}
 
+          {/* ABA: NOTIFICAÇÕES */}
           {activeTab === 'notificacoes' && (
-            <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 max-w-2xl">
-              <h3 className="mb-2 font-cinzel text-2xl font-bold text-[#D4AF37]">Notificacoes Internas</h3>
-              <p className="mb-6 text-sm leading-relaxed text-gray-400">Comunicados importantes enviados pelo Nome Magnetico ficam salvos aqui.</p>
+            <div className="max-w-2xl animate-fade-in">
+              <SectionTitle subtitle="Comunicados importantes enviados pelo Nome Magnético ficam salvos aqui.">
+                Notificações
+              </SectionTitle>
               {notificationLoading ? (
-                <p className="text-sm text-gray-400">Carregando notificacoes...</p>
+                <p className="text-sm text-[#76746a]">Carregando notificações...</p>
               ) : internalMessages.length === 0 ? (
-                <div className="rounded-2xl bg-white/5 p-5 text-sm text-gray-400 ring-1 ring-white/10">Nenhuma notificacao interna por enquanto.</div>
+                <Sheet><p className="text-sm text-[#76746a]">Nenhuma notificação por enquanto.</p></Sheet>
               ) : (
                 <div className="space-y-3">
                   {internalMessages.map(item => (
-                    <article key={item.id} className="rounded-2xl bg-white/[0.04] p-4 ring-1 ring-white/10">
+                    <Sheet key={item.id} as="article">
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                         <h4 className="font-cinzel text-lg font-bold text-[#e5e2e1]">{item.title}</h4>
-                        <span className="text-xs text-gray-600">{new Date(item.createdAt).toLocaleDateString('pt-BR')}</span>
+                        <span className="text-xs text-[#76746a]">{new Date(item.createdAt).toLocaleDateString('pt-BR')}</span>
                       </div>
-                      <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-gray-400">{item.bodyMarkdown.replace(/[#*_`>-]/g, '').trim()}</p>
-                    </article>
+                      <p className="mt-3 whitespace-pre-line text-sm leading-relaxed text-[#e5e2e1]/70">{item.bodyMarkdown.replace(/[#*_`>-]/g, '').trim()}</p>
+                    </Sheet>
                   ))}
                 </div>
               )}
             </div>
           )}
 
+          {/* ABA: DADOS DE ANÁLISE */}
           {activeTab === 'analise' && (
-            <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 max-w-lg">
-              <h3 className="mb-2 font-cinzel text-2xl font-bold text-[#D4AF37]">Dados de Análise</h3>
-              <p className="text-sm text-gray-400 mb-6 leading-relaxed">
-                Estes dados são usados como padrão ao gerar novas análises de numerologia.
-              </p>
+            <div className="max-w-lg animate-fade-in">
+              <SectionTitle subtitle="Estes dados são usados como padrão ao gerar novas análises de numerologia.">
+                Dados de análise
+              </SectionTitle>
               <form onSubmit={saveBirthData} className="space-y-5">
+                <Input
+                  label="Nome completo de nascimento"
+                  pill
+                  value={profile.birth_name}
+                  onChange={e => setProfile(prev => ({ ...prev, birth_name: e.target.value }))}
+                  required
+                />
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-300">Nome completo de nascimento</label>
-                  <input
-                    value={profile.birth_name}
-                    onChange={e => setProfile(prev => ({ ...prev, birth_name: e.target.value }))}
-                    className="input-dark w-full"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-300">Data de nascimento</label>
+                  <FieldLabel>Data de nascimento</FieldLabel>
                   <DateInput
                     value={profile.birth_date}
                     onChangeValue={value => setProfile(prev => ({ ...prev, birth_date: value }))}
-                    className="input-dark w-full"
+                    className="w-full rounded-full border border-white/10 bg-black/40 px-5 py-3 text-white placeholder-gray-500 transition duration-300 hover:border-white/20 focus:border-transparent focus:outline-none focus:ring-1 focus:ring-[#D4AF37]/50"
                     required
                   />
                 </div>
                 <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-300">Gênero</label>
+                  <FieldLabel>Gênero</FieldLabel>
                   <Select
+                    pill
                     value={profile.gender}
                     onChange={value => setProfile(prev => ({ ...prev, gender: value }))}
                     options={[
@@ -459,143 +460,167 @@ export function SettingsModal({
                     ]}
                   />
                 </div>
-                <button type="submit" disabled={loading} className="btn-primary w-full py-3 mt-2 disabled:opacity-60">
-                  {loading ? 'Salvando...' : 'Salvar Dados de Análise'}
-                </button>
+                <Button type="submit" pill loading={loading} className="mt-2 w-full">
+                  Salvar dados de análise
+                </Button>
               </form>
             </div>
           )}
 
           {/* ABA: SEGURANÇA */}
           {activeTab === 'seguranca' && (
-            <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 max-w-lg">
-              <h3 className="mb-6 font-cinzel text-2xl font-bold text-[#D4AF37]">Segurança</h3>
+            <div className="max-w-lg animate-fade-in">
+              <SectionTitle>Segurança</SectionTitle>
               <form onSubmit={savePassword} className="space-y-5">
                 {!emailConfirmed && (
-                  <div className="rounded-xl bg-[#D4AF37]/10 p-4 text-sm leading-relaxed text-[#D4AF37] ring-1 ring-[#D4AF37]/25">
+                  <div className="rounded-2xl bg-[#d7c6ff]/10 px-5 py-4 text-sm leading-relaxed text-[#d7c6ff]">
                     Confirme seu e-mail (clicando no link enviado no cadastro) para liberar a alteração de senha.
                   </div>
                 )}
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-300">Nova senha</label>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={e => setPassword(e.target.value)}
-                    className="input-dark w-full"
-                    placeholder="Mínimo de 8 caracteres"
-                    autoComplete="new-password"
-                    disabled={!emailConfirmed}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-gray-300">Confirmar nova senha</label>
-                  <input
-                    type="password"
-                    value={passwordConfirm}
-                    onChange={e => setPasswordConfirm(e.target.value)}
-                    className="input-dark w-full"
-                    placeholder="Repita a nova senha"
-                    autoComplete="new-password"
-                    disabled={!emailConfirmed}
-                  />
-                </div>
-                <button type="submit" disabled={loading || !emailConfirmed} className="w-full mt-2 rounded-full border border-[#D4AF37]/50 px-5 py-3 text-sm font-bold text-[#D4AF37] transition hover:bg-[#D4AF37]/10 disabled:opacity-60">
-                  {loading ? 'Atualizando...' : 'Atualizar Senha'}
-                </button>
+                <Input
+                  label="Nova senha"
+                  pill
+                  type="password"
+                  value={password}
+                  onChange={e => setPassword(e.target.value)}
+                  placeholder="Mínimo de 8 caracteres"
+                  autoComplete="new-password"
+                  disabled={!emailConfirmed}
+                />
+                <Input
+                  label="Confirmar nova senha"
+                  pill
+                  type="password"
+                  value={passwordConfirm}
+                  onChange={e => setPasswordConfirm(e.target.value)}
+                  placeholder="Repita a nova senha"
+                  autoComplete="new-password"
+                  disabled={!emailConfirmed}
+                />
+                <Button type="submit" variant="secondary-gold" pill loading={loading} disabled={!emailConfirmed} className="mt-2 w-full">
+                  Atualizar senha
+                </Button>
               </form>
             </div>
           )}
 
           {/* ABA: PRIVACIDADE (LGPD) */}
           {activeTab === 'privacidade' && (
-            <div className="animate-in fade-in slide-in-from-bottom-2 duration-300 max-w-xl">
-              <h3 className="mb-2 font-cinzel text-2xl font-bold text-[#D4AF37]">Privacidade e Dados</h3>
-              <p className="text-sm text-gray-400 mb-8 leading-relaxed">
-                Nós levamos a sua privacidade a sério. Abaixo você tem controle total sobre as informações que armazenamos, conforme a Lei Geral de Proteção de Dados (LGPD).
-              </p>
+            <div className="max-w-xl animate-fade-in">
+              <SectionTitle subtitle="Você tem controle sobre as informações que armazenamos, conforme a Lei Geral de Proteção de Dados (LGPD).">
+                Privacidade e dados
+              </SectionTitle>
 
-              {/* Seção de Exportação */}
-              <div className="mb-8 p-5 rounded-2xl bg-white/5 border border-white/10">
+              <Sheet className="mb-4">
                 <div className="flex items-start gap-4">
-                  <div className="p-2 bg-[#D4AF37]/10 rounded-lg text-[#D4AF37] shrink-0">
-                    <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <span className="shrink-0 rounded-full bg-[#D4AF37]/10 p-2.5 text-[#D4AF37]">
+                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                     </svg>
-                  </div>
+                  </span>
                   <div>
-                    <h4 className="text-base font-semibold text-gray-200 mb-1">Exportar meus dados</h4>
-                    <p className="text-sm text-gray-400 mb-4 leading-relaxed">
-                      Faça o download de uma cópia (formato JSON) de todos os seus dados pessoais, análises geradas e histórico.
+                    <h4 className="mb-1 text-base font-medium text-[#e5e2e1]">Exportar meus dados</h4>
+                    <p className="mb-4 text-sm leading-relaxed text-[#e5e2e1]/70">
+                      Baixe uma cópia (formato JSON) dos seus dados pessoais, análises geradas e histórico.
                     </p>
-                    <button 
-                      onClick={handleExportData}
-                      className="px-4 py-2 rounded-xl text-sm font-medium bg-[#2a2a2a] hover:bg-[#333] text-gray-200 transition-colors border border-white/10"
-                    >
-                      Baixar Arquivo JSON
-                    </button>
+                    <Button variant="secondary" size="sm" pill onClick={handleExportData}>
+                      Baixar arquivo JSON
+                    </Button>
                   </div>
                 </div>
-              </div>
+              </Sheet>
 
-              {/* Seção de Deleção (Danger Zone) */}
-              <div className="p-5 rounded-2xl bg-red-500/5 border border-red-500/20">
+              <Sheet className="bg-red-500/[0.06]">
                 <div className="flex items-start gap-4">
-                  <div className="p-2 bg-red-500/10 rounded-lg text-red-400 shrink-0">
-                    <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <span className="shrink-0 rounded-full bg-red-500/10 p-2.5 text-red-400">
+                    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                     </svg>
-                  </div>
+                  </span>
                   <div className="flex-1">
-                    <h4 className="text-base font-semibold text-red-400 mb-1">Excluir Conta Permanentemente</h4>
-                    <p className="text-sm text-gray-400 mb-4 leading-relaxed">
-                      Ao excluir sua conta, todas as suas análises, dados de pagamento e informações pessoais serão apagados definitivamente dos nossos servidores. <strong>Esta ação é irreversível.</strong>
+                    <h4 className="mb-1 text-base font-medium text-red-300">Excluir conta permanentemente</h4>
+                    <p className="mb-4 text-sm leading-relaxed text-[#e5e2e1]/70">
+                      Ao excluir sua conta, suas análises, dados de pagamento e informações pessoais são apagados definitivamente dos nossos servidores. <strong className="text-[#e5e2e1]">Esta ação é irreversível.</strong>
                     </p>
-                    
+
                     {!showDeleteConfirm ? (
-                      <button 
-                        onClick={() => setShowDeleteConfirm(true)}
-                        className="px-4 py-2 rounded-xl text-sm font-medium bg-red-500/10 hover:bg-red-500/20 text-red-400 transition-colors border border-red-500/20"
-                      >
-                        Excluir Minha Conta
-                      </button>
+                      <Button variant="danger" size="sm" pill onClick={() => setShowDeleteConfirm(true)}>
+                        Excluir minha conta
+                      </Button>
                     ) : (
-                      <div className="mt-4 p-4 rounded-xl bg-[#111] border border-red-500/30">
-                        <p className="text-sm text-gray-300 mb-3">
-                          Para confirmar, digite a palavra <strong>EXCLUIR</strong> abaixo:
-                        </p>
-                        <input
-                          type="text"
+                      <div className="mt-4 rounded-2xl bg-[#0e0e0e] p-4">
+                        <Input
+                          label="Para confirmar, digite EXCLUIR"
+                          pill
                           value={deleteText}
                           onChange={e => setDeleteText(e.target.value)}
                           placeholder="EXCLUIR"
-                          className="w-full bg-[#1a1a1a] border border-red-500/30 rounded-lg px-3 py-2 text-red-400 text-sm focus:outline-none focus:border-red-500/60 mb-3"
                         />
-                        <div className="flex gap-2">
-                          <button 
+                        <div className="mt-3 flex flex-wrap gap-2">
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            pill
                             onClick={handleDeleteAccount}
-                            disabled={deleteText !== 'EXCLUIR' || loading}
-                            className="flex-1 px-4 py-2 rounded-lg text-sm font-bold bg-red-500 hover:bg-red-600 text-white disabled:opacity-50 transition-colors"
+                            disabled={deleteText !== 'EXCLUIR'}
+                            loading={loading}
+                            className="flex-1"
                           >
-                            {loading ? 'Excluindo...' : 'Confirmar Exclusão'}
-                          </button>
-                          <button 
+                            Confirmar exclusão
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            pill
                             onClick={() => { setShowDeleteConfirm(false); setDeleteText(''); setError(''); }}
-                            className="px-4 py-2 rounded-lg text-sm font-medium bg-[#2a2a2a] hover:bg-[#333] text-gray-300 transition-colors"
                           >
                             Cancelar
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     )}
                   </div>
                 </div>
-              </div>
+              </Sheet>
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>,
     document.body
   );
+}
+
+function CloseIcon() {
+  return (
+    <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+    </svg>
+  );
+}
+
+function SectionTitle({ children, subtitle }: { children: React.ReactNode; subtitle?: string }) {
+  return (
+    <header className="mb-6">
+      <h3 className="font-cinzel text-2xl font-bold tracking-wide text-[#f2ca50]">{children}</h3>
+      {subtitle && <p className="mt-2 text-sm leading-relaxed text-[#e5e2e1]/70">{subtitle}</p>}
+    </header>
+  );
+}
+
+function FieldLabel({ children }: { children: React.ReactNode }) {
+  return <span className="mb-2 block text-sm font-medium text-gray-300">{children}</span>;
+}
+
+/** Folha empilhada: separa por camada de fundo, sem borda (regra "no-line"). */
+function Sheet({
+  children,
+  className = '',
+  as: Tag = 'div',
+}: {
+  children: React.ReactNode;
+  className?: string;
+  as?: 'div' | 'article';
+}) {
+  return <Tag className={`rounded-2xl bg-[#1c1b1b] p-5 ${className}`}>{children}</Tag>;
 }
