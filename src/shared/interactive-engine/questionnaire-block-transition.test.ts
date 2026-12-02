@@ -36,11 +36,13 @@ describe('resolveBlockTransition', () => {
     assert.match(t!.text, /Com isso já sei como você se apresenta/);
   });
 
-  it('transição antes das sugestões (fim_coleta)', () => {
+  it('DEV-372: sem aviso antes das sugestões, em nenhum caminho', () => {
     const shown = new Set<BlockTransitionId>();
-    const t = resolveBlockTransition('palpite', 'fim_coleta', 'Pedro', shown);
-    assert.ok(t);
-    assert.match(t!.text, /Cruzei suas respostas/);
+    for (const fim of ['fim_coleta', 'conclusao']) {
+      assert.equal(resolveBlockTransition('palpite', fim, 'Pedro', shown), null);
+      assert.equal(resolveBlockTransition('palpite', fim, 'Pedro', shown, { ramoArtistico: true }), null);
+      assert.equal(resolveBlockTransition('bebe_estilo', fim, 'Pedro', shown, { ramoBebe: true }), null);
+    }
   });
 });
 
