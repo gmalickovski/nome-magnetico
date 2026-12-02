@@ -38,7 +38,7 @@ O suporte do Nome Magnético centraliza a criação e a continuidade de chamados
 ## Contrato do webhook único do n8n (DEV-365/366, 02/12/2026)
 
 Formulário e painel entregam ao **mesmo** webhook do workflow `2oBN6Bnc1e7BYvM4`
-(`/webhook/mlk-sup-formulario-openbot`, header `X-Internal-Secret` = credencial `[NM] X-Internal-Secret`),
+(TESTE: `/webhook-test/mlk-sup-formulario-openbot`, que só recebe com o workflow escutando no editor; produção após o corte: `/webhook/mlk-sup-formulario-openbot`; header `X-Internal-Secret` = credencial `[NM] X-Internal-Secret`),
 que converge com o Gmail Trigger no normalizador e entrega ao OpenBot com HMAC.
 
 - O normalizador **descarta** eventos sem `email_cliente`, `assunto` ou `mensagem`, e o webhook responde 200 na hora.
