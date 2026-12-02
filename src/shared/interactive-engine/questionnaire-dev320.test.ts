@@ -172,14 +172,18 @@ describe('DEV-320 · palpite do ramo artístico', () => {
         generoPersona: 'neutro',
         imagemArtistica: ['marcante'],
         tipoNomeArtistico: 'ambos',
+        nomeUso: 'Gui',
+        sobrenomesReferencia: ['Malickovski'],
       },
     });
-    assert.match(t, /nome artístico para atuar como cantor ou cantora, no estilo pop e rock/);
-    assert.match(t, /imagem marcante/);
+    assert.match(t, /nome artístico para o seu trabalho como cantor ou cantora de pop e rock/);
+    assert.match(t, /imagem que você quer passar é marcante/);
     assert.match(t, /neutro ou ambíguo/);
     assert.match(t, /próximo do seu quanto um totalmente diferente/);
-    assert.match(t, /manter Malickovski/);
-    assert.doesNotMatch(t, /carreira|redes sociais/);
+    assert.match(t, /te chamam de Gui e os sobrenomes Malickovski/);
+    assert.match(t, /ficar na memória logo de cara/);
+    // DEV-370: no artístico não existe assinatura.
+    assert.doesNotMatch(t, /carreira|redes sociais|assinatura/);
     assert.doesNotMatch(t, /[—–\d]/);
   });
 
@@ -189,7 +193,7 @@ describe('DEV-320 · palpite do ramo artístico', () => {
       areaFoco: null,
       artistico: { areaArtistica: 'outra', areaArtisticaOutro: 'mágica' },
     });
-    assert.match(t, /atuar como mágica/);
+    assert.match(t, /trabalho como mágica/);
   });
 });
 

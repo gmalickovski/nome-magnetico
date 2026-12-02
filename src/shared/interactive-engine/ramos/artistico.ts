@@ -181,36 +181,107 @@ export interface PerfilArtisticoPalpite {
   generoPersona?: string | null;
   imagemArtistica?: string[];
   tipoNomeArtistico?: string | null;
+  /** DEV-370: como chamam a pessoa no dia a dia (referência para as opções próximas). */
+  nomeUso?: string | null;
+  /** DEV-370: sobrenomes que a pessoa quer considerar nas opções próximas. */
+  sobrenomesReferencia?: string[];
 }
 
 function listaPt(itens: string[]): string {
   return itens.length <= 1 ? (itens[0] ?? '') : `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}`;
 }
 
-/** Frases do retrato artístico (sem números, sem travessão, sem jargão). */
-export function buildArtisticoPalpiteLines(a: PerfilArtisticoPalpite): string[] {
-  const lines: string[] = [];
-  const area =
-    a.areaArtistica === 'outra'
-      ? a.areaArtisticaOutro?.trim() || 'artista'
-      : (labelAreaArtistica(a.areaArtistica)?.toLowerCase() ?? 'artista');
-  const detalhes = (a.detalheArtistico ?? [])
+/** Profissão escrita como a pessoa diria, no gênero da persona (neutro: forma mais ampla). */
+const PROFISSAO_POR_AREA: Record<Exclude<AreaArtistica, 'outra'>, { m: string; f: string; n: string }> = {
+  cantor: { m: 'cantor', f: 'cantora', n: 'cantor ou cantora' },
+  ator: { m: 'ator', f: 'atriz', n: 'ator ou atriz' },
+  personagem: { m: 'personagem', f: 'personagem', n: 'personagem' },
+  criador_conteudo: { m: 'criador de conteúdo', f: 'criadora de conteúdo', n: 'criador ou criadora de conteúdo' },
+  escritor: { m: 'escritor', f: 'escritora', n: 'escritor ou escritora' },
+  dj_produtor: { m: 'DJ e produtor musical', f: 'DJ e produtora musical', n: 'DJ e produtor ou produtora musical' },
+};
+
+/** Persona: drag, humor e as demais viram o próprio nome da atuação. */
+const PROFISSAO_PERSONAGEM: Record<string, string> = {
+  drag: 'drag',
+  humor: 'humorista',
+  infantil: 'personagem infantil',
+  persona_digital: 'persona digital',
+};
+
+/** O efeito que cada imagem pede do nome, para fechar o retrato. */
+const EFEITO_DA_IMAGEM: Record<string, string> = {
+  marcante: 'ficar na memória logo de cara',
+  sofisticada: 'transmitir classe',
+  divertida: 'trazer leveza e simpatia',
+  misteriosa: 'despertar curiosidade',
+  popular: 'ser fácil de falar e de lembrar',
+};
+
+/** "cantora de pop e rock", "ator, com foco em comédia", "criador de conteúdo". */
+export function profissaoArtistica(a: PerfilArtisticoPalpite): string {
+  if (a.areaArtistica === 'outra') return a.areaArtisticaOutro?.trim() || 'artista';
+  const area = a.areaArtistica as Exclude<AreaArtistica, 'outra'> | null | undefined;
+  const formas = area ? PROFISSAO_POR_AREA[area] : undefined;
+  if (!formas) return 'artista';
+  const genero = a.generoPersona === 'feminino' ? 'f' : a.generoPersona === 'masculino' ? 'm' : 'n';
+  const ids = a.detalheArtistico ?? [];
+  if (area === 'personagem') {
+    const tipos = ids.map((id) => PROFISSAO_PERSONAGEM[id]).filter((x): x is string => Boolean(x));
+    return tipos.length > 0 ? listaPt(tipos) : formas[genero];
+  }
+  const detalhes = ids
     .map((id) => labelDetalheArtistico(a.areaArtistica, id)?.toLowerCase())
     .filter((x): x is string => Boolean(x));
-  lines.push(
-    `Você busca um nome artístico para atuar como ${area}${detalhes.length > 0 ? `, no estilo ${listaPt(detalhes)}` : ''}.`
-  );
-  const imagens = (a.imagemArtistica ?? [])
-    .map((id) => labelImagemArtistica(id)?.toLowerCase())
-    .filter((x): x is string => Boolean(x));
-  if (imagens.length > 0) lines.push(`Quer passar uma imagem ${listaPt(imagens)}.`);
-  if (a.generoPersona === 'feminino') lines.push('O nome deve soar feminino.');
-  else if (a.generoPersona === 'masculino') lines.push('O nome deve soar masculino.');
-  else if (a.generoPersona === 'neutro') lines.push('O nome deve soar neutro ou ambíguo.');
-  if (a.tipoNomeArtistico === 'proximo') lines.push('Aceita um nome próximo do seu.');
-  else if (a.tipoNomeArtistico === 'diferente') lines.push('Aceita um nome totalmente diferente do seu.');
-  else if (a.tipoNomeArtistico === 'ambos') {
-    lines.push('Aceita tanto um nome próximo do seu quanto um totalmente diferente.');
+  if (detalhes.length === 0) return formas[genero];
+  return area === 'cantor' ? `${formas[genero]} de ${listaPt(detalhes)}` : `${formas[genero]}, com foco em ${listaPt(detalhes)}`;
+}
+
+/**
+ * Frases do retrato artístico (DEV-370): uma leitura do perfil, não uma lista de respostas.
+ * Sem números, sem travessão, sem jargão e sem falar em assinatura.
+ */
+export function buildArtisticoPalpiteLines(a: PerfilArtisticoPalpite): string[] {
+  const lines: string[] = [`Você procura um nome artístico para o seu trabalho como ${profissaoArtistica(a)}.`];
+
+  const imagensIds = (a.imagemArtistica ?? []).filter((id) => labelImagemArtistica(id));
+  const imagens = imagensIds.map((id) => labelImagemArtistica(id)!.toLowerCase());
+  const som =
+    a.generoPersona === 'feminino'
+      ? 'feminino'
+      : a.generoPersona === 'masculino'
+        ? 'masculino'
+        : a.generoPersona === 'neutro'
+          ? 'neutro ou ambíguo'
+          : null;
+  if (imagens.length > 0 && som) {
+    lines.push(`A imagem que você quer passar é ${listaPt(imagens)}, e o nome precisa soar ${som}.`);
+  } else if (imagens.length > 0) {
+    lines.push(`A imagem que você quer passar é ${listaPt(imagens)}.`);
+  } else if (som) {
+    lines.push(`O nome precisa soar ${som}.`);
   }
+
+  const proximoTambem = a.tipoNomeArtistico === 'proximo' || a.tipoNomeArtistico === 'ambos';
+  if (a.tipoNomeArtistico === 'proximo') lines.push('Você prefere um nome que parta do seu.');
+  else if (a.tipoNomeArtistico === 'diferente') lines.push('Você quer um nome totalmente diferente do seu.');
+  else if (a.tipoNomeArtistico === 'ambos') {
+    lines.push('Você aceita tanto um nome próximo do seu quanto um totalmente diferente.');
+  }
+
+  if (proximoTambem) {
+    const apelido = a.nomeUso?.trim();
+    const sobrenomes = (a.sobrenomesReferencia ?? []).filter(Boolean);
+    if (apelido && sobrenomes.length > 0) {
+      lines.push(`Para as opções próximas, levo em conta que te chamam de ${apelido} e os sobrenomes ${listaPt(sobrenomes)}.`);
+    } else if (apelido) {
+      lines.push(`Para as opções próximas, levo em conta que te chamam de ${apelido}.`);
+    } else if (sobrenomes.length > 0) {
+      lines.push(`Para as opções próximas, levo em conta os sobrenomes ${listaPt(sobrenomes)}.`);
+    }
+  }
+
+  const efeitos = imagensIds.map((id) => EFEITO_DA_IMAGEM[id]).filter((x): x is string => Boolean(x));
+  if (efeitos.length > 0) lines.push(`Então o nome certo para você precisa ${listaPt(efeitos)}.`);
   return lines;
 }

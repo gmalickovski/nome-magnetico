@@ -376,11 +376,20 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
                 generoPersona: genero_persona ?? null,
                 imagemArtistica: imagem_artistica ?? [],
                 tipoNomeArtistico: tipo_nome_artistico ?? null,
+                nomeUso: nome_uso_base ?? null,
+                sobrenomesReferencia: sobrenomes_obrigatorios ?? [],
               }
             : undefined,
         sobrenomesObrigatorios: sobrenomes_obrigatorios,
         sobrenomesExcluidos: sobrenomes_excluidos,
-        relatoUsuario: [objetivo_texto, ...(contexto_leitura ?? [])].filter(Boolean).join(' '),
+        // DEV-370: as respostas com "Outro" já chegam nos campos próprios (nome_uso_base,
+        // area_foco_outro, area_artistica_outro). O contexto bruto ("passo:texto") não vai para o texto.
+        nomeUso: nome_uso_base ?? null,
+        relacaoNome: relacao_nome ?? null,
+        estiloPresenca: estilo_presenca ?? [],
+        aberturaMudanca: abertura_mudanca ?? null,
+        areaFocoOutro: area_foco_outro ? sanitizeOutroText(area_foco_outro) || null : null,
+        relatoUsuario: objetivo_texto,
         alertaComplianceLegal: decision.alertaComplianceLegal,
         textoCorrecao:
           (palpite_status === 'nao' || palpite_status === 'parcial') && objetivo_texto

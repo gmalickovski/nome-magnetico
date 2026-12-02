@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildBirthNamePanel } from '../../backend/numerology/birth-name-panel.ts';
 import {
+  limparTextoLivre,
   buildPostChoiceMotorInsight,
   buildPostSuggestionChoiceBlock,
   buildProfilePalpiteText,
@@ -34,6 +35,58 @@ describe('chat-profile-copy · palpite e pós-escolha', () => {
     assert.ok(text.includes('carreira'));
     assert.ok(!text.includes('93'));
     assert.ok(!text.includes('64'));
+  });
+
+  it('DEV-370: nenhum id interno aparece, e o texto livre entra reescrito', () => {
+    const social = buildProfilePalpiteText({
+      nomeCompleto: 'Guilherme Malickovski Correa',
+      areaFoco: 'carreira_negocios',
+      nomeUso: 'Gui',
+      relacaoNome: 'falta_algo',
+      estiloPresenca: ['firme_confiavel'],
+      aberturaMudanca: 'acento_ou_letra',
+      sobrenomesObrigatorios: ['Malickovski'],
+      relatoUsuario: 'nome_uso:Gui area_foco:quero abrir minha empresa',
+    });
+    assert.doesNotMatch(social, /[a-z]+_[a-z]+:/);
+    assert.doesNotMatch(social, /"/);
+    assert.match(social, /No dia a dia te chamam de Gui, e você gosta do seu nome, mas sente que falta algo\./);
+    assert.match(social, /firmeza e confiança/);
+    assert.match(social, /você topa mudar um acento ou uma letra/);
+    assert.match(social, /precisa fortalecer a sua carreira sem perder/);
+    assert.match(social, /o que você escreveu: Gui quero abrir minha empresa\./);
+    assert.equal(profilePalpiteHasNoDigits(social), true);
+
+    const artistico = buildProfilePalpiteText({
+      nomeCompleto: 'Guilherme Malickovski Correa',
+      areaFoco: null,
+      sobrenomesObrigatorios: ['Malickovski', 'Correa'],
+      relatoUsuario: 'nome_uso:Gui',
+      artistico: {
+        areaArtistica: 'criador_conteudo',
+        generoPersona: 'masculino',
+        imagemArtistica: ['divertida', 'misteriosa'],
+        tipoNomeArtistico: 'ambos',
+        nomeUso: 'Gui',
+        sobrenomesReferencia: ['Malickovski', 'Correa'],
+      },
+    });
+    assert.match(artistico, /trabalho como criador de conteúdo\./);
+    assert.match(artistico, /divertida e misteriosa, e o nome precisa soar masculino/);
+    assert.match(artistico, /trazer leveza e simpatia e despertar curiosidade/);
+    assert.doesNotMatch(artistico, /assinatura|nome_uso|criação de conteúdo/);
+  });
+
+  it('DEV-370: "Outro foco" entra como frase, sem o id do passo', () => {
+    assert.equal(limparTextoLivre('area_foco_outro: cuidar da saúde da família'), 'cuidar da saúde da família');
+    const t = buildProfilePalpiteText({
+      nomeCompleto: 'Ana Silva',
+      areaFoco: 'carreira_negocios',
+      areaFocoOutro: 'cuidar da família',
+    });
+    assert.match(t, /O que mais pede a sua atenção agora: cuidar da família\./);
+    assert.match(t, /precisa apoiar esse foco/);
+    assert.doesNotMatch(t, /carreira/);
   });
 
   it('pós-escolha usa só números do motor nos painéis', () => {
