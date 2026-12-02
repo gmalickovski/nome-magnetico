@@ -9,14 +9,40 @@ import {
   type SupportOutboxRow,
 } from './outbox';
 
+/** Chamados por e-mail (fora da reconciliação do formulário) usados nos testes sem seed. */
+const DEFAULT_TICKET_IDS = ['tkt-1', 'tkt-2', 'tkt-3', 'tkt-race-1', 'tkt-race-2', 'tkt-lease-1'];
+
+function defaultTickets() {
+  return DEFAULT_TICKET_IDS.map((id) => ({
+    id,
+    ticket_number: `TKT-${id}`,
+    subject: `Assunto ${id}`,
+    source: 'email',
+    contact_email: `cliente-${id}@exemplo.invalid`,
+    user_id: null,
+  }));
+}
+
+function defaultMessages() {
+  return DEFAULT_TICKET_IDS.map((id) => ({
+    id: `msg-${id.replace('tkt-', '')}`,
+    ticket_id: id,
+    channel: 'email',
+    sender_type: 'customer',
+    content: `Mensagem do chamado ${id}`,
+  }));
+}
+
 function createMemoryOutboxDb(seed?: {
   tickets?: Array<Record<string, unknown>>;
   messages?: Array<Record<string, unknown>>;
+  profiles?: Array<Record<string, unknown>>;
   enableRpc?: boolean;
 }) {
   const rows: SupportOutboxRow[] = [];
-  const tickets = seed?.tickets ?? [];
-  const messages = seed?.messages ?? [];
+  const tickets = seed?.tickets ?? defaultTickets();
+  const messages = seed?.messages ?? defaultMessages();
+  const profiles = seed?.profiles ?? [];
 
   const from = (table: string) => {
     const filters: Array<(row: Record<string, unknown>) => boolean> = [];
@@ -27,6 +53,7 @@ function createMemoryOutboxDb(seed?: {
     const getStore = (): Array<Record<string, unknown>> => {
       if (table === 'support_tickets') return tickets;
       if (table === 'support_messages') return messages;
+      if (table === 'profiles') return profiles;
       return rows as unknown as Array<Record<string, unknown>>;
     };
 
@@ -164,6 +191,134 @@ describe('support outbox durável (DEV-365)', { concurrency: false }, () => {
   beforeEach(() => {
     process.env.N8N_WEBHOOK_SUPPORT = 'https://n8n.teste.local/webhook/nm-support-v2-teste';
     process.env.N8N_SUPPORT_WEBHOOK_SECRET = 'segredo-teste-123';
+    delete process.env.SUPPORT_N8N_TEST_MODE;
+  });
+
+  it('envia o contrato do n8n com e-mail resolvido no servidor (formulário público)', async () => {
+    const { db } = createMemoryOutboxDb({
+      tickets: [
+        { id: 'tkt-pub', ticket_number: 'TKT-0901', subject: 'Não recebi o PDF', source: 'email', contact_email: 'Ana@Exemplo.invalid', user_id: null },
+      ],
+      messages: [],
+    });
+    const bodies: Array<Record<string, any>> = [];
+    const fetchCapture = (async (_u: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    const res = await enqueueAndDispatchSupportEvent(
+      {
+        eventId: 'ticket_created:tkt-pub',
+        eventType: 'support.ticket_created',
+        ticketId: 'tkt-pub',
+        messageId: 'msg-pub',
+        // E-mail do navegador é ignorado: vale o do chamado.
+        data: { subject: 'Não recebi o PDF', contactEmail: 'spoof@atacante.invalid', content: 'O PDF não chegou no meu e-mail.' },
+      },
+      db,
+      fetchCapture,
+    );
+
+    assert.equal(res.delivery.status, 'sent');
+    const d = bodies[0].data;
+    assert.equal(bodies[0].eventType, 'support.ticket_created');
+    assert.equal(d.email_cliente, 'ana@exemplo.invalid');
+    assert.equal(d.assunto, 'Não recebi o PDF');
+    assert.equal(d.mensagem, 'O PDF não chegou no meu e-mail.');
+    assert.equal(d.origem, 'form_public');
+    assert.equal(d.auth_verified, false);
+    assert.equal(d.user_id, null);
+    assert.equal(d.ticket_id, 'tkt-pub');
+    assert.equal(d.ticket_number, 'TKT-0901');
+    assert.equal(d.event_id, 'ticket_created:tkt-pub');
+    assert.equal(d.caixa_suporte, 'suporte@nomemagnetico.com.br');
+    assert.equal(d.versao, 1);
+    assert.ok(!('modo_teste' in d));
+    const json = JSON.stringify(bodies[0]).toLowerCase();
+    for (const proibido of ['token', 'cookie', 'authorization', 'password', 'senha']) {
+      assert.ok(!json.includes(proibido), proibido);
+    }
+  });
+
+  it('resposta pelo painel: origem panel_reply, e-mail do perfil do dono e mensagem lida do banco', async () => {
+    process.env.SUPPORT_N8N_TEST_MODE = 'true';
+    const { db } = createMemoryOutboxDb({
+      tickets: [
+        { id: 'tkt-panel', ticket_number: 'TKT-0902', subject: 'Acesso', source: 'email', contact_email: null, user_id: 'user-1' },
+      ],
+      messages: [
+        { id: 'msg-panel', ticket_id: 'tkt-panel', channel: 'panel', sender_type: 'customer', content: 'Ainda sem acesso.' },
+      ],
+      profiles: [{ id: 'user-1', email: 'dono@exemplo.invalid' }],
+    });
+    const bodies: Array<Record<string, any>> = [];
+    const fetchCapture = (async (_u: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+
+    for (const [eventType, eventId] of [
+      ['support.customer_replied', 'customer_reply:tkt-panel:msg-panel'],
+      ['support.ticket_reopened', 'customer_reply:tkt-panel:msg-panel-2'],
+    ] as const) {
+      const res = await enqueueAndDispatchSupportEvent(
+        { eventId, eventType, ticketId: 'tkt-panel', messageId: 'msg-panel', data: { channel: 'panel' } },
+        db,
+        fetchCapture,
+      );
+      assert.equal(res.delivery.status, 'sent');
+    }
+
+    for (const body of bodies) {
+      assert.equal(body.data.origem, 'panel_reply');
+      assert.equal(body.data.auth_verified, true);
+      assert.equal(body.data.user_id, 'user-1');
+      assert.equal(body.data.email_cliente, 'dono@exemplo.invalid');
+      assert.equal(body.data.mensagem, 'Ainda sem acesso.');
+      assert.equal(body.data.modo_teste, true);
+      assert.equal(body.modo_teste, true);
+    }
+  });
+
+  it('formulário com login vira form_auth', async () => {
+    const { db } = createMemoryOutboxDb({
+      tickets: [{ id: 'tkt-auth', ticket_number: 'TKT-0903', subject: 'Reembolso', source: 'form', contact_email: 'logada@exemplo.invalid', user_id: 'user-2' }],
+      messages: [],
+    });
+    const bodies: Array<Record<string, any>> = [];
+    const fetchCapture = (async (_u: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+    await enqueueAndDispatchSupportEvent(
+      { eventId: 'ticket_created:tkt-auth', eventType: 'support.ticket_created', ticketId: 'tkt-auth', data: { content: 'Quero o reembolso.' } },
+      db,
+      fetchCapture,
+    );
+    assert.equal(bodies[0].data.origem, 'form_auth');
+    assert.equal(bodies[0].data.auth_verified, true);
+    assert.equal(bodies[0].data.user_id, 'user-2');
+  });
+
+  it('sem e-mail resolvível não envia e deixa em falha para revisão', async () => {
+    const { db, rows } = createMemoryOutboxDb({
+      tickets: [{ id: 'tkt-sem-email', ticket_number: 'TKT-0904', subject: 'Sem e-mail', source: 'email', contact_email: null, user_id: null }],
+      messages: [],
+    });
+    let calls = 0;
+    const okFetch = (async () => {
+      calls += 1;
+      return new Response('{}', { status: 200 });
+    }) as typeof fetch;
+    const res = await enqueueAndDispatchSupportEvent(
+      { eventId: 'ticket_created:tkt-sem-email', eventType: 'support.ticket_created', ticketId: 'tkt-sem-email', data: { content: 'Texto' } },
+      db,
+      okFetch,
+    );
+    assert.equal(calls, 0);
+    assert.equal(res.delivery.status, 'failed');
+    assert.equal(rows[0].last_error, 'missing_contract_fields');
   });
 
   it('enfileira com idempotência por event_id e envia com X-Internal-Secret', async () => {

@@ -13,8 +13,9 @@
 
 1. Aplicar a migration aditiva `supabase/migrations/20261201180000_dev365_dev366_support_unified.sql` no ambiente alvo e confirmar colunas, índices e políticas RLS.
 2. Configurar variáveis de ambiente do servidor:
-   - `N8N_WEBHOOK_SUPPORT` (endpoint autenticado do workflow v2)
-   - `N8N_SUPPORT_WEBHOOK_SECRET` (ou reutilizar `N8N_EVENTS_WEBHOOK_SECRET`)
+   - `N8N_WEBHOOK_SUPPORT=https://n8n.studiomlk.com.br/webhook/mlk-sup-formulario-openbot` (workflow único `2oBN6Bnc1e7BYvM4`; não usar `/webhook/mlk-sup-formulario`, que é do fluxo antigo)
+   - `N8N_SUPPORT_WEBHOOK_SECRET` = valor da credencial n8n `[NM] X-Internal-Secret`
+   - `SUPPORT_N8N_TEST_MODE=true` em TESTE (eventos com `modo_teste`); ausente ou `false` em produção
    - `SUPPORT_DISABLE_LEGACY_SMTP_COPY=false` durante a observação inicial
 3. Importar e publicar o workflow v2 em **modo observação** (`AUTO_CONFIRM_ENABLED=false`), conferindo gravação em `support_tickets`/`support_messages`, `support_outbox_events` e `support_effect_ledger`.
 4. Fixar o marco de corte (timestamp) e desativar:

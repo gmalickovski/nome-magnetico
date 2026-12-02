@@ -58,6 +58,34 @@ export interface DispatchSupportEventResult {
   httpStatus?: number;
 }
 
+/** Origem do evento no contrato do n8n (DEV-365/366). */
+export type SupportWebhookOrigem = 'form_public' | 'form_auth' | 'panel_reply';
+
+/**
+ * Campos do contrato do webhook único do n8n (`mlk-sup-formulario-openbot`).
+ * O normalizador descarta eventos sem `email_cliente`, `assunto` ou `mensagem`,
+ * e o webhook responde 200 na hora: por isso o contrato é validado aqui, antes do envio.
+ * Nunca inclui token, cookie ou dados de pagamento.
+ */
+export interface SupportWebhookContract {
+  versao: 1;
+  event_id: string;
+  origem: SupportWebhookOrigem;
+  ticket_id: string;
+  ticket_number: string | null;
+  auth_verified: boolean;
+  user_id: string | null;
+  email_cliente: string;
+  assunto: string;
+  mensagem: string;
+  caixa_suporte: string;
+  ocorrido_em: string;
+  modo_teste?: true;
+}
+
+const DEFAULT_SUPPORT_MAILBOX = 'suporte@nomemagnetico.com.br';
+const CONTRACT_EMAIL_PATTERN = /^[^\s<>,;@]+@[^\s<>,;@]+\.[^\s<>,;@]+$/;
+
 const BACKOFF_SECONDS = [30, 120, 600, 1800, 7200];
 const WEBHOOK_TIMEOUT_MS = 10_000;
 const DEFAULT_LEASE_SECONDS = 120;
@@ -84,6 +112,110 @@ function getSupportWebhookConfig(): { url: string | undefined; secret: string | 
     secret:
       readServerEnv('N8N_SUPPORT_WEBHOOK_SECRET') ||
       readServerEnv('N8N_EVENTS_WEBHOOK_SECRET'),
+  };
+}
+
+function cleanText(value: unknown, max: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, max) : '';
+}
+
+function contractEmail(value: unknown): string {
+  const email = cleanText(value, 320).toLowerCase();
+  return CONTRACT_EMAIL_PATTERN.test(email) ? email : '';
+}
+
+/** Ambiente de TESTE: marca os eventos para o OpenBot não gravar no Notion. */
+function supportTestMode(): boolean {
+  return readServerEnv('SUPPORT_N8N_TEST_MODE')?.trim().toLowerCase() === 'true';
+}
+
+/**
+ * Monta os campos do contrato a partir do evento gravado e do chamado no banco.
+ * O e-mail sai sempre do servidor (`support_tickets.contact_email` ou `profiles.email`
+ * do dono), nunca do corpo enviado pelo navegador.
+ */
+export async function resolveSupportWebhookContract(
+  row: SupportOutboxRow,
+  db: SupabaseClient = defaultSupabase,
+): Promise<SupportWebhookContract | null> {
+  const envelope = row.payload;
+  const data = (envelope?.data ?? {}) as Record<string, unknown>;
+
+  const { data: ticket } = await db
+    .from('support_tickets')
+    .select('id, ticket_number, subject, contact_email, user_id')
+    .eq('id', row.ticket_id)
+    .maybeSingle();
+  if (!ticket) return null;
+
+  const userId = ticket.user_id ? String(ticket.user_id) : null;
+  let email = contractEmail(ticket.contact_email);
+  if (!email && userId) {
+    const { data: profile } = await db
+      .from('profiles')
+      .select('email')
+      .eq('id', userId)
+      .maybeSingle();
+    email = contractEmail(profile?.email);
+  }
+
+  let mensagem = cleanText(data.content ?? data.mensagem, 12000);
+  if (!mensagem && row.message_id) {
+    const { data: message } = await db
+      .from('support_messages')
+      .select('content')
+      .eq('id', row.message_id)
+      .maybeSingle();
+    mensagem = cleanText(message?.content, 12000);
+  }
+  if (!mensagem) {
+    const { data: latest } = await db
+      .from('support_messages')
+      .select('content')
+      .eq('ticket_id', row.ticket_id)
+      .eq('sender_type', 'customer')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    mensagem = cleanText(latest?.content, 12000);
+  }
+
+  const assunto = cleanText(ticket.subject ?? data.subject, 500);
+  if (!email || !assunto || !mensagem) return null;
+
+  const isPanel = row.event_type !== 'support.ticket_created';
+  const origem: SupportWebhookOrigem = isPanel ? 'panel_reply' : userId ? 'form_auth' : 'form_public';
+  const ticketNumber =
+    ticket.ticket_number == null ? cleanText(data.ticketNumber, 40) || null : String(ticket.ticket_number);
+
+  const contract: SupportWebhookContract = {
+    versao: 1,
+    event_id: row.event_id,
+    origem,
+    ticket_id: String(ticket.id),
+    ticket_number: ticketNumber,
+    // Resposta pelo painel só existe com sessão do dono; no formulário, só com login.
+    auth_verified: isPanel ? true : Boolean(userId),
+    user_id: userId,
+    email_cliente: email,
+    assunto,
+    mensagem,
+    caixa_suporte: readServerEnv('SUPPORT_INBOX_EMAIL')?.trim() || DEFAULT_SUPPORT_MAILBOX,
+    ocorrido_em: envelope?.occurredAt || new Date().toISOString(),
+  };
+  if (supportTestMode()) contract.modo_teste = true;
+  return contract;
+}
+
+/** Corpo enviado ao n8n: envelope original + contrato dentro de `data` (o normalizador lê `data`). */
+export function buildSupportWebhookBody(
+  envelope: SupportOutboxEnvelope,
+  contract: SupportWebhookContract,
+): SupportOutboxEnvelope & { modo_teste?: true } {
+  return {
+    ...envelope,
+    ...(contract.modo_teste ? { modo_teste: true as const } : {}),
+    data: { ...envelope.data, ...contract },
   };
 }
 
@@ -381,11 +513,46 @@ export async function dispatchSupportEvent(
     headers['X-Internal-Secret'] = secret;
   }
 
+  // Sem e-mail, assunto ou mensagem o n8n descarta o evento e ainda responde 200.
+  // Não envia: fica em falha para revisão/replay, em vez de aparecer como entregue.
+  let contract: SupportWebhookContract | null = null;
+  try {
+    contract = await resolveSupportWebhookContract(activeRow, db);
+  } catch {
+    contract = null;
+  }
+  if (!contract) {
+    const terminal = nextAttempts >= (activeRow.max_attempts ?? 5);
+    const nextStatus: SupportOutboxStatus = terminal ? 'dead_letter' : 'failed';
+    await db
+      .from('support_outbox_events')
+      .update({
+        status: nextStatus,
+        attempts: nextAttempts,
+        next_retry_at: terminal ? nowIso : nextRetryIso(nextAttempts),
+        last_error: 'missing_contract_fields',
+        locked_at: null,
+        locked_by: null,
+        lease_expires_at: null,
+        updated_at: nowIso,
+      })
+      .eq('id', activeRow.id);
+    logOutbox({
+      eventId: activeRow.event_id,
+      eventType: activeRow.event_type,
+      ticketId: activeRow.ticket_id,
+      status: nextStatus,
+      attempts: nextAttempts,
+      errorCode: 'missing_contract_fields',
+    });
+    return { eventId: activeRow.event_id, status: nextStatus };
+  }
+
   try {
     const response = await fetchImpl(url, {
       method: 'POST',
       headers,
-      body: JSON.stringify(activeRow.payload),
+      body: JSON.stringify(buildSupportWebhookBody(activeRow.payload, contract)),
       signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
     });
 
