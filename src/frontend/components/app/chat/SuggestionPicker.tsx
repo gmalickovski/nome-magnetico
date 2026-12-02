@@ -8,6 +8,7 @@ import {
 } from '../../shared/chat-ui/ChatSuggestionCard.js';
 import { mapCandidateToHarmonySuggestion } from './harmony-suggestion-mapper.js';
 import { ChatBackButton } from './ChatBackButton.js';
+import { rolarNoPainel } from './rolar-no-painel.js';
 import { dividirPorSecao, temSecoesArtisticas } from './artistic-suggestions-client.js';
 import { ORDEM_SECOES_BEBE, dividirPorGrupoBebe, temSecoesBebe } from './baby-suggestions-client.js';
 import { TITULO_SECAO_BEBE, TITULO_SECAO_BEBE_REGISTRADO } from '../../../../shared/interactive-engine/ramos/bebe.js';
@@ -68,7 +69,8 @@ export function SuggestionPicker({
   useEffect(() => {
     if (!scrollSistemaToken) return;
     const id = window.setTimeout(() => {
-      sistemaRef.current?.scrollIntoView({ block: 'start', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      // DEV-371: rola só o painel do chat, com respiro abaixo do header.
+      rolarNoPainel(sistemaRef.current, { bloco: 'start' });
     }, 120);
     return () => window.clearTimeout(id);
   }, [scrollSistemaToken]);
@@ -80,9 +82,7 @@ export function SuggestionPicker({
     if (!scrollCandidato) return;
     setManuaisAbertos(true);
     const id = window.setTimeout(() => {
-      document
-        .getElementById(`candidate-${scrollCandidato.id}`)
-        ?.scrollIntoView({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+      rolarNoPainel(document.getElementById(`candidate-${scrollCandidato.id}`), { bloco: 'center' });
     }, 160);
     return () => window.clearTimeout(id);
   }, [scrollCandidato]);
@@ -178,6 +178,7 @@ export function SuggestionPicker({
     <div ref={rootRef} className={`w-full space-y-4 ${className}`}>
       <section
         ref={sistemaRef}
+        data-nm-sugestoes-sistema=""
         aria-labelledby="system-names-title"
         className="scroll-mt-3 rounded-2xl bg-[#161616] p-4 sm:p-5 space-y-4"
       >
