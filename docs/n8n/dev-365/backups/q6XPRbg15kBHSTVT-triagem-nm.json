@@ -1,0 +1,1562 @@
+{
+  "updatedAt": "2026-11-09T23:18:35.703Z",
+  "createdAt": "2026-10-15T15:36:44.374Z",
+  "id": "q6XPRbg15kBHSTVT",
+  "name": "[MLK]-[SUP]-Triagem NM",
+  "description": null,
+  "active": true,
+  "isArchived": false,
+  "nodes": [
+    {
+      "id": "d0037807-2b58-4fba-8c74-45877ec9d162",
+      "name": "Sticky — Triagem NM",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -896,
+        -208
+      ],
+      "parameters": {
+        "content": "## [MLK]-[SUP]-Triagem NM — rascunho base p/ DEV-159\n**INATIVO.** O Dev finaliza na DEV-159. Nenhuma credencial com segredo foi criada; os nós HTTP estão SEM credencial.\n\n### Falta para ativar\n1. **Gmail - MLK suporte** (tipo *Google OAuth2 API*): escopos `https://www.googleapis.com/auth/gmail.modify https://www.googleapis.com/auth/gmail.compose`. Ligar em: Gmail: listar, Gmail: ler mensagem, Gmail: criar rascunho.\n2. Alias **Send mail as** `suporte@nomemagnetico.com.br` na conta Gmail (o rascunho sai com esse From).\n3. **Notion - MLK suporte** (Notion API, integração interna) compartilhada com Tickets e Contatos (+ leitura de Produtos). Ligar nos 6 nós Notion.\n4. **Gemini - MLK suporte** (Header Auth `x-goog-api-key`): chave restrita à Generative Language API + alerta de orçamento.\n5. **Header Auth - MLK formulário**: header `X-Internal-Secret` no Webhook formulário.\n6. Supabase (Perfil NM / FAQ): credencial atual pode não ter EXECUTE em `support_faq.support_lookup_contact` (grant só p/ postgres e support_bot). Sem perfil o fluxo segue.\n7. Trocar `__SUPORTE_WEBHOOK_URL__`.\n8. Dedupe: [SUP-#] > threadId > e-mail com ticket aberto ≤7d; messageId em static data (só persiste em produção). Um e-mail por vez.\n9. Sempre escalam: cobrança, reembolso, bug, reclamação, LGPD, \"não recebi o PDF\", acesso/login. Nunca envia e-mail.",
+        "height": 520,
+        "width": 420,
+        "color": 5
+      }
+    },
+    {
+      "id": "8a590c43-952a-4fd0-9a2d-2617412059d2",
+      "name": "Sticky — Formato formulário (DEV-157)",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        528
+      ],
+      "parameters": {
+        "content": "Webhook `mlk-sup-formulario`\nPayload provisório:\n```json\n{\"nome\":\"…\",\"email\":\"…\",\"assunto\":\"…\",\"mensagem\":\"…\"}\n```\nHeader obrigatório: `X-Internal-Secret`.\nFormato final: **DEV-157**.",
+        "height": 220,
+        "width": 280,
+        "color": 4
+      }
+    },
+    {
+      "id": "1f83c968-566f-4f49-8102-6d6f691b3cf6",
+      "name": "Sticky — FAQ fallback",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        -288
+      ],
+      "parameters": {
+        "content": "O nó **FAQ slugs** lê `public.faq_items` (is_active). Se falhar, o prompt usa a lista fixa gravada em 15/10/2026 (20 slugs). Fonte canônica futura: `support_faq.support_faq_v`.",
+        "width": 280,
+        "color": 3
+      }
+    },
+    {
+      "id": "5cd8d3bb-23fc-4b8b-ba0a-db7dcaee7b9e",
+      "name": "Cron 5 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9316f25d-6f14-403f-b876-77e320ef5010",
+      "name": "Gmail: listar",
+      "notesInFlow": true,
+      "notes": "Polling 5 min. Label \"Nome Magnético/Suporte\" (Label_4713281468909266998) via nome na query.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "(to:suporte@nomemagnetico.com.br OR deliveredto:suporte@nomemagnetico.com.br OR label:nome-magnético-suporte) newer_than:2d -in:trash -in:spam -from:me"
+            },
+            {
+              "name": "maxResults",
+              "value": "20"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "googleOAuth2Api": {
+          "id": "REDACTED",
+          "name": "Gmail - MLK suporte"
+        }
+      }
+    },
+    {
+      "id": "f7154f9b-f31e-40b0-9ef1-f57a1af456f7",
+      "name": "Novos ids",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Lista do Gmail -> só ids ainda não processados (o mais antigo primeiro).\nconst store = $getWorkflowStaticData('global'); const seen = store.seen || [];\nconst msgs = ($input.first().json.messages || []).filter(x => !seen.includes(x.id)).reverse();\nreturn msgs.map(x => ({ json: { id: x.id, threadId: x.threadId } }));\n"
+      }
+    },
+    {
+      "id": "f617e069-2afc-43ab-b28d-c950b3ac2a25",
+      "name": "Loop (1 por vez)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "options": {}
+      }
+    },
+    {
+      "id": "521a56f6-66e0-48ba-94d0-70b40e1e1aa5",
+      "name": "Gmail: ler mensagem",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        0
+      ],
+      "parameters": {
+        "url": "=https://gmail.googleapis.com/gmail/v1/users/me/messages/{{ $json.id }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "format",
+              "value": "full"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "googleOAuth2Api": {
+          "id": "REDACTED",
+          "name": "Gmail - MLK suporte"
+        }
+      }
+    },
+    {
+      "id": "81c5e5a7-75fa-4780-b09a-17cce077de23",
+      "name": "Webhook formulário",
+      "webhookId": "REDACTED",
+      "notesInFlow": true,
+      "notes": "Header X-Internal-Secret. Path: /webhook/mlk-sup-formulario",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        368
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "mlk-sup-formulario",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REDACTED",
+          "name": "[NM] X-Internal-Secret"
+        }
+      }
+    },
+    {
+      "id": "90988853-09a5-4d91-90c3-73b6915147d9",
+      "name": "Normalizar + filtros",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        160
+      ],
+      "parameters": {
+        "jsCode": "// Normaliza Gmail/Formulário, limpa corpo, aplica filtros anti-loop e dedupe por messageId.\nconst OUR = /@(nomemagnetico\\.com\\.br|studiomlk\\.com\\.br)$/i;\nconst NOREPLY = /(^|[._-])(no-?reply|noreply|do-?not-?reply|mailer-daemon|postmaster|bounce[s]?)([._+-]|@)/i;\nconst AUTO_SUBJ = /^(auto(matic)?[ -]?reply|resposta autom[aá]tica|out of office|fora do escrit[oó]rio|aus[eê]ncia|ausente|f[eé]rias|undeliver|delivery status|returned mail|falha na entrega|mail delivery)/i;\nconst store = $getWorkflowStaticData('global');\nstore.seen = store.seen || [];\nfunction clean(t) {\n  let s = String(t || '');\n  s = s.replace(/<style[\\s\\S]*?<\\/style>/gi, ' ').replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n       .replace(/<br\\s*\\/?>/gi, '\\n').replace(/<\\/p>/gi, '\\n').replace(/<[^>]+>/g, ' ')\n       .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '\"');\n  const lines = s.split(/\\r?\\n/);\n  const out = [];\n  for (const l of lines) {\n    const t = l.trim();\n    if (/^(em|on) .{3,120}(escreveu|wrote):?$/i.test(t)) break;          // citação anterior\n    if (/^-{2,}\\s*(original message|mensagem original)/i.test(t)) break;\n    if (/^(de|from):\\s.+/i.test(t) && out.length > 0) break;\n    if (/^--\\s*$/.test(t)) break;                                           // assinatura padrão\n    if (/^(enviado do meu|sent from my)/i.test(t)) break;\n    if (t.startsWith('>')) continue;\n    out.push(t);\n  }\n  return out.join('\\n').replace(/\\n{3,}/g, '\\n\\n').trim();\n}\nconst res = [];\nfor (const it of $input.all()) {\n  const j = it.json;\n  let m;\n  if (j.body && (j.headers || j.webhookUrl)) {               // Webhook do formulário\n    const b = j.body || {};\n    m = { canal: 'Formulário do site', messageId: 'form-' + (b.email || '') + '-' + Date.now(),\n          threadId: null, de: String(b.email || '').trim().toLowerCase(), nome: b.nome || '',\n          assunto: String(b.assunto || 'Formulário do site').slice(0, 200), corpo: clean(b.mensagem),\n          recebido: new Date().toISOString(), autoSubmitted: false, rfcMessageId: null, references: null };\n  } else {                                                    // Gmail API messages.get (format=full)\n    const H = {}; for (const x of ((j.payload && j.payload.headers) || [])) H[String(x.name).toLowerCase()] = String(x.value);\n    const hv = (k) => H[k] || '';\n    const dec = (d) => Buffer.from(String(d || '').replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');\n    let plain = '', html = '';\n    (function walk(p) { if (!p) return; const mt = p.mimeType || '';\n      if (mt === 'text/plain' && p.body && p.body.data && !plain) plain = dec(p.body.data);\n      else if (mt === 'text/html' && p.body && p.body.data && !html) html = dec(p.body.data);\n      (p.parts || []).forEach(walk); })(j.payload);\n    const fromRaw = hv('from');\n    const addr = (fromRaw.match(/<([^>]+)>/) || [null, fromRaw])[1];\n    m = { canal: 'suporte@nomemagnetico.com.br', messageId: j.id, threadId: j.threadId,\n          de: String(addr || '').trim().toLowerCase(), nome: fromRaw.replace(/<[^>]*>/, '').replace(/\"/g, '').trim(),\n          assunto: String(hv('subject') || '(sem assunto)').slice(0, 200), corpo: clean(plain || html || j.snippet),\n          recebido: j.internalDate ? new Date(Number(j.internalDate)).toISOString() : new Date().toISOString(),\n          autoSubmitted: (!!hv('auto-submitted') && !/^no$/i.test(hv('auto-submitted'))) || !!hv('x-autoreply') || !!hv('x-autorespond') || /^(bulk|junk|auto_reply)$/i.test(hv('precedence')),\n          rfcMessageId: hv('message-id') || null, references: hv('references') || null };\n  }\n  let skip = null;\n  if (!m.de || !m.de.includes('@')) skip = 'sem remetente';\n  else if (OUR.test(m.de)) skip = 'remetente interno';\n  else if (NOREPLY.test(m.de)) skip = 'noreply/bounce';\n  else if (m.autoSubmitted) skip = 'Auto-Submitted/auto-reply';\n  else if (AUTO_SUBJ.test(m.assunto)) skip = 'resposta automática/bounce';\n  else if (store.seen.includes(m.messageId)) skip = 'messageId já processado';\n  if (skip) continue;\n  store.seen.push(m.messageId); if (store.seen.length > 1000) store.seen = store.seen.slice(-1000);\n  const sup = m.assunto.match(/\\[SUP-(\\d+)\\]/i);\n  m.supNum = sup ? Number(sup[1]) : null;\n  m.corpo2000 = m.corpo.slice(0, 2000);\n  res.push({ json: m });\n}\nreturn res;\n"
+      }
+    },
+    {
+      "id": "798f21c5-ca00-4a73-a249-127fa20d85c8",
+      "name": "Tem mensagem?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "a",
+              "leftValue": "={{ $json.messageId }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "9df4e8b0-8801-47ef-94ae-7d2a82aba037",
+      "name": "Notion: buscar tickets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/e8f3eb07-d850-4559-a652-c226b8ca9b34/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ page_size: 20, filter: { or: [\n    { property: \"Thread ID\", rich_text: { equals: $json.threadId || \"__none__\" } },\n    { property: \"E-mail origem\", email: { equals: $json.de } },\n    { property: \"Assunto\", title: { contains: $json.supNum ? (\"[SUP-\"+$json.supNum+\"]\") : \"__none__\" } }\n  ]}, sorts: [{ timestamp: \"created_time\", direction: \"descending\" }] }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "notionApi": {
+          "id": "REDACTED",
+          "name": "Studio MLK"
+        }
+      }
+    },
+    {
+      "id": "f10f8c82-34ce-46bb-afd7-1877d85cb6e1",
+      "name": "Escolher ticket (dedupe)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        0
+      ],
+      "parameters": {
+        "jsCode": "// Dedupe: [SUP-#] > threadId > mesmo e-mail com ticket aberto <=7 dias.\nconst m = $('Normalizar + filtros').first().json;\nconst pages = ($input.first().json.results || []);\nconst prop = (p, k) => p.properties && p.properties[k];\nconst txt = (p, k) => { const x = prop(p, k); if (!x) return ''; const a = x.rich_text || x.title || []; return a.map(r => r.plain_text || (r.text && r.text.content) || '').join(''); };\nconst num = (p) => { const x = prop(p, 'Ticket ID'); return x && x.unique_id ? x.unique_id.number : null; };\nconst status = (p) => { const x = prop(p, 'Status'); return x && x.select ? x.select.name : null; };\nconst email = (p) => { const x = prop(p, 'E-mail origem'); return x ? x.email : null; };\nconst open = (p) => !['Resolvido', 'Arquivado'].includes(status(p));\nconst weekAgo = Date.now() - 7 * 864e5;\nlet hit = null, motivo = null;\nif (m.supNum) { hit = pages.find(p => num(p) === m.supNum); motivo = hit && 'SUP-#'; }\nif (!hit && m.threadId) { hit = pages.find(p => txt(p, 'Thread ID') === m.threadId); motivo = hit && 'threadId'; }\nif (!hit) { hit = pages.find(p => (email(p) || '').toLowerCase() === m.de && open(p) && Date.parse(p.created_time) >= weekAgo); motivo = hit && 'email-7d'; }\nreturn [{ json: { ...m, existe: !!hit, ticketId: hit ? hit.id : null, ticketUrl: hit ? hit.url : null,\n  ticketStatus: hit ? status(hit) : null, supId: hit && num(hit) ? 'SUP-' + num(hit) : null, motivoDedupe: motivo } }];\n"
+      }
+    },
+    {
+      "id": "d07e78c3-4dfc-4ad4-8fe5-95d816b2c9c3",
+      "name": "Notion: buscar contato",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        -128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/databases/5fd39900-e456-4b3a-84e3-b5948979014c/query",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ page_size: 1, filter: { property: \"E-mail\", email: { equals: $json.de } } }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "notionApi": {
+          "id": "REDACTED",
+          "name": "Studio MLK"
+        }
+      }
+    },
+    {
+      "id": "ca4e07f0-dc6a-45ef-8c60-5c28a7e845b5",
+      "name": "Contato id",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        -128
+      ],
+      "parameters": {
+        "jsCode": "\nconst m = $('Escolher ticket (dedupe)').first().json;\nconst r = $input.first().json;\nconst hit = (r.results || [])[0];\nif (hit) return [{ json: { ...m, contatoId: hit.id, contatoNovo: false } }];\nreturn [{ json: { ...m, contatoId: null, contatoNovo: true } }];\n"
+      }
+    },
+    {
+      "id": "e2cf1654-e869-48f7-9427-9c923701ce29",
+      "name": "Notion: criar contato",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        -288
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/pages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ parent: { database_id: \"5fd39900-e456-4b3a-84e3-b5948979014c\" }, properties: {\n    \"Nome\": { title: [{ text: { content: ($json.nome || $json.de).slice(0,100) } }] },\n    \"E-mail\": { email: $json.de },\n    \"Tipo\": { select: { name: \"cliente\" } }\n  } }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "notionApi": {
+          "id": "REDACTED",
+          "name": "Studio MLK"
+        }
+      }
+    },
+    {
+      "id": "8e196cca-96f5-4ba9-a549-09d9bc305373",
+      "name": "Contato final",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        -128
+      ],
+      "parameters": {
+        "jsCode": "\nconst base = $('Contato id').first().json;\nlet id = base.contatoId;\ntry { const c = $('Notion: criar contato').first().json; if (c && c.id) id = c.id; } catch(e) {}\nreturn [{ json: { ...base, contatoId: id } }];\n"
+      }
+    },
+    {
+      "id": "b82c1f36-112b-429a-9756-34334996c71b",
+      "name": "Perfil NM (RPC, leitura)",
+      "notesInFlow": true,
+      "notes": "Só leitura. Se falhar, o fluxo segue sem perfil. Schema support_faq.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3120,
+        -128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://bhxneaeuhybtucmbmpvg.supabase.co/rest/v1/rpc/support_lookup_contact",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept-Profile",
+              "value": "support_faq"
+            },
+            {
+              "name": "Content-Profile",
+              "value": "support_faq"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ email: $json.de }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "REDACTED",
+          "name": "Supabase Cloude - Nome Magnético"
+        }
+      }
+    },
+    {
+      "id": "80e0aada-84be-47f9-9685-541c9773c429",
+      "name": "FAQ slugs",
+      "notesInFlow": true,
+      "notes": "Barato: só slug. Fallback no Code se falhar.",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3360,
+        -128
+      ],
+      "parameters": {
+        "url": "https://bhxneaeuhybtucmbmpvg.supabase.co/rest/v1/faq_items?select=slug&is_active=eq.true&order=slug",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "REDACTED",
+          "name": "Supabase Cloude - Nome Magnético"
+        }
+      }
+    },
+    {
+      "id": "47efacfb-e637-4727-86a2-294020aa8fdb",
+      "name": "FAQ adapt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        -128
+      ],
+      "parameters": {
+        "jsCode": "\nconst m = $('Contato final').first().json;\nlet rows = $input.first().json;\nif (!Array.isArray(rows)) rows = [];\nconst items = rows.map(r => ({ json: { item_slug: r.slug || r.item_slug } }));\nif (!items.length) items.push({ json: { item_slug: null } });\n// attach parent for next\nreturn items.map((it,i) => i===0 ? { json: { ...m, ...it.json } } : it);\n"
+      }
+    },
+    {
+      "id": "1c033083-d8f8-4197-9a4a-9b56a2af190c",
+      "name": "Montar prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3840,
+        -128
+      ],
+      "parameters": {
+        "jsCode": "// Prompt barato: corpo limpo (2000) + slugs da FAQ. Lista fixa = fallback (fonte: public.faq_items ativos em 15/10/2026).\nconst m = $('Escolher ticket (dedupe)').first().json;\nlet perfil = null;\ntry { const p = $('Perfil NM (RPC, leitura)').first().json; if (p && p.email) perfil = p; else if (Array.isArray(p) && p[0]) perfil = p[0]; } catch (e) {}\nlet slugs = [];\ntry { slugs = $('FAQ adapt').all().map(i => i.json.item_slug).filter(Boolean); } catch (e) {}\nif (!slugs.length) slugs = ['relatorio-ia-confiavel','nao-consigo-acessar','para-quem-e-indicado','como-funcionam-triangulos','o-que-inclui-nome-social','quais-sao-os-precos','o-que-e-nome-bebe','formas-de-pagamento','o-que-e-nome-empresa','o-que-e-nome-magnetico','por-quanto-tempo-acesso','o-que-e-numerologia-cabalistica','como-contatar-suporte','posso-baixar-pdf','o-que-sao-licoes-karmicas','o-que-sao-bloqueios','por-que-pagamento-unico','quais-sao-5-numeros','o-que-sao-tendencias-ocultas','o-que-e-arquetipo'];\nconst ctx = perfil ? `Cliente: cadastrado=${!!perfil.is_registered}, assinante=${!!perfil.is_subscriber}, produtos=${(perfil.product_types||[]).join(',')}, acesso_ate=${perfil.subscription_ends_at||'-'}` : 'Cliente: perfil indisponível';\nconst sys = 'Você faz a triagem de e-mails de suporte do Nome Magnético (numerologia de nomes). Responda APENAS um objeto JSON válido com as chaves exatas: tipo (\"bug\"|\"dúvida\"|\"cobrança\"|\"pedido\"|\"outro\"), prioridade (\"P0\"|\"P1\"|\"P2\"|\"P3\"), faq_slug (string da lista ou null), confianca (número de 0 a 1), resumo (1-2 frases em português, sem dados pessoais).';\nconst userPrompt = `Slugs FAQ: ${slugs.join(', ')}\\n${ctx}\\nAssunto: ${m.assunto}\\nMensagem:\\n${m.corpo2000}`;\nconst groqBody = {\n  model: 'openai/gpt-oss-120b',\n  temperature: 0.1,\n  max_completion_tokens: 350,\n  response_format: { type: 'json_object' },\n  messages: [\n    { role: 'system', content: sys },\n    { role: 'user', content: userPrompt }\n  ]\n};\nconst openaiBody = {\n  model: 'gpt-5.4-mini',\n  temperature: 0.1,\n  max_completion_tokens: 350,\n  response_format: { type: 'json_object' },\n  messages: [\n    { role: 'system', content: sys },\n    { role: 'user', content: userPrompt }\n  ]\n};\nreturn [{ json: { ...m, faqSlugs: slugs, temPerfil: !!perfil, groqBody, openaiBody } }];\n"
+      }
+    },
+    {
+      "id": "df547755-a058-4b64-920c-362775b905c3",
+      "name": "Groq Primário (gpt-oss-120b)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "onError": "continueErrorOutput",
+      "position": [
+        4080,
+        -128
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.groqBody) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REDACTED",
+          "name": "Groq - MLK suporte (Bearer)"
+        }
+      }
+    },
+    {
+      "id": "openai-fallback-sup-nm",
+      "name": "OpenAI Fallback (gpt-5.4-mini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4080,
+        64
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Montar prompt').first().json.openaiBody) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 45000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REDACTED",
+          "name": "OpenAI - MLK suporte (Bearer)"
+        }
+      }
+    },
+    {
+      "id": "95a93928-0e43-4618-9a5e-9847079834c9",
+      "name": "Validar + decidir",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4320,
+        -128
+      ],
+      "parameters": {
+        "jsCode": "// Valida a saída do Groq (primário) ou OpenAI (fallback) e decide: rascunho (FAQ) ou escalar.\nconst m = $('Montar prompt').first().json;\nconst r = $input.first().json;\nconst TIPOS = ['bug', 'dúvida', 'cobrança', 'pedido', 'outro'];\nconst PRI = ['P0', 'P1', 'P2', 'P3'];\nlet out = null, erro = null;\ntry {\n  const raw = r.choices && r.choices[0] && r.choices[0].message && r.choices[0].message.content;\n  if (!raw) throw new Error('sem texto do modelo' + (r.error ? ': ' + (r.error.message || JSON.stringify(r.error)) : ''));\n  const clean = String(raw).trim().replace(/^```json\\s*|\\s*```$/g, '');\n  const o = JSON.parse(clean);\n  if (!TIPOS.includes(o.tipo)) throw new Error('tipo inválido');\n  if (!PRI.includes(o.prioridade)) throw new Error('prioridade inválida');\n  if (!(typeof o.confianca === 'number' && o.confianca >= 0 && o.confianca <= 1)) throw new Error('confianca inválida');\n  if (o.faq_slug !== null && !(typeof o.faq_slug === 'string' && m.faqSlugs.includes(o.faq_slug))) o.faq_slug = null;\n  if (typeof o.resumo !== 'string' || !o.resumo.trim()) throw new Error('resumo vazio');\n  out = { tipo: o.tipo, prioridade: o.prioridade, faq_slug: o.faq_slug, confianca: o.confianca, resumo: o.resumo.slice(0, 600) };\n} catch (e) { erro = String(e.message || e); }\nconst SENS = /(cobran|cobrad|reembols|estorn|chargeback|devolu|bug|erro\\b|não funciona|nao funciona|travou|trava\\b|reclama|procon|lgpd|dados pessoais|excluir (minha )?conta|apagar (meus )?dados|n[aã]o recebi o pdf|pdf n[aã]o chegou|n[aã]o (consigo|consegui) (acessar|entrar|logar|fazer login)|sem acesso|perdi (o )?acesso|acesso (bloqueado|negado)|\\blogin\\b|\\bsenha\\b|esqueci)/i;\nconst texto = (m.assunto + '\\n' + m.corpo2000);\nconst sensivel = SENS.test(texto);\nlet decisao = 'escalar', motivo = erro ? 'JSON inválido: ' + erro : null;\nif (!erro) {\n  if (['cobrança', 'bug'].includes(out.tipo)) motivo = 'tipo ' + out.tipo;\n  else if (sensivel) motivo = 'tema sensível (cobrança/reembolso/bug/reclamação/LGPD/PDF/acesso)';\n  else if (out.faq_slug && out.confianca >= 0.85 && ['dúvida', 'pedido'].includes(out.tipo)) { decisao = 'rascunho'; motivo = 'FAQ ' + out.faq_slug; }\n  else motivo = 'sem FAQ confiável';\n}\nconst ia = out || { tipo: 'outro', prioridade: 'P2', faq_slug: null, confianca: 0, resumo: 'Triagem automática falhou (' + erro + '). Ler a mensagem no canal de origem.' };\nreturn [{ json: { ...m, ...ia, iaOk: !erro, decisao, motivoDecisao: motivo } }];\n"
+      }
+    },
+    {
+      "id": "50675f02-108a-42cb-ad30-afdfc8b13f4e",
+      "name": "Ticket existe?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        4560,
+        -128
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "b",
+              "leftValue": "={{ $json.existe }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "993231a2-f8fa-4728-afd2-038640e2af90",
+      "name": "Notion: comentar",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        4832,
+        -320
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/comments",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ parent: { page_id: $json.ticketId }, rich_text: [{ text: { content: (\"Nova mensagem (\"+$json.canal+\"):\\n\"+$json.resumo+\"\\n\\n---\\n\"+$json.corpo2000).slice(0,1900) } }] }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "notionApi": {
+          "id": "REDACTED",
+          "name": "Studio MLK"
+        }
+      }
+    },
+    {
+      "id": "913c4d14-bf10-47f6-8157-ae2ecb4d600b",
+      "name": "Notion: voltar Triagem",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5040,
+        -320
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.notion.com/v1/pages/{{ $json.ticketId }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: Object.assign({ Tipo: { select: { name: $json.tipo } }, Prioridade: { select: { name: $json.prioridade } } }, $json.ticketStatus === \"Aguardando cliente\" ? { Status: { select: { name: \"Triagem\" } } } : {}) }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "notionApi": {
+          "id": "REDACTED",
+          "name": "Studio MLK"
+        }
+      }
+    },
+    {
+      "id": "02cfd675-d71c-487f-904f-533427b9654e",
+      "name": "Ticket ID p/ rascunho",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5280,
+        -128
+      ],
+      "parameters": {
+        "jsCode": "\nconst t = $('Validar + decidir').first().json;\nlet id = t.ticketId, url = t.ticketUrl, sup = t.supId;\ntry {\n  const c = $('Notion: criar ticket').first().json;\n  if (c && c.id) { id = c.id; url = c.url; const n = c.properties && c.properties['Ticket ID'] && c.properties['Ticket ID'].unique_id; if (n) sup = 'SUP-' + n.number; }\n} catch(e) {}\nreturn [{ json: { ...t, ticketId: id, ticketUrl: url, supId: sup, existe: true } }];\n"
+      }
+    },
+    {
+      "id": "b8bb3440-5dfb-41be-970a-b124e2d50d90",
+      "name": "Montar ticket",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4800,
+        80
+      ],
+      "parameters": {
+        "jsCode": "// Corpo do POST /v1/pages (ticket novo). Status = Triagem; resumo no corpo da página.\nconst t = $input.first().json;\nconst contatoId = $('Contato final').first().json.contatoId;\nconst PRODUTO_NM = '3ebe245f-84b5-8159-86cd-d2710098a660';\nconst props = {\n  'Assunto': { title: [{ text: { content: t.assunto.slice(0, 200) } }] },\n  'Canal': { select: { name: t.canal } },\n  'E-mail origem': { email: t.de },\n  'Recebido': { date: { start: t.recebido } },\n  'Produto': { relation: [{ id: PRODUTO_NM }] },\n  'Tipo': { select: { name: t.tipo } },\n  'Prioridade': { select: { name: t.prioridade } },\n  'Status': { select: { name: 'Triagem' } },\n};\nif (t.threadId) props['Thread ID'] = { rich_text: [{ text: { content: t.threadId } }] };\nif (contatoId) props['Contato'] = { relation: [{ id: contatoId }] };\nconst children = [\n  { object: 'block', type: 'paragraph', paragraph: { rich_text: [{ text: { content: 'Resumo (triagem): ' + t.resumo } }] } },\n  { object: 'block', type: 'paragraph', paragraph: { rich_text: [{ text: { content: `Triagem: ${t.iaOk ? 'ok' : 'falhou'} · confiança ${t.confianca} · FAQ ${t.faq_slug || '-'} · decisão ${t.decisao} (${t.motivoDecisao})` } }] } },\n];\nreturn [{ json: { ...t, notionBody: { parent: { database_id: 'e8f3eb07d8504559a652c226b8ca9b34' }, properties: props, children } } }];\n"
+      }
+    },
+    {
+      "id": "7e70f91b-8c70-4406-a8e9-e16fae53297f",
+      "name": "Notion: criar ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5040,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.notion.com/v1/pages",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.notionBody) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "notionApi": {
+          "id": "REDACTED",
+          "name": "Studio MLK"
+        }
+      }
+    },
+    {
+      "id": "ad2b4660-4655-48eb-9d73-5a4f6b6cc5db",
+      "name": "Rascunho FAQ?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        5520,
+        -128
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "c",
+              "leftValue": "={{ $json.decisao }}",
+              "rightValue": "rascunho",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "e2ecad99-b759-46d4-94a4-dd2e6551477f",
+      "name": "FAQ texto",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5760,
+        -320
+      ],
+      "parameters": {
+        "url": "=https://bhxneaeuhybtucmbmpvg.supabase.co/rest/v1/faq_items?select=slug,answer_markdown&slug=eq.{{ $json.faq_slug }}&limit=1",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "supabaseApi",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "supabaseApi": {
+          "id": "REDACTED",
+          "name": "Supabase Cloude - Nome Magnético"
+        }
+      }
+    },
+    {
+      "id": "55c5bd5d-7566-4be8-81e9-ebfe3f329ba3",
+      "name": "Montar MIME rascunho",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6000,
+        -320
+      ],
+      "parameters": {
+        "jsCode": "// Monta o rascunho (sem IA) com o texto da FAQ; nunca envia.\nconst t = $('Validar + decidir').first().json;\nconst tk = $('Ticket ID p/ rascunho').first().json;\nconst faq = ($input.first().json || {});\nconst row = Array.isArray(faq) ? faq[0] : (faq[0] || faq);\nconst resposta = (row && row.answer_markdown) ? String(row.answer_markdown) : null;\nif (!resposta) return [{ json: { ...t, decisao: 'escalar', motivoDecisao: 'FAQ sem texto' } }];\nconst nome = (t.nome || '').split(' ')[0];\nconst corpo = `Olá${nome ? ' ' + nome : ''},\\n\\nObrigado pelo contato.\\n\\n${resposta.replace(/\\*\\*/g, '').trim()}\\n\\nSe precisar de algo mais, é só responder este e-mail.\\n\\nNome Magnético\\nEquipe de Suporte`;\nconst subj0 = t.assunto.replace(/^(re:\\s*)+/i, '');\nconst tag = tk.supId ? ` [${tk.supId}]` : '';\nconst subject = 'Re: ' + subj0 + (subj0.includes('[SUP-') ? '' : tag);\nconst enc = (s) => '=?UTF-8?B?' + Buffer.from(s, 'utf8').toString('base64') + '?=';\nconst lines = [\n  'From: ' + enc('Nome Magnético') + ' <suporte@nomemagnetico.com.br>',\n  'To: ' + t.de,\n  'Subject: ' + enc(subject),\n  'MIME-Version: 1.0',\n  'Content-Type: text/plain; charset=UTF-8',\n  'Content-Transfer-Encoding: base64',\n];\nif (t.rfcMessageId) { lines.push('In-Reply-To: ' + t.rfcMessageId); lines.push('References: ' + ((t.references ? t.references + ' ' : '') + t.rfcMessageId)); }\nconst raw = lines.join('\\r\\n') + '\\r\\n\\r\\n' + Buffer.from(corpo, 'utf8').toString('base64');\nconst b64url = Buffer.from(raw, 'utf8').toString('base64').replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');\nreturn [{ json: { ...t, ...tk, decisao: 'rascunho', draftBody: { message: { raw: b64url, threadId: t.threadId } } } }];\n"
+      }
+    },
+    {
+      "id": "03f9418c-ade0-4eac-9bdb-b2964f1b809f",
+      "name": "MIME ok?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        6240,
+        -320
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "d",
+              "leftValue": "={{ $json.decisao }}",
+              "rightValue": "rascunho",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "d41b81f5-da78-49d5-b37b-c03461ec5449",
+      "name": "Gmail: criar rascunho",
+      "notesInFlow": true,
+      "notes": "NUNCA envia. drafts.create. From: suporte@ (exige Send mail as).",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6480,
+        -480
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://gmail.googleapis.com/gmail/v1/users/me/drafts",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.draftBody) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "googleOAuth2Api": {
+          "id": "REDACTED",
+          "name": "Gmail - MLK suporte"
+        }
+      }
+    },
+    {
+      "id": "bef0a32a-58ff-465f-a722-e457cc7cbc40",
+      "name": "Notion: tag pronto p/ cliente",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        6720,
+        -480
+      ],
+      "parameters": {
+        "method": "PATCH",
+        "url": "=https://api.notion.com/v1/pages/{{ $json.ticketId }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "notionApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Notion-Version",
+              "value": "2022-06-28"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ properties: { Tags: { multi_select: [{ name: \"pronto p/ cliente\" }] } } }) }}",
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "credentials": {
+        "notionApi": {
+          "id": "REDACTED",
+          "name": "Studio MLK"
+        }
+      }
+    },
+    {
+      "id": "ae5e58e8-ad0f-4db7-b2bb-f0c607a69c6c",
+      "name": "Escalar → rotina Suporte",
+      "notesInFlow": true,
+      "notes": "Envia ticket escalado para #nome-magnetico (C0CBVMKAYQ2) no Slack (apenas metadados, sem PII).",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        5760,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://slack.com/api/chat.postMessage",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ channel: 'C0CBVMKAYQ2', text: '<@U0CBPKPB76F> 🎫 *[NM Suporte] Ticket escalado (' + ($json.supId || 'SUP-?') + ')*\\n' + '• *Prioridade:* ' + ($json.prioridade || '-') + ' · *Tipo:* ' + ($json.tipo || '-') + '\\n' + '• *Resumo:* ' + ($json.resumo || '-') + '\\n' + '• *Notion:* ' + ($json.ticketUrl || '-'), unfurl_links: false }) }}",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REDACTED",
+          "name": "Slack - Studio MLK Ops (Bearer)"
+        }
+      }
+    },
+    {
+      "id": "acb53ad5-ee80-464d-ac93-217382953b8b",
+      "name": "Próximo",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        6960,
+        -128
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6fc64852-e990-46ab-ab02-40785ed7e2bd",
+      "name": "Contato novo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2528,
+        -128
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "e",
+              "leftValue": "={{ $json.contatoNovo }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "813d4431-c814-4743-9b24-ad7354395e7b",
+      "name": "Fim do lote",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        720,
+        208
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "3f7a0ee2-46b7-4c17-8750-c61e5f810e2e",
+      "name": "Veio do Gmail?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        7200,
+        -128
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 1
+          },
+          "conditions": [
+            {
+              "id": "f",
+              "leftValue": "={{ $('Normalizar + filtros').isExecuted ? ($('Normalizar + filtros').first().json.canal || '') : 'gmail' }}",
+              "rightValue": "Formulário do site",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Cron 5 min": {
+      "main": [
+        [
+          {
+            "node": "Gmail: listar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: listar": {
+      "main": [
+        [
+          {
+            "node": "Novos ids",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Novos ids": {
+      "main": [
+        [
+          {
+            "node": "Loop (1 por vez)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop (1 por vez)": {
+      "main": [
+        [
+          {
+            "node": "Fim do lote",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gmail: ler mensagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: ler mensagem": {
+      "main": [
+        [
+          {
+            "node": "Normalizar + filtros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook formulário": {
+      "main": [
+        [
+          {
+            "node": "Normalizar + filtros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar + filtros": {
+      "main": [
+        [
+          {
+            "node": "Tem mensagem?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tem mensagem?": {
+      "main": [
+        [
+          {
+            "node": "Notion: buscar tickets",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Próximo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion: buscar tickets": {
+      "main": [
+        [
+          {
+            "node": "Escolher ticket (dedupe)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escolher ticket (dedupe)": {
+      "main": [
+        [
+          {
+            "node": "Notion: buscar contato",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion: buscar contato": {
+      "main": [
+        [
+          {
+            "node": "Contato id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contato id": {
+      "main": [
+        [
+          {
+            "node": "Contato novo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contato novo?": {
+      "main": [
+        [
+          {
+            "node": "Notion: criar contato",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Contato final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion: criar contato": {
+      "main": [
+        [
+          {
+            "node": "Contato final",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Contato final": {
+      "main": [
+        [
+          {
+            "node": "Perfil NM (RPC, leitura)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Perfil NM (RPC, leitura)": {
+      "main": [
+        [
+          {
+            "node": "FAQ slugs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FAQ slugs": {
+      "main": [
+        [
+          {
+            "node": "FAQ adapt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FAQ adapt": {
+      "main": [
+        [
+          {
+            "node": "Montar prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar prompt": {
+      "main": [
+        [
+          {
+            "node": "Groq Primário (gpt-oss-120b)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar + decidir": {
+      "main": [
+        [
+          {
+            "node": "Ticket existe?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ticket existe?": {
+      "main": [
+        [
+          {
+            "node": "Notion: comentar",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Montar ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion: comentar": {
+      "main": [
+        [
+          {
+            "node": "Notion: voltar Triagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion: voltar Triagem": {
+      "main": [
+        [
+          {
+            "node": "Próximo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar ticket": {
+      "main": [
+        [
+          {
+            "node": "Notion: criar ticket",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion: criar ticket": {
+      "main": [
+        [
+          {
+            "node": "Ticket ID p/ rascunho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ticket ID p/ rascunho": {
+      "main": [
+        [
+          {
+            "node": "Rascunho FAQ?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rascunho FAQ?": {
+      "main": [
+        [
+          {
+            "node": "FAQ texto",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalar → rotina Suporte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "FAQ texto": {
+      "main": [
+        [
+          {
+            "node": "Montar MIME rascunho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Montar MIME rascunho": {
+      "main": [
+        [
+          {
+            "node": "MIME ok?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MIME ok?": {
+      "main": [
+        [
+          {
+            "node": "Gmail: criar rascunho",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Escalar → rotina Suporte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail: criar rascunho": {
+      "main": [
+        [
+          {
+            "node": "Notion: tag pronto p/ cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notion: tag pronto p/ cliente": {
+      "main": [
+        [
+          {
+            "node": "Próximo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Escalar → rotina Suporte": {
+      "main": [
+        [
+          {
+            "node": "Próximo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Próximo": {
+      "main": [
+        [
+          {
+            "node": "Veio do Gmail?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Veio do Gmail?": {
+      "main": [
+        [
+          {
+            "node": "Loop (1 por vez)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Groq Primário (gpt-oss-120b)": {
+      "main": [
+        [
+          {
+            "node": "Validar + decidir",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "OpenAI Fallback (gpt-5.4-mini)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Fallback (gpt-5.4-mini)": {
+      "main": [
+        [
+          {
+            "node": "Validar + decidir",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "none",
+    "errorWorkflow": "ZGohfAOtlnR10CV3",
+    "timezone": "America/Sao_Paulo",
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "staticData": {
+    "node:Cron 5 min": {
+      "recurrenceRules": [
+        null
+      ],
+      "recurrenceRuleSignatures": [
+        null
+      ]
+    },
+    "global": {
+      "seen": [
+        "1a1be3234119b0bf",
+        "1a1c26873fa3ff5d"
+      ]
+    }
+  },
+  "meta": null,
+  "nodeGroups": [],
+  "versionId": "b56dcf08-9439-4a4a-b969-00bc1cb26f57",
+  "activeVersionId": "b56dcf08-9439-4a4a-b969-00bc1cb26f57",
+  "versionCounter": 13,
+  "triggerCount": 2,
+  "sourceWorkflowId": null,
+  "tags": [],
+  "shared": [
+    {
+      "updatedAt": "2026-10-15T15:36:44.374Z",
+      "createdAt": "2026-10-15T15:36:44.374Z",
+      "role": "workflow:owner",
+      "workflowId": "q6XPRbg15kBHSTVT",
+      "projectId": "mo32tEzhFsL9E0Rl",
+      "project": {
+        "updatedAt": "2025-08-19T16:07:43.056Z",
+        "createdAt": "2025-08-19T16:06:00.906Z",
+        "id": "mo32tEzhFsL9E0Rl",
+        "name": "Guilherme Malickovski Correa <admin@studiomlk.com.br>",
+        "type": "personal",
+        "icon": null,
+        "description": null,
+        "customTelemetryTags": [],
+        "creatorId": "474a6a2d-5ea3-4077-a726-dd09ae8316c8"
+      }
+    }
+  ],
+  "versionMetadata": {
+    "name": null,
+    "description": null
+  }
+}

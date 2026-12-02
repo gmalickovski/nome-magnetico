@@ -1,73 +1,67 @@
-# Suporte — formulário de contato
+# Suporte — arquitetura unificada (formulário, e-mail, n8n e área do cliente)
 
-Última atualização: 2026-10-15
+Última atualização: 2026-12-01 (DEV-365 / DEV-366)
 
-O formulário de `/suporte` (`PublicContactForm`) e o de `/app/suporte` (`SupportForm`) enviam `POST /api/support/contact`. A rota grava o ticket no Supabase e manda um aviso interno por e-mail. Não há webhook no meio do caminho.
+O suporte do Nome Magnético centraliza a criação e a continuidade de chamados no Supabase (`support_tickets` e `support_messages`), com entrega durável via outbox (`support_outbox_events`) e ledger idempotente de efeitos externos (`support_effect_ledger`) orquestrados pelo n8n.
 
-## Fluxo
+## Fluxo de entrada e outbox durável
 
-1. A rota valida o corpo com Zod. Visitante precisa de nome e e-mail. Conta logada usa o e-mail da sessão e o nome de `profiles` (não o que vier no corpo).
-2. Rate limit no mesmo desenho de `analyze-live`: hash do IP, 3 envios em 24 horas, tabela `support_contact_rate_limits`. Falha ao contar ou ao registrar o IP não impede o envio. Acima do limite a resposta é 429, com texto em português.
-3. Insert em `support_tickets` com `subject`, `contact_email`, `contact_name`, `user_id` (nulo para visitante) e `source = 'form'`. O número do ticket vem da trigger `tr_set_ticket_number`. A aplicação não gera esse número. Essa linha, junto com `support_messages`, é a cópia de segurança do atendimento.
-4. Insert em `support_messages` com `ticket_id`, `author_id` (nulo para visitante), `is_admin = false` e `content`.
-5. E-mail de aviso para a caixa única `SUPPORT_INBOX_EMAIL` (padrão `suporte@nomemagnetico.com.br`). O Reply-To é o e-mail de quem escreveu. O assunto é `[Contato NM] <assunto> — <nome>`. O corpo traz nome, e-mail, mensagem, data em `America/Sao_Paulo`, o `ticket_number` e o uuid. O envio usa SMTP Amazon SES (`src/backend/notifications/smtp.ts`).
-6. Se o e-mail falha, o ticket fica gravado e a pessoa recebe sucesso. O erro entra no Sentry com a tag `fluxo=suporte_contato`.
+1. **Formulário (`/suporte` e `/app/suporte` → `POST /api/support/contact`)**:
+   - Valida corpo com Zod (`assunto`, `mensagem`, e `nome`/`email` para visitantes; conta logada usa sessão + `profiles.nome`).
+   - Aplica rate limit por hash do IP (`support_contact_rate_limits`).
+   - Persiste `support_tickets` (`source = 'form'`, `ticket_number` gerado pela trigger `tr_set_ticket_number`) e `support_messages` (`visibility = 'public'`, `channel = 'form'`, `sender_type = 'customer'`, `delivery_status = 'sent'`).
+   - Enfileira o evento versionado `support.ticket_created` (`eventVersion: 1`, `eventId: ticket_created:<ticketId>`) em `support_outbox_events` e dispara imediatamente ao webhook `N8N_WEBHOOK_SUPPORT` (header `X-Internal-Secret`). Falhas do webhook não perdem o chamado: o evento fica em `failed` (com backoff progressivo) ou `uncertain` (em caso de timeout após envio) para reconciliação e replay via `POST /api/internal/support/outbox-replay`.
+   - Antes do corte definitivo do legado SMTP, a cópia interna continua opcionalmente controlada por `SUPPORT_DISABLE_LEGACY_SMTP_COPY` (padrão `false`), com headers `X-NM-Source: form` e `X-NM-Ticket-Id`.
 
-A service role fica só no servidor. Os formulários não mudam de visual e não escrevem no banco.
+2. **Ingestão de e-mail e correlação (`POST /api/internal/support/ingest`)**:
+   - Autenticado por `X-Internal-Secret` (`INTERNAL_API_SECRET` em tempo constante).
+   - `create_from_email`: cria ticket + primeira mensagem pública (`channel = 'email'`) com deduplicação atômica por `(gmail_mailbox, gmail_message_id)`.
+   - `correlate_email_reply`: correlaciona retornos exclusivamente por `(gmail_mailbox, gmail_thread_id)` ou referências MIME reais (`In-Reply-To` / `References`) combinadas com validação do remetente participante do chamado (`contact_email`). Nunca funde chamados apenas por assunto ou nome. Referências ambíguas ou remetente inesperado retornam `review_ambiguous` sem alterar registros nem expor dados.
+   - **Reabertura**: retorno válido em chamado `resolved` ou `closed` reabre o mesmo registro (`status = 'open'`, `reopened_at`, `reopen_count + 1`, `resolved_at = null`) preservando todo o histórico e o mesmo `ticket_number`.
+   - `record_team_reply`: registra resposta pública aprovada da equipe (`sender_type = 'team'`, `is_admin = true`, `visibility = 'public'`) com os IDs Gmail/MIME da thread.
+   - `claim_effect` / `complete_effect`: reserva atômica em `support_effect_ledger` para evitar duplicidade de efeitos (item Notion, confirmação Gmail, alerta Slack) sob concorrência ou reentrega.
 
-## Banco
+## Área do cliente (`/app/suporte`)
 
-```sql
-support_tickets (
-  id UUID PK,
-  user_id UUID NULL,
-  contact_email TEXT,
-  contact_name TEXT,
-  subject TEXT,
-  source TEXT,                    -- formulário grava 'form'
-  ticket_number,                  -- trigger tr_set_ticket_number
-  status TEXT,                    -- open | in_progress | resolved | closed
-  priority TEXT,
-  created_at TIMESTAMPTZ,
-  updated_at TIMESTAMPTZ,
-  resolved_at TIMESTAMPTZ NULL
-)
+- Lista paginada em `Meus chamados` (`read-tickets.ts`) e detalhe interativo com histórico unificado (`CustomerTicketHistory.tsx`).
+- Endpoints exclusivos do titular autenticado:
+  - `GET /api/support/tickets/:id` (cursor keyset estável `(created_at, id)` apenas para `visibility = 'public'`, filtrando estritamente `user_id = locals.user.id`; chamados anônimos sem `user_id` nunca são vinculados automaticamente por e-mail).
+  - `POST /api/support/tickets/:id/reply` (idempotente por `(ticket_id, client_request_id)`, aplica a mesma regra de reabertura sem disparar nova confirmação de abertura, e enfileira `support.customer_replied` ou `support.ticket_reopened` no outbox).
+- Kill-switch operacional: `SUPPORT_PANEL_REPLY_DISABLED=true` desabilita apenas novas respostas pelo painel mantendo leitura e atendimento por e-mail.
 
-support_messages (
-  id UUID PK,
-  ticket_id UUID FK support_tickets,
-  author_id UUID NULL,
-  is_admin BOOLEAN,
-  content TEXT,
-  created_at TIMESTAMPTZ
-)
-```
+## Banco e segurança
 
-A migration `039_remove_legacy_support_sync.sql` tira triggers e colunas da integração antiga e cria `support_contact_rate_limits`. Não mexe em `faq_embeddings` nem na trigger `faq_embeddings_before_insert`. Quem aplica é o Dev, depois do PR. O agente não aplica no banco.
+- Migration aditiva: `supabase/migrations/20261201180000_dev365_dev366_support_unified.sql`.
+- `messages_select` em `support_messages` reforça `visibility = 'public'` no RLS para usuários não-admin.
+- `support_outbox_events` e `support_effect_ledger` possuem RLS habilitado e acesso exclusivo via `service_role`.
 
-A FAQ do site continua em `faq_items` / `faq_categories`. O bot Suporte lê `support_faq.support_faq_v`. Ver `support-bot-faq-readonly.md`.
+## Contrato do webhook único do n8n (DEV-365/366, 02/12/2026)
 
-## Variáveis
+Formulário e painel entregam ao **mesmo** webhook do workflow `2oBN6Bnc1e7BYvM4`
+(TESTE: `/webhook-test/mlk-sup-formulario-openbot`, que só recebe com o workflow escutando no editor; produção após o corte: `/webhook/mlk-sup-formulario-openbot`; header `X-Internal-Secret` = credencial `[NM] X-Internal-Secret`),
+que converge com o Gmail Trigger no normalizador e entrega ao OpenBot com HMAC.
 
-```bash
-# SMTP Amazon SES (as mesmas da edge function send-free-pdf)
-SMTP_HOST=email-smtp.regiao.amazonaws.com
-SMTP_PORT=465
-SMTP_USER=
-SMTP_PASS=
-SMTP_FROM=contato@seudominio.com.br
-# Caixa única. Vazio usa suporte@nomemagnetico.com.br.
-SUPPORT_INBOX_EMAIL=suporte@nomemagnetico.com.br
-```
+- O normalizador **descarta** eventos sem `email_cliente`, `assunto` ou `mensagem`, e o webhook responde 200 na hora.
+  Por isso `dispatchSupportEvent` monta o contrato antes de enviar (`resolveSupportWebhookContract`) e,
+  se faltar algum desses campos, **não envia**: o evento fica `failed` com `last_error = missing_contract_fields`.
+- O contrato vai dentro de `data` do envelope (o normalizador lê `data`), sem remover os campos antigos:
 
-Pagamentos e o opt-in da análise grátis continuam em `N8N_WEBHOOK_TRANSACIONAL` e `N8N_WEBHOOK_MARKETING`.
+| Campo | Origem |
+|---|---|
+| `versao` | `1` |
+| `event_id` | `event_id` da outbox (chave de idempotência) |
+| `origem` | `form_public` (formulário sem login), `form_auth` (com login), `panel_reply` (resposta/reabertura pelo painel) |
+| `ticket_id`, `ticket_number` | `support_tickets` |
+| `auth_verified` | `true` no painel e no formulário com login |
+| `user_id` | dono do chamado ou `null` |
+| `email_cliente` | resolvido no servidor: `support_tickets.contact_email` ou `profiles.email` do dono. Nunca do corpo da requisição |
+| `assunto`, `mensagem` | chamado e mensagem gravados |
+| `caixa_suporte` | `SUPPORT_INBOX_EMAIL` ou `suporte@nomemagnetico.com.br` |
+| `ocorrido_em` | `occurredAt` do evento |
+| `modo_teste` | `true` quando `SUPPORT_N8N_TEST_MODE=true` (TESTE: o OpenBot não grava no Notion) |
 
-## Código
+Vale para todos os caminhos: gravação atômica (RPC), fallback, reconciliação da fila e reenvio.
+Nunca trafegar token, cookie ou dados de pagamento.
 
-| Arquivo | Função |
-| --- | --- |
-| `src/pages/api/support/contact.ts` | Validação, rate limit, gravação e aviso |
-| `src/backend/notifications/smtp.ts` | Transporte SMTP |
-| `src/frontend/components/support/PublicContactForm.tsx` | Formulário público |
-| `src/frontend/components/support/SupportForm.tsx` | Formulário da área logada |
-| `supabase/migrations/039_remove_legacy_support_sync.sql` | Limpeza da sincronização antiga e tabela de rate limit |
+Antes do primeiro teste real sem `modo_teste`, o OpenBot (`10701bd3-...`) precisa aceitar as origens
+`form_public`, `form_auth` e `panel_reply`, além de `gmail`.

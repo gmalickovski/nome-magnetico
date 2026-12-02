@@ -10,6 +10,7 @@ export interface SmtpMail {
   subject: string;
   text: string;
   replyTo?: string;
+  headers?: Record<string, string>;
 }
 
 function readSmtpConfig() {
@@ -42,5 +43,6 @@ export async function sendSmtpMail(mail: SmtpMail): Promise<void> {
     subject: mail.subject,
     text: mail.text,
     replyTo: mail.replyTo,
+    ...(mail.headers ? { headers: mail.headers } : {}),
   });
 }
