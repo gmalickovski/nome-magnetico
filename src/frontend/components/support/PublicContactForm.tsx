@@ -3,6 +3,7 @@ import { Button } from '../ui/Button';
 import { ToastContainer, useToast } from '../ui/Toast';
 
 const SUBJECT_OPTIONS = [
+  'Pagamento, reembolso ou acesso',
   'Dúvida sobre os planos',
   'Como funciona a numerologia',
   'Informações gerais',
@@ -10,15 +11,21 @@ const SUBJECT_OPTIONS = [
   'Outros',
 ];
 
-export function PublicContactForm() {
+interface PublicContactFormProps {
+  /** E-mail da conta quando há sessão: o servidor usa a conta, não o que for digitado (DEV-366). */
+  loggedInEmail?: string | null;
+}
+
+export function PublicContactForm({ loggedInEmail = null }: PublicContactFormProps) {
+  const isLoggedIn = Boolean(loggedInEmail);
   const [form, setForm] = useState({ nome: '', email: '', assunto: '', mensagem: '' });
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [ticketNumber, setTicketNumber] = useState<string | null>(null);
   const { toasts, addToast, removeToast } = useToast();
 
   const isValid =
-    form.nome.trim() !== '' &&
-    form.email.trim() !== '' &&
+    (isLoggedIn || (form.nome.trim() !== '' && form.email.trim() !== '')) &&
     form.assunto !== '' &&
     form.mensagem.trim().length >= 10;
 
@@ -32,14 +39,15 @@ export function PublicContactForm() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          nome: form.nome.trim(),
-          email: form.email.trim(),
+          ...(isLoggedIn ? {} : { nome: form.nome.trim(), email: form.email.trim() }),
           assunto: form.assunto,
           mensagem: form.mensagem.trim(),
         }),
       });
 
       if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setTicketNumber(typeof data.ticketNumber === 'string' && data.ticketNumber ? data.ticketNumber : null);
         setSent(true);
       } else {
         const data = await res.json().catch(() => ({}));
@@ -57,12 +65,23 @@ export function PublicContactForm() {
       <div className="bg-white/5 border border-emerald-500/30 rounded-2xl p-10 text-center">
         <div className="text-5xl mb-4">✅</div>
         <h3 className="font-cinzel text-2xl font-bold text-white mb-3">Dúvida enviada!</h3>
+        {ticketNumber && (
+          <p className="text-[#D4AF37] font-medium mb-3">Seu chamado é {ticketNumber}.</p>
+        )}
         <p className="text-gray-400 max-w-sm mx-auto">
-          Recebemos sua mensagem e responderemos em até 24 horas úteis no email informado.
+          {isLoggedIn
+            ? 'Recebemos sua mensagem e responderemos em até 24 horas úteis no e-mail da sua conta.'
+            : 'Recebemos sua mensagem e responderemos em até 24 horas úteis no email informado.'}
         </p>
+        {isLoggedIn && (
+          <a href="/app/suporte" className="mt-4 inline-block text-sm text-[#D4AF37] hover:underline">
+            Acompanhar em Meus chamados
+          </a>
+        )}
         <button
           onClick={() => {
             setSent(false);
+            setTicketNumber(null);
             setForm({ nome: '', email: '', assunto: '', mensagem: '' });
           }}
           className="mt-8 text-sm text-[#D4AF37] hover:underline"
@@ -76,6 +95,13 @@ export function PublicContactForm() {
   return (
     <>
       <form onSubmit={handleSubmit} className="space-y-5">
+        {isLoggedIn ? (
+          <div className="rounded-xl bg-[#D4AF37]/10 px-4 py-3 text-sm text-gray-300 leading-relaxed">
+            Você está conectado como <strong className="text-gray-100">{loggedInEmail}</strong>. O chamado fica
+            registrado na sua conta e a resposta vai para esse e-mail. Você também pode acompanhar em{' '}
+            <a href="/app/suporte" className="text-[#D4AF37] hover:underline">Meus chamados</a>.
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div>
             <label className="block text-sm font-medium text-[#D4AF37] mb-2">
@@ -106,6 +132,7 @@ export function PublicContactForm() {
             />
           </div>
         </div>
+        )}
 
         <div>
           <label className="block text-sm font-medium text-[#D4AF37] mb-2">

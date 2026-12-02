@@ -12,10 +12,14 @@ const SUBJECT_OPTIONS = [
   'Solução de Problemas',
 ];
 
+/** Evento para a lista "Meus chamados" incluir o chamado recém-criado (DEV-366). */
+export const SUPPORT_TICKET_CREATED_EVENT = 'nm-support-ticket-created';
+
 export function SupportForm() {
   const [form, setForm] = useState({ assunto: '', mensagem: '' });
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
+  const [ticketNumber, setTicketNumber] = useState<string | null>(null);
   const { toasts, addToast, removeToast } = useToast();
 
   const isValid = form.assunto.trim() !== '' && form.mensagem.trim().length >= 10;
@@ -36,7 +40,17 @@ export function SupportForm() {
       });
 
       if (res.ok) {
+        const data = await res.json().catch(() => ({}));
+        const number = typeof data.ticketNumber === 'string' && data.ticketNumber ? data.ticketNumber : null;
+        setTicketNumber(number);
         setSent(true);
+        if (typeof data.ticketId === 'string' && data.ticketId) {
+          window.dispatchEvent(
+            new CustomEvent(SUPPORT_TICKET_CREATED_EVENT, {
+              detail: { id: data.ticketId, ticket_number: number, subject: form.assunto.trim() },
+            }),
+          );
+        }
       } else {
         const data = await res.json().catch(() => ({}));
         addToast(data.error ?? 'Erro ao enviar mensagem. Tente novamente.', 'error');
@@ -53,12 +67,16 @@ export function SupportForm() {
       <div className="bg-white/5 border border-emerald-500/30 rounded-2xl p-8 text-center">
         <div className="text-4xl mb-4">✅</div>
         <h3 className="font-cinzel text-xl font-bold text-white mb-2">Mensagem enviada!</h3>
+        {ticketNumber && (
+          <p className="text-[#D4AF37] text-sm font-medium mb-2">Seu chamado é {ticketNumber}.</p>
+        )}
         <p className="text-gray-400 text-sm">
-          Nossa equipe responderá por e-mail.
+          Nossa equipe responderá por e-mail. Você também acompanha a conversa em Meus chamados, logo abaixo.
         </p>
         <button
           onClick={() => {
             setSent(false);
+            setTicketNumber(null);
             setForm({ assunto: '', mensagem: '' });
           }}
           className="mt-6 text-sm text-[#D4AF37] hover:underline"

@@ -342,5 +342,10 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     }
   }
 
-  return json({ ok: true, ...(ticketNumber ? { ticketNumber } : {}) });
+  return json({
+    ok: true,
+    ...(ticketNumber ? { ticketNumber } : {}),
+    // DEV-366: o dono logado recebe o id para a lista "Meus chamados" atualizar sem recarregar.
+    ...(userId ? { ticketId } : {}),
+  });
 };

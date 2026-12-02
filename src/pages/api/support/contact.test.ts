@@ -394,6 +394,10 @@ describe('POST /api/support/contact', { concurrency: false }, () => {
     );
 
     assert.equal(response.status, 200);
+    // DEV-366: o dono logado recebe o id do chamado para atualizar Meus chamados.
+    const okBody = await response.clone().json();
+    assert.equal(typeof okBody.ticketId, 'string');
+    assert.ok(okBody.ticketId.length > 0);
     assert.deepEqual(inserts('support_tickets')[0]?.payload, {
       subject: 'Bug',
       contact_email: 'ana@example.com',

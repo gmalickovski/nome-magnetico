@@ -7,6 +7,9 @@ import { FAQSection } from '../frontend/components/landing/FAQSection';
 import type { FaqItemProps } from '../frontend/components/landing/FAQSection';
 import { getSupabaseFaqs } from '../backend/faqs/getSupabaseFaqs';
 
+// DEV-366: com sessão, o servidor usa o e-mail da conta; o formulário avisa e não pede nome/e-mail.
+const loggedInEmail = Astro.locals.user?.email ?? null;
+
 let faqItems: FaqItemProps[] = [];
 try {
   faqItems = await getSupabaseFaqs();
@@ -49,7 +52,7 @@ try {
                 <p class="text-gray-500 text-sm">Resposta em até 24h úteis</p>
               </div>
             </div>
-            <PublicContactForm client:visible />
+            <PublicContactForm client:visible loggedInEmail={loggedInEmail} />
           </div>
         </div>
 
