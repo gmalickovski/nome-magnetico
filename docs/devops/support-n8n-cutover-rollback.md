@@ -13,7 +13,7 @@
 
 1. Aplicar a migration aditiva `supabase/migrations/20261201180000_dev365_dev366_support_unified.sql` no ambiente alvo e confirmar colunas, índices e políticas RLS.
 2. Configurar variáveis de ambiente do servidor:
-   - `N8N_WEBHOOK_SUPPORT=https://n8n.studiomlk.com.br/webhook/mlk-sup-formulario-openbot` (workflow único `2oBN6Bnc1e7BYvM4`; não usar `/webhook/mlk-sup-formulario`, que é do fluxo antigo)
+   - `N8N_WEBHOOK_SUPPORT`: em TESTE `https://n8n.studiomlk.com.br/webhook-test/mlk-sup-formulario-openbot` (workflow do OpenBot escutando no editor); em produção, só no corte, `https://n8n.studiomlk.com.br/webhook/mlk-sup-formulario-openbot` (workflow único `2oBN6Bnc1e7BYvM4`; não usar `/webhook/mlk-sup-formulario`, que é do fluxo antigo)
    - `N8N_SUPPORT_WEBHOOK_SECRET` = valor da credencial n8n `[NM] X-Internal-Secret`
    - `SUPPORT_N8N_TEST_MODE=true` em TESTE (eventos com `modo_teste`); ausente ou `false` em produção
    - `SUPPORT_DISABLE_LEGACY_SMTP_COPY=false` durante a observação inicial
