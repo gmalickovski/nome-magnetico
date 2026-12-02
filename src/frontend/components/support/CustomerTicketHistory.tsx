@@ -86,6 +86,24 @@ export function CustomerTicketHistory({
     }
   }, []);
 
+  // DEV-366: chamado criado pelo formulário acima entra no topo da lista sem recarregar a página.
+  useEffect(() => {
+    function onCreated(event: Event) {
+      const detail = (event as CustomEvent<{ id?: string; ticket_number?: string | null; subject?: string }>).detail;
+      if (!detail?.id) return;
+      const created: SupportTicketSummary = {
+        id: detail.id,
+        ticket_number: detail.ticket_number ?? null,
+        subject: detail.subject ?? '',
+        status: 'open',
+        created_at: new Date().toISOString(),
+      };
+      setTickets((prev) => [created, ...(prev ?? []).filter((t) => t.id !== created.id)]);
+    }
+    window.addEventListener('nm-support-ticket-created', onCreated);
+    return () => window.removeEventListener('nm-support-ticket-created', onCreated);
+  }, []);
+
   useEffect(() => {
     const hashParams = new URLSearchParams(window.location.search);
     const preselect = hashParams.get('chamado');
