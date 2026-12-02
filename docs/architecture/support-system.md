@@ -34,3 +34,34 @@ O suporte do Nome Magnético centraliza a criação e a continuidade de chamados
 - Migration aditiva: `supabase/migrations/20261201180000_dev365_dev366_support_unified.sql`.
 - `messages_select` em `support_messages` reforça `visibility = 'public'` no RLS para usuários não-admin.
 - `support_outbox_events` e `support_effect_ledger` possuem RLS habilitado e acesso exclusivo via `service_role`.
+
+## Contrato do webhook único do n8n (DEV-365/366, 02/12/2026)
+
+Formulário e painel entregam ao **mesmo** webhook do workflow `2oBN6Bnc1e7BYvM4`
+(`/webhook/mlk-sup-formulario-openbot`, header `X-Internal-Secret` = credencial `[NM] X-Internal-Secret`),
+que converge com o Gmail Trigger no normalizador e entrega ao OpenBot com HMAC.
+
+- O normalizador **descarta** eventos sem `email_cliente`, `assunto` ou `mensagem`, e o webhook responde 200 na hora.
+  Por isso `dispatchSupportEvent` monta o contrato antes de enviar (`resolveSupportWebhookContract`) e,
+  se faltar algum desses campos, **não envia**: o evento fica `failed` com `last_error = missing_contract_fields`.
+- O contrato vai dentro de `data` do envelope (o normalizador lê `data`), sem remover os campos antigos:
+
+| Campo | Origem |
+|---|---|
+| `versao` | `1` |
+| `event_id` | `event_id` da outbox (chave de idempotência) |
+| `origem` | `form_public` (formulário sem login), `form_auth` (com login), `panel_reply` (resposta/reabertura pelo painel) |
+| `ticket_id`, `ticket_number` | `support_tickets` |
+| `auth_verified` | `true` no painel e no formulário com login |
+| `user_id` | dono do chamado ou `null` |
+| `email_cliente` | resolvido no servidor: `support_tickets.contact_email` ou `profiles.email` do dono. Nunca do corpo da requisição |
+| `assunto`, `mensagem` | chamado e mensagem gravados |
+| `caixa_suporte` | `SUPPORT_INBOX_EMAIL` ou `suporte@nomemagnetico.com.br` |
+| `ocorrido_em` | `occurredAt` do evento |
+| `modo_teste` | `true` quando `SUPPORT_N8N_TEST_MODE=true` (TESTE: o OpenBot não grava no Notion) |
+
+Vale para todos os caminhos: gravação atômica (RPC), fallback, reconciliação da fila e reenvio.
+Nunca trafegar token, cookie ou dados de pagamento.
+
+Antes do primeiro teste real sem `modo_teste`, o OpenBot (`10701bd3-...`) precisa aceitar as origens
+`form_public`, `form_auth` e `panel_reply`, além de `gmail`.
