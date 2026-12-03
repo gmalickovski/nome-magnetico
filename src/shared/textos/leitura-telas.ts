@@ -5,7 +5,7 @@
  * as telas mostram no servidor e na primeira renderização.
  */
 
-export const LEITURA = {
+const criarLeitura = () => ({
   /** Rótulo curto de cada número na estrela. */
   rotuloEstrela: {
     1: 'Iniciativa e Autonomia',
@@ -145,8 +145,9 @@ export const LEITURA = {
     social: 'A imagem pública: como o público tende a perceber o nome. Cada letra recebe o mês do nascimento.',
     destino: 'Os resultados de longo prazo da carreira. Cada letra recebe a soma do dia e do mês do nascimento.',
   } as Record<string, string>,
-};
+});
 
+export const LEITURA = criarLeitura();
 export type LeituraTelas = typeof LEITURA;
 
-export const LEITURA_CODIGO: LeituraTelas = structuredClone(LEITURA);
+export const LEITURA_CODIGO: LeituraTelas = criarLeitura();

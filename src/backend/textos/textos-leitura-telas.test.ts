@@ -8,6 +8,26 @@ import { LEITURA, LEITURA_CODIGO } from '../../shared/textos/leitura-telas';
 import { carregarTextosPainel, esquecerTextosPainel } from '../../shared/interactive-engine/textos-painel';
 import { idTexto, type TextoNumerologia } from './tipos';
 
+for (const apiNativa of [true, false]) {
+  it(`inicializa textos independentes ${apiNativa ? 'com' : 'sem'} structuredClone`, async () => {
+    const descritor = Object.getOwnPropertyDescriptor(globalThis, 'structuredClone')!;
+    try {
+      if (!apiNativa) Reflect.deleteProperty(globalThis, 'structuredClone');
+      // Import novo para exercitar a inicialização do módulo nos dois ambientes.
+      const modulo = new URL('../../shared/textos/leitura-telas.ts', import.meta.url);
+      modulo.searchParams.set('apiNativa', String(apiNativa));
+      const { LEITURA: leitura, LEITURA_CODIGO: original } =
+        await import(modulo.href) as typeof import('../../shared/textos/leitura-telas');
+      assert.deepEqual(leitura, original);
+      const destino = original.significadoEstrela.destino[1];
+      leitura.significadoEstrela.destino[1] = 'Texto editado';
+      assert.equal(original.significadoEstrela.destino[1], destino);
+    } finally {
+      Object.defineProperty(globalThis, 'structuredClone', descritor);
+    }
+  });
+}
+
 const catalogo = montarCatalogoCodigo();
 const marcar = (v: string) => v && `${v} [banco]`;
 /** Catálogo inteiro com uma marca nos campos que as telas e os anexos usam. */
