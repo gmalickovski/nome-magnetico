@@ -48,10 +48,124 @@ export interface ProfilePalpiteInput {
   alertaComplianceLegal?: boolean;
   /** DEV-320: no ramo artístico o retrato fala do perfil artístico, não de foco de carreira. */
   artistico?: PerfilArtisticoPalpite;
+  /** DEV-370: respostas do Nome Social que entram no retrato (todas opcionais). */
+  nomeUso?: string | null;
+  relacaoNome?: string | null;
+  estiloPresenca?: string[];
+  aberturaMudanca?: string | null;
+  areaFocoOutro?: string | null;
+}
+
+const RELACAO_NOME_FRASE: Record<string, string> = {
+  gosto_muito: 'gosta muito do seu nome',
+  falta_algo: 'gosta do seu nome, mas sente que falta algo',
+  nao_representa: 'sente que o seu nome não te representa',
+  nunca_pensei: 'nunca tinha parado para pensar no seu nome',
+};
+
+const ESTILO_PRESENCA_FRASE: Record<string, string> = {
+  firme_confiavel: 'firmeza e confiança',
+  leve_acolhimento: 'leveza e acolhimento',
+  criatividade: 'criatividade marcante',
+  elegancia_discreta: 'elegância discreta',
+};
+
+const ABERTURA_FRASE: Record<string, string> = {
+  quase_nada: 'mudar quase nada, só um detalhe',
+  acento_ou_letra: 'mudar um acento ou uma letra',
+  tirar_trocar_sobrenome: 'tirar ou trocar um sobrenome',
+  o_que_fizer_sentido: 'mudar o que fizer sentido',
+};
+
+/** O que a nova assinatura precisa entregar, conforme o foco. */
+const ENTREGA_POR_AREA: Record<AreaFocoNomeMagnetico, string> = {
+  prosperidade_financeira: 'abrir caminho para a prosperidade',
+  carreira_negocios: 'fortalecer a sua carreira',
+  relacionamentos_harmonia: 'favorecer as suas relações',
+  autoestima_expressao: 'reforçar a sua confiança e a sua expressão',
+};
+
+/** Ids de passo que entravam colados no texto livre (ex.: "nome_uso:Gui"). Nunca vão para a tela. */
+const PREFIXO_INTERNO = /(^|\s)[a-z]+(?:_[a-z]+)+:\s*/g;
+
+/** DEV-370: tira os ids internos do texto livre e devolve só o que a pessoa escreveu. */
+export function limparTextoLivre(texto: string | null | undefined): string {
+  return (texto ?? '').replace(PREFIXO_INTERNO, '$1').replace(/\s+/g, ' ').trim();
+}
+
+function lista(itens: string[]): string {
+  return itens.length <= 1 ? (itens[0] ?? '') : `${itens.slice(0, -1).join(', ')} e ${itens[itens.length - 1]}`;
+}
+
+/** Lista com itens que já têm "e" dentro (ex.: "firmeza e confiança"): o último entra com "além de". */
+function listaComposta(itens: string[]): string {
+  if (itens.length >= 2 && itens.some((i) => i.includes(' e '))) {
+    return `${itens.slice(0, -1).join(', ')}, além de ${itens[itens.length - 1]}`;
+  }
+  return lista(itens);
+}
+
+/** Os rótulos dos subfocos estão em primeira pessoa ("aumentar minha renda"); no retrato, segunda. */
+function emSegundaPessoa(texto: string): string {
+  return texto
+    .replace(/\bminhas\b/gi, 'suas')
+    .replace(/\bminha\b/gi, 'sua')
+    .replace(/\bmeus\b/gi, 'seus')
+    .replace(/\bmeu\b/gi, 'seu');
+}
+
+function semPontoFinal(texto: string): string {
+  return texto.trim().replace(/[.!?]+$/, '');
+}
+
+/** Retrato do Nome Social: como a pessoa se apresenta, o momento e o que a assinatura precisa entregar. */
+function linhasNomeSocial(input: ProfilePalpiteInput): string[] {
+  const parts: string[] = [];
+
+  const apelido = input.nomeUso?.trim();
+  const relacao = input.relacaoNome ? RELACAO_NOME_FRASE[input.relacaoNome] : undefined;
+  if (apelido && relacao) parts.push(`No dia a dia te chamam de ${apelido}, e você ${relacao}.`);
+  else if (apelido) parts.push(`No dia a dia te chamam de ${apelido}.`);
+  else if (relacao) parts.push(`Hoje você ${relacao}.`);
+
+  const onde = (input.ondeAssina ?? []).map((id) => ONDE_LABEL[id]).filter(Boolean);
+  if (onde.length > 0) parts.push(`A sua assinatura aparece principalmente em ${listaComposta(onde)}.`);
+
+  const outro = limparTextoLivre(input.areaFocoOutro);
+  if (outro) {
+    parts.push(`O que mais pede a sua atenção agora: ${semPontoFinal(outro)}.`);
+  } else if (input.areaFoco) {
+    let areaLine = `O seu foco agora é ${AREA_LABEL[input.areaFoco]}`;
+    const sub = subfocoLabel(input.areaFoco, input.subfocoMomento ?? null);
+    if (sub) areaLine += `, com prioridade em ${emSegundaPessoa(sub.toLowerCase())}`;
+    parts.push(`${areaLine}.`);
+  }
+
+  const estilos = (input.estiloPresenca ?? []).map((id) => ESTILO_PRESENCA_FRASE[id]).filter(Boolean);
+  if (estilos.length > 0) parts.push(`Você quer que te percebam com ${listaComposta(estilos)}.`);
+
+  const abertura = input.aberturaMudanca ? ABERTURA_FRASE[input.aberturaMudanca] : undefined;
+  if (abertura) parts.push(`Na assinatura, você topa ${abertura}.`);
+
+  const keep = input.sobrenomesObrigatorios?.filter(Boolean) ?? [];
+  const drop = input.sobrenomesExcluidos?.filter(Boolean) ?? [];
+  if (keep.length > 0) parts.push(`Quer manter ${lista(keep)} na assinatura.`);
+  if (drop.length > 0) parts.push(`Prefere não usar ${lista(drop)}.`);
+
+  const entrega = outro ? 'apoiar esse foco' : input.areaFoco ? ENTREGA_POR_AREA[input.areaFoco] : null;
+  if (entrega) {
+    parts.push(
+      keep.length > 0 || apelido
+        ? `Então a nova assinatura precisa ${entrega} sem perder o jeito como as pessoas já te conhecem.`
+        : `Então a nova assinatura precisa ${entrega}.`,
+    );
+  }
+  return parts;
 }
 
 /**
- * Palpite de perfil montado só com respostas do chat — sem números cabalísticos.
+ * Palpite de perfil montado só com respostas do chat, sem números cabalísticos. DEV-370: uma
+ * leitura por caminho, sem ids internos nem citação crua do texto livre.
  */
 export function buildProfilePalpiteText(input: ProfilePalpiteInput): string {
   const nome = primeiroNome(input.nomeCompleto);
@@ -63,47 +177,17 @@ export function buildProfilePalpiteText(input: ProfilePalpiteInput): string {
     );
   }
 
-  if (input.textoCorrecao?.trim()) {
-    const cor = input.textoCorrecao.trim();
-    parts.push(`${nome}, ajustei o retrato com o que você contou: "${cor}".`);
-  } else {
-    parts.push(`${nome}, pelo que você contou até aqui:`);
-  }
+  const correcao = limparTextoLivre(input.textoCorrecao);
+  parts.push(
+    correcao
+      ? `${nome}, ajustei o retrato com o que você acabou de me contar.`
+      : `${nome}, este é o retrato que montei com as suas respostas.`,
+  );
 
-  if (input.artistico) {
-    parts.push(...buildArtisticoPalpiteLines(input.artistico));
-  } else if (input.areaFoco) {
-    let areaLine = `seu foco agora é ${AREA_LABEL[input.areaFoco]}`;
-    const sub = subfocoLabel(input.areaFoco, input.subfocoMomento ?? null);
-    if (sub) areaLine += `, com prioridade em ${sub.toLowerCase()}`;
-    parts.push(areaLine.charAt(0).toUpperCase() + areaLine.slice(1) + '.');
-  }
+  parts.push(...(input.artistico ? buildArtisticoPalpiteLines(input.artistico) : linhasNomeSocial(input)));
 
-  // No ramo artístico, "onde assina" é inferido; o retrato já descreve o uso artístico.
-  const onde = input.artistico
-    ? []
-    : (input.ondeAssina ?? []).map((id) => ONDE_LABEL[id]).filter(Boolean);
-  if (onde.length > 0) {
-    const lista =
-      onde.length === 1
-        ? onde[0]
-        : `${onde.slice(0, -1).join(', ')} e ${onde[onde.length - 1]}`;
-    parts.push(`Você pretende usar essa assinatura em ${lista}.`);
-  }
-
-  const keep = input.sobrenomesObrigatorios?.filter(Boolean) ?? [];
-  const drop = input.sobrenomesExcluidos?.filter(Boolean) ?? [];
-  if (keep.length > 0) {
-    parts.push(`Quer manter ${keep.join(' e ')} na assinatura.`);
-  }
-  if (drop.length > 0) {
-    parts.push(`Prefere não usar ${drop.join(' e ')} na assinatura.`);
-  }
-
-  const relato = input.relatoUsuario?.trim();
-  if (relato && !input.textoCorrecao?.trim()) {
-    parts.push(`No seu relato aparece: "${relato.length > 120 ? relato.slice(0, 117) + '...' : relato}".`);
-  }
+  const relato = correcao || limparTextoLivre(input.relatoUsuario);
+  if (relato) parts.push(`Também levei em conta o que você escreveu: ${semPontoFinal(relato)}.`);
 
   parts.push('Esse retrato combina com o seu momento?');
   return parts.join(' ');
