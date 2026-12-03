@@ -1,4 +1,5 @@
 import { ChatArtisticPanel } from './ChatArtisticPanel.js';
+import { rolarAoFimDoPainel, rolarNoPainel, travarRolagemDaMoldura } from './rolar-no-painel.js';
 import { montarMapaArtistico, montarLeituraNomeArtistico } from '../../../../shared/interactive-engine/ramos/artistico-mapa.js';
 import { NOME_SOCIAL_MAX_MANUAIS, normalizarChaveNome, validarNomeManual } from '../../../../shared/nome-social/manual-name-limits';
 import { resolveRadarContext } from '../../../../shared/interactive-engine/radar-context';
@@ -388,31 +389,47 @@ export function NomeSocialChat({
   const hasRegisteredBirthName =
     Boolean(initialBirthName.trim()) && Boolean(initialBirthDate.trim());
 
+  // DEV-371: rola só o painel de mensagens. `scrollIntoView` rolava também a moldura do chat
+  // (com overflow hidden), que subia para baixo do header e chegava a deixar a tela preta.
   const scrollToBottom = () => {
-    chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+    rolarAoFimDoPainel(chatScrollRef.current);
   };
 
-  // DEV-305: quando chegam sugestões novas (fim da entrevista ou "gerar mais"), o foco vai para o
-  // primeiro card novo (a melhor opção) e não para o fim da lista.
+  // DEV-371: a moldura do chat nunca rola; se algo a mover (foco, teclado virtual), volta a zero.
+  const molduraRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const moldura = molduraRef.current;
+    const casca = moldura?.parentElement?.classList.contains('nm-chat-shell') ? moldura.parentElement : null;
+    return travarRolagemDaMoldura([moldura, casca]);
+  }, []);
+
+  // DEV-305 e DEV-371: no primeiro lote de sugestões, o título "Sugestões do sistema" fica logo
+  // abaixo do header; em "gerar mais", o foco vai para o primeiro card novo. Enquanto a pessoa vê as
+  // sugestões, mensagens do sistema não puxam a tela para o fim.
   const sugestoesVistasRef = useRef<Set<string>>(new Set());
-  const bloqueiaScrollFimAteRef = useRef(0);
+  const seguraNasSugestoesRef = useRef(false);
   useEffect(() => {
     const novas = suggestions.filter((s) => s.origem !== 'manual' && !sugestoesVistasRef.current.has(s.id));
     if (novas.length === 0) return;
+    const primeiroLote = ![...sugestoesVistasRef.current].length;
     for (const s of suggestions) sugestoesVistasRef.current.add(s.id);
-    bloqueiaScrollFimAteRef.current = Date.now() + 2000;
+    seguraNasSugestoesRef.current = true;
     const idsNovos = new Set(novas.map((s) => `candidate-${s.id}`));
     const timer = window.setTimeout(() => {
-      const primeiro = Array.from(document.querySelectorAll<HTMLElement>('[id^="candidate-"]')).find((el) =>
-        idsNovos.has(el.id),
-      );
-      primeiro?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      const alvo = primeiroLote
+        ? document.querySelector<HTMLElement>('[data-nm-sugestoes-sistema]')
+        : Array.from(document.querySelectorAll<HTMLElement>('[id^="candidate-"]')).find((el) => idsNovos.has(el.id));
+      rolarNoPainel(alvo, { bloco: 'start' });
     }, 120);
     return () => window.clearTimeout(timer);
   }, [suggestions]);
 
   useEffect(() => {
-    if (Date.now() < bloqueiaScrollFimAteRef.current) return;
+    if (seguraNasSugestoesRef.current) {
+      // Só volta a seguir o fim da conversa quando a pessoa escreve de novo.
+      if (messages[messages.length - 1]?.sender !== 'user') return;
+      seguraNasSugestoesRef.current = false;
+    }
     scrollToBottom();
   }, [messages, loading]);
 
@@ -1858,7 +1875,7 @@ export function NomeSocialChat({
     if (existing) {
       setManualNotice('Este nome já está na comparação. Veja o resultado existente, sem consumir avaliação.');
       // Duplicata não substitui o nome já selecionado.
-      document.getElementById(`candidate-${existing.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      rolarNoPainel(document.getElementById(`candidate-${existing.id}`), { bloco: 'nearest' });
       capturePostHogEvent('manual_name_duplicate', {});
       return;
     }
@@ -2619,7 +2636,7 @@ export function NomeSocialChat({
   ]);
 
   return (
-    <div className="w-full h-full min-h-0 flex flex-col overflow-hidden">
+    <div ref={molduraRef} className="w-full h-full min-h-0 flex flex-col overflow-hidden">
       <div className="md:hidden">
         <ChatProgress
           currentStep={stepIndex}
