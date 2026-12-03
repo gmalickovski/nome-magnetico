@@ -58,12 +58,20 @@ interface LedgerRow {
 const tickets: TicketRow[] = [];
 const messages: MessageRow[] = [];
 const ledger: LedgerRow[] = [];
+const outbox: Array<Record<string, unknown>> = [];
+const profiles: Array<Record<string, unknown>> = [];
+const subscriptions: Array<Record<string, unknown>> = [];
+let accountReadFails = false;
 let seq = 100;
 
 function resetDb() {
   tickets.length = 0;
   messages.length = 0;
   ledger.length = 0;
+  outbox.length = 0;
+  profiles.length = 0;
+  subscriptions.length = 0;
+  accountReadFails = false;
   seq = 100;
 }
 
@@ -78,6 +86,9 @@ function createFrom() {
       if (table === 'support_tickets') return tickets as unknown as Array<Record<string, unknown>>;
       if (table === 'support_messages') return messages as unknown as Array<Record<string, unknown>>;
       if (table === 'support_effect_ledger') return ledger as unknown as Array<Record<string, unknown>>;
+      if (table === 'support_outbox_events') return outbox;
+      if (table === 'profiles') return profiles;
+      if (table === 'subscriptions') return subscriptions;
       return [];
     };
 
@@ -175,6 +186,17 @@ function createFrom() {
         filters.push((row) => row[col] === val);
         return builder;
       },
+      ilike(col: string, value: string) {
+        filters.push((row) => String(row[col]).toLowerCase() === value.toLowerCase());
+        return builder;
+      },
+      gt(col: string, value: string) {
+        filters.push((row) => String(row[col]) > value);
+        return builder;
+      },
+      limit() {
+        return builder;
+      },
       in(col: string, vals: unknown[]) {
         filters.push((row) => vals.includes(row[col]));
         return builder;
@@ -192,6 +214,9 @@ function createFrom() {
         return builder;
       },
       maybeSingle() {
+        if (accountReadFails && table === 'profiles') {
+          return Promise.resolve({ data: null, error: { code: 'unavailable' } });
+        }
         if (pendingUpdate) {
           const rows = matchAll();
           if (rows[0]) Object.assign(rows[0], pendingUpdate);
@@ -590,5 +615,150 @@ describe('POST /api/internal/support/ingest (DEV-365)', { concurrency: false }, 
     assert.equal(dupRes.status, 200);
     assert.equal((await dupRes.json()).action, 'duplicate');
     assert.equal(tickets.length, 1);
+  });
+});
+
+describe('resolve_intake — eventos de formulário (DEV-367)', () => {
+  const ownerId = '11111111-1111-4111-8111-111111111111';
+  const email = 'cliente@example.com';
+
+  function seedForm(userId: string | null) {
+    const id = '22222222-2222-4222-8222-222222222222';
+    const ticketNumber = 'TKT-0018';
+    const eventId = `ticket_created:${id}`;
+    tickets.push({
+      id,
+      ticket_number: ticketNumber,
+      subject: 'Dúvida',
+      status: 'open',
+      contact_email: email,
+      contact_name: null,
+      user_id: userId,
+      source: 'form',
+      gmail_mailbox: null,
+      gmail_message_id: null,
+      gmail_thread_id: null,
+      mime_message_id: null,
+      notion_page_id: 'notion-18',
+      slack_thread_ts: null,
+      slack_channel_id: null,
+      reopened_at: null,
+      reopen_count: 0,
+      resolved_at: null,
+      last_message_at: '2026-12-02T14:00:00Z',
+      updated_at: '2026-12-02T14:00:00Z',
+    });
+    outbox.push({
+      event_id: eventId,
+      event_type: 'support.ticket_created',
+      event_version: 1,
+      ticket_id: id,
+    });
+    return {
+      versao: 1,
+      origem: userId ? 'form_auth' : 'form_public',
+      event_id: `form:nm:${eventId}`,
+      event_type: 'support.ticket_created',
+      ticket_id: id,
+      ticket_number: ticketNumber,
+      email_cliente: email,
+      user_id: userId,
+      caixa_suporte: 'suporte@nomemagnetico.com.br',
+      auth_verified: Boolean(userId),
+    };
+  }
+
+  beforeEach(() => {
+    resetDb();
+    process.env.INTERNAL_API_SECRET = 'segredo-interno-teste';
+  });
+
+  it('confirma o protocolo original em reentregas simultâneas e preserva o vínculo da sessão', async () => {
+    const event = seedForm(ownerId);
+    profiles.push({ id: ownerId, email, role: 'customer', is_test: false, test_ends_at: null });
+    subscriptions.push({ id: 'sub-1', user_id: ownerId, product_type: 'nome_social', ends_at: '2099-01-01' });
+
+    const results = await Promise.all([
+      callIngest({ action: 'resolve_intake', event }),
+      callIngest({ action: 'resolve_intake', event: { ...event, event_id: outbox[0].event_id } }),
+    ]);
+    const expected = {
+      context: {
+        event_type: 'support.ticket_created',
+        ticket_id: event.ticket_id,
+        ticket_number: 'TKT-0018',
+        ticket_anterior: null,
+        status_chamado: 'open',
+        acao_chamado: 'abertura',
+        situacao_cadastro: 'ativo',
+        vinculo_conta: 'verificado',
+        motivo_revisao: null,
+        notion_page_id: 'notion-18',
+      },
+      slack_claim: null,
+    };
+    for (const response of results) {
+      assert.equal(response.status, 200);
+      assert.deepEqual(await response.json(), expected);
+    }
+    assert.equal(tickets.length, 1);
+    assert.equal(outbox.length, 1);
+  });
+
+  it('distingue conta inativa de ausência de cadastro sem vincular o chamado público', async () => {
+    const event = seedForm(null);
+    const anonymous = await callIngest({ action: 'resolve_intake', event });
+    assert.equal((await anonymous.json()).context.situacao_cadastro, 'sem_cadastro');
+
+    profiles.push({ id: ownerId, email: email.toUpperCase(), role: 'customer', is_test: false });
+    const response = await callIngest({ action: 'resolve_intake', event });
+    const { context } = await response.json();
+    assert.equal(context.situacao_cadastro, 'inativo');
+    assert.equal(context.vinculo_conta, 'pendente');
+    assert.equal(tickets[0].user_id, null);
+  });
+
+  it('devolve uma falha recuperável quando o cadastro está indisponível', async () => {
+    const event = seedForm(null);
+    accountReadFails = true;
+    const response = await callIngest({ action: 'resolve_intake', event });
+    assert.equal(response.status, 503);
+    const { context, slack_claim } = await response.json();
+    assert.equal(context.situacao_cadastro, 'desconhecido');
+    assert.equal(context.ticket_number, 'TKT-0018');
+    assert.equal(slack_claim, null);
+  });
+
+  it('encaminha pares de IDs ou participantes conflitantes para revisão sem expor o chamado', async () => {
+    const event = seedForm(ownerId);
+    for (const override of [
+      { ticket_number: 'TKT-0019' },
+      { event_id: 'outro-evento' },
+      { user_id: null },
+      { email_cliente: 'outra-conta@example.com' },
+    ]) {
+      const response = await callIngest({ action: 'resolve_intake', event: { ...event, ...override } });
+      assert.equal(response.status, 200);
+      const { context } = await response.json();
+      assert.equal(context.acao_chamado, 'revisao');
+      assert.equal(context.ticket_id, null);
+      assert.equal(context.ticket_number, null);
+      assert.equal(context.notion_page_id, null);
+    }
+    const invalidVersion = await callIngest({ action: 'resolve_intake', event: { ...event, versao: 2 } });
+    assert.equal(invalidVersion.status, 400);
+  });
+
+  it('retorna indisponibilidade recuperável para Gmail sem acionar a reabertura legada', async () => {
+    const event = {
+      versao: 1,
+      origem: 'gmail',
+      event_id: 'gmail:studio-mlk:<email@example.com>',
+      rfc_message_id: '<email@example.com>',
+      email_cliente: email,
+    };
+    assert.equal((await callIngest({ action: 'resolve_intake', event })).status, 503);
+    assert.equal((await callIngest({ action: 'resolve_intake', event: { ...event, event_id: 'inventado' } })).status, 400);
+    assert.equal(tickets.length, 0);
   });
 });

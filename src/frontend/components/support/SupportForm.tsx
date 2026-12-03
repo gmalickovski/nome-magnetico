@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Button } from '../ui/Button';
 import { ToastContainer, useToast } from '../ui/Toast';
 
@@ -17,6 +17,7 @@ export const SUPPORT_TICKET_CREATED_EVENT = 'nm-support-ticket-created';
 
 export function SupportForm() {
   const [form, setForm] = useState({ assunto: '', mensagem: '' });
+  const submitting = useRef(false);
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [ticketNumber, setTicketNumber] = useState<string | null>(null);
@@ -26,8 +27,9 @@ export function SupportForm() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!isValid) return;
+    if (!isValid || submitting.current) return;
 
+    submitting.current = true;
     setLoading(true);
     try {
       const res = await fetch('/api/support/contact', {
@@ -58,6 +60,7 @@ export function SupportForm() {
     } catch {
       addToast('Erro de conexão. Tente novamente.', 'error');
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   }
@@ -71,7 +74,7 @@ export function SupportForm() {
           <p className="text-[#D4AF37] text-sm font-medium mb-2">Seu chamado é {ticketNumber}.</p>
         )}
         <p className="text-gray-400 text-sm">
-          Nossa equipe responderá por e-mail. Você também acompanha a conversa em Meus chamados, logo abaixo.
+          Acompanhe seu chamado aqui. A equipe responderá por e-mail.
         </p>
         <button
           onClick={() => {

@@ -6,7 +6,6 @@ import { SupportForm } from '../../frontend/components/support/SupportForm';
 import { CustomerTicketHistory } from '../../frontend/components/support/CustomerTicketHistory';
 import { getSupabaseFaqs } from '../../backend/faqs/getSupabaseFaqs';
 import { listCustomerSupportTickets } from '../../backend/support/read-tickets';
-import { isPanelReplyEnabled } from '../../backend/support/customer-tickets';
 
 const user = Astro.locals.user;
 if (!user) {
@@ -19,7 +18,6 @@ const historyPage = Number.isInteger(requestedPage) && requestedPage >= 1 && req
   ? requestedPage
   : 1;
 const history = await listCustomerSupportTickets(user.id, historyPage).catch(() => null);
-const panelReplyEnabled = isPanelReplyEnabled();
 
 let faqItems: FaqItemProps[] = [];
 try {
@@ -47,7 +45,6 @@ try {
         initialTickets={history?.tickets ?? null}
         initialHasNext={history?.hasNext ?? false}
         initialPage={historyPage}
-        replyEnabled={panelReplyEnabled}
       />
 
       <div class="bg-white/5 border border-[#D4AF37]/20 rounded-2xl p-6">

@@ -14,16 +14,6 @@ interface CustomerTicketHistoryProps {
   initialTickets: SupportTicketSummary[] | null;
   initialHasNext: boolean;
   initialPage: number;
-  replyEnabled: boolean;
-}
-
-function createClientRequestId(): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  return '00000000-0000-4000-8000-000000000000'.replace(/[0]/g, () =>
-    Math.floor(Math.random() * 16).toString(16),
-  );
 }
 
 function statusBadgeVariant(status: string): 'gold' | 'success' | 'spiritual' | 'neutral' {
@@ -45,7 +35,6 @@ export function CustomerTicketHistory({
   initialTickets,
   initialHasNext,
   initialPage,
-  replyEnabled: initialReplyEnabled,
 }: CustomerTicketHistoryProps) {
   const [tickets, setTickets] = useState<SupportTicketSummary[] | null>(initialTickets);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -54,17 +43,9 @@ export function CustomerTicketHistory({
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
 
-  const [replyText, setReplyText] = useState('');
-  const [clientRequestId, setClientRequestId] = useState<string>(() => createClientRequestId());
-  const [sendingReply, setSendingReply] = useState(false);
-  const [replyError, setReplyError] = useState<string | null>(null);
-  const [replySuccess, setReplySuccess] = useState<string | null>(null);
-
   const loadTicketDetail = useCallback(async (ticketId: string) => {
     setLoadingDetail(true);
     setDetailError(null);
-    setReplyError(null);
-    setReplySuccess(null);
 
     try {
       const res = await fetch(`/api/support/tickets/${encodeURIComponent(ticketId)}`, {
@@ -118,13 +99,9 @@ export function CustomerTicketHistory({
       setSelectedId(null);
       setDetail(null);
       setDetailError(null);
-      setReplyError(null);
-      setReplySuccess(null);
       return;
     }
     setSelectedId(ticketId);
-    setReplyText('');
-    setClientRequestId(createClientRequestId());
     void loadTicketDetail(ticketId);
   }
 
@@ -160,76 +137,6 @@ export function CustomerTicketHistory({
     }
   }
 
-  async function handleReplySubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!detail || sendingReply) return;
-
-    const trimmed = replyText.trim();
-    if (trimmed.length < 2) {
-      setReplyError('Escreva ao menos 2 caracteres para enviar sua resposta.');
-      return;
-    }
-
-    setSendingReply(true);
-    setReplyError(null);
-    setReplySuccess(null);
-
-    try {
-      const res = await fetch(`/api/support/tickets/${encodeURIComponent(detail.id)}/reply`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          content: trimmed,
-          clientRequestId,
-        }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-
-      if (!res.ok) {
-        setReplyError(data.error ?? 'Não foi possível enviar sua resposta. Seu texto foi mantido.');
-        return;
-      }
-
-      const savedMessage = data.message as SupportPublicMessage;
-      const nextStatus = typeof data.ticketStatus === 'string' ? data.ticketStatus : detail.status;
-      const reopened = Boolean(data.reopened);
-
-      setDetail((prev) => {
-        if (!prev) return prev;
-        const exists = prev.messages.some((m) => m.id === savedMessage.id);
-        return {
-          ...prev,
-          status: nextStatus,
-          last_message_at: savedMessage.created_at,
-          updated_at: savedMessage.created_at,
-          messages: exists ? prev.messages : [...prev.messages, savedMessage],
-        };
-      });
-
-      setTickets((prev) =>
-        prev
-          ? prev.map((t) => (t.id === detail.id ? { ...t, status: nextStatus } : t))
-          : prev,
-      );
-
-      setReplyText('');
-      setClientRequestId(createClientRequestId());
-      setReplySuccess(
-        reopened
-          ? 'Chamado reaberto e resposta enviada com sucesso.'
-          : 'Resposta enviada e adicionada ao histórico do chamado.',
-      );
-    } catch {
-      setReplyError('Falha de conexão ao enviar sua resposta. Seu texto foi mantido para tentar novamente.');
-    } finally {
-      setSendingReply(false);
-    }
-  }
-
-  const canReply = detail ? detail.replyEnabled : initialReplyEnabled;
-  const isClosedOrResolved = detail?.status === 'closed' || detail?.status === 'resolved';
-
   return (
     <section
       id="historico"
@@ -242,7 +149,7 @@ export function CustomerTicketHistory({
             Meus chamados
           </h2>
           <p className="mt-1 text-xs text-[#e5e2e1]/65">
-            Acompanhe suas conversas por formulário, e-mail e painel no mesmo histórico.
+            Acompanhe seu chamado aqui. A equipe responderá por e-mail.
           </p>
         </div>
       </div>
@@ -411,87 +318,6 @@ export function CustomerTicketHistory({
                                 );
                               })}
                             </ol>
-                          )}
-
-                          {!canReply ? (
-                            <div className="rounded-2xl bg-white/[0.04] p-4 text-xs text-[#e5e2e1]/80 leading-relaxed">
-                              O envio de respostas pelo painel está temporariamente pausado. Para
-                              responder a este chamado, envie um e-mail para{' '}
-                              <a
-                                href="mailto:suporte@nomemagnetico.com.br"
-                                className="text-[#f2ca50] hover:underline"
-                              >
-                                suporte@nomemagnetico.com.br
-                              </a>
-                              .
-                            </div>
-                          ) : (
-                            <form onSubmit={handleReplySubmit} className="space-y-3 pt-2">
-                              {isClosedOrResolved && (
-                                <p className="text-xs text-[#d7c6ff] bg-[#d7c6ff]/10 rounded-2xl px-4 py-3">
-                                  Este chamado está {supportStatusLabel(detail.status).toLowerCase()}.
-                                  Ao enviar uma resposta abaixo, o mesmo chamado será reaberto com
-                                  todo o histórico preservado.
-                                </p>
-                              )}
-
-                              <div>
-                                <label
-                                  htmlFor={`reply-input-${detail.id}`}
-                                  className="block text-xs font-medium text-[#f2ca50] mb-1.5"
-                                >
-                                  Responder neste chamado
-                                </label>
-                                <textarea
-                                  id={`reply-input-${detail.id}`}
-                                  value={replyText}
-                                  onChange={(e) => setReplyText(e.target.value)}
-                                  placeholder="Escreva sua mensagem para continuar o atendimento..."
-                                  rows={3}
-                                  maxLength={5000}
-                                  disabled={sendingReply}
-                                  className="w-full rounded-2xl bg-[#131313] px-4 py-3 text-sm text-[#e5e2e1] placeholder-[#e5e2e1]/40 ring-1 ring-white/10 focus:outline-none focus:ring-2 focus:ring-[#d7c6ff] resize-y"
-                                />
-                                <div className="mt-1 flex items-center justify-between text-[11px] text-[#e5e2e1]/55">
-                                  <span>Sem necessidade de abrir novo chamado.</span>
-                                  <span>{replyText.trim().length}/5000</span>
-                                </div>
-                              </div>
-
-                              {replyError && (
-                                <p
-                                  role="alert"
-                                  className="rounded-2xl bg-red-500/10 px-4 py-3 text-xs text-red-300"
-                                >
-                                  {replyError}
-                                </p>
-                              )}
-
-                              {replySuccess && (
-                                <p
-                                  role="status"
-                                  className="rounded-2xl bg-emerald-500/10 px-4 py-3 text-xs text-emerald-300"
-                                >
-                                  {replySuccess}
-                                </p>
-                              )}
-
-                              <div className="flex justify-end">
-                                <Button
-                                  type="submit"
-                                  pill
-                                  loading={sendingReply}
-                                  disabled={sendingReply || replyText.trim().length < 2}
-                                  className="min-h-11 px-6"
-                                >
-                                  {sendingReply
-                                    ? 'Enviando...'
-                                    : isClosedOrResolved
-                                      ? 'Reabrir e enviar resposta'
-                                      : 'Enviar resposta'}
-                                </Button>
-                              </div>
-                            </form>
                           )}
                         </>
                       )}

@@ -26,8 +26,7 @@
 
 ## Reversão (Rollback)
 
-- **Se houver problema apenas com respostas pelo painel (DEV-366):**
-  - Definir `SUPPORT_PANEL_REPLY_DISABLED=true` no runtime do app. Leitura do histórico e atendimento por e-mail continuam intactos.
+- **Se houver regressão na etapa DEV-367 após deploy:** Infra restaura a tag estável anterior do app. Antes de publicar o novo workflow, homologar Gmail, Slack, OpenBot e Notion em TESTE e confirmar o procedimento de reconciliação dos eventos originais. A etapa de formulário é compatível com a versão publicada do n8n.
 - **Se houver perda, duplicação ou destinatário errado no n8n v2 (DEV-365):**
   1. Desativar `AUTO_CONFIRM_ENABLED=false` e pausar o workflow v2 no n8n.
   2. Definir `SUPPORT_DISABLE_LEGACY_SMTP_COPY=false` no app para restaurar o aviso SMTP de contingência.
