@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { z } from 'zod';
 import { supabase as defaultSupabase } from '../db/supabase';
 
 export function normalizeEmail(value: string): string {
@@ -853,5 +854,198 @@ export async function reconcileSupportEffect(
   return {
     status: (data?.status as 'sent' | 'failed') ?? nextStatus,
     providerRef: (data?.provider_ref as string | null) ?? input.providerRef ?? null,
+  };
+}
+
+const INTAKE_FORM_EVENT_TYPES = ['support.ticket_created', 'support.customer_replied', 'support.ticket_reopened'] as const;
+const supportEventType = z.enum(INTAKE_FORM_EVENT_TYPES);
+const gmailRfcMessageId = z.string().max(280).regex(/^<[^<>\s]+@[^<>\s]+>$/);
+const intakeFormSchema = z.object({
+  versao: z.literal(1),
+  origem: z.enum(['form_public', 'form_auth', 'panel_reply']),
+  event_id: z.string().max(160).regex(/^(?:form:nm:)?[A-Za-z0-9_.:-]+$/),
+  event_type: supportEventType.optional(),
+  ticket_id: z.string().uuid().optional(),
+  ticket_number: z.string().max(24).regex(/^TKT-\d+$/).optional(),
+  email_cliente: z.string().email().max(320),
+  user_id: z.string().uuid().nullish(),
+  caixa_suporte: z.string().email().max(320),
+  auth_verified: z.boolean(),
+});
+
+const intakeGmailSchema = z.object({
+  versao: z.literal(1),
+  origem: z.literal('gmail'),
+  event_id: z.string().max(305),
+  email_cliente: z.string().email().max(320),
+  rfc_message_id: gmailRfcMessageId,
+});
+
+export const supportIntakeEventSchema = z
+  .union([intakeFormSchema, intakeGmailSchema])
+  .refine((event) => event.origem !== 'gmail' || event.event_id === `gmail:studio-mlk:${event.rfc_message_id}`, {
+    message: 'Identificador do evento Gmail inválido.',
+    path: ['event_id'],
+  });
+
+type IntakeFormEvent = z.infer<typeof intakeFormSchema>;
+type AccountSituation = 'ativo' | 'inativo' | 'sem_cadastro' | 'desconhecido';
+type AccountLink = 'verificado' | 'pendente';
+type IntakeContext = {
+  event_type: IntakeFormEvent['event_type'] | null;
+  ticket_id: string | null;
+  ticket_number: string | null;
+  ticket_anterior: null;
+  status_chamado: string | null;
+  acao_chamado: 'abertura' | 'continuidade' | 'revisao';
+  situacao_cadastro: AccountSituation;
+  vinculo_conta: AccountLink;
+  motivo_revisao: string | null;
+  notion_page_id: string | null;
+};
+type ResolveFormIntakeResult = {
+  context: IntakeContext;
+  slack_claim: null;
+};
+
+function intakeReview(event: IntakeFormEvent, reason: string): ResolveFormIntakeResult {
+  return {
+    context: {
+      event_type: event.event_type ?? null,
+      ticket_id: null,
+      ticket_number: null,
+      ticket_anterior: null,
+      status_chamado: null,
+      acao_chamado: 'revisao',
+      situacao_cadastro: 'desconhecido',
+      vinculo_conta: 'pendente',
+      motivo_revisao: reason,
+      notion_page_id: null,
+    },
+    slack_claim: null,
+  };
+}
+
+async function readIntakeAccount(userId: string | null, email: string, db: SupabaseClient) {
+  const profiles = db.from('profiles').select('id, email, role, is_test, test_ends_at');
+  const { data: profile, error } = await (
+    userId ? profiles.eq('id', userId) : profiles.ilike('email', email.replace(/[\\_%]/g, '\\$&'))
+  ).maybeSingle();
+
+  return { profile, error };
+}
+
+async function classifyIntakeAccount(
+  profile: { id: string; role: string | null; is_test: boolean | null; test_ends_at: string | null },
+  db: SupabaseClient,
+): Promise<AccountSituation> {
+  if (profile.role === 'admin') return 'ativo';
+
+  const now = new Date().toISOString();
+  const { data: active, error } = await db
+    .from('subscriptions')
+    .select('id')
+    .eq('user_id', profile.id)
+    .eq('product_type', 'nome_social')
+    .gt('ends_at', now)
+    .limit(1);
+  if (error) return 'desconhecido';
+  if (active?.length) return 'ativo';
+
+  if (!profile.is_test || (profile.test_ends_at && Date.parse(profile.test_ends_at) <= Date.parse(now))) {
+    return 'inativo';
+  }
+
+  const { data: trials, error: trialError } = await db
+    .from('subscriptions')
+    .select('id')
+    .eq('user_id', profile.id)
+    .gt('ends_at', now)
+    .like('stripe_session_id', 'trial_%')
+    .limit(1);
+  if (trialError) return 'desconhecido';
+  return trials?.length ? 'inativo' : 'ativo';
+}
+
+// Formulários já foram persistidos pelo site. A leitura da outbox valida a reentrega
+// sem gravar outro chamado e sem confiar nos vínculos de conta enviados pelo n8n.
+export async function resolveSupportIntake(
+  event: IntakeFormEvent,
+  db: SupabaseClient = defaultSupabase,
+): Promise<ResolveFormIntakeResult> {
+  if (!event.ticket_id || !event.ticket_number || !event.event_type) {
+    return intakeReview(event, 'Evento ou identificadores do chamado ausentes.');
+  }
+  const isOpening = event.event_type === 'support.ticket_created';
+  if (isOpening === (event.origem === 'panel_reply')) {
+    return intakeReview(event, 'Origem incompatível com o tipo do evento.');
+  }
+
+  const eventId = event.event_id.replace(/^form:nm:/, '');
+  const { data: outbox, error: outboxError } = await db
+    .from('support_outbox_events')
+    .select('event_type, event_version, ticket_id')
+    .eq('event_id', eventId)
+    .maybeSingle();
+  if (outboxError) throw new Error('support_intake_outbox_read_failed');
+  if (!outbox || outbox.ticket_id !== event.ticket_id ||
+      outbox.event_type !== event.event_type || outbox.event_version !== event.versao) {
+    return intakeReview(event, 'O evento não corresponde à fila de suporte.');
+  }
+
+  const { data: ticket, error: ticketError } = await db
+    .from('support_tickets')
+    .select('id, ticket_number, status, source, contact_email, user_id, notion_page_id')
+    .eq('id', outbox.ticket_id)
+    .maybeSingle();
+  if (ticketError) throw new Error('support_intake_ticket_read_failed');
+  if (!ticket || ticket.ticket_number !== event.ticket_number || (isOpening && ticket.source !== 'form')) {
+    return intakeReview(event, 'O protocolo não corresponde ao chamado gravado.');
+  }
+
+  const ownerId: string | null = ticket.user_id ?? null;
+  const authenticated = event.origem !== 'form_public';
+  if (authenticated !== Boolean(ownerId) || event.auth_verified !== authenticated ||
+      (event.user_id ?? null) !== ownerId) {
+    return intakeReview(event, 'O vínculo de conta não corresponde ao chamado gravado.');
+  }
+
+  const email = normalizeEmail(event.email_cliente);
+  const ticketEmail = normalizeEmail(ticket.contact_email ?? '');
+  if (ticketEmail && ticketEmail !== email) {
+    return intakeReview(event, 'O contato não corresponde ao chamado gravado.');
+  }
+
+  const { profile, error: accountError } = await readIntakeAccount(ownerId, email, db);
+  if (!ticketEmail && !accountError && (!ownerId || normalizeEmail(profile?.email ?? '') !== email)) {
+    return intakeReview(event, 'O contato não corresponde ao chamado gravado.');
+  }
+  if (event.event_type === 'support.ticket_reopened') {
+    return intakeReview(event, 'Evento de reabertura emitido pelo fluxo anterior do site.');
+  }
+
+  const situation = accountError || (ownerId && !profile)
+    ? 'desconhecido'
+    : profile
+      ? await classifyIntakeAccount(profile, db)
+      : 'sem_cadastro';
+  if (situation === 'desconhecido') {
+    console.warn(JSON.stringify({ scope: 'support_intake_account_lookup', ok: false }));
+  }
+
+  return {
+    context: {
+      event_type: event.event_type,
+      ticket_id: ticket.id,
+      ticket_number: ticket.ticket_number,
+      ticket_anterior: null,
+      status_chamado: ticket.status,
+      acao_chamado: isOpening ? 'abertura' : 'continuidade',
+      situacao_cadastro: situation,
+      vinculo_conta: ownerId ? 'verificado' : 'pendente',
+      motivo_revisao: situation === 'desconhecido' ? 'Consulta de cadastro indisponível para este evento.' : null,
+      notion_page_id: ticket.notion_page_id ?? null,
+    },
+    slack_claim: null,
   };
 }

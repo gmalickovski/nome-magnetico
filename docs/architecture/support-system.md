@@ -1,6 +1,6 @@
 # Suporte — arquitetura unificada (formulário, e-mail, n8n e área do cliente)
 
-Última atualização: 2026-12-01 (DEV-365 / DEV-366)
+Última atualização em 02/12/2026 (DEV-367)
 
 O suporte do Nome Magnético centraliza a criação e a continuidade de chamados no Supabase (`support_tickets` e `support_messages`), com entrega durável via outbox (`support_outbox_events`) e ledger idempotente de efeitos externos (`support_effect_ledger`) orquestrados pelo n8n.
 
@@ -19,15 +19,16 @@ O suporte do Nome Magnético centraliza a criação e a continuidade de chamados
    - `correlate_email_reply`: correlaciona retornos exclusivamente por `(gmail_mailbox, gmail_thread_id)` ou referências MIME reais (`In-Reply-To` / `References`) combinadas com validação do remetente participante do chamado (`contact_email`). Nunca funde chamados apenas por assunto ou nome. Referências ambíguas ou remetente inesperado retornam `review_ambiguous` sem alterar registros nem expor dados.
    - **Reabertura**: retorno válido em chamado `resolved` ou `closed` reabre o mesmo registro (`status = 'open'`, `reopened_at`, `reopen_count + 1`, `resolved_at = null`) preservando todo o histórico e o mesmo `ticket_number`.
    - `record_team_reply`: registra resposta pública aprovada da equipe (`sender_type = 'team'`, `is_admin = true`, `visibility = 'public'`) com os IDs Gmail/MIME da thread.
+   - `resolve_intake` (DEV-367, etapa de formulário) recebe o evento normalizado do n8n. Confere a versão, o tipo e o ID na outbox e confirma o UUID, o protocolo e o vínculo no chamado gravado. Reentregas consultam o mesmo chamado. Divergências vão para revisão sem expor identificadores do chamado.
+   - A classificação de cadastro serve à curadoria. No formulário público, o vínculo com a conta segue pendente mesmo quando o e-mail corresponde a um cadastro. Quando a consulta falha, o contexto indica `desconhecido` e a rota retorna HTTP 503 para nova tentativa.
+   - Gmail pelo novo contrato retorna HTTP 503 até a implementação da correlação transacional. A reserva de Slack e a validação com OpenBot e Notion ficam para a homologação integrada.
    - `claim_effect` / `complete_effect`: reserva atômica em `support_effect_ledger` para evitar duplicidade de efeitos (item Notion, confirmação Gmail, alerta Slack) sob concorrência ou reentrega.
 
 ## Área do cliente (`/app/suporte`)
 
-- Lista paginada em `Meus chamados` (`read-tickets.ts`) e detalhe interativo com histórico unificado (`CustomerTicketHistory.tsx`).
-- Endpoints exclusivos do titular autenticado:
-  - `GET /api/support/tickets/:id` (cursor keyset estável `(created_at, id)` apenas para `visibility = 'public'`, filtrando estritamente `user_id = locals.user.id`; chamados anônimos sem `user_id` nunca são vinculados automaticamente por e-mail).
-  - `POST /api/support/tickets/:id/reply` (idempotente por `(ticket_id, client_request_id)`, aplica a mesma regra de reabertura sem disparar nova confirmação de abertura, e enfileira `support.customer_replied` ou `support.ticket_reopened` no outbox).
-- Kill-switch operacional: `SUPPORT_PANEL_REPLY_DISABLED=true` desabilita apenas novas respostas pelo painel mantendo leitura e atendimento por e-mail.
+- O formulário abre chamados e mostra o protocolo. Em **Meus chamados**, o titular acompanha o status, as datas e o histórico. A conversa continua por e-mail.
+- `GET /api/support/tickets/:id` filtra por `user_id = locals.user.id` e pagina por `(created_at, id)`. O histórico mostra mensagens com `visibility = 'public'` e `delivery_status = 'sent'`. Chamados sem titular associado ficam fora do painel.
+- `POST /api/support/tickets/:id/reply` responde HTTP 410 ao usuário autenticado e orienta a responder ao e-mail da equipe.
 
 ## Banco e segurança
 
@@ -37,7 +38,7 @@ O suporte do Nome Magnético centraliza a criação e a continuidade de chamados
 
 ## Contrato do webhook único do n8n (DEV-365/366, 02/12/2026)
 
-Formulário e painel entregam ao **mesmo** webhook do workflow `2oBN6Bnc1e7BYvM4`
+Aberturas pelo formulário e eventos legados do painel usam o **mesmo** webhook do workflow `2oBN6Bnc1e7BYvM4`
 (TESTE: `/webhook-test/mlk-sup-formulario-openbot`, que só recebe com o workflow escutando no editor; produção após o corte: `/webhook/mlk-sup-formulario-openbot`; header `X-Internal-Secret` = credencial `[NM] X-Internal-Secret`),
 que converge com o Gmail Trigger no normalizador e entrega ao OpenBot com HMAC.
 

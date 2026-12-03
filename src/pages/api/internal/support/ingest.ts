@@ -10,6 +10,8 @@ import {
   linkTicketProviders,
   reconcileSupportEffect,
   recordTeamReply,
+  resolveSupportIntake,
+  supportIntakeEventSchema,
 } from '../../../../backend/support/ingest';
 
 const createFromEmailSchema = z.object({
@@ -96,7 +98,13 @@ const getTicketRefsSchema = z.object({
   ticketId: z.string().uuid(),
 });
 
+const resolveIntakeSchema = z.object({
+  action: z.literal('resolve_intake'),
+  event: supportIntakeEventSchema,
+});
+
 const ingestSchema = z.discriminatedUnion('action', [
+  resolveIntakeSchema,
   createFromEmailSchema,
   correlateEmailReplySchema,
   recordTeamReplySchema,
@@ -125,6 +133,15 @@ export const POST: APIRoute = async ({ request }) => {
   try {
     const data = parsed.data;
     switch (data.action) {
+      case 'resolve_intake': {
+        if (data.event.origem === 'gmail') {
+          return json({ error: 'Resolução de entrada por Gmail indisponível nesta etapa.' }, 503);
+        }
+        const result = await resolveSupportIntake(data.event);
+        return json(result, result.context.situacao_cadastro === 'desconhecido' && result.context.acao_chamado !== 'revisao'
+          ? 503
+          : 200);
+      }
       case 'create_from_email': {
         const result = await createTicketFromEmail(data);
         return json({ ok: true, ...result });

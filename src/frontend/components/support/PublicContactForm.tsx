@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Button } from '../ui/Button';
 import { ToastContainer, useToast } from '../ui/Toast';
 
@@ -19,6 +19,7 @@ interface PublicContactFormProps {
 export function PublicContactForm({ loggedInEmail = null }: PublicContactFormProps) {
   const isLoggedIn = Boolean(loggedInEmail);
   const [form, setForm] = useState({ nome: '', email: '', assunto: '', mensagem: '' });
+  const submitting = useRef(false);
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [ticketNumber, setTicketNumber] = useState<string | null>(null);
@@ -31,8 +32,9 @@ export function PublicContactForm({ loggedInEmail = null }: PublicContactFormPro
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!isValid) return;
+    if (!isValid || submitting.current) return;
 
+    submitting.current = true;
     setLoading(true);
     try {
       const res = await fetch('/api/support/contact', {
@@ -56,6 +58,7 @@ export function PublicContactForm({ loggedInEmail = null }: PublicContactFormPro
     } catch {
       addToast('Erro de conexão. Tente novamente.', 'error');
     } finally {
+      submitting.current = false;
       setLoading(false);
     }
   }
