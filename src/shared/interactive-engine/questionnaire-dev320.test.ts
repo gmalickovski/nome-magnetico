@@ -221,13 +221,11 @@ describe('DEV-320 · ponte do chat e voltar', () => {
   });
 });
 
-describe('DEV-320 · transição antes das sugestões', () => {
-  it('no ramo artístico fala de nomes artísticos e a restauração de sessão reconhece as duas versões', () => {
-    const art = resolveBlockTransition('palpite', 'fim_coleta', 'Ana', new Set(), { ramoArtistico: true });
-    const pad = resolveBlockTransition('palpite', 'fim_coleta', 'Ana', new Set());
-    assert.match(art!.text, /nomes artísticos/);
-    assert.match(pad!.text, /assinaturas/);
-    assert.equal(detectShownBlockTransitions([{ content: art!.text }]).has('before_suggestions'), true);
-    assert.equal(detectShownBlockTransitions([{ content: pad!.text }]).has('before_suggestions'), true);
+describe('DEV-320 · transição antes das sugestões (removida na DEV-372)', () => {
+  it('sessões antigas com o aviso, nas duas versões, continuam reconhecidas', () => {
+    const art = 'Pronto. Cruzei suas respostas com o seu mapa e separei os nomes artísticos que mais combinam com você.';
+    const pad = 'Pronto. Cruzei suas respostas com o seu mapa e separei as assinaturas que mais combinam com você.';
+    assert.equal(detectShownBlockTransitions([{ content: art }]).has('before_suggestions'), true);
+    assert.equal(detectShownBlockTransitions([{ content: pad }]).has('before_suggestions'), true);
   });
 });

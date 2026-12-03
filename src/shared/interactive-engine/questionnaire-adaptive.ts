@@ -566,28 +566,15 @@ export function resolveBlockTransition(
     };
   }
 
-  if (
-    !alreadyShown.has('before_suggestions') &&
-    (nextStepId === 'fim_coleta' || nextStepId === 'conclusao')
-  ) {
-    return {
-      id: 'before_suggestions',
-      // DEV-321: no ramo artístico são nomes artísticos, não assinaturas.
-      text: extras?.ramoBebe
-        ? 'Pronto. Cruzei suas respostas com o mapa do bebê e separei os nomes que mais combinam com ele.'
-        : extras?.ramoArtistico
-          ? 'Pronto. Cruzei suas respostas com o seu mapa e separei os nomes artísticos que mais combinam com você.'
-          : 'Pronto. Cruzei suas respostas com o seu mapa e separei as assinaturas que mais combinam com você.',
-    };
-  }
-
+  // DEV-372: antes das sugestões não há mais aviso; elas aparecem direto. O id e o marcador
+  // continuam para reconhecer a mensagem em sessões salvas antes da mudança.
   return null;
 }
 
 const TRANSITION_MARKERS: Record<BlockTransitionId, string> = {
   after_nome_block: 'Agora quero entender onde a sua assinatura aparece.',
   before_area_foco: 'Agora vamos ao que mais pede a sua atenção.',
-  // Comum às duas versões do texto (padrão e artístico).
+  // DEV-372: não é mais exibida; o marcador reconhece a mensagem em sessões antigas.
   before_suggestions: 'que mais combinam',
   aviso_artistico_contratos: 'Uma informação importante sobre nome artístico',
   aviso_bebe: 'Uma informação importante: ',
