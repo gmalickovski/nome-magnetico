@@ -47,6 +47,12 @@ git push origin vX.Y.Z
 
 Substituir marcadores por valores conferidos. Enviar somente essa tag, sem push de todas as tags, alteração de tags existentes ou force-push. Criar GitHub Release editorial apenas se solicitado.
 
+**Ordem dos caminhos para criar a tag:**
+
+1. **GitHub nativo** (primeira opção): `git push origin vX.Y.Z`, como acima.
+2. **GitHub pelo Composio** (segunda opção, só se o nativo falhar): no Claude Code na nuvem (`CLAUDE_CODE_REMOTE=true`), o proxy recusa push de tag (403 ou conexão cortada em `refs/tags/*`, bug conhecido da plataforma), e o `gh api` também recusa criar a referência. Nesse caso, criar a mesma tag com a ferramenta `GITHUB_CREATE_A_REFERENCE` do Composio (`ref: refs/tags/vX.Y.Z`, `sha: <SHA_VALIDADO>`). Antes, conferir com `COMPOSIO_MANAGE_CONNECTIONS` (`action: list`, `toolkits: ["github"]`) que há conta ativa; se não houver, mandar ao humano o link de conexão e esperar. Nunca usar o Composio para push de código, merge ou alteração de tag existente.
+3. Se os dois falharem: pedir ao humano para criar a tag na máquina dele ou em `https://github.com/<owner>/<repo>/releases/new` (nova tag no SHA validado). Não procurar outros caminhos.
+
 ## 6. GitHub Actions
 
 Localizar o run de `deploy.yml` correspondente à tag e SHA. Registrar URL e acompanhar até concluir usando o conector GitHub ou `gh run list/view/watch` quando faltar capacidade no conector. Não confundir CI de PR com deploy. Durante esperas longas, consultar em intervalos limitados e informar mudanças relevantes.
