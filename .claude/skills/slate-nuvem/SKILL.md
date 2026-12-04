@@ -23,6 +23,7 @@ Confirme antes: `echo $CLAUDE_CODE_REMOTE` deve dar `true`. Se não der, use o S
 |---|---|
 | MCP do GitHub obrigatório | Não se usa. O GitHub entra pelo app Claude instalado no repositório e pelo `gh api` (REST), já autenticados pela sessão. |
 | `gh search`, `gh repo view`, `gh pr create/list/ready` | Recusados na nuvem. Use os equivalentes `gh api` abaixo. |
+| Push de tag, criar referência | Bloqueados no GitHub nativo da nuvem (bug do proxy). Segunda opção: GitHub pelo Composio, só para a tag do deploy. Ver a skill `deploy-nome-magnetico`, passo 5. |
 | Procurar e clonar o repositório | O repositório já está clonado na pasta de trabalho. Confirme com `git remote get-url origin`. |
 | Worktree em `~/.agents/worktrees` | Não crie. O container já é isolado e descartável; trabalhe no próprio checkout. |
 | `npm run env:1p` | Não rode: não há login do 1Password. Variáveis e segredos vêm do ambiente `nome-magnetico` (cofre TESTE), e o proxy injeta as chaves por host. |
