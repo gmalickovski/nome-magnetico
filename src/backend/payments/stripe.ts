@@ -1,5 +1,6 @@
 import { APP_REFUND_SOURCE } from './refund-notify';
 import Stripe from 'stripe';
+import { usaProxyDoAmbiente } from '../env/proxy-fetch';
 
 const stripeSecretKey = process.env.STRIPE_SECRET_KEY;
 
@@ -9,6 +10,8 @@ if (!stripeSecretKey) {
 
 export const stripe = new Stripe(stripeSecretKey, {
   apiVersion: '2025-02-24.acacia',
+  // Nuvem do Claude Code: o cliente https padrão do SDK ignora o proxy (ver env/proxy-fetch).
+  ...(usaProxyDoAmbiente() ? { httpClient: Stripe.createFetchHttpClient() } : {}),
 });
 
 export type ProductType = 'nome_social' | 'nome_bebe' | 'nome_empresa';

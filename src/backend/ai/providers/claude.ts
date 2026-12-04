@@ -1,4 +1,5 @@
 import Anthropic from '@anthropic-ai/sdk';
+import { opcoesFetchDoAmbiente } from '../../env/proxy-fetch';
 import type { AITask } from '../config/models';
 import { getModel } from '../config/models';
 import { getTaskConfig } from '../config/temperatures';
@@ -10,7 +11,7 @@ function getClaudeClient(): Anthropic {
   if (!claudeClient) {
     const apiKey = process.env.ANTHROPIC_API_KEY;
     if (!apiKey) throw new Error('ANTHROPIC_API_KEY não configurado');
-    claudeClient = new Anthropic({ apiKey });
+    claudeClient = new Anthropic({ apiKey, ...opcoesFetchDoAmbiente() });
   }
   return claudeClient;
 }
