@@ -1,4 +1,5 @@
 import Groq from 'groq-sdk';
+import { opcoesFetchDoAmbiente } from '../../env/proxy-fetch';
 import type { AITask } from '../config/models';
 import { getModel } from '../config/models';
 import { getTaskConfig } from '../config/temperatures';
@@ -51,7 +52,7 @@ function getGroqClient(): Groq {
   if (!groqClient) {
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) throw new Error('GROQ_API_KEY não configurado');
-    groqClient = new Groq({ apiKey });
+    groqClient = new Groq({ apiKey, ...opcoesFetchDoAmbiente() });
   }
   return groqClient;
 }

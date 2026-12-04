@@ -1,4 +1,5 @@
 import OpenAI from 'openai';
+import { opcoesFetchDoAmbiente } from '../../env/proxy-fetch';
 import type { AITask } from '../config/models';
 import { getModel } from '../config/models';
 import { getTaskConfig } from '../config/temperatures';
@@ -10,7 +11,7 @@ function getOpenAIClient(): OpenAI {
   if (!openaiClient) {
     const apiKey = process.env.OPENAI_API_KEY;
     if (!apiKey) throw new Error('OPENAI_API_KEY não configurado');
-    openaiClient = new OpenAI({ apiKey });
+    openaiClient = new OpenAI({ apiKey, ...opcoesFetchDoAmbiente() });
   }
   return openaiClient;
 }
