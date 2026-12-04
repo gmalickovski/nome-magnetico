@@ -58,7 +58,7 @@ gh api -X GET search/issues -f q='repo:<owner>/<repo> is:pr is:open <IDENTIFICAD
    Se já houver PR aberto, não crie outro.
 
 6. Sincronização: igual ao Slate (`git rev-list --left-right --count ...` e relato ao usuário).
-7. Ambiente: o script do ambiente já rodou `npm ci`. Comandos Node que chamam APIs externas (`npm run dev`, `npm test`, scripts) rodam com `NODE_USE_ENV_PROXY=1` na frente, se a variável não estiver no ambiente. Sem ela, o `fetch` do Node ignora o proxy e as chaves não são injetadas. Detalhe em `docs/devops/ambiente-claude-nuvem.md`.
+7. Ambiente: o script do ambiente já rodou `npm ci`. Comandos Node que chamam APIs externas (`npm run dev`, `npm test`, scripts) precisam de `NODE_USE_ENV_PROXY=1`. A variável já está no ambiente; confira com `echo $NODE_USE_ENV_PROXY` e só passe na frente do comando se vier vazia. Sem ela, o `fetch` do Node ignora o proxy e as chaves não são injetadas. Detalhe em `docs/devops/ambiente-claude-nuvem.md`.
 
 ## Primeiro commit e PR em rascunho
 
@@ -78,7 +78,7 @@ O container é descartável: faça push antes de encerrar a sessão.
 
 ## Fechamento
 
-1. Validação do repositório: `NODE_USE_ENV_PROXY=1 npm test`, `npx astro check`, `npm run build`.
+1. Validação do repositório: `npm test`, `npx astro check`, `npm run build`.
 2. Commit só dos arquivos da tarefa e push da mesma branch.
 3. Tirar do rascunho:
 
