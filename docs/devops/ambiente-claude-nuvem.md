@@ -57,4 +57,5 @@ Resultado de 04/12/2026, numa sessão nova sem prefixo:
 - `NODE_USE_ENV_PROXY=1` presente; `fetch` do Node chega com chave a Supabase, Groq, OpenAI, Stripe, Mailtrap e `nomemagnetico.com.br` (200).
 - Clientes do app: `getSupabaseAdmin()` leu `textos_numerologia` e o admin do Auth; `callGroq` e `callOpenAI` responderam; `stripe.balance.retrieve()` voltou do sandbox (`livemode=false`); Typesafe (Jev) respondeu.
 - `npm run dev`: páginas públicas e `/api/faq` com dados do banco de TESTE.
+- Smoke somente leitura do site publicado (`/`, `/analise-gratuita`, `/nome-social` em `www.nomemagnetico.com.br`): 200. Sentry consultável pelo conector do claude.ai (`studio-mlk/nome-magnetico`); `de.sentry.io` segue fora da rede e não precisa ser liberado.
 - `npm test` (1.209 testes, 0 falhas), `npx astro check` (0 erros, 0 avisos) e `npm run build` passaram.
