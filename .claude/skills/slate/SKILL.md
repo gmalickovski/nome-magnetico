@@ -19,6 +19,8 @@ Marca o início da sessão. Vale para qualquer repositório, no GitHub ou no Git
 
 Sem o Linear e sem o MCP do forge escolhido respondendo, pare. Não crie issue, branch, worktree nem PR/MR.
 
+No Claude Code na nuvem (`CLAUDE_CODE_REMOTE=true`), siga a [Slate na nuvem](../../../.claude/skills/slate-nuvem/SKILL.md): lá o GitHub entra pelo app Claude e pelo `gh api`, sem MCP do forge.
+
 ## Conexões
 
 Confira no agente atual, não num outro:

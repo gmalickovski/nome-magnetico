@@ -39,11 +39,13 @@ secretkey-*.tx
 
 # Config local de agentes fica fora do Git.
 # A skill slate entra no repositório: .agents/skills para Grok, Cursor, Codex,
-# Gemini CLI, Antigravity e Copilot; .claude/skills para o Claude Code.
+# Gemini CLI, Antigravity e Copilot; .claude/skills para o Claude Code
+# (slate-nuvem: só para o Claude Code na nuvem).
 .claude/*
 !.claude/skills/
 .claude/skills/*
 !.claude/skills/slate/
+!.claude/skills/slate-nuvem/
 
 .agents/*
 !.agents/skills/
