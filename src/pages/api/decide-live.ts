@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../sentry/fluxo';
 import { getArquetipo } from '../../backend/numerology/archetypes';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
@@ -505,6 +506,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       }
     );
   } catch (err) {
+    reportRouteError('questionario', err, { rota: 'decide-live' });
     console.error('[api/decide-live] Erro:', err);
     return new Response(
       JSON.stringify({ error: 'Não foi possível calcular a leitura ao vivo.' }),

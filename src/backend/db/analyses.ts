@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { reportRouteError } from '../../sentry/fluxo';
 import type { ProductType } from '../payments/stripe';
 
 export type AnalysisProductType = ProductType | 'analise_gratuita';
@@ -143,7 +144,10 @@ export async function updateAnalysis(
     .select()
     .single();
 
-  if (error) return null;
+  if (error) {
+    reportRouteError('painel_analise', error, { fase: 'update_analysis' });
+    return null;
+  }
   return data as Analysis;
 }
 
@@ -194,10 +198,14 @@ export async function getAnalysis(analysisId: string): Promise<Analysis | null> 
     .from('analyses')
     .select('*')
     .eq('id', analysisId)
-    .single();
+    .maybeSingle();
 
-  if (error) return null;
-  return data as Analysis;
+  if (error) {
+    // Erro do Supabase não é "análise não encontrada": vai ao Sentry. Só linha inexistente é null sem aviso.
+    reportRouteError('painel_analise', error, { fase: 'get_analysis' });
+    return null;
+  }
+  return (data as Analysis | null) ?? null;
 }
 
 export async function getUserAnalyses(

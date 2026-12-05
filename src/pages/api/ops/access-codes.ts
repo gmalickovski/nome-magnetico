@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { createAccessCode, listAccessCodes } from '@/backend/ops/accessCodes';
@@ -74,6 +75,7 @@ const createSchema = z
 function failure(error: unknown, action: string): Response {
   if (error instanceof OpsRegistryError) return opsJson({ error: error.message }, error.status);
   console.error(`[ops/access-codes] falha ao ${action}`, error instanceof Error ? error.message : 'erro');
+  reportRouteError('ops', error, { rota: 'ops/access-codes' });
   return opsJson({ error: `Erro ao ${action} código` }, 500);
 }
 

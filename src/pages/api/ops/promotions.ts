@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { createPromotion, listPromotions } from '@/backend/ops/promotions';
@@ -49,6 +50,7 @@ const createSchema = discountSchema
 function failure(error: unknown, action: string): Response {
   if (error instanceof OpsRegistryError) return opsJson({ error: error.message }, error.status);
   console.error(`[ops/promotions] falha ao ${action}`, error instanceof Error ? error.message : 'erro');
+  reportRouteError('ops', error, { rota: 'ops/promotions' });
   return opsJson({ error: `Erro ao ${action} promoção` }, 500);
 }
 

@@ -69,6 +69,24 @@ Equivalente ao `sendDefaultPii: false` no SDK 11, via `dataCollection`:
 
 O ingest do Sentry ainda vê o IP de quem entrega o envelope (a VPS, nos erros de servidor; o navegador, nos erros de cliente) e pode gravar uma localização aproximada. Para não armazenar isso, Guilherme liga **Prevent Storing of IP Addresses** no projeto (`Settings → Security & Privacy`).
 
+## Tag `fluxo` no servidor (DEV-379)
+
+Rota que pega o erro e responde 500 chama `reportRouteError(fluxo, erro, extra)` (`src/sentry/fluxo.ts`). Erro 4xx de validação não vai ao Sentry. `extra` só com escalares (`rota`, caminho do chat, produto, fase, id da análise); nunca e-mail, nome, data de nascimento ou texto de análise.
+
+| `fluxo` | O que cobre |
+|---|---|
+| `nomes_dia_a_dia` | `/api/analyze` (paga), `/api/regenerate-suggestions`, `/api/recalculate-v3` |
+| `nomes_artistico` | `/api/artistic-names` (inclui aviso quando a IA cai para o banco local) |
+| `nomes_bebe` | `/api/baby-names` |
+| `questionario` | `decide-live`, `adaptive-interview`, `evaluate-name`, `score-live`, `chat-reading-summary` |
+| `pdf` | `generate-pdf`, `download-pdf`, `chat-resume/mark-pdf` |
+| `painel_analise` | `/app/analises`, `/app/resultado/[id]`, `analysis-status`, `chat-resume`, `analyses/*`, erro do Supabase em `getAnalysis` |
+| `ia` | fallback Groq → OpenAI e `QUOTA_EXCEEDED`/`AI_TIMEOUT` (aviso, sem prompt) |
+| `conta` | cadastro, perfil, reembolso, trial (`/api/auth/*`, `/api/user/*`, `request-refund`) |
+| `ops` | admin (`/api/ops/*`, `/api/cms/*`, `/api/internal/*`) |
+
+`logError()` também avisa o Sentry (tag `type` e o `fluxo` do tipo). Quem já reportou por conta própria passa `sentry: false` para não duplicar. `fluxoForPath` cobre as rotas novas, então o que escapa sem tratamento chega ao middleware com a tag certa.
+
 ## Smoke
 
 Não há link no menu, no sitemap nem na landing.

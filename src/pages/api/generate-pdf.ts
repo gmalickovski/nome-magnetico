@@ -227,7 +227,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
       const stack = err?.stack ?? '';
       console.error('[generate-pdf] renderToBuffer FAILED:', msg, stack);
 
-      // Registra falha de PDF no monitor do HQ
+      // Registra a falha de PDF em error_logs e no Sentry (fluxo pdf)
       await logError({
         type: 'pdf_generation',
         severity: 'error',
@@ -235,10 +235,12 @@ export const GET: APIRoute = async ({ url, locals }) => {
         analysisId: analysisId ?? undefined,
         message: msg,
         details: { productType, stack: stack.slice(0, 500) },
+        error: err,
       });
 
+      // Não devolve `detail` nem `stack` ao navegador; o diagnóstico fica no Sentry e em error_logs.
       return new Response(
-        JSON.stringify({ error: 'Erro ao gerar PDF', detail: msg, stack }),
+        JSON.stringify({ error: 'Erro ao gerar PDF' }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
       );
     }

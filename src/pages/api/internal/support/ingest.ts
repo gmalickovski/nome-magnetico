@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { isValidInternalSecret } from '../../../../backend/security/internalSecret';
@@ -177,6 +178,7 @@ export const POST: APIRoute = async ({ request }) => {
       }
     }
   } catch (err) {
+    reportRouteError('ops', err, { rota: 'internal/support/ingest' });
     const code = err instanceof Error ? err.message : 'unknown';
     console.error(JSON.stringify({ scope: 'support_ingest_api', ok: false, errorCode: code }));
     if (code === 'support_ticket_not_found') {

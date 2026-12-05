@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { setAccessCodeActive, setCouponEligibility } from '@/backend/ops/accessCodes';
@@ -41,6 +42,7 @@ export const PATCH: APIRoute = async ({ request, params, locals }) => {
   } catch (error) {
     if (error instanceof OpsRegistryError) return opsJson({ error: error.message }, error.status);
     console.error('[ops/access-codes] falha ao atualizar', error instanceof Error ? error.message : 'erro');
+    reportRouteError('ops', error, { rota: 'ops/access-codes/id' });
     return opsJson({ error: 'Erro ao atualizar código' }, 500);
   }
 };

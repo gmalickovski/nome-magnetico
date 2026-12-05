@@ -438,6 +438,7 @@ export async function createCheckoutResponse(args: {
       severity: 'critical',
       userId: user.id,
       message: stripeErr.message ?? 'Erro desconhecido ao criar sessão Stripe',
+      sentry: false, // já reportado por captureFluxoException acima
       details: {
         statusCode: stripeErr.statusCode,
         stripeType: stripeErr.type,

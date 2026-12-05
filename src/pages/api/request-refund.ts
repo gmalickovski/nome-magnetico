@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import {
@@ -80,6 +81,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       stripeRefundId = refund.id;
     } catch (err) {
       console.error('[request-refund] Erro ao criar refund no Stripe:', err);
+      reportRouteError('conta', err, { rota: 'request-refund' });
       return new Response(
         JSON.stringify({ error: 'Erro ao processar reembolso no Stripe. Tente novamente ou contate o suporte.' }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
@@ -92,6 +94,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     await refundSubscription(subscription.id, stripeRefundId, body.reason);
   } catch (err) {
     console.error('[request-refund] Erro ao deativar subscription:', err);
+    reportRouteError('conta', err, { rota: 'request-refund' });
     return new Response(
       JSON.stringify({ error: 'Reembolso processado no Stripe mas falhou ao atualizar acesso. Contate o suporte.' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
