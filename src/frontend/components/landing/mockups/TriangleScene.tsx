@@ -222,7 +222,7 @@ export function TriangleScene({
     return (
       <div
         key={layer}
-        className={`col-start-1 row-start-1 transition-opacity duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        className={`col-start-1 row-start-1 min-w-0 transition-opacity duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
           isActive ? 'opacity-100' : 'opacity-0'
         }`}
       >
@@ -254,7 +254,7 @@ export function TriangleScene({
             visibleRows={rows}
             highlightBlocks={blocks}
             highlightApex={apex}
-            minWidthPx={320}
+            minWidthPx={240}
             softTransitionMs={900}
             className="!py-1"
           />
@@ -265,7 +265,7 @@ export function TriangleScene({
   };
 
   const framelessContent = (
-    <div className="w-full max-w-[560px] mx-auto grid">
+    <div className="w-full max-w-[560px] mx-auto grid grid-cols-[minmax(0,1fr)]">
       {renderLayer('birth')}
       {renderLayer('harmonized')}
     </div>
