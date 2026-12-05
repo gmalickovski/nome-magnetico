@@ -74,6 +74,7 @@ describe('DEV-385 · dia a dia', () => {
     const nomes = gerarCandidatosHarmonizacao('Ana Silva');
     assert.ok(nomes.some((n) => GRAVE.test(n)));
     assert.ok(nomes.some((n) => TREMA.test(n)));
+    assert.ok(nomes.some((n) => n.includes('â')), 'o â do legado continua');
     assert.ok(nomes.every((n) => !n.normalize('NFD').includes('̊')), 'nunca anel');
   });
 

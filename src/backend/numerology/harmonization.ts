@@ -340,10 +340,12 @@ export function gerarCandidatosHarmonizacao(
 
   // 7. Acentos por ÚLTIMO (substituição de acento, nunca anel ° nem apóstrofo)
   // DEV-385: lista única (agudo, til, circunflexo, grave e trema), ordem natural primeiro.
+  // O â continua aqui como antes do DEV-385: a lista única deixa o â fora só no Nome Social.
   const varAcento: [RegExp, string][] = [
     ...Object.entries(ACENTOS_SUGESTAO_LOWER).flatMap(([vogal, acentos]) =>
       acentos.map((ac): [RegExp, string] => [new RegExp(vogal, 'gi'), ac]),
     ),
+    [/a/gi, 'â'],
     [/c/gi, 'ç'],
   ];
 
