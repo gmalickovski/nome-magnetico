@@ -33,6 +33,8 @@ jobs:
           echo "PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJoeG5lYWV1aHlidHVjbWJtcHZnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQwMzMwMDUsImV4cCI6MjA4OTYwOTAwNX0.CM5eismxAXiccsqNNkTjqCBLgDx4Ndr2mQUziWSMwKQ" >> .env
           npm ci
           NODE_ENV=production npm run build
+          # DEV-381: o start.mjs lê este arquivo na VPS e define SENTRY_RELEASE no processo.
+          printf '%s\n' "$GITHUB_REF_NAME" > dist/RELEASE
 
       - name: Deploy para a VPS via SCP
         uses: appleboy/scp-action@master
@@ -65,7 +67,7 @@ jobs:
             # Garante que TODOS os workers carregam o novo código.
             # Fallback para start se o processo ainda não existir (primeiro deploy).
             # dotenv no start.mjs não sobrescreve variável já definida.
-            # O export vale para o restart (--update-env) e para o pm2 start de fallback.
+            # O export é só reforço. A fonte da release é dist/RELEASE, lido pelo start.mjs (DEV-381).
             export SENTRY_RELEASE="${{ github.ref_name }}"
             pm2 restart ecosystem.config.cjs --update-env 2>/dev/null || pm2 start ecosystem.config.cjs
             pm2 save
