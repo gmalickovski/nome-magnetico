@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { isAdaptiveInterviewEnabled } from '../../shared/interactive-engine/adaptive/config';
 import { adaptiveInterviewRequestSchema } from '../../shared/interactive-engine/adaptive/schemas';
@@ -51,6 +52,7 @@ export const POST: APIRoute = async ({ request }) => {
       headers: { 'Content-Type': 'application/json' },
     });
   } catch (err) {
+    reportRouteError('questionario', err, { rota: 'adaptive-interview' });
     console.error('[api/adaptive-interview]', err);
     return new Response(JSON.stringify({ error: 'Falha ao avançar entrevista adaptativa.' }), {
       status: 500,

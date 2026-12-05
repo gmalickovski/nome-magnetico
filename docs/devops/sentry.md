@@ -56,7 +56,31 @@ Enquanto o token não existir, erros ainda aparecem. O trecho de código fica mi
 - Exceções no browser: `sentry.client.config.ts` inicia o SDK quando a meta `nm-sentry-dsn` existe. A meta só é renderizada com o SDK ligado.
 - Handlers globais do SDK pegam erro de página e promise rejeitada depois do `init`.
 
-`logError()` (tabela `error_logs`) não replica para o Sentry. Esse caminho guarda detalhe operacional no Supabase.
+`logError()` grava em `error_logs` (detalhe operacional no Supabase) e também avisa o Sentry.
+
+### Tag `fluxo` no servidor (DEV-379)
+
+Rota que pega o erro e responde 500 chama `reportRouteError(fluxo, erro, extra)` (`src/sentry/fluxo.ts`). Erro 4xx de validação não vai ao Sentry. `extra` só com escalares (`rota`, caminho do chat, produto, fase, id da análise); nunca e-mail, nome, data de nascimento ou texto de análise.
+
+| `fluxo` | O que cobre |
+|---|---|
+| `nomes_dia_a_dia` | `/api/analyze` (paga), `/api/regenerate-suggestions`, `/api/recalculate-v3` |
+| `nomes_artistico` | `/api/artistic-names` (inclui aviso quando a IA cai para o banco local) |
+| `nomes_bebe` | `/api/baby-names` |
+| `questionario` | `decide-live`, `adaptive-interview`, `evaluate-name`, `score-live`, `chat-reading-summary` |
+| `pdf` | `generate-pdf`, `download-pdf`, `chat-resume/mark-pdf` |
+| `painel_analise` | `/app/analises`, `analysis-status`, `chat-resume`, `analyses/*`; em `/app/resultado/[id]`, falha ao carregar a análise ou montar o painel |
+| `ia` | fallback Groq → OpenAI e `QUOTA_EXCEEDED`/`AI_TIMEOUT` (aviso, sem prompt) |
+| `conta` | cadastro, perfil, reembolso, trial (`/api/auth/*`, `/api/user/*`, `request-refund`) |
+| `ops` | admin (`/api/ops/*`, `/api/cms/*`, `/api/internal/*`) |
+
+`/app/resultado` continua `resultado_gratis` no middleware (a página acompanha a análise grátis em processamento); só as duas falhas acima usam `painel_analise`.
+
+`getAnalysis` devolve `null` só quando a análise não existe. Erro do banco lança `AnalysisLoadError`, e a rota responde 500 em vez de 404.
+
+`analysis_id` chega ao Sentry quando é UUID; qualquer outro valor nessa chave continua `[Filtered]`.
+
+`logError()` também avisa o Sentry (tag `type` e o `fluxo` do tipo). Quem já reportou por conta própria passa `sentry: false` para não duplicar. `fluxoForPath` cobre as rotas novas, então o que escapa sem tratamento chega ao middleware com a tag certa.
 
 ## Scrubbing
 

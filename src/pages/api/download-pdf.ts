@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { supabase } from '../../backend/db/supabase';
 import { calcularTodosTriangulos, detectarBloqueios } from '../../backend/numerology/triangle';
@@ -301,6 +302,7 @@ export const GET: APIRoute = async ({ url, request, locals }) => {
       },
     });
   } catch (err: any) {
+    reportRouteError('pdf', err, { rota: 'download-pdf' });
     console.error('[download-pdf] Erro ao recuperar ou gerar PDF');
     return errorResponse(500, 'Erro interno ao recuperar ou gerar PDF.', acceptsJson);
   }

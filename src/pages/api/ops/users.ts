@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { listOpsUsers } from '@/backend/ops/listUsers';
@@ -58,6 +59,7 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
     return json(result);
   } catch (error) {
     console.error('[ops/users] falha ao listar', error instanceof Error ? error.message : 'erro');
+    reportRouteError('ops', error, { rota: 'ops/users' });
     return json({ error: 'Erro ao listar usuários' }, 500);
   }
 };

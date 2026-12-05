@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { createGlossaryTerm, glossaryCreateSchema, listGlossaryOps } from '@/backend/ops/glossary';
@@ -24,6 +25,7 @@ export const GET: APIRoute = async ({ request, locals, url }) => {
     return opsJson({ terms });
   } catch (error) {
     if (error instanceof GlossaryOpsError) return opsJson({ error: error.message }, error.status);
+    reportRouteError('ops', error, { rota: 'ops/glossary' });
     return opsJson({ error: 'Erro ao listar o glossário' }, 500);
   }
 };
@@ -48,6 +50,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return opsJson({ term }, 201);
   } catch (error) {
     if (error instanceof GlossaryOpsError) return opsJson({ error: error.message }, error.status);
+    reportRouteError('ops', error, { rota: 'ops/glossary' });
     return opsJson({ error: 'Erro ao criar o termo' }, 500);
   }
 };

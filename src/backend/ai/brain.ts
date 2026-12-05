@@ -29,6 +29,7 @@ import { calcularTodosTriangulos, detectarBloqueios } from '../numerology/triang
 import { detectarLicoesCarmicas, detectarTendenciasOcultas, calcularDebitosCarmicos } from '../numerology/karmic';
 import { calcularCincoNumeros } from '../numerology/numbers';
 import { logError } from '../utils/error-logger';
+import { captureFluxoWarning } from '../../sentry/fluxo';
 
 // ================================================================
 // HELPER INTERNO
@@ -161,6 +162,13 @@ async function runWithGuard(
 
       if (isGroqFallback) {
         console.warn(`[Brain] Groq indisponível (${message.slice(0, 160)}) — fallback automático para OpenAI`);
+        // Aviso no Sentry: só provedor e tarefa, nunca o prompt.
+        captureFluxoWarning('ia', 'Groq indisponível, fallback para OpenAI', {
+          provedor: 'groq',
+          fallback: 'openai',
+          tarefa: task,
+          status_http: status ?? null,
+        });
         try {
           const userPrompt = buildPrompt();
           const fallback = await callAI(systemPrompt, userPrompt, task, 'openai');
@@ -187,8 +195,13 @@ async function runWithGuard(
           console.error(`[Brain] Fallback OpenAI também falhou: ${fallbackMsg.slice(0, 200)}`);
           // Mantém QUOTA_EXCEEDED para rate-limit; demais casos preservam contexto.
           if (message === 'GROQ_RATE_LIMITED' || status === 429) {
+            captureFluxoWarning('ia', 'QUOTA_EXCEEDED: Groq e OpenAI esgotados', {
+              provedor: 'groq+openai',
+              tarefa: task,
+            });
             throw new Error('QUOTA_EXCEEDED');
           }
+          captureFluxoWarning('ia', 'Groq e OpenAI falharam', { provedor: 'groq+openai', tarefa: task });
           throw new Error(`Groq e OpenAI falharam: ${fallbackMsg}`);
         }
       }
@@ -213,6 +226,7 @@ async function runWithGuard(
           analysisId,
           message: `${task} falhou após 3 tentativas: ${message}`,
           details: { task, provider, model },
+          error: err,
         });
         throw new Error(`${task} falhou após 3 tentativas: ${message}`);
       }
