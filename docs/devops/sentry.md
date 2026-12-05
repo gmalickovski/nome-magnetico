@@ -56,7 +56,7 @@ Enquanto o token não existir, erros ainda aparecem. O trecho de código fica mi
 - Exceções no browser: `sentry.client.config.ts` inicia o SDK quando a meta `nm-sentry-dsn` existe. A meta só é renderizada com o SDK ligado.
 - Handlers globais do SDK pegam erro de página e promise rejeitada depois do `init`.
 
-`logError()` (tabela `error_logs`) não replica para o Sentry. Esse caminho guarda detalhe operacional no Supabase.
+`logError()` grava em `error_logs` (detalhe operacional no Supabase) e também avisa o Sentry; ver a seção da tag `fluxo` abaixo.
 
 ## Scrubbing
 
