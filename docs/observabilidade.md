@@ -18,7 +18,7 @@ Complemento de [devops/sentry.md](devops/sentry.md). O SDK continua desligado se
 O release é a tag do deploy (`github.ref_name`, no formato `vX.Y.Z`).
 
 - O build recebe `SENTRY_RELEASE`. Com `SENTRY_AUTH_TOKEN`, o plugin `@sentry/astro` usa `release.name` nesse valor para o upload de source maps. Sem o token o upload segue desligado e o build passa.
-- Na VPS, o workflow exporta `SENTRY_RELEASE` antes do `pm2 restart --update-env` (o `pm2 start` de fallback herda o mesmo export). O `dotenv` do `start.mjs` não sobrescreve variável já definida.
+- Na VPS, o `start.mjs` lê `dist/RELEASE` (gravado pelo workflow após o build, com a tag) e define `SENTRY_RELEASE` no processo antes de subir o app. O `export` + `pm2 restart --update-env` do workflow é só reforço, pois o pm2 pode manter o env do deploy anterior (DEV-381). O arquivo vale mais que o env.
 - O servidor manda esse valor no `Sentry.init`. O browser lê a meta `nm-sentry-release`.
 
 ## Tag `fluxo`
