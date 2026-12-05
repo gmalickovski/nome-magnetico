@@ -69,6 +69,28 @@ Equivalente ao `sendDefaultPii: false` no SDK 11, via `dataCollection`:
 
 O ingest do Sentry ainda vê o IP de quem entrega o envelope (a VPS, nos erros de servidor; o navegador, nos erros de cliente) e pode gravar uma localização aproximada. Para não armazenar isso, Guilherme liga **Prevent Storing of IP Addresses** no projeto (`Settings → Security & Privacy`).
 
+## Ruído, hidratação, usuário e alertas (DEV-382)
+
+**Ruído (NOME-MAGNETICO-E).** O prefetch de página do Astro (`ClientRouter`, `fetch(..., {priority:"low"})`) rejeita com `TypeError: Load failed` quando a conexão cai no Safari. `beforeSend` descarta só esse caso (`isAstroPrefetchNetworkFailure`: `TypeError` com mensagem de rede **e** frame do `ClientRouter` no stack). `fetch` do próprio app com a mesma mensagem continua indo ao Sentry. Depois do deploy, resolver a issue no Sentry.
+
+**Hidratação do React.** Em 30 dias o filtro de entrada do Sentry (`react-hydration-errors`) descartou cerca de 70 eventos. Isso é uma configuração do projeto, não do código. Para ver o que são: `Settings → Projects → nome-magnetico → Inbound Filters`, desligar *Filter out React hydration errors* por 3 a 5 dias, agrupar os eventos por `transaction` e corrigir a causa (valor que muda entre servidor e navegador: data/hora, `Math.random`, `localStorage` lido no render, extensão que altera o DOM). Se vierem só de extensões e tradutores de página, religar o filtro e anotar aqui. Decisão pendente de quem tem acesso ao projeto.
+
+**Pessoas afetadas.** Decisão: **não enviar usuário agora**. Os eventos seguem sem `user`, então o Sentry não conta pessoas por erro. Se o volume pedir, o caminho é `Sentry.setUser({ id })` com `id = HMAC-SHA256(user.id, SENTRY_USER_SALT)` (nunca o id do Supabase cru, e-mail ou nome), feito no servidor e repassado ao navegador por meta, mantendo `dataCollection.userInfo: false` e o scrub. Antes de ligar: confirmar com o jurídico (DEV-247) que o id opaco recorrente é dado pseudonimizado com finalidade de segurança e estabilidade (LGPD art. 6º, VII e art. 12) e atualizar a política de privacidade.
+
+**Alertas.** Hoje só existem as regras padrão (issue de alta prioridade e PR pronto). Criar no Sentry uma regra de issue por fluxo, ambiente `production`, avisando por e-mail ou Slack, disparando em *issue nova* e em *pico* (mais de 5 eventos em 1 hora):
+
+| Regra | Filtro |
+|---|---|
+| NM fluxo: pagamento | `fluxo` é `checkout` ou `stripe_webhook` |
+| NM fluxo: PDF | `fluxo` é `pdf` |
+| NM fluxo: nomes | `fluxo` começa com `nomes_` (uma regra por valor: `nomes_dia_a_dia`, `nomes_artistico`, `nomes_bebe`) |
+| NM fluxo: questionário | `fluxo` é `questionario` |
+| NM fluxo: painel | `fluxo` é `painel_analise` |
+
+Teste: com a tag já enviada pelo DEV-379, disparar um evento de smoke (`/app/sentry-test` com `SENTRY_ENABLED=true` no TESTE, ou `POST /api/internal/sentry-test`) com um `fluxo` da lista e conferir o aviso.
+
+**IP.** Ligar *Prevent Storing of IP Addresses* em `Settings → Security & Privacy` do projeto, se ainda não estiver. Configuração do projeto; conferir ali.
+
 ## Smoke
 
 Não há link no menu, no sitemap nem na landing.
