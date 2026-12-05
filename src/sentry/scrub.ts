@@ -15,6 +15,17 @@ function isSensitiveKey(key: string): boolean {
   return SENSITIVE_KEY.test(key);
 }
 
+/**
+ * Id da análise passa quando é só um UUID: serve para achar o registro no admin
+ * e não traz nome, data ou texto. Qualquer outro valor nessa chave continua filtrado.
+ */
+const ALLOWED_ID_KEY = /^(analysis_id|analise_id)$/i;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isAllowedId(key: string, value: unknown): boolean {
+  return ALLOWED_ID_KEY.test(key) && typeof value === 'string' && UUID.test(value);
+}
+
 export function scrubString(value: string): string {
   if (value.length > 4000) return FILTERED;
   const redacted = value
@@ -43,7 +54,8 @@ function scrubUnknown(value: unknown, depth: number, seen: WeakSet<object>): unk
 
   const output: Record<string, unknown> = {};
   for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-    output[key] = isSensitiveKey(key) ? FILTERED : scrubUnknown(child, depth + 1, seen);
+    output[key] =
+      isSensitiveKey(key) && !isAllowedId(key, child) ? FILTERED : scrubUnknown(child, depth + 1, seen);
   }
   return output;
 }

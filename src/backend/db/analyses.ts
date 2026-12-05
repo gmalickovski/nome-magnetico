@@ -192,19 +192,30 @@ export async function findReusableFreeAnalysisForUser(
   return data[0] as Analysis;
 }
 
+/**
+ * Falha do banco ao ler uma análise. Não é "análise não encontrada":
+ * quem chama deixa o erro subir (500) ou reporta ao Sentry, em vez de responder 404.
+ */
+export class AnalysisLoadError extends Error {
+  constructor(cause: unknown) {
+    super('Falha ao ler a análise no banco', { cause });
+    this.name = 'AnalysisLoadError';
+  }
+}
+
+/**
+ * Devolve `null` só quando a linha não existe.
+ * Erro do Supabase lança `AnalysisLoadError`: a rota que chama reporta com o fluxo dela
+ * (ou o middleware reporta com a tag de `fluxoForPath`).
+ */
 export async function getAnalysis(analysisId: string): Promise<Analysis | null> {
   const { data, error } = await supabase
-    
     .from('analyses')
     .select('*')
     .eq('id', analysisId)
     .maybeSingle();
 
-  if (error) {
-    // Erro do Supabase não é "análise não encontrada": vai ao Sentry. Só linha inexistente é null sem aviso.
-    reportRouteError('painel_analise', error, { fase: 'get_analysis' });
-    return null;
-  }
+  if (error) throw new AnalysisLoadError(error);
   return (data as Analysis | null) ?? null;
 }
 
