@@ -42,7 +42,7 @@ import { motivoNaoOfertavel } from '../../backend/numerology/suggestion-birth-in
 import type { ProductType } from '../../backend/payments/stripe';
 import type { AnalysisProductType } from '../../backend/db/analyses';
 import { logError } from '../../backend/utils/error-logger';
-import { captureFluxoException } from '../../sentry/fluxo';
+import { captureFluxoException, reportRouteError } from '../../sentry/fluxo';
 import {
   buildDefaultFreeAnalysisMarketingUrls,
   fireFreeAnalysisMarketingEvent,
@@ -690,7 +690,23 @@ export const POST: APIRoute = async ({ request, locals }) => {
       const isQuota = errMsg.includes('QUOTA_EXCEEDED');
       const isTimeout = errMsg.includes('AI_TIMEOUT');
       console.error('[analyze] Erro ao processar:', isQuota ? 'QUOTA_EXCEEDED (Groq + OpenAI)' : err);
+      // DEV-379: a análise paga também vai ao Sentry (antes só a grátis ia).
+      const motivoChat = parsed.data.perfil_chat?.motivo;
+      const caminhoChat = motivoChat === 'bebe' || motivoChat === 'artistico' ? motivoChat : 'dia_a_dia';
       if (isGratuita) captureFluxoException('resultado_gratis', err);
+      else {
+        reportRouteError(
+          caminhoChat === 'bebe' ? 'nomes_bebe' : caminhoChat === 'artistico' ? 'nomes_artistico' : 'nomes_dia_a_dia',
+          err,
+          {
+            rota: '/api/analyze',
+            caminho: caminhoChat,
+            productType: product_type,
+            fase: isQuota ? 'quota_exceeded' : isTimeout ? 'ai_timeout' : 'processamento',
+            analysisId: analysis.id,
+          },
+        );
+      }
 
       const friendlyMessage = isQuota || isTimeout
         ? 'Nosso sistema de análise está com alta demanda agora. Por favor, tente novamente em alguns minutos. 🙏'
@@ -708,6 +724,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
           analysisId: analysis.id,
           message: errMsg,
           details: { productType: product_type, url: '/api/analyze', friendlyMessage },
+          alreadyReported: true,
         }),
       ]);
     }

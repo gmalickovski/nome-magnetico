@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { isAdaptiveInterviewEnabled } from '../../shared/interactive-engine/adaptive/config';
 import { adaptiveInterviewRequestSchema } from '../../shared/interactive-engine/adaptive/schemas';
 import { runAdaptiveInterviewStep } from '../../shared/interactive-engine/adaptive/interview-engine';
+import { reportRouteError } from '../../sentry/fluxo';
 
 export const POST: APIRoute = async ({ request }) => {
   if (!isAdaptiveInterviewEnabled()) {
@@ -52,6 +53,7 @@ export const POST: APIRoute = async ({ request }) => {
     });
   } catch (err) {
     console.error('[api/adaptive-interview]', err);
+    reportRouteError('questionario', err, { rota: '/api/adaptive-interview', status: 500 });
     return new Response(JSON.stringify({ error: 'Falha ao avançar entrevista adaptativa.' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },

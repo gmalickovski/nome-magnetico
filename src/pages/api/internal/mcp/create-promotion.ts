@@ -7,6 +7,7 @@ import {
   fetchProductPriceMap,
 } from '@/backend/pricing/product-prices-db';
 import type { ProductType } from '@/backend/payments/stripe';
+import { reportRouteError } from '../../../../sentry/fluxo';
 
 export const prerender = false;
 
@@ -138,6 +139,7 @@ export const POST: APIRoute = async ({ request }) => {
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
     const status = message.includes('piso') || message.includes('floor') ? 422 : 500;
+    if (status === 500) reportRouteError('ops', err, { rota: '/api/internal/mcp/create-promotion', status });
     return new Response(
       JSON.stringify({
         ok: false,

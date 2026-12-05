@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { hasActiveSubscription } from '../../../backend/db/subscriptions';
 import { supabase } from '../../../backend/db/supabase';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const bodySchema = z.object({
   choiceId: z.string().uuid().optional(),
@@ -64,12 +65,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (error) {
       console.error('[chat-resume/mark-pdf] Erro ao atualizar pdf_generated_at:', error);
+      reportRouteError('painel_analise', error, { rota: '/api/chat-resume/mark-pdf', fase: 'update', status: 503 });
       return json({ error: 'Falha ao marcar geração de PDF' }, 503);
     }
 
     return json({ marked: Boolean(data?.id) });
   } catch (err) {
     console.error('[chat-resume/mark-pdf] Erro inesperado:', err);
+    reportRouteError('painel_analise', err, { rota: '/api/chat-resume/mark-pdf', status: 503 });
     return json({ error: 'Falha ao marcar geração de PDF' }, 503);
   }
 };

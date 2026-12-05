@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { evaluateLiveTyping } from '../../shared/interactive-engine/live-score';
+import { reportRouteError } from '../../sentry/fluxo';
 
 const scoreLiveSchema = z.object({
   text: z.string().max(600).default(''),
@@ -43,6 +44,7 @@ export const POST: APIRoute = async ({ request }) => {
       },
     });
   } catch (err) {
+    reportRouteError('questionario', err, { rota: '/api/score-live', status: 500 });
     return new Response(JSON.stringify({ error: 'Erro no cálculo do radar ao vivo' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },

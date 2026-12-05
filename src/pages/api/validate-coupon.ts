@@ -10,6 +10,7 @@ import {
   hashClientIp,
   enforceApiRateLimits,
 } from '../../backend/security/apiRateLimit';
+import { reportRouteError } from '../../sentry/fluxo';
 
 const schema = z.object({
   coupon_code:  z.string().min(1),
@@ -103,7 +104,8 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       discountLabel: applied ? 'Desconto aplicado' : 'O preço vigente já é igual ou menor que o preço com este cupom.',
       promotionName: withCoupon.promoCode,
     });
-  } catch {
+  } catch (error) {
+    reportRouteError('checkout', error, { rota: '/api/validate-coupon', status: 500 });
     return json({ valid: false, error: 'Erro ao validar cupom. Tente novamente.' }, 500);
   }
 };

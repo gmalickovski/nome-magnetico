@@ -14,7 +14,7 @@ Chamadas com esses IDs passam a retornar HTTP **404** com `code: model_not_found
 - UI: tela **ERRO NA ANÁLISE** (“Não foi possível concluir a análise agora…”).
 - `analyses.status = error` com a mesma mensagem amigável.
 - `error_logs`: `analysis falhou após 3 tentativas: 404 … model_not_found`.
-- Sentry **não** capturou o erro de IA (só vai para `error_logs` / HQ monitor).
+- Na época, o Sentry **não** capturou o erro de IA (só ia para `error_logs`). Desde a DEV-379, `logError` também avisa o Sentry (fluxo `ia`) e o fallback Groq → OpenAI gera um aviso com provedor e tarefa.
 
 ## Causa raiz
 

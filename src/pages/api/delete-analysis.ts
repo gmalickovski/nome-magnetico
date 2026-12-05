@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { supabase } from '../../backend/db/supabase';
 import { getProfile } from '../../backend/db/users';
+import { reportRouteError } from '../../sentry/fluxo';
 
 export const POST: APIRoute = async ({ request, locals }) => {
   const user = locals.user;
@@ -55,6 +56,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     .eq('user_id', user.id);
 
   if (error) {
+    reportRouteError('painel_analise', error, { rota: '/api/delete-analysis', fase: 'delete', status: 500 });
     return new Response(JSON.stringify({ error: error.message }), {
       status: 500, headers: { 'Content-Type': 'application/json' },
     });

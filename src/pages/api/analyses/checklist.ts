@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { supabase } from '../../../backend/db/supabase';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const ChecklistStateSchema = z.object({
   pdf: z.boolean(),
@@ -52,6 +53,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     .maybeSingle();
 
   if (fetchError) {
+    reportRouteError('painel_analise', fetchError, { rota: '/api/analyses/checklist', fase: 'busca', status: 500 });
     return jsonResponse({ error: fetchError.message }, 500);
   }
 
@@ -111,6 +113,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     .eq('user_id', user.id);
 
   if (updateError) {
+    reportRouteError('painel_analise', updateError, { rota: '/api/analyses/checklist', fase: 'update', status: 500 });
     return jsonResponse({ error: updateError.message }, 500);
   }
 

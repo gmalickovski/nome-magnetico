@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { createGlossaryTerm, glossaryCreateSchema, listGlossaryOps } from '@/backend/ops/glossary';
 import { GlossaryOpsError } from '@/backend/ops/glossary';
 import { opsGate, opsJson } from '@/backend/security/opsGate';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const querySchema = z.object({
   q: z.string().trim().max(80).optional(),
@@ -24,6 +25,7 @@ export const GET: APIRoute = async ({ request, locals, url }) => {
     return opsJson({ terms });
   } catch (error) {
     if (error instanceof GlossaryOpsError) return opsJson({ error: error.message }, error.status);
+    reportRouteError('ops', error, { rota: '/api/ops/glossary', fase: 'listar', status: 500 });
     return opsJson({ error: 'Erro ao listar o glossário' }, 500);
   }
 };
@@ -48,6 +50,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return opsJson({ term }, 201);
   } catch (error) {
     if (error instanceof GlossaryOpsError) return opsJson({ error: error.message }, error.status);
+    reportRouteError('ops', error, { rota: '/api/ops/glossary', fase: 'criar', status: 500 });
     return opsJson({ error: 'Erro ao criar o termo' }, 500);
   }
 };

@@ -11,6 +11,7 @@ import {
   validarNomesSugeridos,
 } from './output-guard';
 import { callAI, streamAI, getActiveProvider } from './router';
+import { reportFluxoWarning, reportRouteError } from '../../sentry/fluxo';
 import { SYSTEM_KABBALISTIC } from './prompts/system-kabbalistic';
 import { buildAnalysisPrompt, type AnalysisPromptParams } from './prompts/analysis-prompt';
 import { buildSuggestionsPrompt, type SuggestionsPromptParams } from './prompts/suggestions-prompt';
@@ -161,6 +162,18 @@ async function runWithGuard(
 
       if (isGroqFallback) {
         console.warn(`[Brain] Groq indisponível (${message.slice(0, 160)}) — fallback automático para OpenAI`);
+        // DEV-379: aviso no Sentry com provedor e tarefa, sem o prompt.
+        reportFluxoWarning('ia', 'Groq indisponível: fallback para OpenAI', {
+          fase: 'fallback_provedor',
+          analysisId,
+          extra: {
+            tarefa: task,
+            provedor: 'groq',
+            provedor_fallback: 'openai',
+            http_status_provedor: typeof status === 'number' ? status : null,
+            motivo: message.slice(0, 120),
+          },
+        });
         try {
           const userPrompt = buildPrompt();
           const fallback = await callAI(systemPrompt, userPrompt, task, 'openai');
@@ -185,8 +198,14 @@ async function runWithGuard(
           }
           const fallbackMsg = fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr);
           console.error(`[Brain] Fallback OpenAI também falhou: ${fallbackMsg.slice(0, 200)}`);
+          const quota = message === 'GROQ_RATE_LIMITED' || status === 429;
+          reportRouteError('ia', fallbackErr, {
+            fase: quota ? 'quota_exceeded' : 'provedores_esgotados',
+            analysisId,
+            extra: { tarefa: task, provedor: 'groq', provedor_fallback: 'openai' },
+          });
           // Mantém QUOTA_EXCEEDED para rate-limit; demais casos preservam contexto.
-          if (message === 'GROQ_RATE_LIMITED' || status === 429) {
+          if (quota) {
             throw new Error('QUOTA_EXCEEDED');
           }
           throw new Error(`Groq e OpenAI falharam: ${fallbackMsg}`);

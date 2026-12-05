@@ -5,6 +5,7 @@ import { paidAttributionEnabled, paidPreferencesSchema, paidVisitorFromRequest }
 import { hasSamePublicRequestOrigin } from '../../../backend/public-free-analysis/guards';
 import { enforceApiRateLimits, getClientIp, hashClientIp } from '../../../backend/security/apiRateLimit';
 import { ATTRIBUTION_WINDOW_SECONDS, PAID_ATTRIBUTION_COOKIE } from '../../../shared/paid-attribution';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 export const POST: APIRoute = async ({ request, url, cookies, clientAddress }) => {
   if (!hasSamePublicRequestOrigin(request, url) ||
@@ -54,8 +55,9 @@ export const POST: APIRoute = async ({ request, url, cookies, clientAddress }) =
       cookies.delete(PAID_ATTRIBUTION_COOKIE, { path: '/' });
     }
     return new Response(null, { status: 204 });
-  } catch {
+  } catch (error) {
     console.warn('[paid-attribution] Preferência indisponível');
+    reportRouteError('conta', error, { rota: '/api/analytics/paid-preferences', status: 503 });
     return new Response(null, { status: 503 });
   }
 };

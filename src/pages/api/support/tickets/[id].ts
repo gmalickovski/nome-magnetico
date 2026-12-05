@@ -4,6 +4,7 @@ import {
   CustomerTicketError,
   readCustomerSupportTicket,
 } from '../../../../backend/support/customer-tickets';
+import { reportRouteError } from '../../../../sentry/fluxo';
 
 const paramsSchema = z.object({
   id: z.string().uuid(),
@@ -46,6 +47,7 @@ export const GET: APIRoute = async ({ params, locals, url }) => {
         ticketId: parsedParams.data.id,
       }),
     );
+    reportRouteError('suporte_contato', err, { rota: '/api/support/tickets/[id]', status: 500 });
     return json({ error: 'Não foi possível carregar o chamado.' }, 500);
   }
 };

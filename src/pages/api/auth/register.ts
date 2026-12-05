@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { supabase } from '../../../backend/db/supabase';
 import { z } from 'zod';
 import { isDisposableEmail } from '../../../backend/security/disposableEmail';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const schema = z.object({
   nome: z.string().min(1, 'Nome é obrigatório'),
@@ -65,6 +66,7 @@ export const POST: APIRoute = async ({ request }) => {
 
   if (!supabaseUrl || !supabaseAnonKey) {
     console.error('[register] env vars ausentes:', { supabaseUrl: !!supabaseUrl, supabaseAnonKey: !!supabaseAnonKey });
+    reportRouteError('conta', new Error('Cadastro: SUPABASE_URL ou PUBLIC_SUPABASE_ANON_KEY ausente'), { rota: '/api/auth/register', fase: 'config', status: 500 });
     return json({ error: 'Configuração do servidor inválida' }, 500);
   }
 
@@ -97,6 +99,7 @@ export const POST: APIRoute = async ({ request }) => {
 
   const createdUser = signUpData?.user;
   if (!createdUser) {
+    reportRouteError('conta', new Error('Cadastro: signUp sem usuário criado'), { rota: '/api/auth/register', fase: 'signup', status: 500 });
     return json({ error: 'Não foi possível criar a conta. Tente novamente.' }, 500);
   }
 

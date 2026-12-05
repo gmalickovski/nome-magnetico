@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { isValidInternalSecret } from '../../../../backend/security/internalSecret';
 import { replayPendingSupportEvents } from '../../../../backend/support/outbox';
+import { reportRouteError } from '../../../../sentry/fluxo';
 
 const replaySchema = z
   .object({
@@ -32,6 +33,7 @@ export const POST: APIRoute = async ({ request }) => {
   } catch (err) {
     const code = err instanceof Error ? err.message : 'unknown';
     console.error(JSON.stringify({ scope: 'support_outbox_replay_api', ok: false, errorCode: code }));
+    reportRouteError('ops', err, { rota: '/api/internal/support/outbox-replay', status: 500 });
     return json({ error: 'Falha ao reprocessar outbox de suporte' }, 500);
   }
 };

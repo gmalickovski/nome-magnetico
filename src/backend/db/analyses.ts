@@ -188,15 +188,42 @@ export async function findReusableFreeAnalysisForUser(
   return data[0] as Analysis;
 }
 
+/** Códigos do PostgREST/Postgres que significam "não existe" (e não falha de banco). */
+const NOT_FOUND_CODES = new Set([
+  'PGRST116', // .single() sem linha
+  '22P02', // id que não é UUID: nenhuma análise pode ter esse id
+]);
+
+export function isAnalysisNotFoundError(error: { code?: string | null } | null | undefined): boolean {
+  return !!error && typeof error.code === 'string' && NOT_FOUND_CODES.has(error.code);
+}
+
+/** Falha do Supabase ao buscar a análise. Não confundir com "análise não encontrada". */
+export class AnalysisLookupError extends Error {
+  readonly code: string | null;
+  constructor(code: string | null, message: string) {
+    super(`Falha ao buscar análise no Supabase (${code ?? 'sem código'}): ${message}`);
+    this.name = 'AnalysisLookupError';
+    this.code = code;
+  }
+}
+
+/**
+ * Busca a análise pelo id.
+ * `null` só quando a linha não existe. Erro de banco lança `AnalysisLookupError` (DEV-379),
+ * para a rota responder 5xx e o Sentry receber, em vez de virar "não encontrada".
+ */
 export async function getAnalysis(analysisId: string): Promise<Analysis | null> {
   const { data, error } = await supabase
-    
     .from('analyses')
     .select('*')
     .eq('id', analysisId)
     .single();
 
-  if (error) return null;
+  if (error) {
+    if (isAnalysisNotFoundError(error)) return null;
+    throw new AnalysisLookupError(error.code ?? null, error.message ?? 'erro desconhecido');
+  }
   return data as Analysis;
 }
 

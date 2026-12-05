@@ -172,6 +172,8 @@ mock.module('../../backend/utils/error-logger', {
 
 mock.module('../../sentry/fluxo', {
   namedExports: {
+    reportRouteError: () => {},
+    reportFluxoWarning: () => {},
     captureFluxoException: () => {},
   },
 });

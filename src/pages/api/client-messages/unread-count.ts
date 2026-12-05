@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { supabase } from '../../../backend/db/supabase';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 export const GET: APIRoute = async ({ locals }) => {
   const user = locals.user;
@@ -17,6 +18,7 @@ export const GET: APIRoute = async ({ locals }) => {
     .limit(50);
 
   if (error) {
+    reportRouteError('conta', error, { rota: '/api/client-messages/unread-count', status: 500 });
     return new Response(JSON.stringify({ error: error.message }), { status: 500 });
   }
 

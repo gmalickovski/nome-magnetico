@@ -4,6 +4,7 @@ import { setAccessCodeActive, setCouponEligibility } from '@/backend/ops/accessC
 import { OpsRegistryError } from '@/backend/ops/registry';
 import { couponEligibilitySchema, toggleSchema } from '@/backend/ops/registrySchemas';
 import { opsGate, opsJson } from '@/backend/security/opsGate';
+import { reportRouteError } from '../../../../sentry/fluxo';
 
 const idSchema = z.string().uuid();
 const eligibilitySchema = couponEligibilitySchema.strict();
@@ -41,6 +42,7 @@ export const PATCH: APIRoute = async ({ request, params, locals }) => {
   } catch (error) {
     if (error instanceof OpsRegistryError) return opsJson({ error: error.message }, error.status);
     console.error('[ops/access-codes] falha ao atualizar', error instanceof Error ? error.message : 'erro');
+    reportRouteError('ops', error, { rota: '/api/ops/access-codes/[id]', fase: 'atualizar', status: 500 });
     return opsJson({ error: 'Erro ao atualizar código' }, 500);
   }
 };

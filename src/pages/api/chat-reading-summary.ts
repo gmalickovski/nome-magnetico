@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { buildChatReadingSummary } from '@/backend/numerology/chat-reading-summary';
+import { reportRouteError } from '../../sentry/fluxo';
 
 const RequestSchema = z.object({
   nome_completo: z.string().min(2).max(150),
@@ -47,6 +48,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return json({ readingSummary });
   } catch (err) {
     console.error('[api/chat-reading-summary]', err);
+    reportRouteError('questionario', err, { rota: '/api/chat-reading-summary', status: 500 });
     return json({ error: 'Não foi possível calcular o resumo.' }, 500);
   }
 };

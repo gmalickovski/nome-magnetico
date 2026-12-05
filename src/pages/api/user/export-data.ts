@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { supabase } from '../../../backend/db/supabase';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 export const GET: APIRoute = async ({ request, cookies }) => {
   try {
@@ -59,6 +60,7 @@ export const GET: APIRoute = async ({ request, cookies }) => {
 
   } catch (error: any) {
     console.error('[Export API] Erro critico ao exportar dados:', error);
+    reportRouteError('conta', error, { rota: '/api/user/export-data', status: 500 });
     return new Response(JSON.stringify({ error: 'Erro interno no servidor.' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },

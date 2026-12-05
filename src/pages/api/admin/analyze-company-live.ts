@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { supabase } from '@/backend/db/supabase';
 import { analisarNomesEmpresa } from '@/backend/numerology/products/nome-empresa';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const RequestSchema = z.object({
   nomes_candidatos: z.array(z.string().min(2)).min(1),
@@ -70,6 +71,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return json(resultado);
   } catch (error: any) {
     console.error('[analyze-company-live] Erro:', error);
+    reportRouteError('ops', error, { rota: '/api/admin/analyze-company-live', status: 500 });
     return json({ error: 'Erro de cálculo interno', detail: error?.message }, 500);
   }
 };

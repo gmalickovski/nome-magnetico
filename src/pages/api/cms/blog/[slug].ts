@@ -4,6 +4,7 @@ import { getSupabaseAdmin } from '@/backend/db/supabase';
 import { readServerEnv } from '@/backend/env/runtime';
 
 import { isValidInternalBearerToken } from '@/backend/security/internalSecret';
+import { reportRouteError } from '../../../../sentry/fluxo';
 
 function checkAuth(request: Request): boolean {
   return isValidInternalBearerToken(request.headers.get('authorization'));
@@ -79,6 +80,7 @@ export const PUT: APIRoute = async ({ request, params }) => {
     .single();
 
   if (error || !data) {
+    if (error) reportRouteError('ops', error, { rota: '/api/cms/blog/[slug]', fase: 'ler', status: 500 });
     return new Response(JSON.stringify({ error: error?.message ?? 'Post não encontrado' }), { status: error ? 500 : 404 });
   }
 
@@ -97,6 +99,7 @@ export const DELETE: APIRoute = async ({ request, params }) => {
     .eq('slug', params.slug!);
 
   if (error) {
+    reportRouteError('ops', error, { rota: '/api/cms/blog/[slug]', fase: 'gravar', status: 500 });
     return new Response(JSON.stringify({ error: error.message }), { status: 500 });
   }
 

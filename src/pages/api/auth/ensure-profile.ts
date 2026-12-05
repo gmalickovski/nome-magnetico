@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { supabase, createUserClient } from '../../../backend/db/supabase';
 import { syncVerifiedEmailMarker } from '../../../backend/auth/confirmEmail';
 import type { User } from '@supabase/supabase-js';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const TAG = '[ensure-profile]';
 
@@ -116,6 +117,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Erro ao garantir perfil';
     console.error(`${TAG} erro inesperado:`, message);
+    reportRouteError('conta', err, { rota: '/api/auth/ensure-profile', status: 500 });
     return new Response(JSON.stringify({ error: message }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },

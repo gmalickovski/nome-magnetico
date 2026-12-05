@@ -11,6 +11,7 @@ import {
   stateSchema,
 } from '@/backend/ops/registrySchemas';
 import { opsGate, opsJson } from '@/backend/security/opsGate';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const querySchema = z.object({
   state: stateSchema.optional(),
@@ -48,6 +49,7 @@ const createSchema = discountSchema
 
 function failure(error: unknown, action: string): Response {
   if (error instanceof OpsRegistryError) return opsJson({ error: error.message }, error.status);
+  reportRouteError('ops', error, { rota: '/api/ops/promotions', fase: action, status: 500 });
   console.error(`[ops/promotions] falha ao ${action}`, error instanceof Error ? error.message : 'erro');
   return opsJson({ error: `Erro ao ${action} promoção` }, 500);
 }

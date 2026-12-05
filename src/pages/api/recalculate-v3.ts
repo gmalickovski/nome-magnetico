@@ -12,6 +12,7 @@ import {
 } from '../../backend/numerology/karmic';
 import { avaliarCompatibilidade } from '../../backend/numerology/harmonization';
 import { analisarNomesSocial } from '../../backend/numerology/products/nome-social';
+import { reportRouteError } from '../../sentry/fluxo';
 
 function toDateBr(isoOrBr: string): string {
   if (/^\d{2}\/\d{2}\/\d{4}$/.test(isoOrBr)) return isoOrBr;
@@ -243,8 +244,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
     );
   } catch (error) {
     console.error('[recalculate-v3] Erro ao recalcular:', error);
+    reportRouteError('painel_analise', error, { rota: '/api/recalculate-v3', fase: 'recalcular', status: 500 });
+    // DEV-379: mensagem genérica; o detalhe vai ao Sentry, não ao navegador.
     return new Response(
-      JSON.stringify({ error: error instanceof Error ? error.message : 'Erro interno ao recalcular análise' }),
+      JSON.stringify({ error: 'Erro interno ao recalcular análise' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }
     );
   }

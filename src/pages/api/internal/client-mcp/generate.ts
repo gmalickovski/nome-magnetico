@@ -10,6 +10,7 @@ import {
   sanitizeClientCompatibilidade,
   sanitizeClientOutput,
 } from '@/backend/client-mcp/sanitize';
+import { reportRouteError } from '../../../../sentry/fluxo';
 
 export const prerender = false;
 
@@ -152,6 +153,7 @@ export const POST: APIRoute = async ({ request }) => {
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);
+    reportRouteError('ops', err, { rota: '/api/internal/client-mcp/generate', status: 500 });
     return new Response(JSON.stringify({ ok: false, error: message }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },

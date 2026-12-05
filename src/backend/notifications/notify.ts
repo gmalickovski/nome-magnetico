@@ -6,7 +6,7 @@
  *   marketing.* → N8N_WEBHOOK_MARKETING
  *   demais eventos (incluindo access.lifecycle) → N8N_WEBHOOK_TRANSACIONAL
  *
- * Erros do sistema → tabela Supabase `error_logs` via error-logger.ts
+ * Erros do sistema → Sentry + tabela Supabase `error_logs` via error-logger.ts (DEV-379)
  */
 
 import { captureFluxoException, type Fluxo } from '../../sentry/fluxo';

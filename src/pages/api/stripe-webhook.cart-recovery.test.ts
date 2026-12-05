@@ -155,6 +155,8 @@ mock.module('../../backend/analytics/ga4', {
 
 mock.module('../../sentry/fluxo', {
   namedExports: {
+    reportRouteError: () => {},
+    reportFluxoWarning: () => {},
     captureFluxoException: () => {},
   },
 });

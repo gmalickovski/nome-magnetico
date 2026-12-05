@@ -17,6 +17,7 @@ import {
   gerarNomesBebe,
   type NomeBebeSugerido,
 } from '../../backend/numerology/products/nome-bebe-chat';
+import { reportRouteError } from '../../sentry/fluxo';
 
 const DATA_PT = /^\d{2}\/\d{2}\/\d{4}$/;
 
@@ -142,6 +143,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     });
   } catch (err) {
     console.error('[api/baby-names] erro:', (err as Error)?.message);
+    reportRouteError('nomes_bebe', err, { rota: '/api/baby-names', caminho: 'bebe', status: 500 });
     return json({ error: 'Não foi possível calcular os nomes agora.' }, 500);
   }
 };

@@ -4,6 +4,7 @@ import { authorizeInternalRequest } from '../../../backend/env/internal-auth';
 import { readServerEnv } from '../../../backend/env/runtime';
 import { brandArtifactSchema, matureCampaignPeriod, PaidOperationBusy, periodSchema, withPaidOperationLock } from '../../../backend/analytics/paid-operations';
 import { syncBrand, syncCampaigns } from '../../../backend/analytics/paid-sync';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const schema = z.discriminatedUnion('operation', [
   z.object({ operation: z.literal('campaigns'), apply: z.boolean().default(false), period: periodSchema.optional() }).strict(),
@@ -31,6 +32,7 @@ export const POST: APIRoute = async ({ request }) => {
   } catch (error) {
     if (error instanceof PaidOperationBusy) return new Response(null, { status: 409 });
     console.warn('[paid-operations] Falha no workflow', input.operation, error instanceof Error ? error.message : 'erro');
+    reportRouteError('ops', error, { rota: '/api/internal/paid-operations', fase: String(input.operation), status: 503 });
     return new Response(null, { status: 503 });
   }
 };

@@ -35,6 +35,7 @@ import {
 } from '../../backend/analytics/posthog-server';
 import { guardConfirmedEmail } from '../../backend/auth/requireConfirmedEmail';
 import { atualizarTextos } from '../../backend/textos/textos-service';
+import { reportRouteError } from '../../sentry/fluxo';
 
 function toBrazilliandate(dbDate: string): string {
   // dbDate is YYYY-MM-DD
@@ -302,6 +303,7 @@ export const GET: APIRoute = async ({ url, request, locals }) => {
     });
   } catch (err: any) {
     console.error('[download-pdf] Erro ao recuperar ou gerar PDF');
+    reportRouteError('pdf', err, { rota: '/api/download-pdf', status: 500 });
     return errorResponse(500, 'Erro interno ao recuperar ou gerar PDF.', acceptsJson);
   }
 };

@@ -10,6 +10,7 @@ import {
 import { getEffectivePriceCore } from '@/backend/pricing/service';
 import { fetchActivePromotion } from '@/backend/pricing/promotions-db';
 import type { ProductType } from '@/backend/payments/stripe';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const productTypeSchema = z.enum(['nome_social', 'nome_bebe', 'nome_empresa']);
 
@@ -27,6 +28,7 @@ const patchSchema = z
 
 function failure(error: unknown, action: string): Response {
   if (error instanceof OpsRegistryError) return opsJson({ error: error.message }, error.status);
+  reportRouteError('ops', error, { rota: '/api/ops/product-prices', fase: action, status: 500 });
   console.error(`[ops/product-prices] ${action}`, error instanceof Error ? error.message : error);
   return opsJson({ error: `Erro ao ${action} preços` }, 500);
 }

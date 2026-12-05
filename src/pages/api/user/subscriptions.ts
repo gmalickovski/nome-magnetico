@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { supabase } from '../../../backend/db/supabase';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const PRODUCT_LABELS: Record<string, string> = {
   nome_social: 'Nome Social',
@@ -21,6 +22,7 @@ export const GET: APIRoute = async ({ locals }) => {
     .order('ends_at', { ascending: false });
 
   if (error) {
+    reportRouteError('conta', error, { rota: '/api/user/subscriptions', status: 500 });
     return new Response(JSON.stringify({ error: error.message }), { status: 500 });
   }
 

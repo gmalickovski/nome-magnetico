@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getOpsUser, OpsWriteError, updateOpsUser } from '@/backend/ops/userRecord';
 import { isAdminHost, requestHostname } from '@/backend/security/adminHost';
 import { assertStaff, StaffAuthError } from '@/backend/security/assertStaff';
+import { reportRouteError } from '../../../../sentry/fluxo';
 
 const idSchema = z.string().uuid();
 
@@ -53,6 +54,7 @@ export const GET: APIRoute = async ({ request, params, locals }) => {
     return json({ user, is_self: user.id === gate.profile.id });
   } catch (error) {
     console.error('[ops/users] falha ao ler', error instanceof Error ? error.message : 'erro');
+    reportRouteError('ops', error, { rota: '/api/ops/users/[id]', fase: 'ler', status: 500 });
     return json({ error: 'Erro ao carregar usuário' }, 500);
   }
 };
@@ -87,6 +89,7 @@ export const PATCH: APIRoute = async ({ request, params, locals }) => {
   } catch (error) {
     if (error instanceof OpsWriteError) return json({ error: error.message }, error.status);
     console.error('[ops/users] falha ao atualizar', error instanceof Error ? error.message : 'erro');
+    reportRouteError('ops', error, { rota: '/api/ops/users/[id]', fase: 'atualizar', status: 500 });
     return json({ error: 'Erro ao atualizar usuário' }, 500);
   }
 };

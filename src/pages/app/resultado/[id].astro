@@ -2,6 +2,7 @@
 import ResultadoLayout from '../../../layouts/ResultadoLayout.astro';
 import { getAnalysis, getMagneticNames } from '../../../backend/db/analyses';
 import { reconcileStaleAnalysis } from '../../../backend/db/analysis-processing';
+import { reportRouteError } from '../../../sentry/fluxo';
 import { supabase } from '../../../backend/db/supabase';
 import { getArcano } from '../../../backend/numerology/arcanos';
 import { getArquetipo } from '../../../backend/numerology/archetypes';
@@ -33,10 +34,21 @@ if (!user) return Astro.redirect('/auth/login?redirect=' + encodeURIComponent(As
 const { id } = Astro.params;
 if (!id) return Astro.redirect('/app');
 
-let [analysis, magneticNames] = await Promise.all([
-  getAnalysis(id),
-  getMagneticNames(id),
-]);
+let analysis: Awaited<ReturnType<typeof getAnalysis>>;
+let magneticNames: Awaited<ReturnType<typeof getMagneticNames>>;
+try {
+  [analysis, magneticNames] = await Promise.all([
+    getAnalysis(id),
+    getMagneticNames(id),
+  ]);
+} catch (err) {
+  // DEV-379: erro do Supabase não vira "análise não encontrada" (redirecionamento silencioso).
+  reportRouteError('painel_analise', err, { rota: '/app/resultado/[id]', fase: 'busca', analysisId: id, status: 503 });
+  return new Response('Não foi possível abrir a análise agora. Tente novamente em instantes.', {
+    status: 503,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Retry-After': '10' },
+  });
+}
 
 if (!analysis || analysis.user_id !== user.id) {
   return Astro.redirect('/app');
@@ -302,6 +314,12 @@ if (isSocialSummaryView && dataScoreSocial) {
     }
   } catch (err) {
     console.warn('[resultado/[id]] Erro ao montar painel unificado:', err);
+    reportRouteError('painel_analise', err, {
+      rota: '/app/resultado/[id]',
+      fase: 'painel_unificado',
+      analysisId: analysis.id,
+      productType: analysis.product_type ?? null,
+    });
   }
 }
 ---

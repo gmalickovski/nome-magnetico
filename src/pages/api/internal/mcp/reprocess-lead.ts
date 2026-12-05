@@ -8,6 +8,7 @@ import {
   createDefaultReprocessDeps,
   type FreeAnalysisLeadRow,
 } from '@/backend/public-free-analysis/reprocess-free-leads';
+import { reportRouteError } from '../../../../sentry/fluxo';
 
 export const prerender = false;
 
@@ -65,6 +66,7 @@ export const POST: APIRoute = async ({ request }) => {
     .maybeSingle();
 
   if (fetchError) {
+    reportRouteError('ops', fetchError, { rota: '/api/internal/mcp/reprocess-lead', fase: 'busca', status: 500 });
     return new Response(JSON.stringify({ ok: false, error: fetchError.message }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },

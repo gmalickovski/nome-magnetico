@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { supabase } from '../../../backend/db/supabase';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 export const DELETE: APIRoute = async ({ request, cookies }) => {
   try {
@@ -30,6 +31,7 @@ export const DELETE: APIRoute = async ({ request, cookies }) => {
 
     if (deleteError) {
       console.error('[Account API] Erro ao deletar conta no Supabase:', deleteError);
+      reportRouteError('conta', deleteError, { rota: '/api/user/account', fase: 'excluir_conta', status: 500 });
       return new Response(JSON.stringify({ error: 'Erro ao processar a exclusao da conta. Tente novamente mais tarde.' }), {
         status: 500,
         headers: { 'Content-Type': 'application/json' },
@@ -46,6 +48,7 @@ export const DELETE: APIRoute = async ({ request, cookies }) => {
     });
   } catch (error: any) {
     console.error('[Account API] Erro critico:', error);
+    reportRouteError('conta', error, { rota: '/api/user/account', status: 500 });
     return new Response(JSON.stringify({ error: 'Erro interno no servidor.' }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },

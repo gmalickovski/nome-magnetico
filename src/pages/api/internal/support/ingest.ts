@@ -13,6 +13,7 @@ import {
   resolveSupportIntake,
   supportIntakeEventSchema,
 } from '../../../../backend/support/ingest';
+import { reportRouteError } from '../../../../sentry/fluxo';
 
 const createFromEmailSchema = z.object({
   action: z.literal('create_from_email'),
@@ -182,6 +183,7 @@ export const POST: APIRoute = async ({ request }) => {
     if (code === 'support_ticket_not_found') {
       return json({ error: 'Chamado não encontrado' }, 404);
     }
+    reportRouteError('ops', err, { rota: '/api/internal/support/ingest', status: 500 });
     return json({ error: 'Falha ao processar operação de suporte' }, 500);
   }
 };

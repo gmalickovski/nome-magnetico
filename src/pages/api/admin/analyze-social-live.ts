@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { supabase } from '@/backend/db/supabase';
 import { analisarNomeSocial } from '@/backend/numerology/products/nome-social';
 import { calcularTodosTriangulos } from '@/backend/numerology/triangle';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const RequestSchema = z.object({
   nome_nascimento: z.string().min(2),
@@ -90,6 +91,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     });
   } catch (error: any) {
     console.error('[analyze-social-live] Erro:', error);
+    reportRouteError('ops', error, { rota: '/api/admin/analyze-social-live', status: 500 });
     return json({ error: 'Erro de cálculo interno', detail: error?.message }, 500);
   }
 };

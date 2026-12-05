@@ -9,6 +9,7 @@ import {
   renderFreeLeadPdfBase64,
 } from '@/backend/public-free-analysis/generate-free-lead-pdf';
 import { invokeSendFreePdf } from '@/backend/public-free-analysis/invoke-send-free-pdf';
+import { reportRouteError } from '../../../../sentry/fluxo';
 
 export const prerender = false;
 
@@ -66,6 +67,7 @@ export const POST: APIRoute = async ({ request }) => {
     .maybeSingle();
 
   if (fetchError) {
+    reportRouteError('ops', fetchError, { rota: '/api/internal/mcp/resend-pdf', fase: 'busca', status: 500 });
     return new Response(JSON.stringify({ ok: false, error: fetchError.message }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },

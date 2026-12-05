@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { supabase } from '../../../backend/db/supabase';
 import { perfilBebeSalvo } from '../../../shared/nome-bebe/analise-salva';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const FavoriteBodySchema = z.object({
   analysisId: z.string().uuid('ID de análise inválido').nullable(),
@@ -43,6 +44,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       .maybeSingle();
 
     if (targetError) {
+      reportRouteError('painel_analise', targetError, { rota: '/api/analyses/favorite', fase: 'busca', status: 500 });
       return jsonResponse({ error: targetError.message }, 500);
     }
 
@@ -79,6 +81,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     .eq('status', 'complete');
 
   if (listError) {
+    reportRouteError('painel_analise', listError, { rota: '/api/analyses/favorite', fase: 'lista', status: 500 });
     return jsonResponse({ error: listError.message }, 500);
   }
 
@@ -108,6 +111,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       .eq('user_id', user.id);
 
     if (updateError) {
+      reportRouteError('painel_analise', updateError, { rota: '/api/analyses/favorite', fase: 'update', status: 500 });
       return jsonResponse({ error: updateError.message }, 500);
     }
   }

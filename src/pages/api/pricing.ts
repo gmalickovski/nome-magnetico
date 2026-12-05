@@ -3,6 +3,7 @@ import { getCatalogPricing } from '../../backend/pricing/service';
 import { pricingCacheControlHeader } from '../../backend/pricing/service';
 import { SELLABLE_PRODUCT_TYPES } from '../../shared/product-labels';
 import type { ProductType } from '../../backend/payments/stripe';
+import { reportRouteError } from '../../sentry/fluxo';
 
 export const GET: APIRoute = async () => {
   try {
@@ -46,6 +47,7 @@ export const GET: APIRoute = async () => {
     });
   } catch (err) {
     console.error('[api/pricing]', err);
+    reportRouteError('checkout', err, { rota: '/api/pricing', status: 503 });
     return new Response(JSON.stringify({ error: 'Indisponível' }), {
       status: 503,
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },

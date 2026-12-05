@@ -10,6 +10,7 @@ import { notify, publishAccessAttributes } from '../../backend/notifications/not
 import { shouldNotifyAdminSlackForProvider } from '../../backend/payments/admin-slack';
 import type { ProductType } from '../../backend/payments/stripe';
 import { formatBRLFromCents } from '../../backend/money/format-brl-cents';
+import { reportRouteError } from '../../sentry/fluxo';
 
 const schema = z.object({
   subscriptionId: z.string().uuid(),
@@ -80,6 +81,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       stripeRefundId = refund.id;
     } catch (err) {
       console.error('[request-refund] Erro ao criar refund no Stripe:', err);
+      reportRouteError('conta', err, { rota: '/api/request-refund', fase: 'stripe_refund', status: 500 });
       return new Response(
         JSON.stringify({ error: 'Erro ao processar reembolso no Stripe. Tente novamente ou contate o suporte.' }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }
@@ -92,6 +94,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     await refundSubscription(subscription.id, stripeRefundId, body.reason);
   } catch (err) {
     console.error('[request-refund] Erro ao deativar subscription:', err);
+    reportRouteError('conta', err, { rota: '/api/request-refund', fase: 'desativar_acesso', status: 500 });
     return new Response(
       JSON.stringify({ error: 'Reembolso processado no Stripe mas falhou ao atualizar acesso. Contate o suporte.' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

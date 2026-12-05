@@ -444,6 +444,7 @@ export async function createCheckoutResponse(args: {
         stripeCode: stripeErr.code,
         param: stripeErr.param,
       },
+      alreadyReported: true,
     });
 
     return json({ error: 'Erro ao criar sessão de pagamento' }, 500);

@@ -25,6 +25,7 @@ import {
   labelImagemArtistica,
   sanitizeOutroText,
 } from '../../shared/interactive-engine/questionnaire-adaptive';
+import { reportFluxoWarning, reportRouteError } from '../../sentry/fluxo';
 
 const AI_TIMEOUT_MS = 25_000;
 
@@ -148,6 +149,12 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       } catch (err) {
         // Sem IA, o banco determinístico completa. Nunca expor a mensagem de erro.
         console.warn('[api/artistic-names] IA indisponível, usando o banco local:', (err as Error)?.message?.slice(0, 120));
+        reportFluxoWarning('nomes_artistico', 'IA indisponível no artístico: usando o banco local', {
+          rota: '/api/artistic-names',
+          caminho: 'artistico',
+          fase: 'ia',
+          extra: { motivo: ((err as Error)?.message ?? '').slice(0, 120) },
+        });
       }
     }
   }
@@ -169,6 +176,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     });
   } catch (err) {
     console.error('[api/artistic-names] erro:', (err as Error)?.message);
+    reportRouteError('nomes_artistico', err, { rota: '/api/artistic-names', caminho: 'artistico', status: 500 });
     return json({ error: 'Não foi possível gerar os nomes agora.' }, 500);
   }
 };

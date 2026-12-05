@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { supabase } from '../../../../backend/db/supabase';
+import { reportRouteError } from '../../../../sentry/fluxo';
 
 export const POST: APIRoute = async ({ locals, params }) => {
   const user = locals.user;
@@ -21,6 +22,7 @@ export const POST: APIRoute = async ({ locals, params }) => {
     .eq('user_id', user.id);
 
   if (error) {
+    reportRouteError('conta', error, { rota: '/api/client-messages/[deliveryId]/dismiss', status: 500 });
     return new Response(JSON.stringify({ message: error.message }), { status: 500 });
   }
 

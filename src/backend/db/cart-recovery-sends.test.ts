@@ -40,6 +40,8 @@ mock.module('./supabase', {
 
 mock.module('../../sentry/fluxo', {
   namedExports: {
+    reportRouteError: () => {},
+    reportFluxoWarning: () => {},
     captureFluxoException: () => {
       sentryCalls += 1;
     },

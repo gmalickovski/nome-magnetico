@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { glossaryPatchSchema, glossarySlugSchema, updateGlossaryTerm } from '@/backend/ops/glossary';
 import { GlossaryOpsError } from '@/backend/ops/glossary';
 import { opsGate, opsJson } from '@/backend/security/opsGate';
+import { reportRouteError } from '../../../../sentry/fluxo';
 
 export const PATCH: APIRoute = async ({ request, params, locals }) => {
   const gate = await opsGate(request, locals, 'glossary');
@@ -26,6 +27,7 @@ export const PATCH: APIRoute = async ({ request, params, locals }) => {
     return opsJson({ term });
   } catch (error) {
     if (error instanceof GlossaryOpsError) return opsJson({ error: error.message }, error.status);
+    reportRouteError('ops', error, { rota: '/api/ops/glossary/[slug]', fase: 'salvar', status: 500 });
     return opsJson({ error: 'Erro ao salvar o termo' }, 500);
   }
 };

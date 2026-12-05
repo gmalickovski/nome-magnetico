@@ -11,6 +11,7 @@ import {
   stateSchema,
 } from '@/backend/ops/registrySchemas';
 import { opsGate, opsJson } from '@/backend/security/opsGate';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const KINDS = ['trial', 'gift', 'coupon'] as const;
 
@@ -73,6 +74,7 @@ const createSchema = z
 
 function failure(error: unknown, action: string): Response {
   if (error instanceof OpsRegistryError) return opsJson({ error: error.message }, error.status);
+  reportRouteError('ops', error, { rota: '/api/ops/access-codes', fase: action, status: 500 });
   console.error(`[ops/access-codes] falha ao ${action}`, error instanceof Error ? error.message : 'erro');
   return opsJson({ error: `Erro ao ${action} código` }, 500);
 }

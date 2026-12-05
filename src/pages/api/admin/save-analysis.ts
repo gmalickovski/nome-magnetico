@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { supabase } from '@/backend/db/supabase';
 import { analisarNomesSocial } from '@/backend/numerology/products/nome-social';
 import { calcularTodosTriangulos } from '@/backend/numerology/triangle';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const RequestSchema = z.object({
   product_type: z.enum(['nome_social', 'nome_bebe', 'nome_empresa', 'analise_gratuita']),
@@ -323,6 +324,7 @@ Os arcanos de passagem e a regência do nome empresarial foram calculados para s
     return json({ success: true, analysisId: newAnalysisId });
   } catch (error: any) {
     console.error('[save-analysis] Falha ao salvar analise do analista:', error);
+    reportRouteError('ops', error, { rota: '/api/admin/save-analysis', status: 500 });
     return json({ error: 'Falha ao salvar análise no banco de dados', detail: error?.message }, 500);
   }
 };

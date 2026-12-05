@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { createClient } from '@supabase/supabase-js';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 export const POST: APIRoute = async ({ locals, request }) => {
   const user = (locals as any).user;
@@ -10,6 +11,7 @@ export const POST: APIRoute = async ({ locals, request }) => {
   const supabaseUrl = process.env.SUPABASE_URL as string;
   const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
   if (!supabaseUrl || !supabaseAnonKey) {
+    reportRouteError('conta', new Error('Reenvio de confirmação: SUPABASE_URL ou PUBLIC_SUPABASE_ANON_KEY ausente'), { rota: '/api/auth/resend-confirmation', fase: 'config', status: 500 });
     return json({ error: 'Configuração do servidor inválida' }, 500);
   }
 

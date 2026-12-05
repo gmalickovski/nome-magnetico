@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { createUserClient } from '@/backend/db/supabase';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const RequestSchema = z.object({
   birth_name: z.string().min(2, 'Nome curto demais').max(150, 'Nome longo demais'),
@@ -41,6 +42,7 @@ export const GET: APIRoute = async ({ locals }) => {
 
   if (error) {
     console.error('[api/user/save-base-profile] GET error:', error);
+    reportRouteError('conta', error, { rota: '/api/user/save-base-profile', fase: 'get', status: 500 });
     return json({ error: 'Erro ao carregar perfil' }, 500);
   }
 
@@ -90,6 +92,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   if (error) {
     console.error('[api/user/save-base-profile] Error:', error);
+    reportRouteError('conta', error, { rota: '/api/user/save-base-profile', fase: 'post', status: 500 });
     return json({ error: 'Erro ao salvar perfil' }, 500);
   }
 
@@ -122,6 +125,7 @@ export const PATCH: APIRoute = async ({ request, locals }) => {
 
   if (error) {
     console.error('[api/user/save-base-profile] PATCH error:', error);
+    reportRouteError('conta', error, { rota: '/api/user/save-base-profile', fase: 'patch', status: 500 });
     return json({ error: 'Erro ao salvar cadastro' }, 500);
   }
 

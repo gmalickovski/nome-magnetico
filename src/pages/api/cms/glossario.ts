@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { getSupabaseAdmin } from '@/backend/db/supabase';
 import { readServerEnv } from '@/backend/env/runtime';
 import { listPublishedGlossaryTerms } from '@/backend/glossary/glossary-service';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 function slugify(text: string): string {
   return text
@@ -48,6 +49,7 @@ export const GET: APIRoute = async ({ request }) => {
       .order('term', { ascending: true });
 
     if (error) {
+      reportRouteError('ops', error, { rota: '/api/cms/glossario', fase: 'listar', status: 500 });
       return new Response(JSON.stringify({ error: error.message }), { status: 500 });
     }
 
@@ -110,6 +112,7 @@ export const POST: APIRoute = async ({ request }) => {
     if (error.code === '23505') {
       return new Response(JSON.stringify({ error: `Slug "${slug}" já existe` }), { status: 409 });
     }
+    reportRouteError('ops', error, { rota: '/api/cms/glossario', fase: 'criar', status: 500 });
     return new Response(JSON.stringify({ error: error.message }), { status: 500 });
   }
 

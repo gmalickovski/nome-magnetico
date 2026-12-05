@@ -10,6 +10,7 @@ import { computeContextualRadarAxes, motorRadarToRecord } from '../../shared/int
 import { resolveRadarContext } from '../../shared/interactive-engine/radar-context';
 import { NOME_SOCIAL_MAX_MANUAIS, normalizarChaveNome, validarNomeManual } from '../../shared/nome-social/manual-name-limits';
 import { parseIsoBirthDate } from '../../backend/public-free-analysis/birth-date';
+import { reportRouteError } from '../../sentry/fluxo';
 
 const contextSchema = z.object({
   action: z.literal('start'), chatKey: z.string().uuid(),
@@ -93,7 +94,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
       if (error.code === 'capacity') return json({ error: 'Avaliação indisponível agora. Tente novamente em alguns minutos.' }, 503);
       return json({ error: 'Nome inválido.' }, 400);
     }
-    // Não registrar body, nome, nascimento ou o objeto de erro (pode conter PII).
+    // Não registrar body, nome, nascimento no console. O Sentry recebe a exceção já com scrub (DEV-379).
+    reportRouteError('questionario', error, { rota: '/api/evaluate-name', fase: 'avaliar_nome', status: 500 });
     return json({ error: 'Não foi possível avaliar agora. Tente novamente.' }, 500);
   }
 };

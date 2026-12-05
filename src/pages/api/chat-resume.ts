@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import { hasActiveSubscription } from '../../backend/db/subscriptions';
 import { supabase } from '../../backend/db/supabase';
+import { reportRouteError } from '../../sentry/fluxo';
 
 export interface ChatResumeChoice {
   id: string;
@@ -70,6 +71,7 @@ export const GET: APIRoute = async ({ locals }) => {
     });
   } catch (err) {
     console.error('[chat-resume] Erro inesperado:', err);
+    reportRouteError('painel_analise', err, { rota: '/api/chat-resume', status: 503 });
     return json({ error: 'Falha ao verificar retomada' }, 503);
   }
 };

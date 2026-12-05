@@ -41,6 +41,8 @@ mock.module('../notifications/notify', {
 
 mock.module('../../sentry/fluxo', {
   namedExports: {
+    reportRouteError: () => {},
+    reportFluxoWarning: () => {},
     captureFluxoException: () => {},
   },
 });

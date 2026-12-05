@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { hasActiveSubscription } from '../../../backend/db/subscriptions';
 import type { ProductType } from '../../../backend/payments/stripe';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const querySchema = z.object({
   product: z.enum(['nome_social', 'nome_bebe', 'nome_empresa']).default('nome_social'),
@@ -34,6 +35,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
     return json({ product, active });
   } catch (err) {
     console.error('[access/product]', err);
+    reportRouteError('conta', err, { rota: '/api/access/product', status: 503 });
     return json({ error: 'Falha ao verificar acesso' }, 503);
   }
 };

@@ -24,6 +24,7 @@ import {
   type QuestionnaireProfile,
 } from '../../shared/interactive-engine/questionnaire-map';
 import { mapSubfocoToEnum } from '../../shared/interactive-engine/questionnaire-adaptive';
+import { reportRouteError } from '../../sentry/fluxo';
 
 export interface ResultPanelData {
   arquetipo?: import('../../shared/archetype-summary').ArchetypeSummary;
@@ -506,6 +507,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     );
   } catch (err) {
     console.error('[api/decide-live] Erro:', err);
+    reportRouteError('questionario', err, { rota: '/api/decide-live', status: 500 });
     return new Response(
       JSON.stringify({ error: 'Não foi possível calcular a leitura ao vivo.' }),
       { status: 500, headers: { 'Content-Type': 'application/json' } }

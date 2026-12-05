@@ -11,6 +11,7 @@ import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { generateSupportPolish } from '../../../backend/ai/brain';
 import { authorizeInternalRequest } from '../../../backend/env/internal-auth';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 const schema = z.object({
   mensagem: z.string().min(1).max(4000),
@@ -41,6 +42,7 @@ export const POST: APIRoute = async ({ request }) => {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error('[ai-polish] Erro:', msg);
+    reportRouteError('ia', err, { rota: '/api/internal/ai-polish', fase: 'support_polish', status: 500 });
     return json({ error: msg, polished: mensagem }, 500);
   }
 };

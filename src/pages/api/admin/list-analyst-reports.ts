@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { supabase } from '@/backend/db/supabase';
+import { reportRouteError } from '../../../sentry/fluxo';
 
 function json(body: object, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -38,6 +39,7 @@ export const GET: APIRoute = async ({ locals }) => {
     return json({ success: true, analyses: analyses || [] });
   } catch (error: any) {
     console.error('[list-analyst-reports] Erro:', error);
+    reportRouteError('ops', error, { rota: '/api/admin/list-analyst-reports', status: 500 });
     return json({ error: 'Erro de banco de dados', detail: error?.message }, 500);
   }
 };
