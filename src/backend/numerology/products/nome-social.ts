@@ -63,16 +63,24 @@ import {
   ordenarPorNotaDescEstavel,
   scoreMinimoSugestao,
 } from '../suggestion-birth-invariant';
+import {
+  ACENTOS_NATURAIS_LOWER,
+  ACENTOS_NATURAIS_UPPER,
+  ACENTOS_RESERVA_LOWER,
+  ACENTOS_RESERVA_UPPER,
+  REGEX_VOGAL_ACENTUADA,
+  REGEX_VOGAL_ACENTUADA_INICIAL,
+  VOGAIS_ACENTUADAS_SUGESTAO,
+  acentosParaLetraEmPares,
+} from '../acentos-sugestao';
 
 // ── Tabelas de acentos ────────────────────────────────────────────────────────
-const ACENTOS_LOWER: Record<string, string[]> = {
-  a: ['á', 'ã'], e: ['é', 'ê'], i: ['í'], o: ['ó', 'ô', 'õ'], u: ['ú'],
-};
-const ACENTOS_UPPER: Record<string, string[]> = {
-  A: ['Á', 'Ã'], E: ['É', 'Ê'], I: ['Í'], O: ['Ó', 'Ô', 'Õ'], U: ['Ú'],
-};
+// DEV-385: lista única de acentos testados (inclui grave e trema), em ../acentos-sugestao.
+// Etapas normais: só as formas naturais. Grave e trema entram no nível de reserva (ver `incluirSevero`).
+const ACENTOS_LOWER = ACENTOS_NATURAIS_LOWER;
+const ACENTOS_UPPER = ACENTOS_NATURAIS_UPPER;
 const LETRAS_DUPLICAVEIS = 'bcdfghjklmnpqrstvwxyzaeiou';
-const VOGAIS_DIM = 'aeiouáàãâéêíóôõú';
+const VOGAIS_DIM = 'aeiou' + VOGAIS_ACENTUADAS_SUGESTAO;
 const PARTICULAS_SOBRENOME = new Set(['de', 'da', 'do', 'dos', 'das', 'e']);
 
 // ── Utilitários de normalização e sobrenomes (DEV-235) ────────────────────────
@@ -107,7 +115,7 @@ export function extrairSobrenomes(nomeCompleto: string): string[] {
 }
 
 function contarAcentos(texto: string): number {
-  return (texto.match(/[áàãâéêíóôõúÁÀÃÂÉÊÍÓÔÕÚ]/g) || []).length;
+  return (texto.match(REGEX_VOGAL_ACENTUADA) || []).length;
 }
 
 function contarSobrenomesSignificativos(nome: string): number {
@@ -153,7 +161,7 @@ function gerarVariacoesAcento(nome: string): string[] {
 }
 
 /** Acentua vogais APENAS na palavra de índice `wi`. */
-function gerarVariacoesAcentoPalavra(nome: string, wi: number): string[] {
+function gerarVariacoesAcentoPalavra(nome: string, wi: number, emPares = false, reserva = false): string[] {
   const partes = nome.split(/\s+/);
   if (wi >= partes.length) return [];
   const palavra = partes[wi]!;
@@ -161,7 +169,11 @@ function gerarVariacoesAcentoPalavra(nome: string, wi: number): string[] {
   for (let ci = 0; ci < palavra.length; ci++) {
     const ch = palavra[ci]!;
     const isUpper = ch >= 'A' && ch <= 'Z';
-    const acentos = isUpper ? ACENTOS_UPPER[ch] : ACENTOS_LOWER[ch];
+    const acentos = reserva
+      ? (isUpper ? ACENTOS_RESERVA_UPPER[ch] : ACENTOS_RESERVA_LOWER[ch])
+      : emPares
+        ? acentosParaLetraEmPares(ch)
+        : isUpper ? ACENTOS_UPPER[ch] : ACENTOS_LOWER[ch];
     if (!acentos) continue;
     for (const acento of acentos) {
       const p = [...partes];
@@ -304,8 +316,8 @@ export function pontuarOrtografiaPortugues(nome: string): number {
 
 export type ClasseGrafia = 'natural' | 'artificial' | 'proibida';
 
-const REGEX_ACENTO_VOGAL = /[áàãâéêíóôõúÁÀÃÂÉÊÍÓÔÕÚ]/g;
-const REGEX_ACENTO_INICIAL = /^[áàãâéêíóôõúÁÀÃÂÉÊÍÓÔÕÚ]/;
+const REGEX_ACENTO_VOGAL = REGEX_VOGAL_ACENTUADA;
+const REGEX_ACENTO_INICIAL = REGEX_VOGAL_ACENTUADA_INICIAL;
 
 /**
  * Classifica a grafia de uma variação em relação ao nome de nascimento.
@@ -532,6 +544,8 @@ export function analisarNomeSocial(
  *  Quem usa o sobrenome profissionalmente (entrevista) vê V6–V8 antes do apelido (D vai para 76–79).
  *  X (130–157) último recurso, só com `incluirSevero`: dobrar 1 consoante que não muda o som
  *              (ll, nn, mm, tt, dd, ff, pp, bb) nas mesmas estruturas, depois com acento.
+ *  R (160–170) reserva final (DEV-385): 1 acento grave ou trema no nome completo, nas formas da V1,
+ *              no primeiro nome, no apelido e nas formas da V6.
  *
  * Saíram (descaracterizam o nome): tirar letras ("Cáudia") e o corte no meio ("Guilher").
  */
@@ -563,6 +577,17 @@ function gerarDuplicacaoSutil(nome: string): string[] {
   return out;
 }
 
+/** Reserva (DEV-385): 1 acento grave ou trema, em qualquer palavra que não seja partícula. */
+function comAcentosReserva(base: string): string[] {
+  const partes = base.split(/\s+/);
+  const out: string[] = [];
+  partes.forEach((p, wi) => {
+    if (PARTICULAS_SOBRENOME.has(p.toLowerCase())) return;
+    out.push(...gerarVariacoesAcentoPalavra(base, wi, false, true));
+  });
+  return out;
+}
+
 /** 1 acento sutil, ou 2 acentos em palavras diferentes. Partículas ("da", "de") não recebem acento. */
 function comAcentos(base: string, quantos: 1 | 2): string[] {
   const partes = base.split(/\s+/);
@@ -577,8 +602,8 @@ function comAcentos(base: string, quantos: 1 | 2): string[] {
   }
   for (let a = 0; a < indices.length; a++) {
     for (let b = a + 1; b < indices.length; b++) {
-      for (const v1 of gerarVariacoesAcentoPalavra(base, indices[a]!)) {
-        for (const v2 of gerarVariacoesAcentoPalavra(v1, indices[b]!)) out.push(v2);
+      for (const v1 of gerarVariacoesAcentoPalavra(base, indices[a]!, true)) {
+        for (const v2 of gerarVariacoesAcentoPalavra(v1, indices[b]!, true)) out.push(v2);
       }
     }
   }
@@ -715,6 +740,12 @@ export function gerarCandidatosComNivel(
     for (const b of v6Bases) {
       for (const d of gerarDuplicacaoSutil(b.nome)) for (const v of comAcentos(d, 1)) add(v, 155);
     }
+    // DEV-385: grave e trema, depois de todas as formas naturais e da duplicação (reserva final).
+    for (const v of comAcentosReserva(nomeFull)) add(v, 160);
+    for (const b of v1Bases) for (const v of comAcentosReserva(b.nome)) add(v, 162);
+    for (const v of comAcentosReserva(prim)) add(v, 165);
+    if (dim && sobs.length > 0) for (const v of comAcentosReserva([dim, ...sobs].join(' '))) add(v, 168);
+    for (const b of v6Bases) for (const v of comAcentosReserva(b.nome)) add(v, 170);
   }
 
   // Deduplica mantendo o nível mais baixo (mais sutil)
@@ -743,8 +774,8 @@ export function gerarExplicacaoSugestao(
   const origPartes = nomeNascimento.trim().split(/\s+/);
   const sugPartes = sugestao.trim().split(/\s+/);
 
-  const acentosOrig = nomeNascimento.match(/[áàãâéêíóôõúÁÀÃÂÉÊÍÓÔÕÚ]/g) || [];
-  const acentosSug = sugestao.match(/[áàãâéêíóôõúÁÀÃÂÉÊÍÓÔÕÚ]/g) || [];
+  const acentosOrig = nomeNascimento.match(REGEX_VOGAL_ACENTUADA) || [];
+  const acentosSug = sugestao.match(REGEX_VOGAL_ACENTUADA) || [];
   const ortografia = pontuarOrtografiaPortugues(sugestao);
 
   let texto = '';

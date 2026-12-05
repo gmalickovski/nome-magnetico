@@ -63,7 +63,7 @@ Não existe valor 9 para letras. Acentos mudam o valor da letra (veja **Acentos 
 
 ### Por que isso importa
 
-Na harmonização, um acento sutil pode tirar um bloqueio ou melhorar a compatibilidade sem mudar o som do nome. O sistema só sugere acentos com grafia natural do português, e você pode pedir na entrevista para evitar acentos.`,
+Na harmonização, um acento sutil pode tirar um bloqueio ou melhorar a compatibilidade sem mudar o som do nome. O sistema testa primeiro os acentos com grafia natural do português (agudo, til e circunflexo em ê e ô). Só quando eles não bastam, passa a testar também o grave e o trema. Você pode pedir na entrevista para evitar acentos.`,
   },
   {
     slug: 'reducao-numerica',

@@ -14,6 +14,7 @@
  * - Aceitável: diferença de 1 na vibração final
  */
 
+import { ACENTOS_SUGESTAO_LOWER } from './acentos-sugestao';
 import { calcularTodosTriangulos, detectarBloqueios, todasSequenciasNegativas } from './triangle';
 import { calcularExpressao, calcularDestino, calcularMotivacao } from './numbers';
 import { reduzirNumero, calcularValor, extrairLetras } from './core';
@@ -337,13 +338,12 @@ export function gerarCandidatosHarmonizacao(
     candidatos.add([primeiroNome, p, sobrenomes].filter(Boolean).join(' '));
   });
 
-  // 7. Acentos por ÚLTIMO (substituição de acento, nunca anel °)
+  // 7. Acentos por ÚLTIMO (substituição de acento, nunca anel ° nem apóstrofo)
+  // DEV-385: lista única (agudo, til, circunflexo, grave e trema), ordem natural primeiro.
   const varAcento: [RegExp, string][] = [
-    [/a/gi, 'á'], [/a/gi, 'â'], [/a/gi, 'ã'],
-    [/e/gi, 'é'], [/e/gi, 'ê'],
-    [/i/gi, 'í'],
-    [/o/gi, 'ó'], [/o/gi, 'ô'], [/o/gi, 'õ'],
-    [/u/gi, 'ú'],
+    ...Object.entries(ACENTOS_SUGESTAO_LOWER).flatMap(([vogal, acentos]) =>
+      acentos.map((ac): [RegExp, string] => [new RegExp(vogal, 'gi'), ac]),
+    ),
     [/c/gi, 'ç'],
   ];
 
