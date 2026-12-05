@@ -117,7 +117,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     },
   };
 
-  it('menina + data prevista + 2 pais + bloqueio dos pais: gera 19 páginas com calendário dos dias e sem termos proibidos', async () => {
+  it('menina + data prevista + 2 pais + bloqueio dos pais: gera 20 páginas com calendário dos dias e sem termos proibidos', async () => {
     assertPdfOfflineHarnessReady();
     const buf = await renderToBuffer(
       React.createElement(NomeBebeChatPDF, {
@@ -128,7 +128,9 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     );
     assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-');
     const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 19);
+    // O catálogo ampliado oferece uma opção de menina, que entra como nome escolhido neste cenário.
+    // O conteúdo dessa leitura ocupa uma página a mais que a opção neutra da base anterior.
+    assert.equal(pages, 20);
     assertCleanBabyText(text);
     assert.ok(text.includes(escolhidoReal.nomeCompleto));
     assert.match(text, /Mariana/);
