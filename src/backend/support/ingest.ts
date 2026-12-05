@@ -903,10 +903,44 @@ type IntakeContext = {
   motivo_revisao: string | null;
   notion_page_id: string | null;
 };
+export type IntakeSlackClaim = {
+  effect_key: string;
+  channel_id: string;
+  thread_ts: string | null;
+};
 type ResolveFormIntakeResult = {
   context: IntakeContext;
-  slack_claim: null;
+  slack_claim: IntakeSlackClaim | null;
 };
+
+// Canal aprovado para o alerta de suporte. Sem canal configurado, nenhum alerta é elegível.
+function supportSlackChannel(): string | null {
+  const channel = process.env.SUPPORT_SLACK_CHANNEL_ID?.trim();
+  return channel && /^[CG][A-Z0-9]{6,}$/.test(channel) ? channel : null;
+}
+
+// Reserva o alerta no ledger antes de devolver ao n8n. Só um processamento recebe a reserva;
+// reentregas, execuções concorrentes e alertas já concluídos devolvem null. O resultado
+// incerto fica para reconciliação (reconcile_effect) antes de qualquer nova tentativa.
+async function claimIntakeSlackAlert(
+  ticket: { id: string; slack_thread_ts?: string | null; slack_channel_id?: string | null },
+  eventType: string,
+  eventId: string,
+  db: SupabaseClient,
+): Promise<IntakeSlackClaim | null> {
+  const channel = supportSlackChannel();
+  if (!channel) return null;
+  const effectKey = eventType === 'support.ticket_created'
+    ? `slack:ticket_created:${ticket.id}`
+    : `slack:${eventType}:${eventId}`;
+  const claim = await claimSupportEffect(
+    { effectKey, ticketId: ticket.id, effectType: 'slack_alert', destination: channel },
+    db,
+  );
+  if (!claim.claimed) return null;
+  const threadTs = ticket.slack_channel_id === channel ? (ticket.slack_thread_ts ?? null) : null;
+  return { effect_key: claim.effectKey, channel_id: channel, thread_ts: threadTs };
+}
 
 function intakeReview(event: IntakeFormEvent, reason: string): ResolveFormIntakeResult {
   return {
@@ -995,7 +1029,7 @@ export async function resolveSupportIntake(
 
   const { data: ticket, error: ticketError } = await db
     .from('support_tickets')
-    .select('id, ticket_number, status, source, contact_email, user_id, notion_page_id')
+    .select('id, ticket_number, status, source, contact_email, user_id, notion_page_id, slack_thread_ts, slack_channel_id')
     .eq('id', outbox.ticket_id)
     .maybeSingle();
   if (ticketError) throw new Error('support_intake_ticket_read_failed');
@@ -1033,6 +1067,10 @@ export async function resolveSupportIntake(
     console.warn(JSON.stringify({ scope: 'support_intake_account_lookup', ok: false }));
   }
 
+  const slackClaim = situation === 'desconhecido'
+    ? null
+    : await claimIntakeSlackAlert(ticket, event.event_type, eventId, db);
+
   return {
     context: {
       event_type: event.event_type,
@@ -1046,6 +1084,6 @@ export async function resolveSupportIntake(
       motivo_revisao: situation === 'desconhecido' ? 'Consulta de cadastro indisponível para este evento.' : null,
       notion_page_id: ticket.notion_page_id ?? null,
     },
-    slack_claim: null,
+    slack_claim: slackClaim,
   };
 }

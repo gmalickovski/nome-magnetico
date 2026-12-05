@@ -749,6 +749,60 @@ describe('resolve_intake — eventos de formulário (DEV-367)', () => {
     assert.equal(invalidVersion.status, 400);
   });
 
+  it('reserva um único alerta no Slack por chamado e devolve null nas reentregas', async () => {
+    const event = seedForm(ownerId);
+    profiles.push({ id: ownerId, email, role: 'customer', is_test: false, test_ends_at: null });
+    process.env.SUPPORT_SLACK_CHANNEL_ID = 'C0TESTE123';
+    try {
+      const results = await Promise.all([
+        callIngest({ action: 'resolve_intake', event }),
+        callIngest({ action: 'resolve_intake', event }),
+      ]);
+      const claims = [];
+      for (const response of results) {
+        assert.equal(response.status, 200);
+        claims.push((await response.json()).slack_claim);
+      }
+      const granted = claims.filter(Boolean);
+      assert.equal(granted.length, 1);
+      assert.deepEqual(granted[0], {
+        effect_key: `slack:ticket_created:${event.ticket_id}`,
+        channel_id: 'C0TESTE123',
+        thread_ts: null,
+      });
+      assert.equal(ledger.length, 1);
+      assert.equal(ledger[0].effect_type, 'slack_alert');
+
+      ledger[0].status = 'sent';
+      const again = await callIngest({ action: 'resolve_intake', event });
+      assert.equal((await again.json()).slack_claim, null);
+
+      ledger[0].status = 'failed';
+      const retry = await callIngest({ action: 'resolve_intake', event });
+      assert.equal((await retry.json()).slack_claim?.effect_key, `slack:ticket_created:${event.ticket_id}`);
+    } finally {
+      delete process.env.SUPPORT_SLACK_CHANNEL_ID;
+    }
+  });
+
+  it('não reserva alerta sem canal aprovado, em revisão ou com cadastro indisponível', async () => {
+    const event = seedForm(null);
+    process.env.SUPPORT_SLACK_CHANNEL_ID = 'canal-invalido';
+    try {
+      assert.equal((await (await callIngest({ action: 'resolve_intake', event })).json()).slack_claim, null);
+      process.env.SUPPORT_SLACK_CHANNEL_ID = 'C0TESTE123';
+      const review = await callIngest({ action: 'resolve_intake', event: { ...event, ticket_number: 'TKT-0099' } });
+      assert.equal((await review.json()).slack_claim, null);
+      accountReadFails = true;
+      const unknown = await callIngest({ action: 'resolve_intake', event });
+      assert.equal(unknown.status, 503);
+      assert.equal((await unknown.json()).slack_claim, null);
+      assert.equal(ledger.length, 0);
+    } finally {
+      delete process.env.SUPPORT_SLACK_CHANNEL_ID;
+    }
+  });
+
   it('retorna indisponibilidade recuperável para Gmail sem acionar a reabertura legada', async () => {
     const event = {
       versao: 1,
