@@ -1,3 +1,4 @@
+import { reportFrontError } from '../../../lib/report-front-error.js';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { capturePostHogEvent } from '../../../lib/analytics.js';
 import { fetchWithAuth } from '../../../lib/auth-fetch.js';
@@ -311,6 +312,7 @@ export function useChatPdfCta(input: {
         setPhase('idle');
         return false;
       }
+      reportFrontError(err, { fluxo: 'pdf', etapa: 'preparar_pdf' });
       setPhase('error');
       setOverlayPhase('error');
       setConcludeError(savedPdfRef.current
@@ -381,6 +383,7 @@ export function useChatPdfCta(input: {
         setPhase('idle');
         return false;
       }
+      reportFrontError(err, { fluxo: 'painel_analise', etapa: 'salvar_analise' });
       setPhase('error');
       setConcludeError(
         err instanceof Error && err.message
