@@ -274,6 +274,19 @@ Tabela de referência para queries na extensão:
 
 > Para dimensões customizadas, o prefixo `customEvent:` é obrigatório na API do GA4.
 
+## Lead da análise grátis no PostHog (DEV-383)
+
+`analise_gratis_submit` sai **só do servidor**, em `POST /api/teste-bloqueio`, um evento por linha de `free_analyses_leads`. O payload é montado em `src/backend/analytics/free-analysis-submit.ts`.
+
+| Situação | `distinct_id` | O que vai |
+| --- | --- | --- |
+| Consentimento total (`nm-cookie-consent=all`) | o do SDK, enviado pelo navegador em `posthog_distinct_id` | todas as propriedades, `uuid` v5 de `analise_gratis_submit:<lead.id>` (dedupe), `analytics_consent: true`, `$process_person_profile: false` |
+| Sem consentimento | uuid aleatório a cada envio, sem relação com o lead | só `product_type`, `nivel`, `opt_in`, UTMs e `source`; `analytics_consent: false`, `$process_person_profile: false`, `$geoip_disable: true`; horário reduzido ao meio-dia (São Paulo) do dia |
+
+O evento sem consentimento é anônimo (LGPD art. 12): não leva `analise_id`, nota individual nem horário exato, então não dá para cruzar com `free_analyses_leads`. Serve só para contar leads por dia e por campanha. A confirmação jurídica fica com a DEV-247.
+
+O navegador não manda o evento ao PostHog quando a resposta traz `posthogSubmitQueued: true` (só ao GA4, que segue o consentimento). Entre 25/11 e a DEV-383 o servidor só enviava com consentimento, e cerca de 89% dos leads não apareciam no PostHog. Conferência: contar `analise_gratis_submit` por dia (`count()`) contra `free_analyses_leads` no fuso de São Paulo.
+
 ## Navegação, checkout e caminho do chat (DEV-345)
 
 | Evento ou propriedade | Quando | Precisa de consentimento |
