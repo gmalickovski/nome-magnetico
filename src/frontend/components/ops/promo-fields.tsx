@@ -24,7 +24,7 @@ export function ProductChips({
               type="button"
               aria-pressed={selected}
               onClick={() => toggle(type)}
-              className={`rounded-full px-4 py-2 text-sm transition-colors duration-700 ${
+              className={`min-h-11 rounded-full px-4 py-2 text-sm transition-colors duration-700 ${
                 selected
                   ? 'bg-gradient-to-r from-[#bea5ff]/30 to-[#d7c6ff]/20 text-[#d7c6ff]'
                   : 'bg-[#0c0c0c] text-[#76746a] hover:text-[#e5e2e1]'
@@ -57,14 +57,14 @@ export function Pager({
   const to = Math.min(page * perPage, total);
 
   return (
-    <div className="flex items-center justify-between gap-4 text-sm text-[#76746a]">
+    <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-[#76746a]">
       <p>{total > 0 ? `${from}–${to} de ${total}` : ' '}</p>
       <div className="flex gap-2">
         <button
           type="button"
           disabled={page <= 1 || loading}
           onClick={() => onPage(page - 1)}
-          className="rounded-full bg-[#1c1b1a] px-4 py-2 text-[#e5e2e1] disabled:opacity-40"
+          className="min-h-11 rounded-full bg-[#1c1b1a] px-5 py-2 text-[#e5e2e1] disabled:opacity-40"
         >
           Anterior
         </button>
@@ -72,7 +72,7 @@ export function Pager({
           type="button"
           disabled={page * perPage >= total || loading}
           onClick={() => onPage(page + 1)}
-          className="rounded-full bg-[#1c1b1a] px-4 py-2 text-[#e5e2e1] disabled:opacity-40"
+          className="min-h-11 rounded-full bg-[#1c1b1a] px-5 py-2 text-[#e5e2e1] disabled:opacity-40"
         >
           Próxima
         </button>

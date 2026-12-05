@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 import { opsFetch } from '../../ops/opsFetch';
 import {
   formatDateTime,
@@ -12,6 +12,10 @@ import {
   type RegistryState,
 } from '../../../shared/promo-format';
 import { fieldClass, ghostButtonClass, Pager, primaryButtonClass, ProductChips } from './promo-fields';
+import { OpsConfirmDialog } from './ui/OpsConfirmDialog';
+import { OpsFilters } from './ui/OpsFilters';
+import { OpsResponsiveList, type OpsColumn } from './ui/OpsResponsiveList';
+import { OpsSheet } from './ui/OpsSheet';
 
 type Kind = 'trial' | 'gift' | 'coupon';
 
@@ -68,7 +72,7 @@ function CouponEligibilityFields({ value, onChange }: {
   onChange: (value: EligibilityForm) => void;
 }) {
   return (
-    <fieldset className="grid gap-3 md:col-span-2">
+    <fieldset className="grid gap-3">
       <legend className="mb-2 text-sm font-medium text-[#e5e2e1]">Elegibilidade do cupom</legend>
       <label className="block text-sm text-[#e5e2e1]">
         IDs de usuários excluídos (opcional)
@@ -78,7 +82,7 @@ function CouponEligibilityFields({ value, onChange }: {
           rows={2}
           spellCheck={false}
           placeholder="UUIDs separados por vírgula ou quebra de linha"
-          className={`${fieldClass} mt-2 w-full font-mono`}
+          className={`${fieldClass} mt-2 w-full rounded-2xl font-mono`}
         />
       </label>
       <label className="flex min-h-11 items-center gap-2 text-sm text-[#e5e2e1]">
@@ -116,11 +120,12 @@ export function AccessCodesPanel() {
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [editing, setEditing] = useState<{ id: string; code: string; eligibility: EligibilityForm } | null>(null);
-  const editHeading = useRef<HTMLHeadingElement>(null);
-  const editingId = editing?.id;
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState('');
+  const [confirmRow, setConfirmRow] = useState<AccessCode | null>(null);
+  const createFormId = useId();
+  const editFormId = useId();
 
   const load = useCallback(async (nextPage: number, next: Filters) => {
     setLoading(true);
@@ -143,14 +148,15 @@ export function AccessCodesPanel() {
     void load(1, EMPTY_FILTERS);
   }, [load]);
 
-  useEffect(() => {
-    if (editingId) editHeading.current?.focus();
-  }, [editingId]);
-
-  function onFilter(event: React.FormEvent) {
-    event.preventDefault();
+  function applyFilters() {
     setApplied(filters);
     void load(1, filters);
+  }
+
+  function clearFilters() {
+    setFilters(EMPTY_FILTERS);
+    setApplied(EMPTY_FILTERS);
+    void load(1, EMPTY_FILTERS);
   }
 
   async function onCreate(event: React.FormEvent) {
@@ -247,15 +253,16 @@ export function AccessCodesPanel() {
       setFormError(response.error);
       return;
     }
+    const editedCode = editing.code;
     setEditing(null);
-    setNotice(`Elegibilidade do cupom ${editing.code} atualizada.`);
+    setNotice(`Elegibilidade do cupom ${editedCode} atualizada.`);
     void load(page, applied);
   }
 
-  async function toggle(row: AccessCode) {
+  async function confirmToggle() {
+    if (!confirmRow) return;
+    const row = confirmRow;
     const next = !row.is_active;
-    const confirmed = window.confirm(next ? `Reativar o código ${row.code}?` : `Desativar o código ${row.code}?`);
-    if (!confirmed) return;
 
     setBusyId(row.id);
     setNotice('');
@@ -265,6 +272,7 @@ export function AccessCodesPanel() {
       body: { is_active: next },
     });
     setBusyId('');
+    setConfirmRow(null);
 
     if (!response.ok) {
       setError(response.error);
@@ -274,63 +282,150 @@ export function AccessCodesPanel() {
     void load(page, applied);
   }
 
+  const activeFiltersCount = [applied.q.trim(), applied.kind, applied.state].filter(Boolean).length;
+
+  const columns: OpsColumn<AccessCode>[] = [
+    {
+      key: 'code',
+      header: 'Código',
+      cell: (row) => (
+        <>
+          <p className="font-mono tracking-wider text-[#f2ca50]">{row.code}</p>
+          <p className="mt-1 text-xs text-[#76746a]">{formatProducts(row.product_types)}</p>
+          {row.note && (
+            <p className="mt-1 max-w-[260px] truncate text-xs text-[#76746a]" title={row.note}>
+              {row.note}
+            </p>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'kind',
+      header: 'Tipo',
+      className: 'text-[#e5e2e1]',
+      cell: (row) => KIND_LABELS[row.kind] ?? row.kind,
+    },
+    {
+      key: 'benefit',
+      header: 'Benefício',
+      className: 'text-[#e5e2e1]',
+      cell: (row) => (
+        <>
+          {benefit(row)}
+          {row.new_customers_only && <p className="mt-1 text-xs text-[#a0a0a0]">Somente novos clientes</p>}
+        </>
+      ),
+    },
+    {
+      key: 'expires',
+      header: 'Validade',
+      className: 'text-[#76746a]',
+      cell: (row) => (row.expires_at ? formatDateTime(row.expires_at) : 'Sem validade'),
+    },
+    {
+      key: 'uses',
+      header: 'Usos',
+      className: 'text-[#76746a]',
+      cell: (row) => usesLabel(row),
+    },
+    {
+      key: 'state',
+      header: 'Situação',
+      cell: (row) => (
+        <span className={`rounded-full px-3 py-1 text-xs ${STATE_CLASSES[row.state]}`}>{STATE_LABELS[row.state]}</span>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <form onSubmit={onFilter} className="flex flex-wrap items-end gap-4">
-          <label className="block text-sm text-[#76746a]">
-            Busca
-            <input
-              value={filters.q}
-              onChange={(event) => setFilters({ ...filters, q: event.target.value })}
-              placeholder="Código ou nota"
-              className={`${fieldClass} mt-2 min-w-[200px]`}
-            />
-          </label>
-          <label className="block text-sm text-[#76746a]">
-            Tipo
-            <select
-              value={filters.kind}
-              onChange={(event) => setFilters({ ...filters, kind: event.target.value })}
-              className={`${fieldClass} mt-2`}
-            >
-              <option value="">Todos</option>
-              <option value="trial">Teste</option>
-              <option value="gift">Presente</option>
-              <option value="coupon">Cupom</option>
-            </select>
-          </label>
-          <label className="block text-sm text-[#76746a]">
-            Situação
-            <select
-              value={filters.state}
-              onChange={(event) => setFilters({ ...filters, state: event.target.value })}
-              className={`${fieldClass} mt-2`}
-            >
-              <option value="">Todas</option>
-              <option value="active">Ativos</option>
-              <option value="expired">Expirados</option>
-              <option value="inactive">Desativados</option>
-            </select>
-          </label>
-          <button type="submit" className={ghostButtonClass + ' py-2.5'}>Filtrar</button>
-        </form>
-        <button
-          type="button"
-          disabled={saving}
-          onClick={() => {
-            setEditing(null);
-            setFormError('');
-            setFormOpen((open) => !open);
-          }}
-          className={primaryButtonClass}
-        >
-          {formOpen ? 'Fechar' : 'Novo código'}
-        </button>
-      </div>
+      <OpsFilters
+        activeCount={activeFiltersCount}
+        onSubmit={applyFilters}
+        onClear={clearFilters}
+        desktopClassName="grid gap-4 rounded-2xl bg-[#1c1b1a] p-5 md:grid-cols-[1.2fr_0.9fr_0.9fr_auto] md:items-end"
+        trailing={
+          <button
+            type="button"
+            disabled={saving}
+            onClick={() => {
+              setEditing(null);
+              setFormError('');
+              setFormOpen(true);
+            }}
+            className={`${primaryButtonClass} min-h-11`}
+          >
+            Novo código
+          </button>
+        }
+      >
+        <label className="block text-sm text-[#76746a]">
+          Busca
+          <input
+            value={filters.q}
+            onChange={(event) => setFilters({ ...filters, q: event.target.value })}
+            placeholder="Código ou nota"
+            className={`${fieldClass} mt-2 min-h-11`}
+          />
+        </label>
+        <label className="block text-sm text-[#76746a]">
+          Tipo
+          <select
+            value={filters.kind}
+            onChange={(event) => setFilters({ ...filters, kind: event.target.value })}
+            className={`${fieldClass} mt-2 min-h-11`}
+          >
+            <option value="">Todos</option>
+            <option value="trial">Teste</option>
+            <option value="gift">Presente</option>
+            <option value="coupon">Cupom</option>
+          </select>
+        </label>
+        <label className="block text-sm text-[#76746a]">
+          Situação
+          <select
+            value={filters.state}
+            onChange={(event) => setFilters({ ...filters, state: event.target.value })}
+            className={`${fieldClass} mt-2 min-h-11`}
+          >
+            <option value="">Todas</option>
+            <option value="active">Ativos</option>
+            <option value="expired">Expirados</option>
+            <option value="inactive">Desativados</option>
+          </select>
+        </label>
+      </OpsFilters>
 
-      {formOpen && (
-        <form onSubmit={onCreate} className="grid gap-5 rounded-2xl bg-[#1c1b1a] p-6 md:grid-cols-2">
+      <OpsSheet
+        open={formOpen}
+        onClose={() => {
+          if (!saving) setFormOpen(false);
+        }}
+        closeDisabled={saving}
+        title="Novo código de acesso"
+        footer={
+          <div className="flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setFormOpen(false)}
+              className={`${ghostButtonClass} min-h-11 px-5 text-sm`}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              form={createFormId}
+              disabled={saving}
+              className={`${primaryButtonClass} min-h-11`}
+            >
+              {saving ? 'Criando…' : 'Criar código'}
+            </button>
+          </div>
+        }
+      >
+        <form id={createFormId} onSubmit={onCreate} className="grid gap-4">
           <label className="block text-sm text-[#76746a]">
             Código
             <input
@@ -339,7 +434,7 @@ export function AccessCodesPanel() {
               maxLength={40}
               required
               placeholder="BEMVINDO7"
-              className={`${fieldClass} mt-2 font-mono tracking-wider`}
+              className={`${fieldClass} mt-2 min-h-11 font-mono tracking-wider`}
             />
           </label>
           <label className="block text-sm text-[#76746a]">
@@ -347,7 +442,7 @@ export function AccessCodesPanel() {
             <select
               value={form.kind}
               onChange={(event) => setForm({ ...form, kind: event.target.value as Kind })}
-              className={`${fieldClass} mt-2`}
+              className={`${fieldClass} mt-2 min-h-11`}
             >
               <option value="trial">Teste (acesso por dias)</option>
               <option value="gift">Presente (acesso por dias)</option>
@@ -364,7 +459,7 @@ export function AccessCodesPanel() {
                   onChange={(event) =>
                     setForm({ ...form, discountType: event.target.value as 'percent' | 'fixed', discountValue: '' })
                   }
-                  className={`${fieldClass} mt-2`}
+                  className={`${fieldClass} mt-2 min-h-11`}
                 >
                   <option value="percent">Percentual</option>
                   <option value="fixed">Valor fixo (R$)</option>
@@ -378,7 +473,7 @@ export function AccessCodesPanel() {
                   inputMode={form.discountType === 'percent' ? 'numeric' : 'decimal'}
                   required
                   placeholder={form.discountType === 'percent' ? '20' : '15,00'}
-                  className={`${fieldClass} mt-2`}
+                  className={`${fieldClass} mt-2 min-h-11`}
                 />
               </label>
             </>
@@ -392,7 +487,7 @@ export function AccessCodesPanel() {
                 value={form.trialDays}
                 onChange={(event) => setForm({ ...form, trialDays: event.target.value })}
                 required
-                className={`${fieldClass} mt-2`}
+                className={`${fieldClass} mt-2 min-h-11`}
               />
             </label>
           )}
@@ -403,7 +498,7 @@ export function AccessCodesPanel() {
               type="datetime-local"
               value={form.expiresAt}
               onChange={(event) => setForm({ ...form, expiresAt: event.target.value })}
-              className={`${fieldClass} mt-2`}
+              className={`${fieldClass} mt-2 min-h-11`}
             />
           </label>
           <label className="block text-sm text-[#76746a]">
@@ -414,23 +509,23 @@ export function AccessCodesPanel() {
               value={form.maxUses}
               onChange={(event) => setForm({ ...form, maxUses: event.target.value })}
               placeholder="Ilimitado"
-              className={`${fieldClass} mt-2`}
+              className={`${fieldClass} mt-2 min-h-11`}
             />
           </label>
 
-          <div className="md:col-span-2">
+          <div>
             <p className="mb-2 text-sm text-[#76746a]">Produtos</p>
             <ProductChips value={form.products} onChange={(products) => setForm({ ...form, products })} />
           </div>
 
-          <label className="block text-sm text-[#76746a] md:col-span-2">
+          <label className="block text-sm text-[#76746a]">
             Nota interna (opcional)
             <input
               value={form.note}
               onChange={(event) => setForm({ ...form, note: event.target.value })}
               maxLength={200}
               placeholder="Para que serve este código"
-              className={`${fieldClass} mt-2`}
+              className={`${fieldClass} mt-2 min-h-11`}
             />
           </label>
 
@@ -442,94 +537,109 @@ export function AccessCodesPanel() {
           )}
 
           {formError && (
-            <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300 md:col-span-2" role="alert">
+            <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert">
               {formError}
             </p>
           )}
-
-          <div className="md:col-span-2">
-            <button type="submit" disabled={saving} className={primaryButtonClass}>
-              {saving ? 'Criando…' : 'Criar código'}
-            </button>
-          </div>
         </form>
-      )}
+      </OpsSheet>
 
-      {editing && (
-        <form onSubmit={saveEligibility} className="grid gap-5 rounded-2xl bg-[#1c1b1a] p-6">
-          <h3 ref={editHeading} tabIndex={-1} className="text-base text-[#e5e2e1]">Editar cupom {editing.code}</h3>
-          <CouponEligibilityFields
-            value={editing.eligibility}
-            onChange={(eligibility) => setEditing({ ...editing, eligibility })}
-          />
-          {formError && <p className="text-sm text-red-300" role="alert">{formError}</p>}
-          <div className="flex flex-wrap gap-3">
-            <button type="submit" disabled={saving} className={primaryButtonClass}>
-              {saving ? 'Salvando…' : 'Salvar elegibilidade'}
-            </button>
-            <button type="button" disabled={saving} onClick={() => setEditing(null)} className={ghostButtonClass}>
+      <OpsSheet
+        open={Boolean(editing)}
+        onClose={() => {
+          if (!saving) setEditing(null);
+        }}
+        closeDisabled={saving}
+        title={editing ? `Editar cupom ${editing.code}` : 'Editar cupom'}
+        footer={
+          <div className="flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setEditing(null)}
+              className={`${ghostButtonClass} min-h-11 px-5 text-sm`}
+            >
               Cancelar
             </button>
+            <button
+              type="submit"
+              form={editFormId}
+              disabled={saving}
+              className={`${primaryButtonClass} min-h-11`}
+            >
+              {saving ? 'Salvando…' : 'Salvar elegibilidade'}
+            </button>
           </div>
-        </form>
-      )}
+        }
+      >
+        {editing && (
+          <form id={editFormId} onSubmit={saveEligibility} className="grid gap-4">
+            <CouponEligibilityFields
+              value={editing.eligibility}
+              onChange={(eligibility) => setEditing({ ...editing, eligibility })}
+            />
+            {formError && <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert">{formError}</p>}
+          </form>
+        )}
+      </OpsSheet>
 
       {notice && <p className="rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300" role="status">{notice}</p>}
       {error && <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert">{error}</p>}
 
-      <div className="overflow-x-auto rounded-2xl bg-[#1c1b1a] shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
-        <table className="w-full min-w-[920px] text-left text-sm">
-          <caption className="sr-only">Códigos de acesso</caption>
-          <thead className="text-[11px] uppercase tracking-[0.14em] text-[#76746a]">
-            <tr>
-              <th className="px-5 py-4 font-medium">Código</th>
-              <th className="px-5 py-4 font-medium">Tipo</th>
-              <th className="px-5 py-4 font-medium">Benefício</th>
-              <th className="px-5 py-4 font-medium">Validade</th>
-              <th className="px-5 py-4 font-medium">Usos</th>
-              <th className="px-5 py-4 font-medium">Situação</th>
-              <th className="px-5 py-4 text-right font-medium">Ação</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading && !result && (
-              <tr><td colSpan={7} className="px-5 py-10 text-[#76746a]">Carregando códigos…</td></tr>
+      <OpsResponsiveList
+        caption="Códigos de acesso"
+        columns={columns}
+        rows={result?.access_codes ?? []}
+        getKey={(row) => row.id}
+        loading={loading}
+        loaded={Boolean(result)}
+        loadingText="Carregando códigos…"
+        emptyText="Nenhum código encontrado."
+        rowActions={(row) => (
+          <div className="flex flex-wrap justify-end gap-2">
+            {row.kind === 'coupon' && (
+              <button
+                type="button"
+                disabled={saving}
+                onClick={() => editEligibility(row)}
+                className={`${ghostButtonClass} min-h-11 px-4`}
+              >
+                Editar elegibilidade
+              </button>
             )}
-            {result?.access_codes.length === 0 && (
-              <tr><td colSpan={7} className="px-5 py-10 text-[#76746a]">Nenhum código encontrado.</td></tr>
-            )}
-            {result?.access_codes.map((row) => (
-              <tr key={row.id} className="odd:bg-white/[0.02]">
-                <td className="px-5 py-4">
-                  <p className="font-mono tracking-wider text-[#f2ca50]">{row.code}</p>
-                  <p className="mt-1 text-xs text-[#76746a]">{formatProducts(row.product_types)}</p>
-                  {row.note && <p className="mt-1 max-w-[260px] truncate text-xs text-[#76746a]" title={row.note}>{row.note}</p>}
-                </td>
-                <td className="px-5 py-4 text-[#e5e2e1]">{KIND_LABELS[row.kind] ?? row.kind}</td>
-                <td className="px-5 py-4 text-[#e5e2e1]">
-                  {benefit(row)}
-                  {row.new_customers_only && <p className="mt-1 text-xs text-[#a0a0a0]">Somente novos clientes</p>}
-                </td>
-                <td className="px-5 py-4 text-[#76746a]">{row.expires_at ? formatDateTime(row.expires_at) : 'Sem validade'}</td>
-                <td className="px-5 py-4 text-[#76746a]">{usesLabel(row)}</td>
-                <td className="px-5 py-4">
-                  <span className={`rounded-full px-3 py-1 text-xs ${STATE_CLASSES[row.state]}`}>{STATE_LABELS[row.state]}</span>
-                </td>
-                <td className="px-5 py-4 text-right">
-                  {row.kind === 'coupon' && (
-                    <button type="button" disabled={saving} onClick={() => editEligibility(row)} className={`${ghostButtonClass} mr-2`}>
-                      Editar elegibilidade
-                    </button>
-                  )}
-                  <button type="button" disabled={busyId === row.id} onClick={() => void toggle(row)} className={ghostButtonClass}>
-                    {row.is_active ? 'Desativar' : 'Reativar'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            <button
+              type="button"
+              disabled={busyId === row.id}
+              onClick={() => setConfirmRow(row)}
+              className={`${ghostButtonClass} min-h-11 px-4`}
+            >
+              {row.is_active ? 'Desativar' : 'Reativar'}
+            </button>
+          </div>
+        )}
+        renderCard={(row) => (
+          <div className="space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-mono text-sm font-semibold tracking-wider text-[#f2ca50] break-all">{row.code}</p>
+                <p className="mt-0.5 text-xs text-[#76746a]">
+                  {KIND_LABELS[row.kind] ?? row.kind} · {formatProducts(row.product_types)}
+                </p>
+              </div>
+              <span className={`shrink-0 rounded-full px-3 py-1 text-xs ${STATE_CLASSES[row.state]}`}>
+                {STATE_LABELS[row.state]}
+              </span>
+            </div>
+            <p className="text-sm text-[#e5e2e1]">{benefit(row)}</p>
+            {row.new_customers_only && <p className="text-xs text-[#a0a0a0]">Somente novos clientes</p>}
+            {row.note && <p className="text-xs text-[#76746a] break-words">{row.note}</p>}
+            <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#76746a]">
+              <span>Usos: {usesLabel(row)}</span>
+              <span>{row.expires_at ? `Até ${formatDateTime(row.expires_at)}` : 'Sem validade'}</span>
+            </div>
+          </div>
+        )}
+      />
 
       <Pager
         page={page}
@@ -537,6 +647,29 @@ export function AccessCodesPanel() {
         total={result?.total ?? 0}
         loading={loading}
         onPage={(next) => void load(next, applied)}
+      />
+
+      <OpsConfirmDialog
+        open={Boolean(confirmRow)}
+        title={
+          confirmRow
+            ? confirmRow.is_active
+              ? `Desativar código ${confirmRow.code}?`
+              : `Reativar código ${confirmRow.code}?`
+            : ''
+        }
+        effect={
+          confirmRow?.is_active
+            ? 'O código deixa de valer no checkout.'
+            : 'O código volta a valer no checkout.'
+        }
+        confirmLabel={confirmRow?.is_active ? 'Desativar' : 'Reativar'}
+        tone={confirmRow?.is_active ? 'danger' : 'default'}
+        busy={Boolean(confirmRow && busyId === confirmRow.id)}
+        onConfirm={() => void confirmToggle()}
+        onCancel={() => {
+          if (!busyId) setConfirmRow(null);
+        }}
       />
     </div>
   );

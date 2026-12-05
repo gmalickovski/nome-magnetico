@@ -76,6 +76,14 @@ Para evitar truncamento ou quebras bizarras de palavras em telas pequenas sem pr
   * Usa `--nm-mobile-dock-stacked-clearance` quando há dock de ações + nav empilhadas.
   * Largura responsiva `left-3 right-3 sm:left-4 sm:right-4 max-w-md mx-auto` com `text-xs sm:text-sm font-bold`, impedindo que o texto "BAIXAR ANÁLISE COMPLETA" quebre em duas linhas em telas de `280px–340px`.
 
+### 2.7 Admin no celular (`src/frontend/components/ops/`)
+* **Listas responsivas (`OpsResponsiveList`)**: exibem tabela sem `min-w-[...]` fixo a partir de `lg` (`hidden lg:block`) e cards empilhados com ações integradas abaixo de `lg` (`lg:hidden`).
+* **Filtros (`OpsFilters`)**: em linha no desktop e recolhidos no botão **Filtros** no celular, abrindo `OpsSheet`.
+* **Formulários (`OpsSheet`)**: folha inferior (`max-h-[85dvh]`, alça superior, rodapé fixo com salvar visível e `safe-area-inset-bottom`) no celular e painel lateral direito no desktop (`z-[120]`, acima da dock).
+* **Confirmações (`OpsConfirmDialog`)**: substituem `window.confirm` pelo `Modal` do design system informando o efeito da ação.
+* **Abas (`OpsTabs`)**: rolagem horizontal sem cortar itens (`snap-x`) e setas sutis dinâmicas quando há overflow.
+* **Regra NO-LINE e alvos de toque**: seções e cards usam superfície empilhada (`#1c1b1a` / `bg-white/[0.03]`) sem `border` separadora; controles interativos usam altura mínima de `44px` (`min-h-11`).
+
 ---
 
 ## 3. Checklist de Validação Responsiva
