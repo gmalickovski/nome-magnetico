@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useId, useState } from 'react';
 import { opsFetch } from '../../ops/opsFetch';
 import {
   formatDateTime,
@@ -11,6 +11,9 @@ import {
   type RegistryState,
 } from '../../../shared/promo-format';
 import { fieldClass, ghostButtonClass, Pager, primaryButtonClass, ProductChips } from './promo-fields';
+import { OpsConfirmDialog } from './ui/OpsConfirmDialog';
+import { OpsResponsiveList, type OpsColumn } from './ui/OpsResponsiveList';
+import { OpsSheet } from './ui/OpsSheet';
 
 type Promotion = {
   id: string;
@@ -49,6 +52,8 @@ export function PromotionsPanel() {
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [busyId, setBusyId] = useState('');
+  const [confirmRow, setConfirmRow] = useState<Promotion | null>(null);
+  const createFormId = useId();
 
   const load = useCallback(async (nextPage: number, nextState: string) => {
     setLoading(true);
@@ -113,12 +118,10 @@ export function PromotionsPanel() {
     void load(1, state);
   }
 
-  async function toggle(row: Promotion) {
+  async function confirmToggle() {
+    if (!confirmRow) return;
+    const row = confirmRow;
     const next = !row.is_active;
-    const confirmed = window.confirm(
-      next ? `Reativar a promoção "${row.name}"?` : `Desativar a promoção "${row.name}"?`,
-    );
-    if (!confirmed) return;
 
     setBusyId(row.id);
     setNotice('');
@@ -128,6 +131,7 @@ export function PromotionsPanel() {
       body: { is_active: next },
     });
     setBusyId('');
+    setConfirmRow(null);
 
     if (!response.ok) {
       setError(response.error);
@@ -137,10 +141,53 @@ export function PromotionsPanel() {
     void load(page, state);
   }
 
+  const columns: OpsColumn<Promotion>[] = [
+    {
+      key: 'name',
+      header: 'Promoção',
+      cell: (row) => (
+        <>
+          <p className="text-[#e5e2e1]">{row.name}</p>
+          <p className="mt-1 text-xs text-[#76746a]">{formatProducts(row.product_types)}</p>
+          {row.banner_text && (
+            <p className="mt-1 max-w-[280px] truncate text-xs text-[#d7c6ff]" title={row.banner_text}>
+              {row.banner_text}
+            </p>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'discount',
+      header: 'Desconto',
+      className: 'text-[#e5e2e1]',
+      cell: (row) => formatDiscount(row.discount_type, row.discount_value),
+    },
+    {
+      key: 'period',
+      header: 'Período',
+      className: 'text-[#76746a]',
+      cell: (row) => (
+        <>
+          {formatDateTime(row.starts_at)}
+          <br />
+          até {formatDateTime(row.ends_at)}
+        </>
+      ),
+    },
+    {
+      key: 'state',
+      header: 'Situação',
+      cell: (row) => (
+        <span className={`rounded-full px-3 py-1 text-xs ${STATE_CLASSES[row.state]}`}>{STATE_LABELS[row.state]}</span>
+      ),
+    },
+  ];
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <label className="block text-sm text-[#76746a]">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <label className="block w-full sm:w-52 text-sm text-[#76746a]">
           Situação
           <select
             value={state}
@@ -148,7 +195,7 @@ export function PromotionsPanel() {
               setState(event.target.value);
               void load(1, event.target.value);
             }}
-            className={`${fieldClass} mt-2 min-w-[180px]`}
+            className={`${fieldClass} mt-2 min-h-11`}
           >
             <option value="">Todas</option>
             <option value="active">Ativas</option>
@@ -157,14 +204,48 @@ export function PromotionsPanel() {
             <option value="inactive">Desativadas</option>
           </select>
         </label>
-        <button type="button" onClick={() => setFormOpen((open) => !open)} className={primaryButtonClass}>
-          {formOpen ? 'Fechar' : 'Nova promoção'}
+        <button
+          type="button"
+          onClick={() => {
+            setFormError('');
+            setFormOpen(true);
+          }}
+          className={`${primaryButtonClass} min-h-11 w-full sm:w-auto`}
+        >
+          Nova promoção
         </button>
       </div>
 
-      {formOpen && (
-        <form onSubmit={onCreate} className="grid gap-5 rounded-2xl bg-[#1c1b1a] p-6 md:grid-cols-2">
-          <label className="block text-sm text-[#76746a] md:col-span-2">
+      <OpsSheet
+        open={formOpen}
+        onClose={() => {
+          if (!saving) setFormOpen(false);
+        }}
+        closeDisabled={saving}
+        title="Nova promoção"
+        footer={
+          <div className="flex flex-wrap justify-end gap-3">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setFormOpen(false)}
+              className={`${ghostButtonClass} min-h-11 px-5 text-sm`}
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              form={createFormId}
+              disabled={saving}
+              className={`${primaryButtonClass} min-h-11`}
+            >
+              {saving ? 'Criando…' : 'Criar promoção'}
+            </button>
+          </div>
+        }
+      >
+        <form id={createFormId} onSubmit={onCreate} className="grid gap-4">
+          <label className="block text-sm text-[#76746a]">
             Nome
             <input
               value={form.name}
@@ -172,21 +253,21 @@ export function PromotionsPanel() {
               maxLength={80}
               required
               placeholder="Ex.: Lua Cheia de outubro"
-              className={`${fieldClass} mt-2`}
+              className={`${fieldClass} mt-2 min-h-11`}
             />
           </label>
-          <label className="block text-sm text-[#76746a] md:col-span-2">
+          <label className="block text-sm text-[#76746a]">
             Texto do banner (opcional)
             <input
               value={form.bannerText}
               onChange={(event) => setForm({ ...form, bannerText: event.target.value })}
               maxLength={280}
               placeholder="Ex.: Lua Cheia — 20% até domingo"
-              className={`${fieldClass} mt-2`}
+              className={`${fieldClass} mt-2 min-h-11`}
             />
           </label>
 
-          <div className="md:col-span-2">
+          <div>
             <p className="mb-2 text-sm text-[#76746a]">Produtos</p>
             <ProductChips value={form.products} onChange={(products) => setForm({ ...form, products })} />
           </div>
@@ -198,7 +279,7 @@ export function PromotionsPanel() {
               onChange={(event) =>
                 setForm({ ...form, discountType: event.target.value as 'percent' | 'fixed', discountValue: '' })
               }
-              className={`${fieldClass} mt-2`}
+              className={`${fieldClass} mt-2 min-h-11`}
             >
               <option value="percent">Percentual</option>
               <option value="fixed">Valor fixo (R$)</option>
@@ -212,7 +293,7 @@ export function PromotionsPanel() {
               inputMode={form.discountType === 'percent' ? 'numeric' : 'decimal'}
               required
               placeholder={form.discountType === 'percent' ? '20' : '15,00'}
-              className={`${fieldClass} mt-2`}
+              className={`${fieldClass} mt-2 min-h-11`}
             />
           </label>
 
@@ -222,7 +303,7 @@ export function PromotionsPanel() {
               type="datetime-local"
               value={form.startsAt}
               onChange={(event) => setForm({ ...form, startsAt: event.target.value })}
-              className={`${fieldClass} mt-2`}
+              className={`${fieldClass} mt-2 min-h-11`}
             />
           </label>
           <label className="block text-sm text-[#76746a]">
@@ -232,76 +313,61 @@ export function PromotionsPanel() {
               value={form.endsAt}
               onChange={(event) => setForm({ ...form, endsAt: event.target.value })}
               required
-              className={`${fieldClass} mt-2`}
+              className={`${fieldClass} mt-2 min-h-11`}
             />
           </label>
 
           {formError && (
-            <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300 md:col-span-2" role="alert">
+            <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert">
               {formError}
             </p>
           )}
-
-          <div className="md:col-span-2">
-            <button type="submit" disabled={saving} className={primaryButtonClass}>
-              {saving ? 'Criando…' : 'Criar promoção'}
-            </button>
-          </div>
         </form>
-      )}
+      </OpsSheet>
 
       {notice && <p className="rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300" role="status">{notice}</p>}
       {error && <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert">{error}</p>}
 
-      <div className="overflow-x-auto rounded-2xl bg-[#1c1b1a] shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
-        <table className="w-full min-w-[860px] text-left text-sm">
-          <caption className="sr-only">Promoções</caption>
-          <thead className="text-[11px] uppercase tracking-[0.14em] text-[#76746a]">
-            <tr>
-              <th className="px-5 py-4 font-medium">Promoção</th>
-              <th className="px-5 py-4 font-medium">Desconto</th>
-              <th className="px-5 py-4 font-medium">Período</th>
-              <th className="px-5 py-4 font-medium">Situação</th>
-              <th className="px-5 py-4 text-right font-medium">Ação</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading && !result && (
-              <tr><td colSpan={5} className="px-5 py-10 text-[#76746a]">Carregando promoções…</td></tr>
-            )}
-            {result?.promotions.length === 0 && (
-              <tr><td colSpan={5} className="px-5 py-10 text-[#76746a]">Nenhuma promoção encontrada.</td></tr>
-            )}
-            {result?.promotions.map((row) => (
-              <tr key={row.id} className="odd:bg-white/[0.02]">
-                <td className="px-5 py-4">
-                  <p className="text-[#e5e2e1]">{row.name}</p>
-                  <p className="mt-1 text-xs text-[#76746a]">{formatProducts(row.product_types)}</p>
-                  {row.banner_text && (
-                    <p className="mt-1 max-w-[280px] truncate text-xs text-[#d7c6ff]" title={row.banner_text}>
-                      {row.banner_text}
-                    </p>
-                  )}
-                </td>
-                <td className="px-5 py-4 text-[#e5e2e1]">{formatDiscount(row.discount_type, row.discount_value)}</td>
-                <td className="px-5 py-4 text-[#76746a]">
-                  {formatDateTime(row.starts_at)}
-                  <br />
-                  até {formatDateTime(row.ends_at)}
-                </td>
-                <td className="px-5 py-4">
-                  <span className={`rounded-full px-3 py-1 text-xs ${STATE_CLASSES[row.state]}`}>{STATE_LABELS[row.state]}</span>
-                </td>
-                <td className="px-5 py-4 text-right">
-                  <button type="button" disabled={busyId === row.id} onClick={() => void toggle(row)} className={ghostButtonClass}>
-                    {row.is_active ? 'Desativar' : 'Reativar'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <OpsResponsiveList
+        caption="Promoções"
+        columns={columns}
+        rows={result?.promotions ?? []}
+        getKey={(row) => row.id}
+        loading={loading}
+        loaded={Boolean(result)}
+        loadingText="Carregando promoções…"
+        emptyText="Nenhuma promoção encontrada."
+        rowActions={(row) => (
+          <button
+            type="button"
+            disabled={busyId === row.id}
+            onClick={() => setConfirmRow(row)}
+            className={`${ghostButtonClass} min-h-11 px-4`}
+          >
+            {row.is_active ? 'Desativar' : 'Reativar'}
+          </button>
+        )}
+        renderCard={(row) => (
+          <div className="space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="font-medium text-[#e5e2e1] break-words">{row.name}</p>
+                <p className="mt-0.5 text-xs text-[#76746a]">{formatProducts(row.product_types)}</p>
+              </div>
+              <span className={`shrink-0 rounded-full px-3 py-1 text-xs ${STATE_CLASSES[row.state]}`}>
+                {STATE_LABELS[row.state]}
+              </span>
+            </div>
+            <p className="text-sm font-medium text-[#f2ca50]">
+              {formatDiscount(row.discount_type, row.discount_value)}
+            </p>
+            {row.banner_text && <p className="text-xs text-[#d7c6ff] break-words">{row.banner_text}</p>}
+            <p className="text-xs text-[#76746a]">
+              {formatDateTime(row.starts_at)} até {formatDateTime(row.ends_at)}
+            </p>
+          </div>
+        )}
+      />
 
       <Pager
         page={page}
@@ -309,6 +375,29 @@ export function PromotionsPanel() {
         total={result?.total ?? 0}
         loading={loading}
         onPage={(next) => void load(next, state)}
+      />
+
+      <OpsConfirmDialog
+        open={Boolean(confirmRow)}
+        title={
+          confirmRow
+            ? confirmRow.is_active
+              ? `Desativar promoção "${confirmRow.name}"?`
+              : `Reativar promoção "${confirmRow.name}"?`
+            : ''
+        }
+        effect={
+          confirmRow?.is_active
+            ? 'A promoção deixa de valer na landing e no checkout.'
+            : 'A promoção volta a valer na landing e no checkout.'
+        }
+        confirmLabel={confirmRow?.is_active ? 'Desativar' : 'Reativar'}
+        tone={confirmRow?.is_active ? 'danger' : 'default'}
+        busy={Boolean(confirmRow && busyId === confirmRow.id)}
+        onConfirm={() => void confirmToggle()}
+        onCancel={() => {
+          if (!busyId) setConfirmRow(null);
+        }}
       />
     </div>
   );
