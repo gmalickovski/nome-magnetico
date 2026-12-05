@@ -77,7 +77,7 @@ O ingest do Sentry ainda vê o IP de quem entrega o envelope (a VPS, nos erros d
 
 **Pessoas afetadas.** Decisão: **não enviar usuário agora**. Os eventos seguem sem `user`, então o Sentry não conta pessoas por erro. Se o volume pedir, o caminho é `Sentry.setUser({ id })` com `id = HMAC-SHA256(user.id, SENTRY_USER_SALT)` (nunca o id do Supabase cru, e-mail ou nome), feito no servidor e repassado ao navegador por meta, mantendo `dataCollection.userInfo: false` e o scrub. Antes de ligar: confirmar com o jurídico (DEV-247) que o id opaco recorrente é dado pseudonimizado com finalidade de segurança e estabilidade (LGPD art. 6º, VII e art. 12) e atualizar a política de privacidade.
 
-**Alertas.** Hoje só existem as regras padrão (issue de alta prioridade e PR pronto). Criar no Sentry uma regra de issue por fluxo, ambiente `production`, avisando por e-mail ou Slack, disparando em *issue nova* e em *pico* (mais de 5 eventos em 1 hora):
+**Alertas.** As regras de issue por fluxo foram criadas no Sentry em 05/12/2026 (ambiente `production`, intervalo de 30 min), além das regras padrão (issue de alta prioridade e PR pronto). Elas disparam em *issue nova* e em *pico* (mais de 5 eventos em 1 hora):
 
 | Regra | Filtro |
 |---|---|
@@ -87,7 +87,7 @@ O ingest do Sentry ainda vê o IP de quem entrega o envelope (a VPS, nos erros d
 | NM fluxo: questionário | `fluxo` é `questionario` |
 | NM fluxo: painel | `fluxo` é `painel_analise` |
 
-Teste: com a tag já enviada pelo DEV-379, disparar um evento de smoke (`/app/sentry-test` com `SENTRY_ENABLED=true` no TESTE, ou `POST /api/internal/sentry-test`) com um `fluxo` da lista e conferir o aviso.
+Os mesmos nomes de `fluxo` valem no servidor (DEV-379) e no navegador (DEV-380), então cada regra pega os dois lados. Teste: com a tag já enviada, disparar um evento de smoke (`/app/sentry-test` com `SENTRY_ENABLED=true` no TESTE, ou `POST /api/internal/sentry-test`) com um `fluxo` da lista e conferir o aviso.
 
 **IP.** Ligar *Prevent Storing of IP Addresses* em `Settings → Security & Privacy` do projeto, se ainda não estiver. Configuração do projeto; conferir ali.
 
