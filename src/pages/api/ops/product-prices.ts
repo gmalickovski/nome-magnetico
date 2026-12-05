@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { opsGate, opsJson } from '@/backend/security/opsGate';
@@ -28,6 +29,7 @@ const patchSchema = z
 function failure(error: unknown, action: string): Response {
   if (error instanceof OpsRegistryError) return opsJson({ error: error.message }, error.status);
   console.error(`[ops/product-prices] ${action}`, error instanceof Error ? error.message : error);
+  reportRouteError('ops', error, { rota: 'ops/product-prices' });
   return opsJson({ error: `Erro ao ${action} preços` }, 500);
 }
 

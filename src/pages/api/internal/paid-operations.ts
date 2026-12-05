@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { authorizeInternalRequest } from '../../../backend/env/internal-auth';
@@ -29,6 +30,7 @@ export const POST: APIRoute = async ({ request }) => {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {
+    reportRouteError('ops', error, { rota: 'internal/paid-operations' });
     if (error instanceof PaidOperationBusy) return new Response(null, { status: 409 });
     console.warn('[paid-operations] Falha no workflow', input.operation, error instanceof Error ? error.message : 'erro');
     return new Response(null, { status: 503 });

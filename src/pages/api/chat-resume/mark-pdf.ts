@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { hasActiveSubscription } from '../../../backend/db/subscriptions';
@@ -69,6 +70,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     return json({ marked: Boolean(data?.id) });
   } catch (err) {
+    reportRouteError('pdf', err, { rota: 'chat-resume/mark-pdf' });
     console.error('[chat-resume/mark-pdf] Erro inesperado:', err);
     return json({ error: 'Falha ao marcar geração de PDF' }, 503);
   }

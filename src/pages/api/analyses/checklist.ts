@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { supabase } from '../../../backend/db/supabase';
@@ -52,6 +53,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     .maybeSingle();
 
   if (fetchError) {
+    reportRouteError('painel_analise', fetchError, { rota: 'analyses/checklist' });
     return jsonResponse({ error: fetchError.message }, 500);
   }
 
@@ -111,6 +113,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     .eq('user_id', user.id);
 
   if (updateError) {
+    reportRouteError('painel_analise', updateError, { rota: 'analyses/checklist' });
     return jsonResponse({ error: updateError.message }, 500);
   }
 

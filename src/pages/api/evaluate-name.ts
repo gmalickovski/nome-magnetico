@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { supabase } from '../../backend/db/supabase';
@@ -94,6 +95,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       return json({ error: 'Nome inválido.' }, 400);
     }
     // Não registrar body, nome, nascimento ou o objeto de erro (pode conter PII).
+    reportRouteError('questionario', new Error(error instanceof Error ? `evaluate_name:${error.name}` : 'evaluate_name'), { rota: 'evaluate-name' });
     return json({ error: 'Não foi possível avaliar agora. Tente novamente.' }, 500);
   }
 };

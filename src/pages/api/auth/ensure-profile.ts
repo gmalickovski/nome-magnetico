@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { supabase, createUserClient } from '../../../backend/db/supabase';
 import { syncVerifiedEmailMarker } from '../../../backend/auth/confirmEmail';
@@ -84,6 +85,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (rpcError) {
       console.error(`${TAG} erro no rpc ensure_profile:`, rpcError.message);
+      reportRouteError('conta', rpcError, { rota: 'auth/ensure-profile' });
       throw rpcError;
     }
 
@@ -97,6 +99,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
     if (selectError) {
       console.error(`${TAG} erro ao buscar perfil:`, selectError.message);
+      reportRouteError('conta', selectError, { rota: 'auth/ensure-profile' });
       throw selectError;
     }
 
@@ -116,6 +119,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Erro ao garantir perfil';
     console.error(`${TAG} erro inesperado:`, message);
+    reportRouteError('conta', err, { rota: 'auth/ensure-profile' });
     return new Response(JSON.stringify({ error: message }), {
       status: 500,
       headers: { 'Content-Type': 'application/json' },

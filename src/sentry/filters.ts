@@ -35,6 +35,31 @@ export interface SentryEventLike {
   request?: {
     url?: string;
   };
+  exception?: {
+    values?: Array<{
+      type?: string;
+      value?: string;
+      stacktrace?: { frames?: Array<{ filename?: string; abs_path?: string }> };
+    }>;
+  };
+}
+
+/** `TypeError: Load failed` (Safari) / `Failed to fetch` quando a conexão cai. */
+const FETCH_NETWORK_MESSAGE = /^(Load failed|Failed to fetch|NetworkError when attempting to fetch resource)/i;
+
+/**
+ * NOME-MAGNETICO-E (DEV-382): o prefetch de página do Astro (ClientRouter, `fetch(..., {priority:"low"})`)
+ * rejeita sem tratamento quando a conexão cai. Só descarta quando o stack passa pelo ClientRouter;
+ * `fetch` do próprio app com a mesma mensagem continua indo ao Sentry.
+ */
+export function isAstroPrefetchNetworkFailure(event: SentryEventLike): boolean {
+  const values = event.exception?.values;
+  if (!values?.length) return false;
+  return values.some((v) => {
+    if (v.type !== 'TypeError' || typeof v.value !== 'string' || !FETCH_NETWORK_MESSAGE.test(v.value)) return false;
+    const frames = v.stacktrace?.frames ?? [];
+    return frames.some((f) => /ClientRouter\.astro/.test(f.filename ?? f.abs_path ?? ''));
+  });
 }
 
 function normalizeHostname(value: string): string {

@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { supabase } from '../../backend/db/supabase';
 import { getAnalysis, createAnalysis, updateAnalysis } from '../../backend/db/analyses';
@@ -242,6 +243,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       { status: 200, headers: { 'Content-Type': 'application/json' } }
     );
   } catch (error) {
+    reportRouteError('nomes_dia_a_dia', error, { rota: 'recalculate-v3' });
     console.error('[recalculate-v3] Erro ao recalcular:', error);
     return new Response(
       JSON.stringify({ error: error instanceof Error ? error.message : 'Erro interno ao recalcular análise' }),

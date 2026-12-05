@@ -8,6 +8,24 @@ Issue: [DEV-97](https://linear.app/studio-mlk/issue/DEV-97/integrar-sentry-no-no
 
 Ruído local, release e a tag `fluxo`: [observabilidade.md](../observabilidade.md).
 
+## Erros dos fluxos do produto (DEV-378)
+
+Visão geral da revisão de 04/12/2026. Cada fluxo que o Guilherme acompanha deve chegar ao Sentry com a tag `fluxo`, o caminho do chat quando houver e sem dado pessoal.
+
+| Fluxo | Rotas | `fluxo` | Parte |
+|---|---|---|---|
+| Nomes, dia a dia | `/api/analyze` (paga), `/api/regenerate-suggestions`, `/api/recalculate-v3` | `nomes_dia_a_dia` | DEV-379 (servidor), DEV-380 (navegador) |
+| Nomes, artístico | `/api/artistic-names` | `nomes_artistico` | DEV-379, DEV-380 |
+| Nomes, bebê | `/api/baby-names` | `nomes_bebe` | DEV-379, DEV-380 |
+| Questionário e leitura ao vivo | `decide-live`, `adaptive-interview`, `evaluate-name`, `score-live`, `chat-reading-summary` | `questionario` | DEV-379, DEV-380 |
+| PDF | `generate-pdf`, `download-pdf`, `chat-resume/mark-pdf` | `pdf` | DEV-379, DEV-380 |
+| Painel de análise | `/app/analises`, `analysis-status`, `chat-resume`; em `/app/resultado/[id]`, falha ao carregar a análise ou montar o painel | `painel_analise` | DEV-379, DEV-380 |
+| Resultado da análise grátis | `/app/resultado` (acompanha o processamento), `/api/analyze` grátis, `/api/analyze-live` | `resultado_gratis` | já existia |
+
+Partes: DEV-379 (servidor, detalhe em "Tag `fluxo` no servidor"), DEV-380 (navegador, detalhe em "Erros do navegador"), DEV-381 (release e source maps; ainda aberta: sem ela os eventos chegam sem release e com código minificado) e DEV-382 (ruído, hidratação, alertas; uma regra de alerta por fluxo).
+
+Pronto quando uma falha forçada em cada fluxo aparece no Sentry com a tag e os eventos novos chegam com release e stack legível.
+
 ## Quando o SDK envia
 
 O SDK só inicia se houver DSN **e** o ambiente resolvido for `production`.
@@ -56,7 +74,31 @@ Enquanto o token não existir, erros ainda aparecem. O trecho de código fica mi
 - Exceções no browser: `sentry.client.config.ts` inicia o SDK quando a meta `nm-sentry-dsn` existe. A meta só é renderizada com o SDK ligado.
 - Handlers globais do SDK pegam erro de página e promise rejeitada depois do `init`.
 
-`logError()` (tabela `error_logs`) não replica para o Sentry. Esse caminho guarda detalhe operacional no Supabase.
+`logError()` grava em `error_logs` (detalhe operacional no Supabase) e também avisa o Sentry.
+
+### Tag `fluxo` no servidor (DEV-379)
+
+Rota que pega o erro e responde 500 chama `reportRouteError(fluxo, erro, extra)` (`src/sentry/fluxo.ts`). Erro 4xx de validação não vai ao Sentry. `extra` só com escalares (`rota`, caminho do chat, produto, fase, id da análise); nunca e-mail, nome, data de nascimento ou texto de análise.
+
+| `fluxo` | O que cobre |
+|---|---|
+| `nomes_dia_a_dia` | `/api/analyze` (paga), `/api/regenerate-suggestions`, `/api/recalculate-v3` |
+| `nomes_artistico` | `/api/artistic-names` (inclui aviso quando a IA cai para o banco local) |
+| `nomes_bebe` | `/api/baby-names` |
+| `questionario` | `decide-live`, `adaptive-interview`, `evaluate-name`, `score-live`, `chat-reading-summary` |
+| `pdf` | `generate-pdf`, `download-pdf`, `chat-resume/mark-pdf` |
+| `painel_analise` | `/app/analises`, `analysis-status`, `chat-resume`, `analyses/*`; em `/app/resultado/[id]`, falha ao carregar a análise ou montar o painel |
+| `ia` | fallback Groq → OpenAI e `QUOTA_EXCEEDED`/`AI_TIMEOUT` (aviso, sem prompt) |
+| `conta` | cadastro, perfil, reembolso, trial (`/api/auth/*`, `/api/user/*`, `request-refund`) |
+| `ops` | admin (`/api/ops/*`, `/api/cms/*`, `/api/internal/*`) |
+
+`/app/resultado` continua `resultado_gratis` no middleware (a página acompanha a análise grátis em processamento); só as duas falhas acima usam `painel_analise`.
+
+`getAnalysis` devolve `null` só quando a análise não existe. Erro do banco lança `AnalysisLoadError`, e a rota responde 500 em vez de 404.
+
+`analysis_id` chega ao Sentry quando é UUID; qualquer outro valor nessa chave continua `[Filtered]`.
+
+`logError()` também avisa o Sentry (tag `type` e o `fluxo` do tipo). Quem já reportou por conta própria passa `sentry: false` para não duplicar. `fluxoForPath` cobre as rotas novas, então o que escapa sem tratamento chega ao middleware com a tag certa.
 
 ## Scrubbing
 
@@ -68,6 +110,28 @@ Equivalente ao `sendDefaultPii: false` no SDK 11, via `dataCollection`:
 `beforeSend` ainda redige e-mail, chaves (`sk_live`, `sk_test`, `whsec`, `sk-ant`, `gsk_`), Bearer tokens e chaves com nome de token, cookie, secret, pdf, análise ou corpo. Strings muito longas (corpo de PDF/análise colado na mensagem) são substituídas.
 
 O ingest do Sentry ainda vê o IP de quem entrega o envelope (a VPS, nos erros de servidor; o navegador, nos erros de cliente) e pode gravar uma localização aproximada. Para não armazenar isso, Guilherme liga **Prevent Storing of IP Addresses** no projeto (`Settings → Security & Privacy`).
+
+## Ruído, hidratação, usuário e alertas (DEV-382)
+
+**Ruído (NOME-MAGNETICO-E).** O prefetch de página do Astro (`ClientRouter`, `fetch(..., {priority:"low"})`) rejeita com `TypeError: Load failed` quando a conexão cai no Safari. `beforeSend` descarta só esse caso (`isAstroPrefetchNetworkFailure`: `TypeError` com mensagem de rede **e** frame do `ClientRouter` no stack). `fetch` do próprio app com a mesma mensagem continua indo ao Sentry. Depois do deploy, resolver a issue no Sentry.
+
+**Hidratação do React.** Em 30 dias o filtro de entrada do Sentry (`react-hydration-errors`) descartou cerca de 70 eventos. Isso é uma configuração do projeto, não do código. Para ver o que são: `Settings → Projects → nome-magnetico → Inbound Filters`, desligar *Filter out React hydration errors* por 3 a 5 dias, agrupar os eventos por `transaction` e corrigir a causa (valor que muda entre servidor e navegador: data/hora, `Math.random`, `localStorage` lido no render, extensão que altera o DOM). Se vierem só de extensões e tradutores de página, religar o filtro e anotar aqui. Decisão pendente de quem tem acesso ao projeto.
+
+**Pessoas afetadas.** Decisão: **não enviar usuário agora**. Os eventos seguem sem `user`, então o Sentry não conta pessoas por erro. Se o volume pedir, o caminho é `Sentry.setUser({ id })` com `id = HMAC-SHA256(user.id, SENTRY_USER_SALT)` (nunca o id do Supabase cru, e-mail ou nome), feito no servidor e repassado ao navegador por meta, mantendo `dataCollection.userInfo: false` e o scrub. Antes de ligar: confirmar com o jurídico (DEV-247) que o id opaco recorrente é dado pseudonimizado com finalidade de segurança e estabilidade (LGPD art. 6º, VII e art. 12) e atualizar a política de privacidade.
+
+**Alertas.** As regras de issue por fluxo foram criadas no Sentry em 05/12/2026 (ambiente `production`, intervalo de 30 min), além das regras padrão (issue de alta prioridade e PR pronto). Elas disparam em *issue nova* e em *pico* (mais de 5 eventos em 1 hora):
+
+| Regra | Filtro |
+|---|---|
+| NM fluxo: pagamento | `fluxo` é `checkout` ou `stripe_webhook` |
+| NM fluxo: PDF | `fluxo` é `pdf` |
+| NM fluxo: nomes | `fluxo` começa com `nomes_` (uma regra por valor: `nomes_dia_a_dia`, `nomes_artistico`, `nomes_bebe`) |
+| NM fluxo: questionário | `fluxo` é `questionario` |
+| NM fluxo: painel | `fluxo` é `painel_analise` |
+
+Os mesmos nomes de `fluxo` valem no servidor (DEV-379) e no navegador (DEV-380), então cada regra pega os dois lados. Teste: com a tag já enviada, disparar um evento de smoke (`/app/sentry-test` com `SENTRY_ENABLED=true` no TESTE, ou `POST /api/internal/sentry-test`) com um `fluxo` da lista e conferir o aviso.
+
+**IP.** Ligar *Prevent Storing of IP Addresses* em `Settings → Security & Privacy` do projeto, se ainda não estiver. Configuração do projeto; conferir ali.
 
 ## Smoke
 
@@ -87,3 +151,12 @@ curl -X POST https://www.nomemagnetico.com.br/api/internal/sentry-test \
 Resposta `503` com `enabled: false` significa DSN ausente ou ambiente fora de production. Resposta `200` traz `eventId`. O evento leva alguns segundos para aparecer em [nome-magnetico](https://studio-mlk.sentry.io/projects/nome-magnetico/).
 
 Buscar pela mensagem `Sentry smoke test — Nome Magnético`.
+
+## Erros do navegador (DEV-380)
+
+`src/frontend/lib/report-front-error.ts` (`reportFrontError`) manda ao Sentry as falhas que o chat e o painel só mostravam na tela. Tags: `fluxo`, `etapa`, `caminho` (`dia_a_dia`, `artistico`, `bebe`) e `status_http`. Sem nome, data de nascimento, e-mail ou texto de análise.
+
+- `fluxo` usa os mesmos nomes do servidor (`nomes_dia_a_dia`, `nomes_artistico`, `nomes_bebe`, `questionario`, `pdf`, `painel_analise`), para um alerta por fluxo pegar os dois lados. Não criar valor só do navegador.
+- Falha de rede pura (`Failed to fetch`, `Load failed`, `AbortError`) não vai como erro.
+- Resposta 4xx não vai. HTTP 5xx e exceção de JavaScript vão. Para o status chegar ao catch, o código lança `httpError(mensagem, res.status)`.
+- `FluxoErrorBoundary` envolve o chat (`NomeSocialChat`, `fluxo=questionario` com o caminho da URL), o painel de análises (`MyAnalysesWorkspace`) e os painéis do bebê e do artístico. Erro de render mostra mensagem amigável com botão "Recarregar" e cria evento com `etapa=render`.
