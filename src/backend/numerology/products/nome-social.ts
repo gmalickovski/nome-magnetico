@@ -64,21 +64,21 @@ import {
   scoreMinimoSugestao,
 } from '../suggestion-birth-invariant';
 import {
-  ACENTOS_NATURAIS_LOWER,
-  ACENTOS_NATURAIS_UPPER,
-  ACENTOS_RESERVA_LOWER,
-  ACENTOS_RESERVA_UPPER,
+  ACENTOS_SUGESTAO_LOWER,
+  ACENTOS_SUGESTAO_UPPER,
   REGEX_VOGAL_ACENTUADA,
   REGEX_VOGAL_ACENTUADA_INICIAL,
   VOGAIS_ACENTUADAS_SUGESTAO,
   acentosParaLetraEmPares,
 } from '../acentos-sugestao';
+import { custoAcentoPalavra, temAcentoForaDoPortugues } from '../distorcao-acento';
 
 // ── Tabelas de acentos ────────────────────────────────────────────────────────
 // DEV-385: lista única de acentos testados (inclui grave e trema), em ../acentos-sugestao.
-// Etapas normais: só as formas naturais. Grave e trema entram no nível de reserva (ver `incluirSevero`).
-const ACENTOS_LOWER = ACENTOS_NATURAIS_LOWER;
-const ACENTOS_UPPER = ACENTOS_NATURAIS_UPPER;
+// Todos os acentos entram nas etapas normais. O que distorce menos vem antes: cada variação soma ao
+// nível de geração o custo visual e fonético do acento (../distorcao-acento).
+const ACENTOS_LOWER = ACENTOS_SUGESTAO_LOWER;
+const ACENTOS_UPPER = ACENTOS_SUGESTAO_UPPER;
 const LETRAS_DUPLICAVEIS = 'bcdfghjklmnpqrstvwxyzaeiou';
 const VOGAIS_DIM = 'aeiou' + VOGAIS_ACENTUADAS_SUGESTAO;
 const PARTICULAS_SOBRENOME = new Set(['de', 'da', 'do', 'dos', 'das', 'e']);
@@ -161,7 +161,7 @@ function gerarVariacoesAcento(nome: string): string[] {
 }
 
 /** Acentua vogais APENAS na palavra de índice `wi`. */
-function gerarVariacoesAcentoPalavra(nome: string, wi: number, emPares = false, reserva = false): string[] {
+function gerarVariacoesAcentoPalavra(nome: string, wi: number, emPares = false): string[] {
   const partes = nome.split(/\s+/);
   if (wi >= partes.length) return [];
   const palavra = partes[wi]!;
@@ -169,11 +169,9 @@ function gerarVariacoesAcentoPalavra(nome: string, wi: number, emPares = false, 
   for (let ci = 0; ci < palavra.length; ci++) {
     const ch = palavra[ci]!;
     const isUpper = ch >= 'A' && ch <= 'Z';
-    const acentos = reserva
-      ? (isUpper ? ACENTOS_RESERVA_UPPER[ch] : ACENTOS_RESERVA_LOWER[ch])
-      : emPares
-        ? acentosParaLetraEmPares(ch)
-        : isUpper ? ACENTOS_UPPER[ch] : ACENTOS_LOWER[ch];
+    const acentos = emPares
+      ? acentosParaLetraEmPares(ch)
+      : isUpper ? ACENTOS_UPPER[ch] : ACENTOS_LOWER[ch];
     if (!acentos) continue;
     for (const acento of acentos) {
       const p = [...partes];
@@ -341,6 +339,7 @@ export function classificarGrafia(nome: string, nomeNascimento: string): ClasseG
     const ow = originais.get(normalizarToken(w)) ?? '';
     const novos = (w.match(REGEX_ACENTO_VOGAL) ?? []).length - (ow.match(REGEX_ACENTO_VOGAL) ?? []).length;
     if (novos > 1) return 'proibida';
+    if (novos >= 1 && temAcentoForaDoPortugues(ow, w)) artificial = true;
 
     if (REGEX_ACENTO_INICIAL.test(w) && w.charAt(0) !== ow.charAt(0)) {
       if (/^[ãõÃÕ]/.test(w) || i >= 1) return 'proibida';
@@ -544,8 +543,10 @@ export function analisarNomeSocial(
  *  Quem usa o sobrenome profissionalmente (entrevista) vê V6–V8 antes do apelido (D vai para 76–79).
  *  X (130–157) último recurso, só com `incluirSevero`: dobrar 1 consoante que não muda o som
  *              (ll, nn, mm, tt, dd, ff, pp, bb) nas mesmas estruturas, depois com acento.
- *  R (160–170) reserva final (DEV-385): 1 acento grave ou trema no nome completo, nas formas da V1,
- *              no primeiro nome, no apelido e nas formas da V6.
+
+ *  Acentos (DEV-385): em toda etapa com acento, o nível soma o custo de distorção do acento
+ *  (0 a 4, ver `distorcao-acento.ts`): agudo, til e circunflexo na tônica vêm primeiro, depois
+ *  grave, depois trema.
  *
  * Saíram (descaracterizam o nome): tirar letras ("Cáudia") e o corte no meio ("Guilher").
  */
@@ -577,33 +578,28 @@ function gerarDuplicacaoSutil(nome: string): string[] {
   return out;
 }
 
-/** Reserva (DEV-385): 1 acento grave ou trema, em qualquer palavra que não seja partícula. */
-function comAcentosReserva(base: string): string[] {
-  const partes = base.split(/\s+/);
-  const out: string[] = [];
-  partes.forEach((p, wi) => {
-    if (PARTICULAS_SOBRENOME.has(p.toLowerCase())) return;
-    out.push(...gerarVariacoesAcentoPalavra(base, wi, false, true));
-  });
-  return out;
-}
-
 /** 1 acento sutil, ou 2 acentos em palavras diferentes. Partículas ("da", "de") não recebem acento. */
-function comAcentos(base: string, quantos: 1 | 2): string[] {
+function comAcentos(base: string, quantos: 1 | 2): { nome: string; custo: number }[] {
   const partes = base.split(/\s+/);
   const indices = partes
     .map((p, i) => ({ p, i }))
     .filter(({ p }) => !PARTICULAS_SOBRENOME.has(p.toLowerCase()))
     .map(({ i }) => i);
-  const out: string[] = [];
+  const out: { nome: string; custo: number }[] = [];
+  const custoDe = (nome: string) => {
+    const novas = nome.split(/\s+/);
+    return novas.reduce((s, w, i) => s + custoAcentoPalavra(partes[i] ?? w, w), 0);
+  };
   if (quantos === 1) {
-    for (const wi of indices) out.push(...gerarVariacoesAcentoPalavra(base, wi));
+    for (const wi of indices) {
+      for (const v of gerarVariacoesAcentoPalavra(base, wi)) out.push({ nome: v, custo: custoDe(v) });
+    }
     return out;
   }
   for (let a = 0; a < indices.length; a++) {
     for (let b = a + 1; b < indices.length; b++) {
       for (const v1 of gerarVariacoesAcentoPalavra(base, indices[a]!, true)) {
-        for (const v2 of gerarVariacoesAcentoPalavra(v1, indices[b]!, true)) out.push(v2);
+        for (const v2 of gerarVariacoesAcentoPalavra(v1, indices[b]!, true)) out.push({ nome: v2, custo: custoDe(v2) });
       }
     }
   }
@@ -669,8 +665,8 @@ export function gerarCandidatosComNivel(
   }
   function addAcentuadas(base: string, nivelSem: number, nivel1: number, nivel2: number) {
     if (semAcentos(base) !== base) add(semAcentos(base), nivelSem);
-    for (const v of comAcentos(base, 1)) add(v, nivel1);
-    for (const v of comAcentos(base, 2)) add(v, nivel2);
+    for (const v of comAcentos(base, 1)) add(v.nome, nivel1 + v.custo);
+    for (const v of comAcentos(base, 2)) add(v.nome, nivel2 + v.custo);
   }
 
   // Estruturas (sem mudar letras)
@@ -700,7 +696,7 @@ export function gerarCandidatosComNivel(
   if (sobs.length > 0) {
     add(prim, 50);
     if (semAcentos(prim) !== prim) add(semAcentos(prim), 53);
-    for (const v of comAcentos(prim, 1)) add(v, 55);
+    for (const v of comAcentos(prim, 1)) add(v.nome, 55 + v.custo);
   }
   // D: apelido/diminutivo do primeiro nome
   const dOffset = opts.sobrenomeAntesDoApelido ? 20 : 0;
@@ -710,15 +706,15 @@ export function gerarCandidatosComNivel(
     if (sobs.length > 0) add([dim, ...sobs].join(' '), 56 + dOffset);
     for (const b of v1Bases) add(comDim(b.nome), 57 + dOffset);
     add(dim, 58 + dOffset);
-    if (sobs.length > 0) for (const v of comAcentos([dim, ...sobs].join(' '), 1)) add(v, 59 + dOffset);
-    for (const b of v1Bases) for (const v of comAcentos(comDim(b.nome), 1)) add(v, 59 + dOffset);
-    for (const v of comAcentos(dim, 1)) add(v, 59 + dOffset);
+    if (sobs.length > 0) for (const v of comAcentos([dim, ...sobs].join(' '), 1)) add(v.nome, 59 + dOffset + v.custo);
+    for (const b of v1Bases) for (const v of comAcentos(comDim(b.nome), 1)) add(v.nome, 59 + dOffset + v.custo);
+    for (const v of comAcentos(dim, 1)) add(v.nome, 59 + dOffset + v.custo);
   }
   // V6 e V7
   for (const b of v6Bases) add(b.nome, b.nivel);
   for (const b of v6Bases) {
     if (semAcentos(b.nome) !== b.nome) add(semAcentos(b.nome), 63);
-    for (const v of comAcentos(b.nome, 1)) add(v, 65);
+    for (const v of comAcentos(b.nome, 1)) add(v.nome, 65 + v.custo);
   }
   // V8
   if (sobs.length >= 2) for (const sob of sobs) add(sob, 70);
@@ -727,25 +723,19 @@ export function gerarCandidatosComNivel(
   if (opts.incluirSevero) {
     for (const d of gerarDuplicacaoSutil(nomeFull)) add(d, 130);
     for (const b of v1Bases) for (const d of gerarDuplicacaoSutil(b.nome)) add(d, 132);
-    for (const d of gerarDuplicacaoSutil(nomeFull)) for (const v of comAcentos(d, 1)) add(v, 135);
+    for (const d of gerarDuplicacaoSutil(nomeFull)) for (const v of comAcentos(d, 1)) add(v.nome, 135 + v.custo);
     for (const b of v1Bases) {
-      for (const d of gerarDuplicacaoSutil(b.nome)) for (const v of comAcentos(d, 1)) add(v, 137);
+      for (const d of gerarDuplicacaoSutil(b.nome)) for (const v of comAcentos(d, 1)) add(v.nome, 137 + v.custo);
     }
     for (const d of gerarDuplicacaoSutil(prim)) add(d, 140);
-    for (const d of gerarDuplicacaoSutil(prim)) for (const v of comAcentos(d, 1)) add(v, 145);
+    for (const d of gerarDuplicacaoSutil(prim)) for (const v of comAcentos(d, 1)) add(v.nome, 145 + v.custo);
     if (dim && sobs.length > 0) {
       for (const d of gerarDuplicacaoSutil([dim, ...sobs].join(' '))) add(d, 148);
     }
     for (const b of v6Bases) for (const d of gerarDuplicacaoSutil(b.nome)) add(d, 150);
     for (const b of v6Bases) {
-      for (const d of gerarDuplicacaoSutil(b.nome)) for (const v of comAcentos(d, 1)) add(v, 155);
+      for (const d of gerarDuplicacaoSutil(b.nome)) for (const v of comAcentos(d, 1)) add(v.nome, 155 + v.custo);
     }
-    // DEV-385: grave e trema, depois de todas as formas naturais e da duplicação (reserva final).
-    for (const v of comAcentosReserva(nomeFull)) add(v, 160);
-    for (const b of v1Bases) for (const v of comAcentosReserva(b.nome)) add(v, 162);
-    for (const v of comAcentosReserva(prim)) add(v, 165);
-    if (dim && sobs.length > 0) for (const v of comAcentosReserva([dim, ...sobs].join(' '))) add(v, 168);
-    for (const b of v6Bases) for (const v of comAcentosReserva(b.nome)) add(v, 170);
   }
 
   // Deduplica mantendo o nível mais baixo (mais sutil)
@@ -1370,11 +1360,28 @@ function gerarSugestoesAutoSocialV4ComReserva(
   const lista = todos.slice(0, maxSugestoes);
   for (const destaque of [
     ordenarPorNotaDescEstavel(todos)[0],
-    ordenarPorNotaDescEstavel(todos.filter((a) => a.atendePerfil))[0],
+    // Principal: entre as que atendem, a grafia natural vem antes da artificial (DEV-385).
+    ordenarPorNotaEDistorcao(
+      (() => {
+        const atendem = todos.filter((a) => a.atendePerfil);
+        const naturais = atendem.filter((a) => !a.grafiaArtificial);
+        return naturais.length > 0 ? naturais : atendem;
+      })(),
+    )[0],
   ]) {
     if (destaque && !lista.includes(destaque)) lista.push(destaque);
   }
   return lista;
+}
+
+/** Maior nota primeiro; em empate, a que distorce menos o nome (DEV-385), depois o nome. */
+function ordenarPorNotaEDistorcao(lista: AnaliseNomeSocial[]): AnaliseNomeSocial[] {
+  return [...lista].sort(
+    (a, b) =>
+      b.score - a.score ||
+      distorcaoDoNome(a) - distorcaoDoNome(b) ||
+      a.nomeCompleto.localeCompare(b.nomeCompleto, 'pt-BR'),
+  );
 }
 
 /** DEV-317: selos "Principal" (maior nota que atende à entrevista) e "Maior nota" (a maior de todas). */
@@ -1383,16 +1390,26 @@ function marcarSelos(validas: AnaliseNomeSocial[], scoreNasc: number, opcoes?: O
   const atendemTodas = validas.filter((a) => a.atendePerfil !== false && a.score > scoreNasc);
   // Grafia artificial (til no meio, ex.: "Pãula") só vira Principal se não houver opção natural.
   const naturais = atendemTodas.filter((a) => !a.grafiaArtificial);
-  const atendem = ordenarPorNotaDescEstavel(naturais.length > 0 ? naturais : atendemTodas);
+  const atendem = ordenarPorNotaEDistorcao(naturais.length > 0 ? naturais : atendemTodas);
   let harmonizado: AnaliseNomeSocial | undefined;
   if (isMotorV4() && opcoes?.prioridadeConflito === 'nota') {
     harmonizado = maior;
+    // Grafia artificial (inclui grave e trema, DEV-385) só é Principal sem opção natural no mesmo patamar.
+    if (maior?.grafiaArtificial) {
+      const natural = ordenarPorNotaEDistorcao(
+        validas.filter((a) => !a.grafiaArtificial && a.score >= 85 === maior.score >= 85),
+      )[0];
+      if (natural) harmonizado = natural;
+    }
   } else if (atendem.length > 0) {
     // Afinidades do perfil desempatam entre notas próximas (até 4 pontos abaixo da maior que atende).
     const teto = atendem[0]!.score;
     const proximas = atendem.filter((a) => teto - a.score < 5);
     harmonizado = [...proximas].sort(
-      (a, b) => (b.aderenciaPerfil ?? 0) - (a.aderenciaPerfil ?? 0) || b.score - a.score,
+      (a, b) =>
+        (b.aderenciaPerfil ?? 0) - (a.aderenciaPerfil ?? 0) ||
+        b.score - a.score ||
+        distorcaoDoNome(a) - distorcaoDoNome(b),
     )[0];
   }
   for (const a of validas) {

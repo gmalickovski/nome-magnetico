@@ -60,8 +60,9 @@ describe('DEV-186 · Gerador em 3 Etapas e Regras v3', () => {
     const candidatos = gerarCandidatosComNivel('Guilherme Malickovski Correa');
     const nivel = (n: string) => candidatos.find(c => c.nome === n)?.nivel;
     assert.equal(nivel('Guilherme Correa'), 10);
-    assert.equal(nivel('Guilherme Málickovski Correa'), 30);
-    assert.equal(nivel('Guilherme Málickovski'), 40);
+    // DEV-385: o nível soma o custo do acento (agudo fora da tônica = 1), sem trocar de etapa.
+    assert.equal(nivel('Guilherme Málickovski Correa'), 31);
+    assert.equal(nivel('Guilherme Málickovski'), 41);
   });
 
 
@@ -92,9 +93,12 @@ describe('DEV-186 · Gerador em 3 Etapas e Regras v3', () => {
       assert.ok(res.melhorNome);
       assert.equal(res.melhorNome!.nomeCompleto, 'Juliana Rochã');
       assert.equal(res.melhorNome!.score, 93);
+      // DEV-385: "Martins Rochà" 94 (grave) é a Maior nota, mas grafia artificial não vira Principal.
+      assert.equal(res.nomesCandidatos[1]!.nomeCompleto, 'Martins Rochà');
+      assert.equal(res.nomesCandidatos[1]!.grafiaArtificial, true);
       // DEV-260: regra do curso (Lição 9 ausente desconta 2 pts: 93 -> 91)
-      assert.equal(res.nomesCandidatos[1]!.nomeCompleto, 'Juliana Rocha');
-      assert.equal(res.nomesCandidatos[1]!.score, 91);
+      const rocha = res.nomesCandidatos.find((c) => c.nomeCompleto === 'Juliana Rocha');
+      assert.equal(rocha?.score, 91);
     });
 
     it('Lucas Henrique Barbosa · 27/04/1991: melhor na etapa 2 é "Lucas Hénrique" 94 N5 (DEV-260: Lição 9)', () => {

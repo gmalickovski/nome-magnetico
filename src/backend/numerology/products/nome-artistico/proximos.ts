@@ -7,6 +7,7 @@
  * fica por último, só como reserva.
  */
 
+import { custoAcentoPalavra } from '../../distorcao-acento';
 import { acentosParaLetra } from '../../acentos-sugestao';
 
 export type TecnicaProxima =
@@ -83,8 +84,9 @@ export function grafiasArtisticas(palavra: string): string[] {
 
 /**
  * Um acento em cada vogal da palavra, com a lista única do motor (DEV-385: agudo, til,
- * circunflexo, grave e trema). Reserva, depois das formas naturais. A ordem é a de preferência:
- * primeiro o agudo em cada vogal, depois o til, e assim por diante até o trema.
+ * circunflexo, grave e trema). Ordenadas pelo custo de distorção (visual e fonético, ver
+ * `distorcao-acento.ts`): acento na vogal tônica primeiro, grave depois, trema por último.
+ * Em empate, vale a ordem da lista (agudo antes de til, e assim por diante).
  */
 export function variacoesComAcento(palavra: string): string[] {
   const chars = [...palavra];
@@ -94,7 +96,11 @@ export function variacoesComAcento(palavra: string): string[] {
       (porAcento[k] ??= []).push([...chars.slice(0, idx), ac, ...chars.slice(idx + 1)].join(''));
     });
   });
-  return porAcento.flat();
+  return porAcento
+    .flat()
+    .map((v, ordem) => ({ v, ordem, custo: custoAcentoPalavra(palavra, v) }))
+    .sort((a, b) => a.custo - b.custo || a.ordem - b.ordem)
+    .map((x) => x.v);
 }
 
 /** Um acento agudo na primeira vogal sem acento (a variação preferida da lista). */
