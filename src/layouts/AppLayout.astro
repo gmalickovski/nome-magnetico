@@ -13,10 +13,9 @@ import { resolveMobileDockContext } from '../frontend/lib/mobile-dock-context.ts
 import {
   APP_CLIENT_NAV_HREFS,
   APP_CLIENT_NAV_LABELS,
-  sidebarNavIconClass,
-  sidebarNavLinkClass,
 } from '../frontend/components/app/app-client-nav-shared.ts';
-import AppSidebarNavIcons from '../frontend/components/app/AppSidebarNavIcons.astro';
+import AppShellSidebar from '../frontend/components/app/AppShellSidebar.astro';
+import type { ShellNavItem } from '../frontend/components/app/shell-nav.ts';
 
 export interface Props {
   title: string;
@@ -95,6 +94,35 @@ const navAnalisesActive = isActive('/app/analises') || isActive('/app/resultado'
 const navGlossarioActive = isActive('/app/glossario') || isActive('/glossario');
 const navSuporteActive = isActive('/app/suporte');
 const mobileDockContext = resolveMobileDockContext(pathname);
+
+const sidebarItems: ShellNavItem[] = [
+  {
+    id: 'inicio',
+    label: APP_CLIENT_NAV_LABELS.inicio,
+    href: APP_CLIENT_NAV_HREFS.inicio,
+    active: navInicioActive,
+  },
+  {
+    id: 'analises',
+    label: APP_CLIENT_NAV_LABELS.analises,
+    href: APP_CLIENT_NAV_HREFS.analises,
+    active: navAnalisesActive,
+    disabled: !showAnalisesNav,
+    disabledHint: 'Disponível após adquirir um produto',
+  },
+  {
+    id: 'glossario',
+    label: APP_CLIENT_NAV_LABELS.glossario,
+    href: APP_CLIENT_NAV_HREFS.glossario,
+    active: navGlossarioActive,
+  },
+  {
+    id: 'suporte',
+    label: APP_CLIENT_NAV_LABELS.suporte,
+    href: APP_CLIENT_NAV_HREFS.suporte,
+    active: navSuporteActive,
+  },
+];
 ---
 
 <BaseLayout title={title} description={description} noIndex={true}>
@@ -126,38 +154,8 @@ const mobileDockContext = resolveMobileDockContext(pathname);
       </div>
     )}
 
-    <aside id="app-sidebar" class="group hidden lg:flex fixed inset-y-0 left-0 z-50 w-20 flex-col overflow-hidden border-r border-[#D4AF37]/15 bg-[#111111]/95 backdrop-blur-md px-4 pt-6 pb-7 transition-[width,box-shadow] duration-300 ease-out hover:w-60 focus-within:w-60 hover:shadow-[12px_0_40px_rgba(0,0,0,0.6)] focus-within:shadow-[12px_0_40px_rgba(0,0,0,0.6)]">
-      <nav class="flex flex-col gap-2" aria-label="Navegação principal">
-        <a href={APP_CLIENT_NAV_HREFS.inicio} class={sidebarNavLinkClass(navInicioActive)} aria-current={navInicioActive ? 'page' : undefined}>
-          <AppSidebarNavIcons name="inicio" class={sidebarNavIconClass(navInicioActive)} />
-          <span class="whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">{APP_CLIENT_NAV_LABELS.inicio}</span>
-        </a>
-
-        {showAnalisesNav ? (
-          <a href={APP_CLIENT_NAV_HREFS.analises} class={sidebarNavLinkClass(navAnalisesActive)} aria-current={navAnalisesActive ? 'page' : undefined}>
-            <AppSidebarNavIcons name="analises" class={sidebarNavIconClass(navAnalisesActive)} />
-            <span class="whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">{APP_CLIENT_NAV_LABELS.analises}</span>
-          </a>
-        ) : (
-          <div title="Disponível após adquirir um produto" class="relative flex h-12 min-h-[44px] cursor-not-allowed items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-[#A0A0A0] opacity-60">
-            <AppSidebarNavIcons name="analises" class="h-5 w-5 flex-shrink-0 text-[#A0A0A0]" />
-            <span class="whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">{APP_CLIENT_NAV_LABELS.analises}</span>
-            <svg class="ml-auto h-4 w-4 flex-shrink-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 text-[#A0A0A0]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
-          </div>
-        )}
-
-        <a href={APP_CLIENT_NAV_HREFS.glossario} class={sidebarNavLinkClass(navGlossarioActive)} aria-current={navGlossarioActive ? 'page' : undefined}>
-          <AppSidebarNavIcons name="glossario" class={sidebarNavIconClass(navGlossarioActive)} />
-          <span class="whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">{APP_CLIENT_NAV_LABELS.glossario}</span>
-        </a>
-
-        <a href={APP_CLIENT_NAV_HREFS.suporte} class={sidebarNavLinkClass(navSuporteActive)} aria-current={navSuporteActive ? 'page' : undefined}>
-          <AppSidebarNavIcons name="suporte" class={sidebarNavIconClass(navSuporteActive)} />
-          <span class="whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">{APP_CLIENT_NAV_LABELS.suporte}</span>
-        </a>
-      </nav>
-
-      <div class="mt-auto flex flex-col gap-2 pt-4 border-t border-white/[0.06]">
+    <AppShellSidebar id="app-sidebar" ariaLabel="Navegação principal" iconSet="app" items={sidebarItems}>
+      <Fragment slot="footer">
         <a
           href="/blog"
           target="_blank"
@@ -168,8 +166,8 @@ const mobileDockContext = resolveMobileDockContext(pathname);
           <span class="whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">Blog</span>
         </a>
         <AppSidebarLogout client:load />
-      </div>
-    </aside>
+      </Fragment>
+    </AppShellSidebar>
 
     <AppMobileHeader client:load nome={userNome} isAdmin={isAdmin} userId={user.id} showAnalysisCta={showMobileAnalysisCta} />
 

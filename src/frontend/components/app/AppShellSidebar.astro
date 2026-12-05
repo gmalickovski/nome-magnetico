@@ -1,0 +1,73 @@
+---
+import AppSidebarNavIcons from './AppSidebarNavIcons.astro';
+import { OpsNavIcon } from '../ops/OpsNavIcons';
+import { sidebarNavIconClass, sidebarNavLinkClass } from './app-client-nav-shared';
+import type { AppNavItemId } from './app-mobile-nav';
+import type { ShellIconSet, ShellNavItem } from './shell-nav';
+
+export interface Props {
+  id: string;
+  ariaLabel: string;
+  items: ShellNavItem[];
+  iconSet: ShellIconSet;
+  navClass?: string;
+}
+
+const { id, ariaLabel, items, iconSet, navClass = '' } = Astro.props;
+const labelClass =
+  'whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100';
+---
+
+<aside
+  id={id}
+  class="group hidden lg:flex fixed inset-y-0 left-0 z-50 w-20 flex-col overflow-hidden bg-[#111111]/95 backdrop-blur-md px-4 pt-6 pb-7 shadow-[8px_0_30px_rgba(0,0,0,0.45)] transition-[width,box-shadow] duration-300 ease-out hover:w-60 focus-within:w-60 hover:shadow-[12px_0_40px_rgba(0,0,0,0.6)] focus-within:shadow-[12px_0_40px_rgba(0,0,0,0.6)]"
+>
+  <nav class:list={['flex flex-col gap-2', navClass]} aria-label={ariaLabel}>
+    {items.map((item) => {
+      if (item.disabled) {
+        return (
+          <div
+            title={item.disabledHint ?? 'Disponível após adquirir um produto'}
+            class="relative flex h-12 min-h-[44px] cursor-not-allowed items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-[#A0A0A0] opacity-60"
+          >
+            {iconSet === 'app' ? (
+              <AppSidebarNavIcons name={item.id as AppNavItemId} class="h-5 w-5 flex-shrink-0 text-[#A0A0A0]" />
+            ) : (
+              <OpsNavIcon href={item.href} className="h-5 w-5 flex-shrink-0 text-[#A0A0A0]" />
+            )}
+            <span class={labelClass}>{item.label}</span>
+            <svg
+              class="ml-auto h-4 w-4 flex-shrink-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100 text-[#A0A0A0]"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="1.5"
+                d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+              ></path>
+            </svg>
+          </div>
+        );
+      }
+
+      return (
+        <a href={item.href} class={sidebarNavLinkClass(item.active)} aria-current={item.active ? 'page' : undefined}>
+          {iconSet === 'app' ? (
+            <AppSidebarNavIcons name={item.id as AppNavItemId} class={sidebarNavIconClass(item.active)} />
+          ) : (
+            <OpsNavIcon href={item.href} className={sidebarNavIconClass(item.active)} />
+          )}
+          <span class={labelClass}>{item.label}</span>
+        </a>
+      );
+    })}
+  </nav>
+
+  <div class="mt-auto flex flex-col gap-2 pt-4">
+    <slot name="footer" />
+  </div>
+</aside>

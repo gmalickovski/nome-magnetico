@@ -31,19 +31,19 @@ Em nenhuma hipótese um container de conteúdo deve se espalhar infinitamente se
   </main>
   ```
 * **Padrão Admin / Operação (`AdminLayout.astro`)**:
+  Compartilha o mesmo casco de navegação do `/app` (`AppShellSidebar`, `AppDesktopHeader`, `AppMobileHeader`, `AppMobileDock` e `ClientRouter` com `transition:persist`), mantendo host, middleware e rotas `/ops/*` isolados:
   ```astro
-  <div class="min-w-0">
+  <main class="nm-app-main lg:ml-20 overflow-x-hidden lg:pb-10 px-3.5 sm:px-6 md:px-10 lg:px-14 py-6 sm:py-8 md:py-10">
     <div class="max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full">
-      <header class="px-3.5 sm:px-5 py-6 sm:py-8 md:px-10">...</header>
-      <div class="px-3.5 sm:px-5 pb-16 md:px-10"><slot /></div>
+      <slot />
     </div>
-  </div>
+  </main>
   ```
 
 ### 2.2 Preservação de Área Útil em Telas Compactas (280px–360px)
 * **Padding Adaptativo**: Usar `px-3.5 sm:px-6` (14px nas bordas) em vez de `px-6` (24px nas bordas). Em uma tela de `280px`, `px-6` consome 48px (17% da tela), enquanto `px-3.5` consome apenas 28px, preservando 252px de área útil.
-* **Dock mobile (`AppMobileDock.tsx`)** — instância única no layout; conteúdo por rota:
-  * Barra flutuante (glass) com ícones circulares, tooltips e mesma linguagem visual da dock de ações do chat.
+* **Dock mobile (`AppMobileDock.tsx`)** — instância única compartilhada entre `/app` e o painel admin (`transition:persist`); conteúdo por rota e `iconSet`:
+  * Barra flutuante (glass) com ícones circulares, tooltips, rolagem horizontal em `DockNavScroller` com setas chevron sutis que aparecem apenas nos lados com overflow, e mesma linguagem visual da dock de ações do chat.
   * Variáveis CSS em `global.css` (`--nm-mobile-dock-clearance`, `--nm-mobile-dock-stacked-clearance`) definem padding inferior do conteúdo.
 
 ### 2.3 Tipografia Fluida com `clamp()`

@@ -16,12 +16,17 @@ describe('AppLayout.astro e unificação DEV-263 / DEV-282', () => {
     assert.match(appLayoutSrc, /slot name="header-actions"/);
 
     // Sidebar deve conter AppSidebarLogout e não deve conter Logo nem AvatarMenu
-    const sidebarMatch = appLayoutSrc.match(/<aside id="app-sidebar"[\s\S]*?<\/aside>/);
-    assert.ok(sidebarMatch, 'sidebar deve existir');
-    const sidebarHtml = sidebarMatch[0];
-    assert.match(sidebarHtml, /<AppSidebarLogout/);
-    assert.doesNotMatch(sidebarHtml, /<AvatarMenu/);
-    assert.doesNotMatch(sidebarHtml, /logo-nm-header\.svg/);
+    const shellSidebarSrc = readFileSync(
+      path.join(srcRoot, 'frontend', 'components', 'app', 'AppShellSidebar.astro'),
+      'utf8',
+    );
+    const asideMatch = shellSidebarSrc.match(/<aside[\s\S]*?<\/aside>/);
+    assert.ok(asideMatch, 'AppShellSidebar deve conter <aside>');
+    assert.match(appLayoutSrc, /import AppShellSidebar/);
+    assert.match(appLayoutSrc, /<AppShellSidebar id="app-sidebar"[\s\S]*?<\/AppShellSidebar>/);
+    assert.match(appLayoutSrc, /<AppSidebarLogout/);
+    assert.doesNotMatch(asideMatch[0], /<AvatarMenu/);
+    assert.doesNotMatch(asideMatch[0], /logo-nm-header\.svg/);
 
     // AppDesktopHeader deve importar AvatarMenu e ter classes de posicionamento
     const headerFile = path.join(srcRoot, 'frontend', 'components', 'app', 'AppDesktopHeader.tsx');
@@ -39,10 +44,15 @@ describe('AppLayout.astro e unificação DEV-263 / DEV-282', () => {
   it('sidebar desktop expande sobreposta ao passar o mouse (z-50, hover:w-60) revelando rótulos sem empurrar página ou header', () => {
     const appLayoutFile = path.join(layoutsDir, 'AppLayout.astro');
     const appLayoutSrc = readFileSync(appLayoutFile, 'utf8');
-    const sidebarMatch = appLayoutSrc.match(/<aside id="app-sidebar"[\s\S]*?<\/aside>/);
+    const shellSidebarSrc = readFileSync(
+      path.join(srcRoot, 'frontend', 'components', 'app', 'AppShellSidebar.astro'),
+      'utf8',
+    );
+    const sidebarMatch = shellSidebarSrc.match(/<aside[\s\S]*?<\/aside>/);
     assert.ok(sidebarMatch, 'sidebar deve existir');
     const sidebarHtml = sidebarMatch[0];
 
+    assert.match(appLayoutSrc, /<AppShellSidebar id="app-sidebar"/);
     assert.match(sidebarHtml, /hidden lg:flex fixed inset-y-0 left-0 z-50 w-20/);
     assert.match(sidebarHtml, /hover:w-60/);
     assert.match(sidebarHtml, /transition-\[width/);
@@ -109,17 +119,17 @@ describe('AppLayout.astro e unificação DEV-263 / DEV-282', () => {
   it('sidebar do cliente expõe só Início, Minhas análises, Glossário e Suporte (DEV-286)', () => {
     const appLayoutFile = path.join(layoutsDir, 'AppLayout.astro');
     const appLayoutSrc = readFileSync(appLayoutFile, 'utf8');
-    const sidebarMatch = appLayoutSrc.match(/<aside id="app-sidebar"[\s\S]*?<\/aside>/);
-    assert.ok(sidebarMatch, 'sidebar deve existir');
-    const sidebarHtml = sidebarMatch[0];
-    assert.match(sidebarHtml, /APP_CLIENT_NAV_LABELS\.inicio/);
-    assert.match(sidebarHtml, /APP_CLIENT_NAV_LABELS\.glossario/);
-    assert.doesNotMatch(sidebarHtml, /admin-analise/);
-    assert.doesNotMatch(sidebarHtml, /Área do Analista/);
-    const navMatch = sidebarHtml.match(/<nav class="flex flex-col gap-2"[\s\S]*?<\/nav>/);
-    assert.ok(navMatch, 'nav principal deve existir');
-    assert.doesNotMatch(navMatch[0], /\/blog/);
-    assert.match(sidebarHtml, /href="\/blog"/);
+    const sidebarItemsMatch = appLayoutSrc.match(/const sidebarItems: ShellNavItem\[\] = \[[\s\S]*?\];/);
+    assert.ok(sidebarItemsMatch, 'sidebarItems deve existir');
+    const sidebarItemsSrc = sidebarItemsMatch[0];
+    assert.match(sidebarItemsSrc, /APP_CLIENT_NAV_LABELS\.inicio/);
+    assert.match(sidebarItemsSrc, /APP_CLIENT_NAV_LABELS\.glossario/);
+    assert.doesNotMatch(sidebarItemsSrc, /admin-analise/);
+    assert.doesNotMatch(sidebarItemsSrc, /Área do Analista/);
+    assert.doesNotMatch(sidebarItemsSrc, /\/blog/);
+    const shellMatch = appLayoutSrc.match(/<AppShellSidebar id="app-sidebar"[\s\S]*?<\/AppShellSidebar>/);
+    assert.ok(shellMatch, 'AppShellSidebar deve existir');
+    assert.match(shellMatch[0], /href="\/blog"/);
   });
 
   it('ChatProgress usa container flex centralizado e ChatRestartButton usa IconRotateCcw com tons dourados', () => {
@@ -298,7 +308,7 @@ describe('AppLayout.astro e unificação DEV-263 / DEV-282', () => {
 
     const headerSrc = readFileSync(path.join(srcRoot, 'frontend', 'components', 'app', 'AppDesktopHeader.tsx'), 'utf8');
     assert.match(headerSrc, /const isLogoLeft = Boolean\(logoAlignLeft \|\| hasProgress\)/);
-    const logoLinkMatch = headerSrc.match(/<a[\s\S]*?href="\/app"[\s\S]*?>/);
+    const logoLinkMatch = headerSrc.match(/<a[\s\S]*?href=\{homeHref\}[\s\S]*?>/);
     assert.ok(logoLinkMatch, 'link do logo deve existir');
     assert.doesNotMatch(logoLinkMatch[0], /transition-all/);
   });

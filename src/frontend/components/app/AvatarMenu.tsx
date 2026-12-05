@@ -1,12 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { supabaseBrowser } from '../../lib/supabase-browser';
+import { clearAuthCookies } from '../../lib/auth-cookies';
 import { resetAnalytics } from '../../lib/analytics';
 import { SettingsModal, type ProfileForm } from './SettingsModal';
 
 interface AvatarMenuProps {
   nome: string;
   isAdmin?: boolean;
+  variant?: 'app' | 'ops';
+  email?: string;
+  siteHref?: string;
 }
 
 const EMPTY_PROFILE: ProfileForm = {
@@ -19,7 +23,8 @@ const EMPTY_PROFILE: ProfileForm = {
   email_verified_at: null,
 };
 
-export default function AvatarMenu({ nome, isAdmin }: AvatarMenuProps) {
+export default function AvatarMenu({ nome, isAdmin, variant = 'app', email, siteHref }: AvatarMenuProps) {
+  const isOps = variant === 'ops';
   const [isOpen, setIsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profile, setProfile] = useState<ProfileForm>(EMPTY_PROFILE);
@@ -42,6 +47,7 @@ export default function AvatarMenu({ nome, isAdmin }: AvatarMenuProps) {
   }, []);
 
   useEffect(() => {
+    if (isOps) return;
     async function loadUnreadNotifications() {
       try {
         const res = await fetch('/api/client-messages/unread-count', { credentials: 'same-origin' });
@@ -56,7 +62,7 @@ export default function AvatarMenu({ nome, isAdmin }: AvatarMenuProps) {
     void loadUnreadNotifications();
     window.addEventListener('focus', loadUnreadNotifications);
     return () => window.removeEventListener('focus', loadUnreadNotifications);
-  }, []);
+  }, [isOps]);
 
   useEffect(() => {
     if (!settingsOpen) return;
@@ -102,6 +108,7 @@ export default function AvatarMenu({ nome, isAdmin }: AvatarMenuProps) {
   // DEV-317: "Editar" no card do nome de nascimento abre os dados da conta. Só o menu visível responde
   // (o cabeçalho de desktop e o de celular têm cada um o seu).
   useEffect(() => {
+    if (isOps) return;
     const abrir = () => {
       if (!buttonRef.current || buttonRef.current.offsetParent === null) return;
       void openSettings();
@@ -111,6 +118,7 @@ export default function AvatarMenu({ nome, isAdmin }: AvatarMenuProps) {
   });
 
   async function openSettings() {
+    if (isOps) return;
     setIsOpen(false);
     setSettingsOpen(true);
     setMessage('');
@@ -119,6 +127,16 @@ export default function AvatarMenu({ nome, isAdmin }: AvatarMenuProps) {
   }
 
   const handleLogout = async () => {
+    if (isOps) {
+      try {
+        await supabaseBrowser.auth.signOut();
+      } catch {
+        /* o cookie local ainda precisa sair */
+      }
+      clearAuthCookies();
+      window.location.href = '/login';
+      return;
+    }
     resetAnalytics();
     await supabaseBrowser.auth.signOut();
     document.cookie = 'nome-magnetico-auth-access-token=; path=/; max-age=0';
@@ -197,12 +215,14 @@ export default function AvatarMenu({ nome, isAdmin }: AvatarMenuProps) {
       });
     }
     setIsOpen(true);
-    if (!profile.email) {
+    if (!isOps && !profile.email) {
       void loadProfile();
     }
   }
 
-  const settingsModal = mounted && settingsOpen ? (
+  const displayedEmail = email || profile.email;
+
+  const settingsModal = mounted && settingsOpen && !isOps ? (
     <SettingsModal
       open={settingsOpen}
       onClose={() => setSettingsOpen(false)}
@@ -242,20 +262,35 @@ export default function AvatarMenu({ nome, isAdmin }: AvatarMenuProps) {
               </span>
             )}
           </div>
-          {profile.email && <p className="mt-1 truncate text-xs text-gray-600">{profile.email}</p>}
+          {displayedEmail && <p className="mt-1 truncate text-xs text-gray-600">{displayedEmail}</p>}
         </div>
 
-        <button
-          type="button"
-          onClick={openSettings}
-          className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-gray-300 transition hover:bg-[#D4AF37]/10 hover:text-[#D4AF37]"
-        >
-          <svg className="h-4 w-4 text-[#D4AF37]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.607 2.296.07 2.572-1.065z" />
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-          Configurações
-        </button>
+        {isOps ? (
+          siteHref ? (
+            <a
+              href={siteHref}
+              onClick={() => setIsOpen(false)}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-gray-300 transition hover:bg-[#D4AF37]/10 hover:text-[#D4AF37]"
+            >
+              <svg className="h-4 w-4 text-[#D4AF37]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+              Voltar ao site
+            </a>
+          ) : null
+        ) : (
+          <button
+            type="button"
+            onClick={openSettings}
+            className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-gray-300 transition hover:bg-[#D4AF37]/10 hover:text-[#D4AF37]"
+          >
+            <svg className="h-4 w-4 text-[#D4AF37]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.607 2.296.07 2.572-1.065z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+            Configurações
+          </button>
+        )}
 
         <button
           type="button"
