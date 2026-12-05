@@ -17,7 +17,7 @@ const { renderToStaticMarkup } = await import('react-dom/server');
 describe('FluxoErrorBoundary (DEV-380)', () => {
   it('renderiza os filhos quando não há erro', () => {
     const html = renderToStaticMarkup(
-      React.createElement(FluxoErrorBoundary, { fluxo: 'chat', ilha: 'Teste' }, React.createElement('p', null, 'ok')),
+      React.createElement(FluxoErrorBoundary, { fluxo: 'questionario', ilha: 'Teste' }, React.createElement('p', null, 'ok')),
     );
     assert.match(html, /ok/);
   });

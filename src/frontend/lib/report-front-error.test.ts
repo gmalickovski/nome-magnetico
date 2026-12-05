@@ -15,7 +15,7 @@ mock.module('@sentry/astro', {
   },
 });
 
-const { reportFrontError, httpError, isNetworkFailure, shouldReportFrontError } = await import('./report-front-error');
+const { FLUXOS_FRONT, reportFrontError, httpError, isNetworkFailure, shouldReportFrontError } = await import('./report-front-error');
 
 describe('reportFrontError (DEV-380)', () => {
   it('HTTP 500 vai ao Sentry com fluxo, caminho, etapa e status', () => {
@@ -36,7 +36,7 @@ describe('reportFrontError (DEV-380)', () => {
 
   it('exceção de JavaScript vai', () => {
     captured.length = 0;
-    assert.equal(reportFrontError(new TypeError("Cannot read properties of undefined (reading 'x')"), { fluxo: 'chat', etapa: 'x' }), true);
+    assert.equal(reportFrontError(new TypeError("Cannot read properties of undefined (reading 'x')"), { fluxo: 'questionario', etapa: 'x' }), true);
     assert.equal(captured.length, 1);
   });
 
@@ -62,5 +62,18 @@ describe('reportFrontError (DEV-380)', () => {
 
   it('503 vai', () => {
     assert.equal(shouldReportFrontError(httpError('capacidade', 503)), true);
+  });
+});
+
+describe('FLUXOS_FRONT', () => {
+  it('usa só os fluxos que o servidor também tem', () => {
+    assert.deepEqual([...FLUXOS_FRONT].sort(), [
+      'nomes_artistico',
+      'nomes_bebe',
+      'nomes_dia_a_dia',
+      'painel_analise',
+      'pdf',
+      'questionario',
+    ]);
   });
 });

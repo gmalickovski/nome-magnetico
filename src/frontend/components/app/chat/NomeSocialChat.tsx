@@ -3144,10 +3144,16 @@ function NomeSocialChatInner({
   );
 }
 
-/** DEV-380: error boundary da ilha; erro de render mostra tela amigável e avisa o Sentry. */
+const CAMINHOS_CHAT: ReadonlyArray<CaminhoChat> = ['dia_a_dia', 'artistico', 'bebe'];
+
+/**
+ * DEV-380: error boundary da ilha; erro de render mostra tela amigável e avisa o Sentry.
+ * O chat inteiro é o questionário, então usa o mesmo `fluxo` do servidor (`questionario`).
+ */
 export function NomeSocialChat(props: NomeSocialChatProps) {
+  const caminho = CAMINHOS_CHAT.find((c) => c === props.initialCaminho) ?? null;
   return (
-    <FluxoErrorBoundary fluxo="chat" ilha="NomeSocialChat">
+    <FluxoErrorBoundary fluxo="questionario" caminho={caminho} ilha="NomeSocialChat">
       <NomeSocialChatInner {...props} />
     </FluxoErrorBoundary>
   );

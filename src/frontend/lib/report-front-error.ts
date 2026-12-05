@@ -10,14 +10,20 @@
  */
 import * as Sentry from '@sentry/astro';
 
-export type FluxoFront =
-  | 'nomes_dia_a_dia'
-  | 'nomes_artistico'
-  | 'nomes_bebe'
-  | 'questionario'
-  | 'pdf'
-  | 'painel_analise'
-  | 'chat';
+/**
+ * Mesmos nomes do `Fluxo` do servidor (`src/sentry/fluxo.ts`, DEV-379), para um alerta por
+ * fluxo pegar navegador e servidor juntos. Não criar valor que o servidor não tenha.
+ */
+export const FLUXOS_FRONT = [
+  'nomes_dia_a_dia',
+  'nomes_artistico',
+  'nomes_bebe',
+  'questionario',
+  'pdf',
+  'painel_analise',
+] as const;
+
+export type FluxoFront = (typeof FLUXOS_FRONT)[number];
 
 export type CaminhoChat = 'dia_a_dia' | 'artistico' | 'bebe';
 
