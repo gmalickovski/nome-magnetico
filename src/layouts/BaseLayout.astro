@@ -16,6 +16,7 @@ export interface Props {
   articlePublishedTime?: string;
   articleModifiedTime?: string;
   opsShell?: boolean;
+  scrollBody?: boolean;
 }
 
 const {
@@ -29,6 +30,7 @@ const {
   articlePublishedTime,
   articleModifiedTime,
   opsShell = false,
+  scrollBody = false,
 } = Astro.props;
 
 const siteOrigin = (Astro.site ?? new URL('https://www.nomemagnetico.com.br')).origin;
@@ -278,7 +280,7 @@ const sentry = getSentryRuntimeConfig();
       if (metaPixelId) initializeMetaPixel(metaPixelId);
     </script>
   </head>
-  <body class:list={['bg-[#1a1a1a] text-gray-200 font-inter antialiased', opsShell ? 'overflow-hidden' : 'min-h-screen']}>
+  <body class:list={['bg-[#1a1a1a] text-gray-200 font-inter antialiased', opsShell && !scrollBody ? 'overflow-hidden' : 'min-h-screen']}>
     <slot />
     {!opsShell && <CookieBanner client:only="react" />}
   </body>

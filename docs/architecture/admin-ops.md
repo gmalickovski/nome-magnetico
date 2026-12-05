@@ -36,13 +36,17 @@ URLs limpas no host admin. O middleware reescreve para `src/pages/ops/*`.
 
 | URL | Estado |
 |-----|--------|
-| `/` | Dashboard (stub, com atalhos) |
+| `/` | Dashboard (stub, fora do menu por enquanto) |
 | `/users` | Lista de usuários |
 | `/users/:id` | Ficha, papel e acesso teste |
 | `/subscriptions` | Assinaturas, somente leitura |
 | `/promocoes` | Promoções e códigos de acesso: criar, listar, desativar e reativar |
+| `/support` | Caixa de suporte e mensagens |
 | `/glossario` | Glossário: listar, buscar, criar, editar, publicar e despublicar (DEV-307) |
-| `/billing`, `/monitor`, `/faq`, `/support`, `/blog`, `/mensagens`, `/settings` | Stub “Em breve” |
+| `/analise` | Área do Analista |
+| `/billing`, `/monitor`, `/faq`, `/blog`, `/mensagens`, `/settings` | Stub “Em breve” (fora do menu até entrega) |
+
+O painel usa o mesmo casco de navegação da área do cliente (`AppShellSidebar`, `AppDesktopHeader`, `AppMobileHeader`, `AppMobileDock` e `ClientRouter` com `transition:persist`), mantendo host, rotas e auth isolados. A dock mobile possui rolagem horizontal com setas dinâmicas sutis quando há overflow.
 
 ### Usuários
 
