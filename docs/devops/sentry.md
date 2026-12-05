@@ -8,6 +8,24 @@ Issue: [DEV-97](https://linear.app/studio-mlk/issue/DEV-97/integrar-sentry-no-no
 
 Ruído local, release e a tag `fluxo`: [observabilidade.md](../observabilidade.md).
 
+## Erros dos fluxos do produto (DEV-378)
+
+Visão geral da revisão de 04/12/2026. Cada fluxo que o Guilherme acompanha deve chegar ao Sentry com a tag `fluxo`, o caminho do chat quando houver e sem dado pessoal.
+
+| Fluxo | Rotas | `fluxo` | Parte |
+|---|---|---|---|
+| Nomes, dia a dia | `/api/analyze` (paga), `/api/regenerate-suggestions`, `/api/recalculate-v3` | `nomes_dia_a_dia` | DEV-379 (servidor), DEV-380 (navegador) |
+| Nomes, artístico | `/api/artistic-names` | `nomes_artistico` | DEV-379, DEV-380 |
+| Nomes, bebê | `/api/baby-names` | `nomes_bebe` | DEV-379, DEV-380 |
+| Questionário e leitura ao vivo | `decide-live`, `adaptive-interview`, `evaluate-name`, `score-live`, `chat-reading-summary` | `questionario` | DEV-379, DEV-380 |
+| PDF | `generate-pdf`, `download-pdf`, `chat-resume/mark-pdf` | `pdf` | DEV-379, DEV-380 |
+| Painel de análise | `/app/analises`, `analysis-status`, `chat-resume`; em `/app/resultado/[id]`, falha ao carregar a análise ou montar o painel | `painel_analise` | DEV-379, DEV-380 |
+| Resultado da análise grátis | `/app/resultado` (acompanha o processamento), `/api/analyze` grátis, `/api/analyze-live` | `resultado_gratis` | já existia |
+
+Partes: DEV-379 (servidor, detalhe em "Tag `fluxo` no servidor"), DEV-380 (navegador, detalhe em "Erros do navegador"), DEV-381 (release e source maps; ainda aberta: sem ela os eventos chegam sem release e com código minificado) e DEV-382 (ruído, hidratação, alertas; uma regra de alerta por fluxo).
+
+Pronto quando uma falha forçada em cada fluxo aparece no Sentry com a tag e os eventos novos chegam com release e stack legível.
+
 ## Quando o SDK envia
 
 O SDK só inicia se houver DSN **e** o ambiente resolvido for `production`.
@@ -68,23 +86,6 @@ Equivalente ao `sendDefaultPii: false` no SDK 11, via `dataCollection`:
 `beforeSend` ainda redige e-mail, chaves (`sk_live`, `sk_test`, `whsec`, `sk-ant`, `gsk_`), Bearer tokens e chaves com nome de token, cookie, secret, pdf, análise ou corpo. Strings muito longas (corpo de PDF/análise colado na mensagem) são substituídas.
 
 O ingest do Sentry ainda vê o IP de quem entrega o envelope (a VPS, nos erros de servidor; o navegador, nos erros de cliente) e pode gravar uma localização aproximada. Para não armazenar isso, Guilherme liga **Prevent Storing of IP Addresses** no projeto (`Settings → Security & Privacy`).
-
-## Erros dos fluxos do produto (DEV-378)
-
-Visão geral da revisão de 04/12/2026. Cada fluxo que o Guilherme acompanha deve chegar ao Sentry com a tag `fluxo`, o caminho do chat quando houver e sem dado pessoal.
-
-| Fluxo | Rotas | `fluxo` | Parte |
-|---|---|---|---|
-| Nomes, dia a dia | `/api/analyze`, `/api/regenerate-suggestions` | `nomes_dia_a_dia` | DEV-379 (servidor), DEV-380 (navegador) |
-| Nomes, artístico | `/api/artistic-names` | `nomes_artistico` | DEV-379, DEV-380 |
-| Nomes, bebê | `/api/baby-names` | `nomes_bebe` | DEV-379, DEV-380 |
-| Questionário e leitura ao vivo | `decide-live`, `adaptive-interview`, `evaluate-name`, `score-live`, `chat-reading-summary` | `questionario` | DEV-379, DEV-380 |
-| PDF | `generate-pdf`, `download-pdf` | `pdf` | DEV-379, DEV-380 |
-| Painel de análise | `/app/analises`, `/app/resultado/[id]`, `analysis-status`, `chat-resume` | `painel_analise` | DEV-379, DEV-380 |
-
-Partes: DEV-379 (servidor), DEV-380 (navegador), DEV-381 (release e source maps; ainda aberta: sem ela os eventos chegam sem release e com código minificado) e DEV-382 (ruído, hidratação, alertas).
-
-Pronto quando uma falha forçada em cada fluxo aparece no Sentry com a tag e os eventos novos chegam com release e stack legível.
 
 ## Smoke
 
