@@ -564,12 +564,19 @@
 }
 @media (max-width: 1023px) {
   /* /app mobile + tablet: dock flutuante única (nav global); sidebar só a partir de lg */
-  .nm-app-shell--with-mobile-dock {
+  /* DEV-397: no body também, para o que é montado fora do shell (aviso de cookies). */
+  .nm-app-shell--with-mobile-dock,
+  body:has(.nm-app-shell--with-mobile-dock) {
     --nm-mobile-dock-margin: 12px;
     --nm-mobile-dock-bar-h: 3.5rem;
     --nm-mobile-dock-clearance: calc(
       var(--nm-mobile-dock-bar-h) + var(--nm-mobile-dock-margin) + env(safe-area-inset-bottom, 0px)
     );
+  }
+
+  /* DEV-397: o aviso de cookies sobe acima da dock, para os botões dos dois receberem o toque. */
+  body:has(.nm-app-shell--with-mobile-dock) .nm-cookie-banner {
+    bottom: var(--nm-mobile-dock-clearance);
   }
 
   .nm-app-shell--with-mobile-dock .nm-app-main:not(.nm-app-main--flush) {
@@ -673,8 +680,9 @@
     );
   }
 
+  /* DEV-398: a dock é centralizada com translateX(-50%); esconder mexe só no Y. */
   html.nm-reading-panel-open .nm-app-mobile-dock:not(.nm-mobile-dock--keyboard-hidden) {
-    transform: translateY(calc(100% + env(safe-area-inset-bottom, 0px) + 16px));
+    transform: translate(-50%, calc(100% + env(safe-area-inset-bottom, 0px) + 16px));
     pointer-events: none;
     transition: transform 200ms ease-out;
   }
@@ -742,7 +750,7 @@
   }
 
   .nm-mobile-dock--keyboard-hidden {
-    transform: translateY(calc(100% + env(safe-area-inset-bottom, 0px) + 24px));
+    transform: translate(-50%, calc(100% + env(safe-area-inset-bottom, 0px) + 24px));
     pointer-events: none;
     transition: transform 180ms ease-out;
   }
