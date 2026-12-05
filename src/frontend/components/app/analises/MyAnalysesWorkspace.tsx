@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FluxoErrorBoundary } from '../FluxoErrorBoundary.js';
+import { httpError, reportFrontError } from '../../../lib/report-front-error.js';
 import type { SavedAnalysisItem } from './types.js';
 import { ScoreCardRow } from '../../landing/ScoreCardRow.js';
 import { LifeTriangleBlockBadge } from '../../landing/LifeTriangleBlockBadge.js';
@@ -130,7 +132,11 @@ function ChipScroller({ children, label }: { children: React.ReactNode; label: s
 }
 
 function painelArtistico(p: SavedAnalysisItem['panelData']) {
-  return p.artisticMap ? <ChatArtisticPanel mapa={p.artisticMap} selecionado={p.artisticSelected ?? null} /> : null;
+  return p.artisticMap ? (
+    <FluxoErrorBoundary fluxo="nomes_artistico" caminho="artistico" ilha="ChatArtisticPanel" compacto>
+      <ChatArtisticPanel mapa={p.artisticMap} selecionado={p.artisticSelected ?? null} />
+    </FluxoErrorBoundary>
+  ) : null;
 }
 
 /** Nome Social sem harmonização baixa o PDF gratuito. O artístico não tem painel harmonizado e tem PDF próprio. */
@@ -301,7 +307,7 @@ function AnalysesRightPanelChrome({
   );
 }
 
-export default function MyAnalysesWorkspace({
+function MyAnalysesWorkspaceInner({
   initialItems,
   userId,
   hasAnyPaidAccess,
@@ -448,7 +454,7 @@ export default function MyAnalysesWorkspace({
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Erro ao excluir');
+        throw httpError(data.error || 'Erro ao excluir', res.status);
       }
       const removedId = deleteTarget.id;
       setItems((prev) => prev.filter((item) => item.id !== removedId));
@@ -460,6 +466,7 @@ export default function MyAnalysesWorkspace({
       }
       setDeleteTarget(null);
     } catch (err) {
+      reportFrontError(err, { fluxo: 'painel_analise', etapa: 'excluir_analise' });
       alert(err instanceof Error ? err.message : 'Não foi possível excluir a análise.');
     } finally {
       setDeleting(false);
@@ -1057,5 +1064,14 @@ export default function MyAnalysesWorkspace({
         onDismissError={dismissPdfOverlay}
       />
     </div>
+  );
+}
+
+/** DEV-380: error boundary da ilha; erro de render mostra tela amigável e avisa o Sentry. */
+export default function MyAnalysesWorkspace(props: MyAnalysesWorkspaceProps) {
+  return (
+    <FluxoErrorBoundary fluxo="painel_analise" ilha="MyAnalysesWorkspace">
+      <MyAnalysesWorkspaceInner {...props} />
+    </FluxoErrorBoundary>
   );
 }

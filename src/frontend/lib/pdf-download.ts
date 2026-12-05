@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { track } from './analytics';
 import { preparePdfDownload } from './pdf-download-lifecycle';
+import { httpError, reportFrontError } from './report-front-error';
 
 export type PdfOverlayPhase =
   | 'idle'
@@ -87,7 +88,7 @@ export async function downloadAnalysisPdf({
   }
 
   if (!res.ok) {
-    throw new Error('pdf_error');
+    throw httpError('pdf_error', res.status);
   }
 
   const filename = resolveDownloadFilename(
@@ -161,11 +162,12 @@ export function usePdfDownloadOverlay() {
       }
       params.onSuccess?.();
       return true;
-    } catch {
+    } catch (err) {
       if (controller.signal.aborted) {
         setPhase('idle');
         return false;
       }
+      reportFrontError(err, { fluxo: 'pdf', etapa: 'baixar_pdf' });
       setPhase('error');
       return false;
     } finally {

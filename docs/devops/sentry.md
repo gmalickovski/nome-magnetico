@@ -69,6 +69,14 @@ Equivalente ao `sendDefaultPii: false` no SDK 11, via `dataCollection`:
 
 O ingest do Sentry ainda vê o IP de quem entrega o envelope (a VPS, nos erros de servidor; o navegador, nos erros de cliente) e pode gravar uma localização aproximada. Para não armazenar isso, Guilherme liga **Prevent Storing of IP Addresses** no projeto (`Settings → Security & Privacy`).
 
+## Erros do navegador (DEV-380)
+
+`src/frontend/lib/report-front-error.ts` (`reportFrontError`) manda ao Sentry as falhas que o chat e o painel só mostravam na tela. Tags: `fluxo`, `etapa`, `caminho` (`dia_a_dia`, `artistico`, `bebe`) e `status_http`. Sem nome, data de nascimento, e-mail ou texto de análise.
+
+- Falha de rede pura (`Failed to fetch`, `Load failed`, `AbortError`) não vai como erro.
+- Resposta 4xx não vai. HTTP 5xx e exceção de JavaScript vão. Para o status chegar ao catch, o código lança `httpError(mensagem, res.status)`.
+- `FluxoErrorBoundary` envolve o chat (`NomeSocialChat`), o painel de análises (`MyAnalysesWorkspace`) e os painéis do bebê e do artístico. Erro de render mostra mensagem amigável com botão "Recarregar" e cria evento com `etapa=render`.
+
 ## Smoke
 
 Não há link no menu, no sitemap nem na landing.

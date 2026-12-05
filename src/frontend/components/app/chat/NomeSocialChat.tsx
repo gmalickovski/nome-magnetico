@@ -1,4 +1,6 @@
 import { ChatArtisticPanel } from './ChatArtisticPanel.js';
+import { FluxoErrorBoundary } from '../FluxoErrorBoundary.js';
+import { httpError, reportFrontError, type CaminhoChat } from '../../../lib/report-front-error.js';
 import { rolarAoFimDoPainel, rolarNoPainel, travarRolagemDaMoldura } from './rolar-no-painel.js';
 import { montarMapaArtistico, montarLeituraNomeArtistico } from '../../../../shared/interactive-engine/ramos/artistico-mapa.js';
 import { NOME_SOCIAL_MAX_MANUAIS, normalizarChaveNome, validarNomeManual } from '../../../../shared/nome-social/manual-name-limits';
@@ -258,10 +260,13 @@ function buildInitialOnboardingMessages(birthName: string, birthDate: string): C
  * Quantas sugestões o sistema já mostrou, para o teto de "Gerar outras opções". Nome testado pela
  * pessoa e nome trazido pelos pais (ou o registrado) são leituras, não sugestões.
  */
+const caminhoDe = (c: ChatCollectState): CaminhoChat =>
+  isRamoBebeCollect(c) ? 'bebe' : isRamoArtisticoCollect(c) ? 'artistico' : 'dia_a_dia';
+
 const contarSugestoesDoSistema = (lista: ReadonlyArray<{ origem?: string; grupoBebe?: string }>) =>
   lista.filter((s) => s.origem !== 'manual' && s.grupoBebe !== 'seu').length;
 
-export function NomeSocialChat({
+function NomeSocialChatInner({
   birthName: initialBirthName = '',
   birthDate: initialBirthDate = '',
   profileGender: initialProfileGender = '',
@@ -782,7 +787,7 @@ export function NomeSocialChat({
     });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || 'Erro ao salvar perfil');
+      throw httpError(data.error || 'Erro ao salvar perfil', res.status);
     }
   };
 
@@ -803,7 +808,7 @@ export function NomeSocialChat({
           })
         ),
       });
-      if (!res.ok) throw new Error('Falha ao calcular leitura');
+      if (!res.ok) throw httpError('Falha ao calcular leitura', res.status);
       const raw = await res.json();
       if (raw.error) throw new Error(raw.error);
 
@@ -851,6 +856,7 @@ export function NomeSocialChat({
       }
     } catch (err) {
       console.error(err);
+      reportFrontError(err, { fluxo: 'nomes_dia_a_dia', etapa: 'analise_gratis', caminho: 'dia_a_dia' });
       setMessages((prev) => [
         ...prev,
         {
@@ -884,7 +890,7 @@ export function NomeSocialChat({
         ),
       });
 
-      if (!res.ok) throw new Error('Falha ao processar resposta inicial');
+      if (!res.ok) throw httpError('Falha ao processar resposta inicial', res.status);
       const raw = await res.json();
       if (raw.error) throw new Error(raw.error);
       chatStartedAtRef.current = Date.now();
@@ -919,6 +925,7 @@ export function NomeSocialChat({
       }
     } catch (err) {
       console.error(err);
+      reportFrontError(err, { fluxo: 'questionario', etapa: 'leitura_ao_vivo', caminho: caminhoDe(collectState) });
       setMessages((prev) => [
         ...prev,
         {
@@ -964,6 +971,7 @@ export function NomeSocialChat({
         await runFreeTierAnalysis(nome, dataNascimento);
       }
     } catch (err) {
+      reportFrontError(err, { fluxo: 'painel_analise', etapa: 'salvar_dados_iniciais', caminho: caminhoDe(collectState) });
       setOnboardingError(err instanceof Error ? err.message : 'Erro ao salvar dados.');
       setLoading(false);
     }
@@ -1090,6 +1098,7 @@ export function NomeSocialChat({
         return;
       }
       console.error(err);
+      reportFrontError(err, { fluxo: 'pdf', etapa: 'baixar_pdf_gratis', caminho: 'dia_a_dia' });
       setFreePdfOverlayPhase('error');
     } finally {
       freePdfRunLockRef.current = false;
@@ -1557,6 +1566,7 @@ export function NomeSocialChat({
       void routeBaby(escolhido, 'onboarding_caminho', Date.now())
         .catch((err) => {
           console.error(err);
+          reportFrontError(err, { fluxo: 'questionario', etapa: 'onboarding_bebe', caminho: 'bebe' });
           setMessages((prev) => [
             ...prev,
             { id: `err-${Date.now()}`, sender: 'assistant', type: 'text', content: 'Houve uma instabilidade temporária. Por favor, tente novamente.' },
@@ -1619,7 +1629,7 @@ export function NomeSocialChat({
         body: JSON.stringify(buildDecideLiveBody(confirmedName, confirmedDate, nextCollect)),
       });
 
-      if (!res.ok) throw new Error('Erro ao processar etapa');
+      if (!res.ok) throw httpError('Erro ao processar etapa', res.status);
       const raw = await res.json();
       if (raw.error) throw new Error(raw.error);
       const responseData = mapDecideLiveResponse(raw, {
@@ -1652,6 +1662,7 @@ export function NomeSocialChat({
       }
     } catch (err) {
       console.error(err);
+      reportFrontError(err, { fluxo: 'questionario', etapa: 'etapa_questionario', caminho: caminhoDe(nextCollect) });
       setMessages((prev) => [
         ...prev,
         {
@@ -1891,7 +1902,7 @@ export function NomeSocialChat({
           body: JSON.stringify({ action: 'start', chatKey: manualChatKey, nomeNascimento: confirmedName, dataNascimento: confirmedDate, areaFoco: context.areaFoco, ondeAssinaRaw: context.ondeAssinaRaw, sugestoesExistentes: suggestions.map(s => s.nome) }),
         });
         const data = await start.json();
-        if (!start.ok) throw new Error(data.error || 'Não foi possível iniciar a avaliação.');
+        if (!start.ok) throw httpError(data.error || 'Não foi possível iniciar a avaliação.', start.status);
         sessionId = data.sessionId; setManualSessionId(sessionId);
         flushChatSessionToStorage({ manualSessionId: sessionId, manualChatKey });
       }
@@ -1903,7 +1914,7 @@ export function NomeSocialChat({
       if (!response.ok) {
         if (data.limiteManuais) setManualUsed(NOME_SOCIAL_MAX_MANUAIS);
         capturePostHogEvent(data.limiteManuais ? 'manual_name_limit' : 'manual_name_failed', { status: response.status });
-        throw new Error(data.error || 'Não foi possível avaliar. Tente novamente.');
+        throw httpError(data.error || 'Não foi possível avaliar. Tente novamente.', response.status);
       }
       setManualUsed(data.used);
       if (data.candidate) {
@@ -1916,7 +1927,10 @@ export function NomeSocialChat({
       capturePostHogEvent(data.duplicata ? 'manual_name_duplicate' : 'manual_name_succeeded', { used: data.used });
       setManualDraft('');
     } catch (error) {
-      if (!abort.signal.aborted) setManualNotice(error instanceof Error ? error.message : 'Não foi possível avaliar. Tente novamente.');
+      if (!abort.signal.aborted) {
+        reportFrontError(error, { fluxo: 'questionario', etapa: 'avaliar_nome_digitado', caminho: caminhoDe(collectState) });
+        setManualNotice(error instanceof Error ? error.message : 'Não foi possível avaliar. Tente novamente.');
+      }
     } finally {
       manualLock.current = false; setManualLoading(false);
     }
@@ -1934,7 +1948,7 @@ export function NomeSocialChat({
         body: JSON.stringify(buildArtisticNamesBody(confirmedName, confirmedDate, collect, excluir)),
       });
       const data = (await res.json()) as RawArtisticNamesResponse;
-      if (!res.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Erro ao criar os nomes artísticos');
+      if (!res.ok) throw httpError(typeof data.error === 'string' ? data.error : 'Erro ao criar os nomes artísticos', res.status);
       const candidatos = mapArtisticNamesToCandidates(data);
       if (candidatos.length > 0) {
         capturePostHogEvent('suggestions_shown', { quantidade: candidatos.length, rodada: maisUma ? 'mais' : 'primeira' });
@@ -1956,6 +1970,7 @@ export function NomeSocialChat({
       }
     } catch (err) {
       console.error(err);
+      reportFrontError(err, { fluxo: 'nomes_artistico', etapa: 'gerar_nomes', caminho: 'artistico' });
       setRegenerateNotice(
         err instanceof Error ? err.message : 'Não foi possível criar os nomes artísticos. Tente de novo.',
       );
@@ -1976,7 +1991,7 @@ export function NomeSocialChat({
         body: JSON.stringify(buildBabyNamesBody(collect, excluir)),
       });
       const data = (await res.json()) as RawBabyNamesResponse;
-      if (!res.ok) throw new Error(typeof data.error === 'string' ? data.error : 'Erro ao calcular os nomes do bebê');
+      if (!res.ok) throw httpError(typeof data.error === 'string' ? data.error : 'Erro ao calcular os nomes do bebê', res.status);
       setBabyJanela(data.janela ?? null);
       const candidatos = mapBabyNamesToCandidates(data);
       if (candidatos.length > 0) {
@@ -1997,6 +2012,7 @@ export function NomeSocialChat({
       }
     } catch (err) {
       console.error(err);
+      reportFrontError(err, { fluxo: 'nomes_bebe', etapa: 'gerar_nomes', caminho: 'bebe' });
       setRegenerateNotice(err instanceof Error ? err.message : 'Não foi possível calcular os nomes do bebê. Tente de novo.');
     } finally {
       setIsRegenerating(false);
@@ -2053,7 +2069,7 @@ export function NomeSocialChat({
           );
           return;
         }
-        throw new Error(typeof data.error === 'string' ? data.error : 'Erro ao regenerar opções');
+        throw httpError(typeof data.error === 'string' ? data.error : 'Erro ao regenerar opções', res.status);
       }
 
       if (data.semOpcoesElegiveis) {
@@ -2082,6 +2098,7 @@ export function NomeSocialChat({
       }
     } catch (err) {
       console.error(err);
+      reportFrontError(err, { fluxo: 'nomes_dia_a_dia', etapa: 'regerar', caminho: 'dia_a_dia' });
       setRegenerateNotice(
         err instanceof Error ? err.message : 'Não foi possível gerar novas opções. Tente de novo.'
       );
@@ -2157,7 +2174,9 @@ export function NomeSocialChat({
   );
   const artisticPanel =
     mapaArtistico && (mapaArtistico.etapas > 0 || leituraArtistica) ? (
-      <ChatArtisticPanel mapa={mapaArtistico} selecionado={leituraArtistica} />
+      <FluxoErrorBoundary fluxo="nomes_artistico" caminho="artistico" ilha="ChatArtisticPanel" compacto>
+        <ChatArtisticPanel mapa={mapaArtistico} selecionado={leituraArtistica} />
+      </FluxoErrorBoundary>
     ) : null;
   // DEV-359: no caminho do bebê o painel mostra o mapa do bebê conforme a entrevista avança.
   const mapaBebe = React.useMemo(
@@ -3122,6 +3141,15 @@ export function NomeSocialChat({
         </div>
       </Modal>
     </div>
+  );
+}
+
+/** DEV-380: error boundary da ilha; erro de render mostra tela amigável e avisa o Sentry. */
+export function NomeSocialChat(props: NomeSocialChatProps) {
+  return (
+    <FluxoErrorBoundary fluxo="chat" ilha="NomeSocialChat">
+      <NomeSocialChatInner {...props} />
+    </FluxoErrorBoundary>
   );
 }
 

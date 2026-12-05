@@ -3,6 +3,7 @@ import { resolveArchetypeSummary } from '../../../../shared/archetype-summary';
 import { getCanonicalGlossaryBySlug } from '../../../../shared/glossary/canonical-terms';
 import { ArquetipoResumoCard } from '../ArquetipoResumoCard';
 import React from 'react';
+import { FluxoErrorBoundary } from '../FluxoErrorBoundary.js';
 import type {
   ChatReadingSummary,
   RadarAxesData,
@@ -122,7 +123,11 @@ export function ChatSidebarSection({
 
   return (
     <div className={`flex flex-col gap-4 ${className}`}>
-      {hasBabyMap && babyMap && <ChatBabyMapPanel mapa={babyMap} selecionado={babySelected} />}
+      {hasBabyMap && babyMap && (
+        <FluxoErrorBoundary fluxo="nomes_bebe" caminho="bebe" ilha="ChatBabyMapPanel" compacto>
+          <ChatBabyMapPanel mapa={babyMap} selecionado={babySelected} />
+        </FluxoErrorBoundary>
+      )}
       {extraPanel}
 
       {hasScore && birthPanel && (
