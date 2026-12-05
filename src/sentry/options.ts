@@ -5,6 +5,7 @@ import {
   NON_ERROR_UNDEFINED_REJECTION,
   PAGEAD_INT64_ERROR,
   PAGEAD_DENY_URLS,
+  isAstroPrefetchNetworkFailure,
   STORAGE_ACCESS_DENIED_ERROR,
   isLocalDevEvent,
 } from './filters';
@@ -49,6 +50,7 @@ export function sentryInitOptions(input: {
       // Cliente: hostname da página. Servidor: host de event.request.url.
       const hostname = typeof window !== 'undefined' ? window.location?.hostname : undefined;
       if (isLocalDevEvent(event, hostname)) return null;
+      if (isAstroPrefetchNetworkFailure(event)) return null;
       return scrubSentryEvent(event);
     },
   };
