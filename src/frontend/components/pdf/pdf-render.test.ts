@@ -133,7 +133,9 @@ describe('PDF Render Tests (DEV-192)', () => {
 
   it('mantém triângulos curtos e longos inteiros em uma folha própria', async () => {
     const data = '14/02/1990';
-    const nomes = ['Li', 'Ana', 'Maria Carolina Albuquerque Costa de Oliveira dos Santos Ferreira'];
+    const nomeLongo = 'Maria Carolina Albuquerque Costa de Oliveira dos Santos Ferreira';
+    const nomes = ['Li', 'Ana', nomeLongo];
+    const colunas = extrairLetras(nomeLongo).length;
     const pages = nomes.map((nome) => React.createElement(PDFComoCalculamosNome, {
       key: nome, nome, numeros: calcularCincoNumeros(nome, data), triangulo: calcularTrianguloVida(nome), nota: null,
     }));
@@ -141,13 +143,19 @@ describe('PDF Render Tests (DEV-192)', () => {
     const result = spawnSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     const pdfPages = result.stdout.split('\f').filter((page) => page.trim());
-    assert.equal(pdfPages.length, nomes.length * 2);
-    for (let i = 0; i < nomes.length; i++) {
-      assert.match(pdfPages[i * 2], /Soma antes da redução:/);
-      const trianglePage = pdfPages[i * 2 + 1];
-      assert.match(trianglePage, /Os valores das letras são somados/);
+    const trianglePages = pdfPages.filter((page) => page.includes('Os valores das letras são somados'));
+    assert.equal(trianglePages.length, nomes.length);
+    for (const trianglePage of trianglePages) {
       assert.match(trianglePage, /[Ss]equências? repetidas?/);
     }
+    assert.equal(trianglePages.at(-1)?.match(/\b\d\b/g)?.length, colunas * (colunas + 1) / 2);
+    const info = spawnSync('pdfinfo', ['-f', '1', '-l', String(pdfPages.length), '-'], { input: pdf, encoding: 'utf8' });
+    assert.equal(info.status, 0, info.stderr);
+    assert.match(info.stdout, /Page\s+2 size:\s+595\.28 x 841\.89 pts/);
+    const ultimaFolha = new RegExp(`Page\\s+${pdfPages.length} size:\\s+(\\d+(?:\\.\\d+)?) x`);
+    const larguraUltimaFolha = Number(info.stdout.match(ultimaFolha)?.[1]);
+    // Células de 24 pt com intervalo de 1 pt e fonte interna de 15 pt.
+    assert.ok((larguraUltimaFolha - 90) * 15 / (colunas * 25) >= 9);
   });
 
   it('encaixa um triângulo longo inteiro na largura do card', () => {

@@ -217,6 +217,10 @@ function buildRoundedRectPath(x: number, y: number, w: number, h: number, r: num
   );
 }
 
+export function getTriangleCellFontSize(cellSize: number): number {
+  return Math.max(4, Math.floor(cellSize * 0.65));
+}
+
 export function TrianguloPiramideInline({
   data,
   label,
@@ -240,7 +244,7 @@ export function TrianguloPiramideInline({
 }) {
   // Com hideValues, nenhuma célula é colorida como bloqueio ou arcano regente
   const bloqueioPositions = hideValues ? new Set<string>() : buildBloqueioPositions(data.linhas);
-  const cellFontSize = Math.max(4, Math.floor(cellSize * 0.65));
+  const cellFontSize = getTriangleCellFontSize(cellSize);
   const letterFontSize = Math.max(5, Math.floor(cellSize * 0.7));
   const hasLetters = Boolean(letras && data.linhas[0] && letras.length === data.linhas[0].length);
   const hStep = cellSize + 1;

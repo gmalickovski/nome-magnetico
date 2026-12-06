@@ -6,11 +6,16 @@ import type { DescontoRegra } from '../../../../backend/numerology/score';
 import type { Triangulo } from '../../../../backend/numerology/triangle';
 import { Card, H1, H3, Nota, P, SeloParte } from '../layout/PDFLayoutBlocks';
 import { faixaNotaPapel, LAYOUT_THEME_PADRAO, type PdfLayoutTheme } from '../layout/pdfLayoutTheme';
-import { TrianguloPiramideInline } from './PDFMarkdownRenderer';
+import { getTriangleCellFontSize, TrianguloPiramideInline } from './PDFMarkdownRenderer';
 import { PDFPageHeader } from './PDFPageHeader';
 import { PDFSectionAnchor } from './PDFSectionAnchor';
 
 import { CALCULO_NOME_ID, CALCULO_NOME_TITLE } from './pdfTocCatalog';
+
+const LARGURA_A4 = 595.28;
+const ALTURA_A4 = 841.89;
+const CELULA_TRIANGULO = 24;
+const FONTE_MINIMA_TRIANGULO = 9;
 
 const NUMEROS = [
   ['expressao', 'Expressão', 'todas as letras'],
@@ -64,7 +69,16 @@ export function PDFComoCalculamosNome({
   const quantidadeLinhas = triangulo.linhas.length;
   const cabecalhoDeLetrasSeparado = quantidadeLinhas <= 3;
   const margemHorizontal = header ? 46 : 36;
-  const larguraTriangulo = 595.28 - 2 * (margemHorizontal + styles.card.padding);
+  const larguraMargens = 2 * (margemHorizontal + styles.card.padding);
+  const colunas = triangulo.linhas[0]?.length ?? 0;
+  // Usa a largura toda da folha. Para nomes longos, amplia a própria folha para preservar a leitura a 100%.
+  const larguraMinimaTriangulo = colunas * (CELULA_TRIANGULO + 1) * FONTE_MINIMA_TRIANGULO
+    / getTriangleCellFontSize(CELULA_TRIANGULO);
+  const larguraFolhaTriangulo = Math.max(LARGURA_A4, Math.ceil(larguraMinimaTriangulo + larguraMargens));
+  const tamanhoFolhaTriangulo = larguraFolhaTriangulo === LARGURA_A4
+    ? 'A4' as const
+    : { width: larguraFolhaTriangulo, height: Math.ceil(larguraFolhaTriangulo * ALTURA_A4 / LARGURA_A4) };
+  const larguraTriangulo = larguraFolhaTriangulo - larguraMargens;
   const faixa = nota == null ? null : faixaNotaPapel(nota);
   const grupos = CATEGORIAS.map(([categoria, rotulo]) => {
     const pontos = descontos?.filter((item) => item.categoria === categoria)
@@ -143,7 +157,7 @@ export function PDFComoCalculamosNome({
         {footer}
       </Page>
       {quantidadeLinhas > 0 && (
-        <Page size="A4" style={pageStyle}>
+        <Page size={tamanhoFolhaTriangulo} style={pageStyle}>
           {pageHeader}
           <Card theme={theme} style={styles.card}>
             <H3 theme={theme} color={theme.destaqueTexto}>Triângulo da Vida</H3>
@@ -160,7 +174,7 @@ export function PDFComoCalculamosNome({
             <TrianguloPiramideInline
               data={triangulo}
               label=""
-              cellSize={24}
+              cellSize={CELULA_TRIANGULO}
               papel={{ celula: theme.cardFundoAlt, texto: theme.destaqueTexto, largura: larguraTriangulo }}
               letras={cabecalhoDeLetrasSeparado ? undefined : letras.map(({ letra }) => letra)}
             />
