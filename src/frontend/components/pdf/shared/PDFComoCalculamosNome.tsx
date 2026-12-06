@@ -63,7 +63,7 @@ export function PDFComoCalculamosNome({
   const soma = letras.reduce((total, { valor }) => total + valor, 0);
   const quantidadeLinhas = triangulo.linhas.length;
   const nomeLongo = quantidadeLinhas > 20;
-  const cellSize = nomeLongo ? 14 : Math.max(5, Math.min(15, Math.floor((children ? 76 : 116) / Math.max(1, quantidadeLinhas)) - 3));
+  const cellSize = nomeLongo ? 14 : Math.max(5, Math.min(15, Math.floor((children ? 83 : 150) / Math.max(1, quantidadeLinhas)) - 3));
   const faixa = nota == null ? null : faixaNotaPapel(nota);
   const grupos = CATEGORIAS.map(([categoria, rotulo]) => {
     const pontos = descontos?.filter((item) => item.categoria === categoria)

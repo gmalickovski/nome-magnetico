@@ -251,7 +251,9 @@ export function TrianguloPiramideInline({
 
   if (canRenderSvg) {
     const cols = data.linhas[0].length;
-    const svgWidth = Math.max(cellSize, cols * hStep);
+    const larguraCelula = papel ? Math.min(36, Math.max(cellSize, papel.larguraMaxima / cols - 1)) : cellSize;
+    const passoHorizontal = larguraCelula + 1;
+    const svgWidth = Math.max(larguraCelula, cols * passoHorizontal);
     const svgHeight = Math.max(cellSize, totalHeight);
     const escala = papel ? Math.min(1, papel.larguraMaxima / svgWidth, papel.alturaMaxima / svgHeight) : 1;
 
@@ -264,7 +266,7 @@ export function TrianguloPiramideInline({
       const letterFill = hideValues ? '#9CA3AF' : (papel?.texto ?? '#4B5563');
       const letterY = letterFontSize + 1;
       for (let ni = 0; ni < letras.length; ni++) {
-        const cx = 0.5 + ni * hStep + cellSize / 2;
+        const cx = 0.5 + ni * passoHorizontal + larguraCelula / 2;
         textEls.push(
           <SvgText
             key={`l-${ni}`}
@@ -282,15 +284,15 @@ export function TrianguloPiramideInline({
 
     for (let li = 0; li < data.linhas.length; li++) {
       const linha = data.linhas[li];
-      const rowOffset = (li * hStep) / 2;
+      const rowOffset = (li * passoHorizontal) / 2;
       const y = headerOffset + li * vStep;
       const isFirstRow = li === 0;
       const isRegent = !hideValues && li === data.linhas.length - 1;
 
       for (let ni = 0; ni < linha.length; ni++) {
-        const x = 0.5 + rowOffset + ni * hStep;
+        const x = 0.5 + rowOffset + ni * passoHorizontal;
         const isBloqueio = !hideValues && bloqueioPositions.has(`${li}:${ni}`);
-        const rectPath = buildRoundedRectPath(x, y, cellSize, cellSize, 3);
+        const rectPath = buildRoundedRectPath(x, y, larguraCelula, cellSize, 3);
         if (isBloqueio) {
           bloqueioPath += rectPath;
         } else if (isRegent) {
@@ -306,7 +308,7 @@ export function TrianguloPiramideInline({
           textEls.push(
             <SvgText
               key={`c-${li}-${ni}`}
-              x={x + cellSize / 2}
+              x={x + larguraCelula / 2}
               y={y + cellSize / 2 + cellFontSize * 0.35}
               textAnchor="middle"
               fill={textColor}
