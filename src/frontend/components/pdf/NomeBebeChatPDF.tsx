@@ -1492,7 +1492,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         {janelaDatas && (
           <View wrap={false}>
             <Text style={{ fontFamily: BODY_FONT_BOLD, marginTop: 8 }}>Janela de Datas · {diasBonsContados} de {diasTotaisContados} dias favoráveis</Text>
-            <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas.centro} corPrevista={paleta.texto} corTexto={TINTA_BEBE} />
+            <PDFCalendarioDias compacto dias={tiraDias} dataPrevista={janelaDatas.centro} corPrevista={paleta.texto} corTexto={TINTA_BEBE} />
           </View>
         )}
       </PDFComoCalculamosNome>

@@ -139,7 +139,10 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.match(text, /Para guardar/);
     // DEV-359: calendário com dias reais, convivência à parte da estrela, arcano e arquétipo.
     assert.match(text, /Junho 2027/);
-    assert.match(text, /Janela de Datas/);
+    const paginaCalculo = text.split('\f').find((page) => page.includes('Letra por letra'));
+    assert.ok(paginaCalculo);
+    assert.match(paginaCalculo, /Janela de Datas/);
+    assert.match(paginaCalculo, /Junho 2027/);
     assert.doesNotMatch(text, /\+14/);
     assert.match(text, /Os cinco números da estrela/i);
     assert.match(text, /à parte dos cinco\s+números da estrela/);

@@ -14,26 +14,31 @@ export function PDFCalendarioDias({
   dataPrevista,
   corPrevista,
   corTexto,
+  compacto = false,
 }: {
   dias: readonly DiaNome[];
   dataPrevista: string;
   corPrevista: string;
   corTexto: string;
+  compacto?: boolean;
 }) {
+  const larguraCelula = compacto ? 20 : 28;
+  const alturaCelula = compacto ? 14 : 24;
+  const fonteCelula = compacto ? 8 : 11;
   const meses = montarCalendario(dias, dataPrevista);
   const usados = (['bom', 'atencao', 'bloqueio'] as StatusDiaNome[]).filter((s) => dias.some((d) => d.status === s));
 
   return (
-    <View wrap={false} style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12 }}>
+    <View wrap={false} style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: compacto ? 5 : 12 }}>
       <View style={{ flexDirection: 'row', gap: 22, justifyContent: 'center' }}>
         {meses.map((mes) => (
-          <View key={mes.rotulo} style={{ width: 218 }}>
+          <View key={mes.rotulo} style={{ width: 7 * larguraCelula + 22 }}>
             <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 11, color: corTexto, marginBottom: 5, textAlign: 'center' }}>
               {mes.rotulo}
             </Text>
             <View style={{ flexDirection: 'row', gap: 3, marginBottom: 3 }}>
               {DIAS_SEMANA_CURTOS.map((d, i) => (
-                <Text key={i} style={{ width: 28, textAlign: 'center', fontFamily: BODY_FONT_BOLD, fontSize: 10, color: '#8C7B76' }}>
+                <Text key={i} style={{ width: larguraCelula, textAlign: 'center', fontFamily: BODY_FONT_BOLD, fontSize: compacto ? 8 : 10, color: '#8C7B76' }}>
                   {d}
                 </Text>
               ))}
@@ -44,8 +49,8 @@ export function PDFCalendarioDias({
                   <View
                     key={ci}
                     style={{
-                      width: 28,
-                      height: 24,
+                      width: larguraCelula,
+                      height: alturaCelula,
                       borderRadius: 6,
                       alignItems: 'center',
                       justifyContent: 'center',
@@ -54,7 +59,7 @@ export function PDFCalendarioDias({
                     }}
                   >
                     {c ? (
-                      <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 11, color: COR_STATUS_DIA[c.status].texto }}>
+                      <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: fonteCelula, color: COR_STATUS_DIA[c.status].texto }}>
                         {c.dia}
                       </Text>
                     ) : null}
