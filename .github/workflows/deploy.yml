@@ -33,8 +33,32 @@ jobs:
           echo "PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJoeG5lYWV1aHlidHVjbWJtcHZnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQwMzMwMDUsImV4cCI6MjA4OTYwOTAwNX0.CM5eismxAXiccsqNNkTjqCBLgDx4Ndr2mQUziWSMwKQ" >> .env
           npm ci
           NODE_ENV=production npm run build
+          # DEV-381: o start.mjs lê este arquivo na VPS e define SENTRY_RELEASE no processo.
+          printf '%s\n' "$GITHUB_REF_NAME" > dist/RELEASE
 
-      - name: Deploy para a VPS via SCP
+      - name: Preparar pasta de staging na VPS
+        uses: appleboy/ssh-action@master
+        with:
+          host: "103.199.185.152"
+          username: "root"
+          port: 2222
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          script: |
+            # DEV-381: o dist novo sobe para uma pasta limpa, sem tocar no dist em uso.
+            rm -rf /var/www/webapp/nome-magnetico/.deploy-staging
+            mkdir -p /var/www/webapp/nome-magnetico/.deploy-staging
+
+      - name: Enviar dist novo para staging na VPS via SCP
+        uses: appleboy/scp-action@master
+        with:
+          host: "103.199.185.152"
+          username: "root"
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: 2222
+          source: "dist"
+          target: "/var/www/webapp/nome-magnetico/.deploy-staging"
+
+      - name: Deploy dos demais arquivos via SCP
         uses: appleboy/scp-action@master
         with:
           host: "103.199.185.152"
@@ -42,7 +66,7 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: 2222
           # start.mjs adicionado na linha abaixo para ser enviado à VPS
-          source: "dist,package.json,ecosystem.config.cjs,start.mjs"
+          source: "package.json,ecosystem.config.cjs,start.mjs"
           target: "/var/www/webapp/nome-magnetico"
 
       - name: Reiniciar Serviço no Servidor
@@ -57,18 +81,27 @@ jobs:
             npm install --omit=dev
             npm install dotenv
 
-            # DEV-361: o SCP não apaga o que saiu do repositório. Um public/robots.txt
-            # antigo ficou em dist/client e encobria a rota src/pages/robots.txt.ts.
-            rm -f /var/www/webapp/nome-magnetico/dist/client/robots.txt
+            # DEV-381: troca o dist inteiro (o SCP não apaga arquivos antigos; dist/server/chunks
+            # já tinha ~3 mil arquivos velhos). O mv é instantâneo, então o app só fica fora
+            # do ar durante o restart, como antes. Cobre também o robots.txt velho do DEV-361.
+            test -f .deploy-staging/dist/server/entry.mjs || { echo "staging incompleto"; exit 1; }
+            rm -rf dist.old
+            [ -d dist ] && mv dist dist.old
+            mv .deploy-staging/dist dist
+            rmdir .deploy-staging
 
             # Restart completo — reinicia todos os workers de uma vez (1-2s downtime).
             # Garante que TODOS os workers carregam o novo código.
             # Fallback para start se o processo ainda não existir (primeiro deploy).
             # dotenv no start.mjs não sobrescreve variável já definida.
-            # O export vale para o restart (--update-env) e para o pm2 start de fallback.
+            # O export é só reforço. A fonte da release é dist/RELEASE, lido pelo start.mjs (DEV-381).
             export SENTRY_RELEASE="${{ github.ref_name }}"
             pm2 restart ecosystem.config.cjs --update-env 2>/dev/null || pm2 start ecosystem.config.cjs
             pm2 save
+
+            # Só apaga o dist anterior depois do restart. Se algo falhar acima, dist.old
+            # fica na VPS e permite voltar com: rm -rf dist && mv dist.old dist && pm2 restart ...
+            rm -rf dist.old
 
       - name: Exportar referência visual do commit implantado
         continue-on-error: true

@@ -12,8 +12,8 @@ async function fetchInbox<T>(params: URLSearchParams, signal: AbortSignal): Prom
   return response.json();
 }
 
-const panel = 'min-w-0 rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-6';
-const control = 'min-h-11 rounded-xl px-3 text-sm text-[#f2ca50] hover:bg-white/10 disabled:opacity-50';
+const panel = 'min-w-0 rounded-2xl bg-[#1c1b1a] p-4 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.45)]';
+const control = 'min-h-11 rounded-full bg-white/5 px-4 text-sm text-[#f2ca50] transition-colors hover:bg-white/10 disabled:opacity-50';
 
 export function SupportInbox() {
   const [page, setPage] = useState(1);
@@ -71,7 +71,7 @@ export function SupportInbox() {
                   <button
                     type="button"
                     aria-pressed={selected === ticket.id}
-                    className="w-full rounded-xl border border-white/10 p-3 text-left hover:bg-white/10 aria-pressed:border-[#f2ca50]"
+                    className="min-h-11 w-full rounded-xl bg-white/[0.03] p-3 text-left transition-colors hover:bg-white/[0.07] aria-pressed:bg-[#f2ca50]/10 aria-pressed:ring-1 aria-pressed:ring-[#f2ca50]/25"
                     onClick={() => selectTicket(ticket.id)}
                   >
                     <span className="block break-words text-sm font-semibold">{ticket.subject}</span>
@@ -85,7 +85,7 @@ export function SupportInbox() {
               ))}
             </ul>
             {(page > 1 || list.hasNext) && (
-              <nav aria-label="Páginas dos chamados" className="mt-4 flex flex-wrap items-center justify-between">
+              <nav aria-label="Páginas dos chamados" className="mt-4 flex flex-wrap items-center justify-between gap-2">
                 <button className={control} type="button" disabled={page === 1} onClick={() => changePage(page - 1)}>Anterior</button>
                 <span className="text-sm text-neutral-300">Página {page}</span>
                 <button className={control} type="button" disabled={!list.hasNext} onClick={() => changePage(page + 1)}>Próxima</button>
@@ -110,7 +110,7 @@ export function SupportInbox() {
             {detail.messages.length === 0 && <p className="mt-4 text-sm text-neutral-300">Nenhuma mensagem neste chamado.</p>}
             <ol className="mt-4 space-y-3">
               {detail.messages.map((message) => (
-                <li key={message.id} className="rounded-xl border border-white/10 p-3">
+                <li key={message.id} className="rounded-xl bg-white/[0.03] p-3">
                   <div className="flex flex-wrap justify-between gap-2 text-xs text-neutral-300">
                     <span>{message.is_admin ? 'Equipe de suporte' : 'Solicitante'}</span>
                     <time dateTime={message.created_at}>{supportDate(message.created_at)}</time>

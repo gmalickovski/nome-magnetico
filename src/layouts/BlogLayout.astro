@@ -5,6 +5,7 @@
  * e injeta os schemas corretos para Blog / BlogPosting.
  */
 import BaseLayout from './BaseLayout.astro';
+import { resolveBlogAuthor, type BlogAuthor } from '../shared/blog-author';
 
 export interface Props {
   title: string;
@@ -15,7 +16,7 @@ export interface Props {
   isArticle?: boolean;
   articlePublishedTime?: string;
   articleModifiedTime?: string;
-  articleAuthor?: string;
+  articleAuthor?: BlogAuthor;
   articleSlug?: string;
   // Blog index
   activeCategory?: string;
@@ -29,12 +30,11 @@ const {
   isArticle = false,
   articlePublishedTime,
   articleModifiedTime,
-  articleAuthor = 'Claudia Delanni Vitoria',
+  articleAuthor = resolveBlogAuthor(),
   articleSlug,
 } = Astro.props;
 
 const SITE_URL = 'https://www.nomemagnetico.com.br';
-const articleAuthorName = articleAuthor || 'Claudia Delanni Vitoria';
 
 // Schema para o blog (índice)
 const schemaBlog = {
@@ -65,9 +65,10 @@ const schemaArticle = isArticle ? {
   datePublished: articlePublishedTime ?? '',
   dateModified: articleModifiedTime ?? articlePublishedTime ?? '',
   author: {
-    '@type': 'Person',
-    name: articleAuthorName,
-    url: `${SITE_URL}/blog/sobre`,
+    '@type': articleAuthor.type,
+    name: articleAuthor.name,
+    ...(articleAuthor.type === 'Organization' ? { url: SITE_URL } : {}),
+    ...(articleAuthor.name === resolveBlogAuthor().name ? { url: SITE_URL + '/blog/sobre' } : {}),
   },
   publisher: {
     '@type': 'Organization',
@@ -125,7 +126,7 @@ const schemaBreadcrumb = isArticle && articleSlug ? {
     </style>
   </Fragment>
   {!isArticle && <script type="application/ld+json" set:html={JSON.stringify(schemaBlog)} />}
-  {isArticle && schemaArticle && <script type="application/ld+json" set:html={JSON.stringify(schemaArticle)} />}
+  {isArticle && schemaArticle && <script type="application/ld+json" set:html={JSON.stringify(schemaArticle).replace(/</g, '\\u003c')} />}
   {isArticle && schemaBreadcrumb && <script type="application/ld+json" set:html={JSON.stringify(schemaBreadcrumb)} />}
   <slot />
 </BaseLayout>

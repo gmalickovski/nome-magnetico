@@ -1,6 +1,7 @@
 /** Navegação mobile /app — espelha sidebar desktop (AppLayout). */
 
 import { APP_CLIENT_NAV_HREFS, APP_CLIENT_NAV_LABELS } from './app-client-nav-shared.js';
+import type { ShellNavItem } from './shell-nav.js';
 
 export type AppNavItemId = 'inicio' | 'analises' | 'glossario' | 'suporte';
 
@@ -31,12 +32,8 @@ export function resolveAppNavActive(pathname: string): AppNavActiveFlags {
   return { inicio, analises, glossario, suporte };
 }
 
-export interface AppNavDockItem {
+export interface AppNavDockItem extends ShellNavItem {
   id: AppNavItemId;
-  label: string;
-  href: string;
-  disabled?: boolean;
-  active: boolean;
   accent?: 'gold';
 }
 

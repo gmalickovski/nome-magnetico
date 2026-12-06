@@ -8,11 +8,27 @@ export interface AppDesktopHeaderProps {
   nome: string;
   isAdmin?: boolean;
   logoAlignLeft?: boolean;
+  variant?: 'app' | 'ops';
+  homeHref?: string;
+  email?: string;
+  siteHref?: string;
   children?: ReactNode;
 }
 
-export function AppDesktopHeader({ nome, isAdmin, logoAlignLeft = false, children }: AppDesktopHeaderProps) {
+export function AppDesktopHeader({
+  nome,
+  isAdmin,
+  logoAlignLeft = false,
+  variant = 'app',
+  homeHref = '/app',
+  email,
+  siteHref,
+  children,
+}: AppDesktopHeaderProps) {
+  const isOps = variant === 'ops';
+
   useEffect(() => {
+    if (isOps) return;
     const sync = () => syncAnaliseCtaLabels();
     sync();
     window.addEventListener(CHAT_SESSION_CHANGED_EVENT, sync);
@@ -21,9 +37,9 @@ export function AppDesktopHeader({ nome, isAdmin, logoAlignLeft = false, childre
       window.removeEventListener(CHAT_SESSION_CHANGED_EVENT, sync);
       document.removeEventListener('astro:page-load', sync);
     };
-  }, []);
+  }, [isOps]);
   const snapshot = useDesktopHeaderSnapshot();
-  const hasProgress = Boolean(snapshot.progress);
+  const hasProgress = !isOps && Boolean(snapshot.progress);
   const isLogoLeft = Boolean(logoAlignLeft || hasProgress);
 
   const percent = snapshot.progress
@@ -46,11 +62,11 @@ export function AppDesktopHeader({ nome, isAdmin, logoAlignLeft = false, childre
       <div className="relative flex w-full h-full items-center justify-between min-w-0">
         {/* Logotipo do Nome Magnético posicionado na esquerda na entrevista ou centralizado nas demais telas */}
         <a
-          href="/app"
+          href={homeHref}
           className={`absolute top-1/2 -translate-y-1/2 flex items-center z-20 transition-opacity duration-200 hover:opacity-85 ${
             isLogoLeft ? 'left-4 md:left-5 translate-x-0' : 'left-1/2 -translate-x-1/2'
           }`}
-          aria-label="Ir para Dashboard"
+          aria-label={isOps ? 'Ir para o painel' : 'Ir para Dashboard'}
         >
           <img
             src="/logo-nm-header.svg"
@@ -102,11 +118,11 @@ export function AppDesktopHeader({ nome, isAdmin, logoAlignLeft = false, childre
         {/* Bloco à direita: Ações acumuladas lado a lado e Avatar encostado na borda */}
         <div className="shrink-0 flex items-center gap-2.5 md:gap-3 z-20">
           {children ? <div className="flex items-center gap-2">{children}</div> : null}
-          {snapshot.actions ? (
+          {!isOps && snapshot.actions ? (
             <div className="flex items-center gap-2">{snapshot.actions}</div>
           ) : null}
           <div className="flex items-center">
-            <AvatarMenu nome={nome} isAdmin={isAdmin} />
+            <AvatarMenu nome={nome} isAdmin={isAdmin} variant={variant} email={email} siteHref={siteHref} />
           </div>
         </div>
       </div>

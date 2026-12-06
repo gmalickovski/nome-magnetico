@@ -10,15 +10,31 @@ export interface AppMobileHeaderProps {
   isAdmin: boolean;
   userId?: string;
   showAnalysisCta?: boolean;
+  variant?: 'app' | 'ops';
+  homeHref?: string;
+  email?: string;
+  siteHref?: string;
 }
 
 /** Folga mínima, em px, entre o logo e o botão escrito. */
 const FOLGA_ATE_O_LOGO = 8;
 
 /** Compact visual avatar with a 44px touch target, centered brand and action. */
-export default function AppMobileHeader({ nome, isAdmin, userId, showAnalysisCta = false }: AppMobileHeaderProps) {
+export default function AppMobileHeader({
+  nome,
+  isAdmin,
+  userId,
+  showAnalysisCta = false,
+  variant = 'app',
+  homeHref = '/app',
+  email,
+  siteHref,
+}: AppMobileHeaderProps) {
+  const isOps = variant === 'ops';
+  const effectiveShowCta = !isOps && showAnalysisCta;
   const [hasUnfinishedSession, setHasUnfinishedSession] = useState(false);
   useEffect(() => {
+    if (isOps) return;
     const sync = () => setHasUnfinishedSession(Boolean(userId && hasUnfinishedChatSession(userId)));
     sync();
     window.addEventListener('pageshow', sync);
@@ -33,7 +49,7 @@ export default function AppMobileHeader({ nome, isAdmin, userId, showAnalysisCta
       window.removeEventListener(CHAT_SESSION_CHANGED_EVENT, sync);
       document.removeEventListener('astro:page-load', sync);
     };
-  }, [userId, showAnalysisCta]);
+  }, [isOps, userId, effectiveShowCta]);
 
   // O botão escrito (igual ao do computador) tem prioridade. Só vira círculo com ícone quando não
   // cabe, sem quebrar o texto, entre o logo centralizado e a borda direita.
@@ -42,6 +58,7 @@ export default function AppMobileHeader({ nome, isAdmin, userId, showAnalysisCta
   const medidaRef = useRef<HTMLSpanElement>(null);
   const [cabeTexto, setCabeTexto] = useState(false);
   useEffect(() => {
+    if (!effectiveShowCta) return;
     const coluna = colunaRef.current;
     const medida = medidaRef.current;
     if (!coluna || !medida || typeof ResizeObserver === 'undefined') return;
@@ -54,20 +71,23 @@ export default function AppMobileHeader({ nome, isAdmin, userId, showAnalysisCta
     const observer = new ResizeObserver(medir);
     observer.observe(coluna);
     return () => observer.disconnect();
-  }, [textoCta, showAnalysisCta]);
+  }, [textoCta, effectiveShowCta]);
 
   return (
     <header className="lg:hidden sticky top-0 z-40 h-[52px] nm-chat-compact-header border-b border-[#D4AF37]/20 bg-[#111111]/80 backdrop-blur-md">
       <div className="mx-auto grid h-full max-w-[1440px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 px-3">
-        <div className="justify-self-start"><AvatarMenu nome={nome} isAdmin={isAdmin} /></div>
+        <div className="justify-self-start">
+          <AvatarMenu nome={nome} isAdmin={isAdmin} variant={variant} email={email} siteHref={siteHref} />
+        </div>
         <a
-          href="/app"
+          href={homeHref}
+          aria-label={isOps ? 'Ir para o painel' : 'Ir para o início'}
           className="flex min-h-11 items-center justify-center transition-opacity hover:opacity-80"
         >
           <img src="/logo-nm-header.svg" alt="Nome Magnético" className="h-9 w-auto max-w-[56vw] object-contain" />
         </a>
         <div ref={colunaRef} className="relative flex min-w-0 w-full justify-end">
-          {showAnalysisCta && userId && (
+          {effectiveShowCta && userId && (
             // Régua invisível com a largura real do botão escrito.
             <span
               ref={medidaRef}
@@ -77,7 +97,7 @@ export default function AppMobileHeader({ nome, isAdmin, userId, showAnalysisCta
               {textoCta}
             </span>
           )}
-          {showAnalysisCta && userId && (
+          {effectiveShowCta && userId && (
             <a href="/app/analise/nome-social" data-nm-mobile-header-cta="analise"
               aria-label={hasUnfinishedSession ? 'Retomar análise' : 'Nova análise'}
               title={hasUnfinishedSession ? 'Retomar análise' : 'Nova análise'}
