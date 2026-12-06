@@ -17,6 +17,7 @@ export interface Props {
   articleModifiedTime?: string;
   opsShell?: boolean;
   scrollBody?: boolean;
+  blogTheme?: 'light';
 }
 
 const {
@@ -31,6 +32,7 @@ const {
   articleModifiedTime,
   opsShell = false,
   scrollBody = false,
+  blogTheme,
 } = Astro.props;
 
 const siteOrigin = (Astro.site ?? new URL('https://www.nomemagnetico.com.br')).origin;
@@ -49,7 +51,7 @@ const sentry = getSentryRuntimeConfig();
 ---
 
 <!DOCTYPE html>
-<html lang="pt-BR" data-paid-attribution={paidAttribution ? '1' : '0'} data-ga4-id={ga4MeasurementId}>
+<html lang="pt-BR" data-blog-theme={blogTheme} data-paid-attribution={paidAttribution ? '1' : '0'} data-ga4-id={ga4MeasurementId}>
   <head>
     <meta charset="UTF-8" />
     {sentry && <meta name="nm-sentry-dsn" content={sentry.dsn} />}
