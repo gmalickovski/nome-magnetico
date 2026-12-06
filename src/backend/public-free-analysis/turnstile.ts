@@ -2,7 +2,8 @@ export async function verifyTurnstileToken(
   token: string | undefined,
   remoteIp: string,
   secretKey = process.env.TURNSTILE_SECRET_KEY,
-): Promise<{ ok: true } | { ok: false; reason: string }> {
+  signal?: AbortSignal,
+): Promise<{ ok: true } | { ok: false; reason: string; unavailable?: true }> {
   if (!secretKey?.trim()) {
     return { ok: true };
   }
@@ -22,16 +23,21 @@ export async function verifyTurnstileToken(
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
+      signal,
     });
   } catch {
-    return { ok: false, reason: 'Não foi possível validar a verificação de segurança.' };
+    return { ok: false, reason: 'Não foi possível validar a verificação de segurança.', unavailable: true };
+  }
+
+  if (response.status === 429 || response.status >= 500) {
+    return { ok: false, reason: 'Verificação de segurança indisponível.', unavailable: true };
   }
 
   let data: { success?: boolean; 'error-codes'?: string[] };
   try {
     data = (await response.json()) as typeof data;
   } catch {
-    return { ok: false, reason: 'Resposta inválida da verificação de segurança.' };
+    return { ok: false, reason: 'Resposta inválida da verificação de segurança.', unavailable: true };
   }
 
   if (data.success) {

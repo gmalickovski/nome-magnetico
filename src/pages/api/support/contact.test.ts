@@ -287,6 +287,67 @@ describe('POST /api/support/contact', { concurrency: false }, () => {
     delete process.env.SUPPORT_INBOX_EMAIL;
     delete process.env.SUPPORT_DISABLE_LEGACY_SMTP_COPY;
     delete process.env.N8N_WEBHOOK_SUPPORT;
+    delete process.env.TURNSTILE_SECRET_KEY;
+  });
+
+  it('responde sucesso ao campo oculto preenchido sem consultar ou gravar nada', async () => {
+    process.env.TURNSTILE_SECRET_KEY = 'test-secret';
+    const queryCount = queries.length;
+    const response = await call({ website: 'spam.example' });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { ok: true });
+    assert.equal(queries.length, queryCount);
+    assert.equal(dbCalls.length, 0);
+    assert.equal(sent.length, 0);
+  });
+
+  it('recusa token ausente ou inválido antes de gravar', async (t) => {
+    process.env.TURNSTILE_SECRET_KEY = 'test-secret';
+    const verify = t.mock.method(globalThis, 'fetch', async () => Response.json({ success: false }));
+    const missing = await call(publicBody);
+    assert.equal(verify.mock.callCount(), 0);
+    const invalid = await call({ ...publicBody, turnstile_token: 'invalid' });
+    for (const response of [missing, invalid]) {
+      assert.equal(response.status, 400);
+      assert.deepEqual(await response.json(), { error: 'Não conseguimos confirmar o envio. Tente de novo.' });
+    }
+    assert.equal(verify.mock.callCount(), 1);
+    assert.equal(dbCalls.length, 0);
+    assert.equal(sent.length, 0);
+  });
+
+  it('grava o chamado após verificação bem-sucedida', async (t) => {
+    process.env.TURNSTILE_SECRET_KEY = 'test-secret';
+    t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
+      assert.equal(new URL(url).hostname, 'challenges.cloudflare.com');
+      assert.equal((init.body as URLSearchParams).get('response'), 'valid');
+      assert.ok(init.signal instanceof AbortSignal);
+      return Response.json({ success: true });
+    });
+    const response = await call({ ...publicBody, turnstile_token: 'valid' });
+    assert.equal(response.status, 200);
+    assert.equal(inserts('support_tickets').length, 1);
+  });
+
+  it('preserva o chamado e reporta a indisponibilidade quando o siteverify expira', async (t) => {
+    process.env.TURNSTILE_SECRET_KEY = 'test-secret';
+    t.mock.method(globalThis, 'fetch', (_url: string, init: RequestInit) => {
+      const signal = init.signal;
+      assert.ok(signal);
+      return new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      });
+    });
+    const keepAlive = setTimeout(() => {}, 4_000);
+    try {
+      const response = await call({ ...publicBody, turnstile_token: 'timeout' });
+      assert.equal(response.status, 200);
+      assert.equal(inserts('support_tickets').length, 1);
+      assert.ok(captured.some(({ fluxo, error }) =>
+        fluxo === 'suporte_contato' && error instanceof Error && error.message.includes('Turnstile')));
+    } finally {
+      clearTimeout(keepAlive);
+    }
   });
 
   it('grava ticket, mensagem, evento no outbox e envia o aviso com headers verificáveis', async () => {

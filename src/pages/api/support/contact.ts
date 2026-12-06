@@ -1,6 +1,8 @@
 import type { APIRoute } from 'astro';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import * as Sentry from '@sentry/astro';
+import { verifyTurnstileToken } from '../../../backend/public-free-analysis/turnstile';
 import { readServerEnv } from '../../../backend/env/runtime';
 import { sendSmtpMail } from '../../../backend/notifications/smtp';
 import { supabase } from '../../../backend/db/supabase';
@@ -16,6 +18,7 @@ const CONTACT_RATE_LIMIT = 3;
 const CONTACT_RATE_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 const schema = z.object({
+  turnstile_token: z.string().max(2048).optional(),
   assunto: z.string().min(1, 'Assunto é obrigatório'),
   mensagem: z.string().min(10, 'Mensagem deve ter ao menos 10 caracteres'),
   // nome e email: obrigatórios apenas para usuários públicos (validado abaixo)
@@ -123,6 +126,9 @@ function alertText(input: {
 
 export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
   const body = await request.json().catch(() => null);
+  if (typeof body?.website === 'string' && body.website.trim()) {
+    return json({ ok: true });
+  }
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     return json({ error: parsed.error.issues[0]?.message ?? 'Dados inválidos.' }, 400);
@@ -148,6 +154,25 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     nome = '';
   }
 
+  const verification = await verifyTurnstileToken(
+    parsed.data.turnstile_token,
+    getClientIp(request, clientAddress),
+    readServerEnv('TURNSTILE_SECRET_KEY') ?? '',
+    AbortSignal.timeout(3_000),
+  );
+  if (!verification.ok) {
+    if (!verification.unavailable) {
+      return json({ error: 'Não conseguimos confirmar o envio. Tente de novo.' }, 400);
+    }
+    try {
+      Sentry.withScope((scope) => {
+        scope.setTag('turnstile', 'indisponivel');
+        captureFluxoException('suporte_contato', new Error('Turnstile indisponível no suporte'));
+      });
+    } catch {
+      // A indisponibilidade do monitoramento também não bloqueia o atendimento.
+    }
+  }
   const limited = await enforceContactRateLimit(request, clientAddress);
   if (limited) return limited;
 
