@@ -12,6 +12,8 @@ import {
   MAX_HARMONIZACOES_REGISTRADO,
 } from './index.ts';
 import { avaliarCandidatoLivre, candidatoOfertavel } from '../shared/avaliar-candidato.ts';
+import { avaliarCompatibilidade } from '../../harmonization.ts';
+import { calcularExpressao } from '../../numbers.ts';
 
 /** DEV-326 · motor do caminho do bebê. Sem rede e sem IA. */
 
@@ -56,10 +58,13 @@ describe('DEV-326 · banco de nomes', () => {
     assert.equal(aderenciaEstilo({ estilos: ['classico'] }, []), 0);
   });
 
-  it('não há nomes de duas palavras', () => {
-    for (const sexo of ['menina', 'menino', 'indefinido'] as const) {
-      assert.ok(poolPorSexo(sexo).every((p) => !p.nome.includes(' ')), `${sexo}: nome com espaço`);
-    }
+  it('DEV-349: catálogo ampliado com compostos e estilos', () => {
+    const pool = poolPorSexo('indefinido');
+    assert.ok(new Set(pool.map((p) => p.nome)).size >= 300);
+    assert.ok(pool.every((p) => p.estilos.length > 0));
+    assert.ok(pool.some((p) => p.nome === 'Maria Clara' && p.grupo === 'menina'));
+    assert.ok(pool.some((p) => p.nome === 'João Pedro' && p.grupo === 'menino'));
+    assert.ok(pool.some((p) => p.nome === 'Ana Luísa' && p.grupo === 'menina'));
   });
 });
 
@@ -205,6 +210,55 @@ describe('DEV-326 · motor completo', () => {
     const a = gerarNomesBebe(base);
     const b = gerarNomesBebe(base);
     assert.deepEqual(a.sugestoes.map((s) => s.nomeCompleto), b.sugestoes.map((s) => s.nomeCompleto));
+  });
+});
+
+describe('DEV-349 · compostos, família e sobrenomes', () => {
+  it('calcula o prenome composto inteiro com os sobrenomes e preserva a exclusão', () => {
+    const entrada = {
+      ...base,
+      modoData: 'exata' as const,
+      sobrenomes: ['Clara', 'de Souza'],
+      nomesPais: ['Maria Clara'],
+    };
+    const [manual] = gerarNomesBebe(entrada).seusNomes;
+    assert.equal(manual!.primeiroNome, 'Maria Clara');
+    assert.match(manual!.nomeCompleto, /^Maria Clara (Clara de Souza|de Souza Clara)$/);
+    assert.equal(manual!.expressao, calcularExpressao(manual!.nomeCompleto));
+    assert.equal(gerarNomesBebe({ ...entrada, excluir: [manual!.nomeCompleto] }).seusNomes.length, 0);
+
+    const resultado = gerarNomesBebe({ ...base, data: '10/10/2026' });
+    const composto = resultado.sugestoes.find((s) => s.primeiroNome === 'Ana Laura');
+    assert.ok(composto);
+    assert.equal(composto.expressao, calcularExpressao(composto.nomeCompleto));
+    assert.equal(composto.temBloqueio, false);
+  });
+
+  it('prioriza a afinidade familiar entre sugestões empatadas, sem mudar a nota', () => {
+    const entrada = { ...base, modoData: 'exata' as const, sobrenomes: ['Alves'], nomesPais: ['Dora'] };
+    const semPais = gerarNomesBebe(entrada);
+    const nomeMae = 'Maria Gomes';
+    const comMae = gerarNomesBebe({ ...entrada, nomesResponsaveis: [nomeMae, null] });
+    const meninas = (r: typeof comMae) => r.sugestoes.filter((s) => s.grupo === 'menina');
+    const antes = meninas(semPais).at(-1)!;
+    const depois = meninas(comMae).at(-1)!;
+
+    assert.equal(antes.primeiroNome, 'Marta');
+    assert.equal(depois.primeiroNome, 'Rita');
+    assert.notEqual(avaliarCompatibilidade(antes.expressao, calcularExpressao(nomeMae)), 'favoravel');
+    assert.equal(avaliarCompatibilidade(depois.expressao, calcularExpressao(nomeMae)), 'favoravel');
+    assert.deepEqual(meninas(comMae).map((s) => s.score), meninas(semPais).map((s) => s.score));
+    assert.deepEqual(comMae.seusNomes, semPais.seusNomes);
+    assert.deepEqual(gerarNomesBebe({ ...entrada, nomesResponsaveis: ['123', null] }), semPais);
+  });
+
+  it('avisa sobre a troca de ordem no cartão apenas quando os sobrenomes mudaram de posição', () => {
+    const saida = gerarNomesBebe({ ...base, sexo: 'indefinido' });
+    assert.ok(saida.sugestoes.some((s) => s.nomeCompleto.endsWith(' Santos Silva')));
+    assert.ok(saida.sugestoes.some((s) => s.nomeCompleto.endsWith(' Silva Santos')));
+    for (const nome of saida.sugestoes) {
+      assert.equal(nome.explicacao.includes('A ordem dos sobrenomes mudou'), nome.nomeCompleto.endsWith(' Santos Silva'));
+    }
   });
 });
 
