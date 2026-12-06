@@ -141,6 +141,19 @@ describe('PDF Render Tests (DEV-192)', () => {
     assert.ok(React.isValidElement<{ width: number; height: number; children: React.ReactNode }>(svg));
     assert.ok(svg.props.width <= 480 && svg.props.width > 330);
     assert.ok(svg.props.height <= 410);
+    const [, , viewWidth, viewHeight] = svg.props.viewBox!.split(' ').map(Number);
+    assert.equal(viewWidth, letras.length * 15, 'Mantém a geometria horizontal das células de 14 pt');
+    assert.ok(Math.abs(svg.props.width / viewWidth - svg.props.height / viewHeight) < 1e-9);
+    const paths = React.Children.toArray(svg.props.children).filter((child) =>
+      React.isValidElement<{ d?: string }>(child) && child.props.d,
+    );
+    for (const path of paths) {
+      assert.ok(React.isValidElement<{ d: string }>(path));
+      const corners = /^M([\d.]+),([\d.]+)H[\d.]+Q([\d.]+),[^V]+V[\d.]+Q[\d.]+,([\d.]+)/.exec(path.props.d);
+      assert.ok(corners);
+      const [, startX, top, right, bottom] = corners.map(Number);
+      assert.equal(right - (startX - 3), bottom - top, 'Cada célula deve ser quadrada');
+    }
     const textCells = React.Children.toArray(svg.props.children).filter((child) =>
       React.isValidElement<{ textAnchor?: string }>(child) && child.props.textAnchor === 'middle',
     );
