@@ -1,5 +1,12 @@
 ---
-import config from '../backend/support/zoho-piloto.json';
+import piloto from '../backend/support/zoho-piloto.json';
+import studioMlk from '../backend/support/zoho-studio-mlk.json';
+
+interface Props {
+  destino: 'piloto' | 'studio-mlk';
+}
+
+const config = Astro.props.destino === 'piloto' ? piloto : studioMlk;
 
 const url = URL.canParse(config.src) ? new URL(config.src) : null;
 const widget = url?.origin === 'https://desk.zoho.com' && url.origin === config.origem

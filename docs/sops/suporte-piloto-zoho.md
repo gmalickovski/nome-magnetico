@@ -12,11 +12,11 @@ Para suspender o piloto, esvazie as strings da configuração e publique a alter
 
 | Entrada | Destino e comportamento |
 | --- | --- |
-| `/suporte` | Formulário público do Zoho, mesmo para visitante com sessão. |
-| `/app/suporte` | Exige sessão e usa o mesmo widget. A página não envia dados da conta ao iframe. |
-| `/suporte-piloto`, `/app/suporte-piloto` | Entradas de homologação com o mesmo componente e aviso para usar dados fictícios. |
+| `/suporte` | Widget da fila padrão Studio MLK, mesmo para visitante com sessão. |
+| `/app/suporte` | Exige sessão e usa o widget da fila padrão Studio MLK. A página não envia dados da conta ao iframe. |
+| `/suporte-piloto`, `/app/suporte-piloto` | Widget anterior do departamento Nome Magnético, preservado para homologação e rollback. |
 | Links de detalhe ou paginação em `/app/suporte` | Redirecionamento para `/suporte#contato` descarta os parâmetros. |
-| E-mail de suporte | Roteamento atual permanece em operação. A ida e volta deve ser confirmada na mesma conversa. |
+| E-mail de suporte | Roteamento atual permanece em operação. O retorno do piloto #107 chegou à mesma conversa sem duplicata. |
 
 O Zoho Desk é a fila oficial. Cleiton faz triagem e prepara rascunhos. Guilherme revisa e envia as respostas. O cartão externo usa o fundo e as cores de texto do tema do site. A opção de cor do Feedback Widget documentada pelo Zoho controla a aba flutuante. O interior do iframe mantém o fundo branco e o CAPTCHA do Zoho. [Guia oficial](https://help.zoho.com/portal/en/kb/desk/support-channels/web-form/articles/creating-feedback-widget-and-advanced-web-form)
 
@@ -30,4 +30,4 @@ O Zoho Desk é a fila oficial. Cleiton faz triagem e prepara rascunhos. Guilherm
 
 ### Liberação e rollback
 
-Antes de liberar, validar resposta de ida e volta no mesmo chamado e a operação do departamento fora da avaliação. Se as entradas definitivas precisarem voltar ao legado após a publicação, reverta somente o merge do PR #255 sobre a main atual, execute testes e build e publique pelo pipeline normal. Verifique o formulário público, o autenticado e a consulta interna. As rotas piloto da v1.52.0 continuam disponíveis para conferir chamados já criados no Zoho. O rollback de interface dispensa restauração de banco ou reenvio de tickets.
+O destino definitivo usa o endereço público em `src/backend/support/zoho-studio-mlk.json`. O cabeçalho do widget é Suporte Nome Magnético. O objetivo é operar exclusivamente Nome Magnético na fila padrão do Zoho Desk Free. Antes de liberar, validar um envio com CAPTCHA nessa fila e a operação fora do trial. O rascunho do piloto #106 apareceu no Android. Se as entradas definitivas precisarem voltar ao legado após a publicação, reverta somente o merge do PR #255 sobre a main atual, execute testes e build e publique pelo pipeline normal. Verifique o formulário público, o autenticado e a consulta interna. As rotas piloto da v1.52.0 continuam disponíveis para conferir chamados já criados no Zoho. O rollback de interface dispensa restauração de banco ou reenvio de tickets.
