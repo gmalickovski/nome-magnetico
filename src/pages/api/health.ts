@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { getSupabaseAdmin } from '../../backend/db/supabase';
-import { captureFluxoException } from '../../sentry/fluxo';
+import { reportRouteError } from '../../sentry/fluxo';
 
 const deepParameter = z.literal('1').nullable();
 const DB_TIMEOUT_MS = 3_000;
@@ -30,7 +30,7 @@ export const GET: APIRoute = async ({ url }) => {
     // Normalize missing configuration and transport failures without exposing details.
   }
 
-  captureFluxoException('health', new Error('Supabase health probe failed'), {
+  reportRouteError('health', new Error('Supabase health probe failed'), {
     timeout: signal.aborted,
   });
   return json({ status: 'degraded', db: 'error' }, 503);
