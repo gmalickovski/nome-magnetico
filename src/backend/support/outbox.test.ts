@@ -10,6 +10,11 @@ import {
 } from './outbox';
 
 /** Chamados por e-mail (fora da reconciliação do formulário) usados nos testes sem seed. */
+function deliveryReceipt(init?: RequestInit): Response {
+  const body = JSON.parse(String(init?.body));
+  return Response.json({ delivered: true, event_id: body.eventId });
+}
+
 const DEFAULT_TICKET_IDS = ['tkt-1', 'tkt-2', 'tkt-3', 'tkt-race-1', 'tkt-race-2', 'tkt-lease-1'];
 
 function defaultTickets() {
@@ -156,17 +161,9 @@ function createMemoryOutboxDb(seed?: {
       const expiredProcessing =
         row.status === 'processing' &&
         (!row.lease_expires_at || row.lease_expires_at <= nowIso);
-      if (eventId) {
-        return (
-          row.status === 'pending' ||
-          row.status === 'failed' ||
-          (includeUncertain && row.status === 'uncertain') ||
-          expiredProcessing
-        );
-      }
       return (
-        ((row.status === 'pending' || row.status === 'failed') &&
-          row.next_retry_at <= nowIso) ||
+        ((row.status === 'pending' || row.status === 'failed') && row.next_retry_at <= nowIso) ||
+        (Boolean(eventId) && includeUncertain && row.status === 'uncertain') ||
         expiredProcessing
       );
     });
@@ -202,9 +199,9 @@ describe('support outbox durável (DEV-365)', { concurrency: false }, () => {
       messages: [],
     });
     const bodies: Array<Record<string, any>> = [];
-    const fetchCapture = (async (_u: unknown, init?: RequestInit) => {
+    const fetchCapture = (async (_input, init) => {
       bodies.push(JSON.parse(String(init?.body)));
-      return new Response('{}', { status: 200 });
+      return deliveryReceipt(init);
     }) as typeof fetch;
 
     const res = await enqueueAndDispatchSupportEvent(
@@ -253,9 +250,9 @@ describe('support outbox durável (DEV-365)', { concurrency: false }, () => {
       profiles: [{ id: 'user-1', email: 'dono@exemplo.invalid' }],
     });
     const bodies: Array<Record<string, any>> = [];
-    const fetchCapture = (async (_u: unknown, init?: RequestInit) => {
+    const fetchCapture = (async (_input, init) => {
       bodies.push(JSON.parse(String(init?.body)));
-      return new Response('{}', { status: 200 });
+      return deliveryReceipt(init);
     }) as typeof fetch;
 
     for (const [eventType, eventId] of [
@@ -287,9 +284,9 @@ describe('support outbox durável (DEV-365)', { concurrency: false }, () => {
       messages: [],
     });
     const bodies: Array<Record<string, any>> = [];
-    const fetchCapture = (async (_u: unknown, init?: RequestInit) => {
+    const fetchCapture = (async (_input, init) => {
       bodies.push(JSON.parse(String(init?.body)));
-      return new Response('{}', { status: 200 });
+      return deliveryReceipt(init);
     }) as typeof fetch;
     await enqueueAndDispatchSupportEvent(
       { eventId: 'ticket_created:tkt-auth', eventType: 'support.ticket_created', ticketId: 'tkt-auth', data: { content: 'Quero o reembolso.' } },
@@ -307,9 +304,9 @@ describe('support outbox durável (DEV-365)', { concurrency: false }, () => {
       messages: [],
     });
     let calls = 0;
-    const okFetch = (async () => {
+    const okFetch = (async (_input, init) => {
       calls += 1;
-      return new Response('{}', { status: 200 });
+      return deliveryReceipt(init);
     }) as typeof fetch;
     const res = await enqueueAndDispatchSupportEvent(
       { eventId: 'ticket_created:tkt-sem-email', eventType: 'support.ticket_created', ticketId: 'tkt-sem-email', data: { content: 'Texto' } },
@@ -325,13 +322,13 @@ describe('support outbox durável (DEV-365)', { concurrency: false }, () => {
     const { db, rows } = createMemoryOutboxDb();
     const requests: Array<{ url: string; headers: HeadersInit | undefined; body: string }> = [];
 
-    const mockFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    const mockFetch = (async (_input, init) => {
       requests.push({
-        url: String(url),
+        url: String(_input),
         headers: init?.headers,
         body: String(init?.body ?? ''),
       });
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      return deliveryReceipt(init);
     }) as typeof fetch;
 
     const first = await enqueueAndDispatchSupportEvent(
@@ -371,9 +368,9 @@ describe('support outbox durável (DEV-365)', { concurrency: false }, () => {
     const { db, rows } = createMemoryOutboxDb();
     let shouldFail = true;
 
-    const mockFetch = (async () => {
+    const mockFetch = (async (_input, init) => {
       if (shouldFail) return new Response('unavailable', { status: 503 });
-      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      return deliveryReceipt(init);
     }) as typeof fetch;
 
     const res = await enqueueAndDispatchSupportEvent(
@@ -401,46 +398,41 @@ describe('support outbox durável (DEV-365)', { concurrency: false }, () => {
     assert.equal(rows[0].status, 'sent');
   });
 
-  it('marca status uncertain em timeout após disparo e bloqueia replay cego sem includeUncertain', async () => {
+  it('agenda uma nova tentativa após timeout e confirma o mesmo evento no replay', async () => {
     const { db, rows } = createMemoryOutboxDb();
+    const timeoutFetch: typeof fetch = async () => { throw new DOMException('Timeout', 'TimeoutError'); };
+    const res = await enqueueAndDispatchSupportEvent({
+      eventId: 'ticket_created:tkt-3', eventType: 'support.ticket_created', ticketId: 'tkt-3', data: {},
+    }, db, timeoutFetch);
+    assert.equal(res.delivery.status, 'failed');
+    assert.equal(rows[0].last_error, 'webhook_timeout');
+    assert.ok(Date.parse(rows[0].next_retry_at) > Date.now());
+    const okFetch: typeof fetch = async (_input, init) => deliveryReceipt(init);
 
-    const timeoutFetch = (async () => {
-      const err = new Error('The operation timed out');
-      err.name = 'TimeoutError';
-      throw err;
-    }) as typeof fetch;
+    assert.equal((await replayPendingSupportEvents({}, db, okFetch)).processed, 0);
+    assert.equal((await replayPendingSupportEvents({ eventId: rows[0].event_id }, db, okFetch)).processed, 0);
+    assert.equal((await dispatchSupportEvent(rows[0], db, okFetch)).status, 'failed');
+    rows[0].next_retry_at = new Date(Date.now() - 1000).toISOString();
+    assert.equal((await replayPendingSupportEvents({}, db, okFetch)).sent, 1);
+    assert.equal((await replayPendingSupportEvents({}, db, okFetch)).processed, 0);
+  });
 
-    const res = await enqueueAndDispatchSupportEvent(
-      {
-        eventId: 'ticket_created:tkt-3',
-        eventType: 'support.ticket_created',
-        ticketId: 'tkt-3',
-        data: {},
-      },
-      db,
-      timeoutFetch,
-    );
+  it('rejeita aceite genérico ou com ID divergente e sinaliza quando esgotar', async () => {
+    const { db, rows } = createMemoryOutboxDb();
+    const accepted: typeof fetch = async () => Response.json({ ok: true }, { status: 202 });
+    const res = await enqueueAndDispatchSupportEvent({
+      eventId: 'ticket_created:tkt-3', eventType: 'support.ticket_created', ticketId: 'tkt-3', data: {},
+    }, db, accepted);
+    assert.equal(res.delivery.status, 'failed');
+    assert.equal(rows[0].last_error, 'delivery_not_confirmed');
+    assert.equal(rows[0].sent_at, null);
 
-    assert.equal(res.delivery.status, 'uncertain');
-    assert.equal(rows[0].status, 'uncertain');
-
-    let called = 0;
-    const okFetch = (async () => {
-      called += 1;
-      return new Response('{}', { status: 200 });
-    }) as typeof fetch;
-
-    const blocked = await dispatchSupportEvent(rows[0], db, okFetch);
-    assert.equal(blocked.status, 'uncertain');
-    assert.equal(called, 0);
-
-    const explicitReplay = await replayPendingSupportEvents(
-      { eventId: 'ticket_created:tkt-3', includeUncertain: true },
-      db,
-      okFetch,
-    );
-    assert.equal(explicitReplay.sent, 1);
-    assert.equal(called, 1);
+    rows[0].attempts = rows[0].max_attempts - 1;
+    rows[0].next_retry_at = new Date(Date.now() - 1000).toISOString();
+    const wrongId: typeof fetch = async () => Response.json({ delivered: true, event_id: 'outro-evento' });
+    const replay = await replayPendingSupportEvents({}, db, wrongId);
+    assert.equal(replay.deadLetter, 1);
+    assert.equal(rows[0].status, 'dead_letter');
   });
 
   it('reconcilia e entrega chamado/resposta que nunca chegou a ter linha na outbox', async () => {
@@ -486,7 +478,7 @@ describe('support outbox durável (DEV-365)', { concurrency: false }, () => {
       'customer_reply:tkt-orphan-1:msg-orphan-panel-2',
     ]);
 
-    const okFetch = (async () => new Response('{}', { status: 200 })) as typeof fetch;
+    const okFetch: typeof fetch = async (_input, init) => deliveryReceipt(init);
     const replay = await replayPendingSupportEvents({}, db, okFetch);
     assert.equal(replay.processed, 2);
     assert.equal(replay.sent, 2);
@@ -520,10 +512,10 @@ describe('support outbox durável (DEV-365)', { concurrency: false }, () => {
       });
 
       let fetchCalls = 0;
-      const slowFetch = (async () => {
+      const slowFetch = (async (_input, init) => {
         fetchCalls += 1;
         await new Promise((r) => setTimeout(r, 25));
-        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+        return deliveryReceipt(init);
       }) as typeof fetch;
 
       const [r1, r2] = await Promise.all([
@@ -567,10 +559,10 @@ describe('support outbox durável (DEV-365)', { concurrency: false }, () => {
     });
 
     let fetchCalls = 0;
-    const slowFetch = (async () => {
+    const slowFetch = (async (_input, init) => {
       fetchCalls += 1;
       await new Promise((r) => setTimeout(r, 25));
-      return new Response('{}', { status: 200 });
+      return deliveryReceipt(init);
     }) as typeof fetch;
 
     const [directRes, replayRes] = await Promise.all([

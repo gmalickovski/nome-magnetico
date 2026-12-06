@@ -1,9 +1,15 @@
+import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 import { supabase as defaultSupabase } from '../db/supabase';
+import { supportInboxEmail } from './outbox';
 
 export function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();
+}
+
+function isInternalSupportEmail(email: string, subject = ''): boolean {
+  return normalizeEmail(email).endsWith('@nomemagnetico.com.br') || /^\s*\[contato nm\]/i.test(subject);
 }
 
 export function extractReferenceMessageIds(headerValue?: string | null): string[] {
@@ -34,177 +40,35 @@ export interface CreateFromEmailInput {
   receivedAt?: string | null;
 }
 
-export type CreateFromEmailResult = {
-  action: 'created' | 'duplicate';
-  ticketId: string;
-  ticketNumber: string | null;
-  messageId: string | null;
-};
+export type CreateFromEmailResult =
+  | { action: 'ignored' | 'review_ambiguous'; ticketId: null; ticketNumber: null; messageId: null }
+  | { action: 'created' | 'duplicate'; ticketId: string; ticketNumber: string | null; messageId: string };
 
 export async function createTicketFromEmail(
   input: CreateFromEmailInput,
   db: SupabaseClient = defaultSupabase,
 ): Promise<CreateFromEmailResult> {
-  const mailbox = normalizeEmail(input.mailbox);
-  const contactEmail = normalizeEmail(input.contactEmail);
-  const occurredAt = input.receivedAt || new Date().toISOString();
-
-  const maybeRpc = (db as unknown as {
-    rpc?: (
-      fn: string,
-      params: Record<string, unknown>,
-    ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
-  }).rpc;
-
-  if (typeof maybeRpc === 'function') {
-    const { data: rpcData, error: rpcError } = await maybeRpc.call(
-      db,
-      'create_support_ticket_from_email_atomic',
-      {
-        p_mailbox: mailbox,
-        p_gmail_message_id: input.gmailMessageId,
-        p_gmail_thread_id: input.gmailThreadId,
-        p_mime_message_id: input.mimeMessageId ?? null,
-        p_contact_email: contactEmail,
-        p_contact_name: input.contactName?.trim() || null,
-        p_subject: input.subject.trim(),
-        p_content: input.content,
-        p_received_at: occurredAt,
-      },
-    );
-
-    if (rpcError) {
-      throw new Error(
-        `support_ingest_atomic_failed:${rpcError.code ?? rpcError.message ?? 'unknown'}`,
-      );
-    }
-
-    const row = (Array.isArray(rpcData) ? rpcData[0] : rpcData) as
-      | {
-          action?: string;
-          ticket_id?: string;
-          ticket_number?: string | null;
-          message_id?: string | null;
-        }
-      | undefined;
-
-    if (!row?.ticket_id) {
-      throw new Error('support_ingest_atomic_empty');
-    }
-
-    return {
-      action: row.action === 'duplicate' ? 'duplicate' : 'created',
-      ticketId: String(row.ticket_id),
-      ticketNumber: row.ticket_number ?? null,
-      messageId: row.message_id ? String(row.message_id) : null,
-    };
+  if (isInternalSupportEmail(input.contactEmail, input.subject)) {
+    return { action: 'ignored', ticketId: null, ticketNumber: null, messageId: null };
+  }
+  if (normalizeEmail(input.mailbox) !== supportInboxEmail()) {
+    return { action: 'review_ambiguous', ticketId: null, ticketNumber: null, messageId: null };
   }
 
-  const { data: existingMessage } = await db
-    .from('support_messages')
-    .select('id, ticket_id')
-    .eq('gmail_message_id', input.gmailMessageId)
-    .maybeSingle();
-
-  if (existingMessage?.ticket_id) {
-    const { data: ticket } = await db
-      .from('support_tickets')
-      .select('id, ticket_number')
-      .eq('id', existingMessage.ticket_id)
-      .maybeSingle();
-
-    return {
-      action: 'duplicate',
-      ticketId: existingMessage.ticket_id,
-      ticketNumber: ticket?.ticket_number ?? null,
-      messageId: existingMessage.id,
-    };
+  const row = await resolveGmailMessage({
+    ...input,
+    eventId: gmailIntakeEventId(input.gmailMessageId, input.mimeMessageId),
+    senderEmail: input.contactEmail,
+  }, true, db);
+  if (row.decision === 'revisao' || row.decision === 'unmatched') {
+    return { action: 'review_ambiguous', ticketId: null, ticketNumber: null, messageId: null };
   }
-
-  const { data: existingTicket } = await db
-    .from('support_tickets')
-    .select('id, ticket_number')
-    .eq('gmail_mailbox', mailbox)
-    .eq('gmail_message_id', input.gmailMessageId)
-    .maybeSingle();
-
-  if (existingTicket?.id) {
-    return {
-      action: 'duplicate',
-      ticketId: existingTicket.id,
-      ticketNumber: existingTicket.ticket_number ?? null,
-      messageId: null,
-    };
-  }
-
-  const { data: insertedTicket, error: ticketError } = await db
-    .from('support_tickets')
-    .insert({
-      subject: input.subject.trim(),
-      contact_email: contactEmail,
-      contact_name: input.contactName?.trim() || null,
-      user_id: null,
-      source: 'email',
-      status: 'open',
-      gmail_mailbox: mailbox,
-      gmail_message_id: input.gmailMessageId,
-      gmail_thread_id: input.gmailThreadId,
-      mime_message_id: input.mimeMessageId ?? null,
-      last_message_at: occurredAt,
-    })
-    .select('id, ticket_number')
-    .single();
-
-  if (ticketError) {
-    if (ticketError.code === '23505') {
-      const { data: conflictTicket } = await db
-        .from('support_tickets')
-        .select('id, ticket_number')
-        .eq('gmail_mailbox', mailbox)
-        .eq('gmail_message_id', input.gmailMessageId)
-        .maybeSingle();
-
-      if (conflictTicket?.id) {
-        return {
-          action: 'duplicate',
-          ticketId: conflictTicket.id,
-          ticketNumber: conflictTicket.ticket_number ?? null,
-          messageId: null,
-        };
-      }
-    }
-    throw new Error(`support_ingest_ticket_failed:${ticketError.code ?? 'unknown'}`);
-  }
-
-  const { data: insertedMessage, error: messageError } = await db
-    .from('support_messages')
-    .insert({
-      ticket_id: insertedTicket.id,
-      author_id: null,
-      is_admin: false,
-      visibility: 'public',
-      channel: 'email',
-      sender_type: 'customer',
-      delivery_status: 'sent',
-      gmail_message_id: input.gmailMessageId,
-      gmail_thread_id: input.gmailThreadId,
-      mime_message_id: input.mimeMessageId ?? null,
-      content: input.content,
-      created_at: occurredAt,
-    })
-    .select('id')
-    .single();
-
-  if (messageError) {
-    await db.from('support_tickets').delete().eq('id', insertedTicket.id);
-    throw new Error(`support_ingest_message_failed:${messageError.code ?? 'unknown'}`);
-  }
-
+  if (!row.ticket_id || !row.message_id) throw new Error('support_gmail_intake_missing_ticket');
   return {
-    action: 'created',
-    ticketId: insertedTicket.id,
-    ticketNumber: insertedTicket.ticket_number ?? null,
-    messageId: insertedMessage?.id ?? null,
+    action: row.replayed || row.decision === 'continuidade' ? 'duplicate' : 'created',
+    ticketId: row.ticket_id,
+    ticketNumber: row.ticket_number,
+    messageId: row.message_id,
   };
 }
 
@@ -216,286 +80,104 @@ export interface CorrelateEmailReplyInput {
   inReplyTo?: string | null;
   referencesHeader?: string | null;
   senderEmail: string;
+  subject?: string;
   content: string;
   receivedAt?: string | null;
 }
 
+type GmailDecision = 'abertura' | 'continuidade' | 'abertura_apos_encerramento' | 'revisao' | 'unmatched';
+type GmailReviewReason = 'multiple_tickets_matched' | 'unexpected_sender' | 'unconfirmed_reference' | 'unexpected_mailbox';
+type GmailIntakeRow = {
+  decision: GmailDecision;
+  reason: GmailReviewReason | null;
+  replayed: boolean;
+  ticket_id: string | null;
+  ticket_number: string | null;
+  ticket_anterior: string | null;
+  message_id: string | null;
+  status: string | null;
+  previous_status: string | null;
+  user_id: string | null;
+  notion_page_id: string | null;
+  slack_thread_ts: string | null;
+  slack_channel_id: string | null;
+};
+
 export type CorrelateEmailReplyResult =
   | {
-      action: 'appended' | 'reopened';
+      action: 'appended' | 'created_after_closed' | 'duplicate';
       ticketId: string;
       ticketNumber: string | null;
+      ticketAnterior: string | null;
       messageId: string;
-      reopened: boolean;
-      previousStatus: string;
+      reopened: false;
+      previousStatus: string | null;
       notionPageId: string | null;
       slackThreadTs: string | null;
       slackChannelId: string | null;
     }
-  | {
-      action: 'duplicate';
-      ticketId: string;
-      messageId: string;
-    }
-  | {
-      action: 'unmatched';
-    }
-  | {
-      action: 'review_ambiguous';
-      reason: 'multiple_tickets_matched' | 'unexpected_sender';
-      ticketId?: string;
-    };
+  | { action: 'unmatched' | 'ignored' }
+  | { action: 'review_ambiguous'; reason: GmailReviewReason };
 
-interface TicketCandidate {
-  id: string;
-  ticket_number: string | null;
-  status: string;
-  contact_email: string | null;
-  reopen_count: number | null;
-  notion_page_id: string | null;
-  slack_thread_ts: string | null;
-  slack_channel_id: string | null;
-  gmail_thread_id: string | null;
-  gmail_mailbox: string | null;
+function gmailIntakeEventId(messageId: string, mimeMessageId?: string | null): string {
+  return mimeMessageId ? `gmail:studio-mlk:${mimeMessageId}` : `gmail-api:${messageId}`;
+}
+
+async function resolveGmailMessage(
+  input: CorrelateEmailReplyInput & { eventId: string; contactName?: string | null },
+  allowOpening: boolean,
+  db: SupabaseClient,
+): Promise<GmailIntakeRow> {
+  const { data, error } = await db.rpc('resolve_support_gmail_intake_atomic', {
+    p_event_id: input.eventId,
+    p_mailbox: normalizeEmail(input.mailbox),
+    p_gmail_message_id: input.gmailMessageId,
+    p_gmail_thread_id: input.gmailThreadId ?? null,
+    p_mime_message_id: input.mimeMessageId ?? null,
+    p_in_reply_to: input.inReplyTo ?? null,
+    p_references_header: input.referencesHeader ?? null,
+    p_reference_ids: [...new Set([
+      ...extractReferenceMessageIds(input.inReplyTo),
+      ...extractReferenceMessageIds(input.referencesHeader),
+    ])],
+    p_sender_email: normalizeEmail(input.senderEmail),
+    p_contact_name: input.contactName?.trim() || null,
+    p_subject: input.subject?.trim() || null,
+    p_content: input.content,
+    p_received_at: input.receivedAt ?? null,
+    p_allow_opening: allowOpening,
+  }).single<GmailIntakeRow>();
+  if (error || !data) throw new Error(`support_gmail_intake_failed:${error?.code ?? 'empty'}`);
+  return data;
 }
 
 export async function correlateEmailReply(
   input: CorrelateEmailReplyInput,
   db: SupabaseClient = defaultSupabase,
 ): Promise<CorrelateEmailReplyResult> {
-  const mailbox = normalizeEmail(input.mailbox);
-  const senderEmail = normalizeEmail(input.senderEmail);
-  const occurredAt = input.receivedAt || new Date().toISOString();
-
-  const { data: existingMessage } = await db
-    .from('support_messages')
-    .select('id, ticket_id')
-    .eq('gmail_message_id', input.gmailMessageId)
-    .maybeSingle();
-
-  if (existingMessage?.ticket_id) {
-    return {
-      action: 'duplicate',
-      ticketId: existingMessage.ticket_id,
-      messageId: existingMessage.id,
-    };
+  if (isInternalSupportEmail(input.senderEmail, input.subject)) return { action: 'ignored' };
+  if (normalizeEmail(input.mailbox) !== supportInboxEmail()) {
+    return { action: 'review_ambiguous', reason: 'unexpected_mailbox' };
   }
-
-  const candidateIds = new Set<string>();
-  const candidatesById = new Map<string, TicketCandidate>();
-
-  const ticketSelect =
-    'id, ticket_number, status, contact_email, reopen_count, notion_page_id, slack_thread_ts, slack_channel_id, gmail_thread_id, gmail_mailbox';
-
-  if (input.gmailThreadId) {
-    const { data: threadMatches, error } = await db
-      .from('support_tickets')
-      .select(ticketSelect)
-      .eq('gmail_mailbox', mailbox)
-      .eq('gmail_thread_id', input.gmailThreadId);
-
-    if (error) {
-      throw new Error(`support_correlate_thread_failed:${error.code ?? 'unknown'}`);
-    }
-    for (const row of (threadMatches ?? []) as TicketCandidate[]) {
-      candidateIds.add(row.id);
-      candidatesById.set(row.id, row);
-    }
+  const eventId = gmailIntakeEventId(input.gmailMessageId, input.mimeMessageId);
+  const row = await resolveGmailMessage({ ...input, eventId }, false, db);
+  if (row.decision === 'unmatched') return { action: 'unmatched' };
+  if (row.decision === 'revisao') {
+    return { action: 'review_ambiguous', reason: row.reason ?? 'unconfirmed_reference' };
   }
-
-  const refIds = [
-    ...extractReferenceMessageIds(input.inReplyTo),
-    ...extractReferenceMessageIds(input.referencesHeader),
-  ];
-
-  if (refIds.length > 0) {
-    const { data: msgRefMatches } = await db
-      .from('support_messages')
-      .select('ticket_id')
-      .in('mime_message_id', refIds);
-
-    for (const row of msgRefMatches ?? []) {
-      if (row.ticket_id) candidateIds.add(row.ticket_id);
-    }
-
-    const { data: ticketRefMatches } = await db
-      .from('support_tickets')
-      .select(ticketSelect)
-      .in('mime_message_id', refIds);
-
-    for (const row of (ticketRefMatches ?? []) as TicketCandidate[]) {
-      candidateIds.add(row.id);
-      candidatesById.set(row.id, row);
-    }
-  }
-
-  if (candidateIds.size === 0) {
-    return { action: 'unmatched' };
-  }
-
-  if (candidateIds.size > 1) {
-    return { action: 'review_ambiguous', reason: 'multiple_tickets_matched' };
-  }
-
-  const targetId = [...candidateIds][0];
-  let ticket = candidatesById.get(targetId);
-
-  if (!ticket) {
-    const { data: loadedTicket, error } = await db
-      .from('support_tickets')
-      .select(ticketSelect)
-      .eq('id', targetId)
-      .maybeSingle();
-
-    if (error || !loadedTicket) {
-      return { action: 'unmatched' };
-    }
-    ticket = loadedTicket as TicketCandidate;
-  }
-
-  const expectedEmail = ticket.contact_email ? normalizeEmail(ticket.contact_email) : '';
-  if (!expectedEmail || senderEmail !== expectedEmail) {
-    return {
-      action: 'review_ambiguous',
-      reason: 'unexpected_sender',
-      ticketId: ticket.id,
-    };
-  }
-
-  const maybeRpc = (db as unknown as {
-    rpc?: (
-      fn: string,
-      params: Record<string, unknown>,
-    ) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>;
-  }).rpc;
-
-  if (typeof maybeRpc === 'function') {
-    const { data: rpcData, error: rpcError } = await maybeRpc.call(
-      db,
-      'correlate_support_email_reply_atomic',
-      {
-        p_ticket_id: ticket.id,
-        p_mailbox: mailbox,
-        p_gmail_message_id: input.gmailMessageId,
-        p_gmail_thread_id: input.gmailThreadId ?? null,
-        p_mime_message_id: input.mimeMessageId ?? null,
-        p_in_reply_to: input.inReplyTo ?? null,
-        p_references_header: input.referencesHeader ?? null,
-        p_content: input.content,
-        p_received_at: occurredAt,
-      },
-    );
-
-    if (rpcError) {
-      throw new Error(`support_correlate_atomic_failed:${rpcError.code ?? rpcError.message ?? 'unknown'}`);
-    }
-
-    const row = Array.isArray(rpcData) ? rpcData[0] : rpcData;
-    if (!row) {
-      throw new Error('support_correlate_atomic_empty');
-    }
-
-    if (row.action === 'duplicate') {
-      return {
-        action: 'duplicate',
-        ticketId: String(row.ticket_id),
-        messageId: String(row.message_id),
-      };
-    }
-
-    return {
-      action: row.reopened ? 'reopened' : 'appended',
-      ticketId: String(row.ticket_id),
-      ticketNumber: row.ticket_number ?? null,
-      messageId: String(row.message_id),
-      reopened: Boolean(row.reopened),
-      previousStatus: String(row.previous_status),
-      notionPageId: row.notion_page_id ?? null,
-      slackThreadTs: row.slack_thread_ts ?? null,
-      slackChannelId: row.slack_channel_id ?? null,
-    };
-  }
-
-  const { data: insertedMessage, error: messageError } = await db
-    .from('support_messages')
-    .insert({
-      ticket_id: ticket.id,
-      author_id: null,
-      is_admin: false,
-      visibility: 'public',
-      channel: 'email',
-      sender_type: 'customer',
-      delivery_status: 'sent',
-      gmail_message_id: input.gmailMessageId,
-      gmail_thread_id: input.gmailThreadId ?? ticket.gmail_thread_id ?? null,
-      mime_message_id: input.mimeMessageId ?? null,
-      in_reply_to: input.inReplyTo ?? null,
-      references_header: input.referencesHeader ?? null,
-      content: input.content,
-      created_at: occurredAt,
-    })
-    .select('id')
-    .single();
-
-  if (messageError) {
-    if (messageError.code === '23505') {
-      const { data: dupMsg } = await db
-        .from('support_messages')
-        .select('id')
-        .eq('gmail_message_id', input.gmailMessageId)
-        .maybeSingle();
-
-      if (dupMsg?.id) {
-        return {
-          action: 'duplicate',
-          ticketId: ticket.id,
-          messageId: dupMsg.id,
-        };
-      }
-    }
-    throw new Error(`support_correlate_insert_failed:${messageError.code ?? 'unknown'}`);
-  }
-
-  const previousStatus = ticket.status;
-  const shouldReopen = previousStatus === 'resolved' || previousStatus === 'closed';
-  const nowIso = new Date().toISOString();
-
-  const ticketPatch: Record<string, unknown> = {
-    last_message_at: occurredAt,
-    updated_at: nowIso,
-  };
-
-  if (!ticket.gmail_mailbox) ticketPatch.gmail_mailbox = mailbox;
-  if (!ticket.gmail_thread_id && input.gmailThreadId) {
-    ticketPatch.gmail_thread_id = input.gmailThreadId;
-  }
-
-  if (shouldReopen) {
-    ticketPatch.status = 'open';
-    ticketPatch.reopened_at = nowIso;
-    ticketPatch.reopen_count = (ticket.reopen_count ?? 0) + 1;
-    ticketPatch.resolved_at = null;
-  }
-
-  const { error: updateError } = await db
-    .from('support_tickets')
-    .update(ticketPatch)
-    .eq('id', ticket.id);
-
-  if (updateError) {
-    throw new Error(`support_correlate_update_failed:${updateError.code ?? 'unknown'}`);
-  }
-
+  if (!row.ticket_id || !row.message_id) throw new Error('support_gmail_intake_missing_ticket');
   return {
-    action: shouldReopen ? 'reopened' : 'appended',
-    ticketId: ticket.id,
-    ticketNumber: ticket.ticket_number ?? null,
-    messageId: insertedMessage.id,
-    reopened: shouldReopen,
-    previousStatus,
-    notionPageId: ticket.notion_page_id ?? null,
-    slackThreadTs: ticket.slack_thread_ts ?? null,
-    slackChannelId: ticket.slack_channel_id ?? null,
+    action: row.replayed ? 'duplicate'
+      : row.decision === 'abertura_apos_encerramento' ? 'created_after_closed' : 'appended',
+    ticketId: row.ticket_id,
+    ticketNumber: row.ticket_number,
+    ticketAnterior: row.ticket_anterior,
+    messageId: row.message_id,
+    reopened: false,
+    previousStatus: row.previous_status,
+    notionPageId: row.notion_page_id,
+    slackThreadTs: row.slack_thread_ts,
+    slackChannelId: row.slack_channel_id,
   };
 }
 
@@ -879,6 +561,15 @@ const intakeGmailSchema = z.object({
   event_id: z.string().max(305),
   email_cliente: z.string().email().max(320),
   rfc_message_id: gmailRfcMessageId,
+  gmail_message_id: z.string().min(1).max(200).optional(),
+  gmail_thread_id: z.string().min(1).max(200).nullish(),
+  caixa_suporte: z.string().email().max(320).optional(),
+  nome_cliente: z.string().max(320).nullish(),
+  assunto: z.string().trim().min(1).max(500),
+  mensagem: z.string().trim().min(1).max(12000),
+  in_reply_to: gmailRfcMessageId.nullish(),
+  references: z.string().max(10000).nullish(),
+  ocorrido_em: z.string().datetime({ offset: true }).nullish(),
 });
 
 export const supportIntakeEventSchema = z
@@ -889,16 +580,28 @@ export const supportIntakeEventSchema = z
   });
 
 type IntakeFormEvent = z.infer<typeof intakeFormSchema>;
+type IntakeGmailEvent = z.infer<typeof intakeGmailSchema>;
 type AccountSituation = 'ativo' | 'inativo' | 'sem_cadastro' | 'desconhecido';
+type AccountDetail = 'Pagante ativo' | 'Acesso teste ativo' | 'Pagou - acesso vencido'
+  | 'Conta sem compra' | 'Sem cadastro' | 'Interno ou teste' | 'Desconhecido';
+type IntakeAccount = {
+  situacao_cadastro: AccountSituation;
+  situacao_cadastro_detalhe: AccountDetail;
+  acesso_ate: string | null;
+};
+const UNKNOWN_ACCOUNT: IntakeAccount = {
+  situacao_cadastro: 'desconhecido',
+  situacao_cadastro_detalhe: 'Desconhecido',
+  acesso_ate: null,
+};
 type AccountLink = 'verificado' | 'pendente';
-type IntakeContext = {
+type IntakeContext = IntakeAccount & {
   event_type: IntakeFormEvent['event_type'] | null;
   ticket_id: string | null;
   ticket_number: string | null;
-  ticket_anterior: null;
+  ticket_anterior: string | null;
   status_chamado: string | null;
-  acao_chamado: 'abertura' | 'continuidade' | 'revisao';
-  situacao_cadastro: AccountSituation;
+  acao_chamado: 'abertura' | 'continuidade' | 'abertura_apos_encerramento' | 'revisao' | 'ignorado';
   vinculo_conta: AccountLink;
   motivo_revisao: string | null;
   notion_page_id: string | null;
@@ -908,7 +611,7 @@ export type IntakeSlackClaim = {
   channel_id: string;
   thread_ts: string | null;
 };
-type ResolveFormIntakeResult = {
+type ResolveIntakeResult = {
   context: IntakeContext;
   slack_claim: IntakeSlackClaim | null;
 };
@@ -932,7 +635,9 @@ async function claimIntakeSlackAlert(
   if (!channel) return null;
   const effectKey = eventType === 'support.ticket_created'
     ? `slack:ticket_created:${ticket.id}`
-    : `slack:${eventType}:${eventId}`;
+    : `slack:${eventType}:${eventId.startsWith('gmail:')
+      ? createHash('sha256').update(eventId).digest('hex')
+      : eventId}`;
   const claim = await claimSupportEffect(
     { effectKey, ticketId: ticket.id, effectType: 'slack_alert', destination: channel },
     db,
@@ -942,16 +647,20 @@ async function claimIntakeSlackAlert(
   return { effect_key: claim.effectKey, channel_id: channel, thread_ts: threadTs };
 }
 
-function intakeReview(event: IntakeFormEvent, reason: string): ResolveFormIntakeResult {
+function intakeReview(
+  event: IntakeFormEvent | IntakeGmailEvent,
+  reason: string,
+  action: 'revisao' | 'ignorado' = 'revisao',
+): ResolveIntakeResult {
   return {
     context: {
-      event_type: event.event_type ?? null,
+      event_type: event.origem === 'gmail' ? null : event.event_type ?? null,
       ticket_id: null,
       ticket_number: null,
       ticket_anterior: null,
       status_chamado: null,
-      acao_chamado: 'revisao',
-      situacao_cadastro: 'desconhecido',
+      acao_chamado: action,
+      ...UNKNOWN_ACCOUNT,
       vinculo_conta: 'pendente',
       motivo_revisao: reason,
       notion_page_id: null,
@@ -972,41 +681,130 @@ async function readIntakeAccount(userId: string | null, email: string, db: Supab
 async function classifyIntakeAccount(
   profile: { id: string; role: string | null; is_test: boolean | null; test_ends_at: string | null },
   db: SupabaseClient,
-): Promise<AccountSituation> {
-  if (profile.role === 'admin') return 'ativo';
-
-  const now = new Date().toISOString();
-  const { data: active, error } = await db
-    .from('subscriptions')
-    .select('id')
-    .eq('user_id', profile.id)
-    .eq('product_type', 'nome_social')
-    .gt('ends_at', now)
-    .limit(1);
-  if (error) return 'desconhecido';
-  if (active?.length) return 'ativo';
-
-  if (!profile.is_test || (profile.test_ends_at && Date.parse(profile.test_ends_at) <= Date.parse(now))) {
-    return 'inativo';
+): Promise<IntakeAccount> {
+  if (profile.role === 'admin') {
+    return { situacao_cadastro: 'ativo', situacao_cadastro_detalhe: 'Interno ou teste', acesso_ate: null };
   }
 
-  const { data: trials, error: trialError } = await db
+  const now = Date.now();
+  const { data, error } = await db
     .from('subscriptions')
-    .select('id')
-    .eq('user_id', profile.id)
-    .gt('ends_at', now)
-    .like('stripe_session_id', 'trial_%')
-    .limit(1);
-  if (trialError) return 'desconhecido';
-  return trials?.length ? 'inativo' : 'ativo';
+    .select('product_type, ends_at, stripe_session_id, payment_provider, refunded_at')
+    .eq('user_id', profile.id);
+  if (error) return UNKNOWN_ACCOUNT;
+
+  const subscriptions = (data ?? [])
+    .filter((row) => !row.refunded_at && Number.isFinite(Date.parse(row.ends_at)))
+    .sort((a, b) => Date.parse(b.ends_at) - Date.parse(a.ends_at));
+  const isTrial = (row: (typeof subscriptions)[number]) =>
+    row.payment_provider === 'test' || row.stripe_session_id?.startsWith('trial_');
+  const isActive = (row: (typeof subscriptions)[number]) => Date.parse(row.ends_at) > now;
+  const nomeSocial = subscriptions.filter((row) => row.product_type === 'nome_social');
+  const paid = nomeSocial.find((row) => !isTrial(row));
+  if (paid && isActive(paid)) {
+    return { situacao_cadastro: 'ativo', situacao_cadastro_detalhe: 'Pagante ativo', acesso_ate: paid.ends_at };
+  }
+
+  const trial = nomeSocial.find((row) => isTrial(row) && isActive(row));
+  if (trial) {
+    return { situacao_cadastro: 'ativo', situacao_cadastro_detalhe: 'Acesso teste ativo', acesso_ate: trial.ends_at };
+  }
+
+  const globalTestActive = profile.is_test &&
+    (!profile.test_ends_at || Date.parse(profile.test_ends_at) > now) &&
+    !subscriptions.some((row) => isTrial(row) && isActive(row));
+  if (globalTestActive) {
+    return { situacao_cadastro: 'ativo', situacao_cadastro_detalhe: 'Acesso teste ativo', acesso_ate: profile.test_ends_at };
+  }
+
+  if (paid) {
+    return { situacao_cadastro: 'inativo', situacao_cadastro_detalhe: 'Pagou - acesso vencido', acesso_ate: paid.ends_at };
+  }
+  if (profile.is_test || nomeSocial.some(isTrial)) {
+    return { situacao_cadastro: 'inativo', situacao_cadastro_detalhe: 'Interno ou teste', acesso_ate: null };
+  }
+  return { situacao_cadastro: 'inativo', situacao_cadastro_detalhe: 'Conta sem compra', acesso_ate: null };
+}
+
+type IntakeProfile = Parameters<typeof classifyIntakeAccount>[0];
+async function describeIntakeAccount(
+  profile: IntakeProfile | null,
+  lookupFailed: boolean,
+  db: SupabaseClient,
+): Promise<IntakeAccount> {
+  const account = lookupFailed ? UNKNOWN_ACCOUNT
+    : profile ? await classifyIntakeAccount(profile, db)
+    : { situacao_cadastro: 'sem_cadastro', situacao_cadastro_detalhe: 'Sem cadastro', acesso_ate: null } as const;
+  if (account.situacao_cadastro === 'desconhecido') {
+    console.warn(JSON.stringify({ scope: 'support_intake_account_lookup', ok: false }));
+  }
+  return account;
+}
+
+async function resolveGmailIntake(event: IntakeGmailEvent, db: SupabaseClient): Promise<ResolveIntakeResult> {
+  if (isInternalSupportEmail(event.email_cliente, event.assunto)) {
+    return intakeReview(event, 'Mensagem interna de suporte ignorada.', 'ignorado');
+  }
+  if (!event.caixa_suporte || normalizeEmail(event.caixa_suporte) !== supportInboxEmail()) {
+    return intakeReview(event, 'Caixa de suporte não confirmada.');
+  }
+  if (!event.gmail_message_id) {
+    return intakeReview(event, 'Identificador da mensagem do Gmail ausente.');
+  }
+
+  const row = await resolveGmailMessage({
+    eventId: event.event_id,
+    mailbox: event.caixa_suporte,
+    gmailMessageId: event.gmail_message_id,
+    gmailThreadId: event.gmail_thread_id,
+    mimeMessageId: event.rfc_message_id,
+    inReplyTo: event.in_reply_to,
+    referencesHeader: event.references,
+    senderEmail: event.email_cliente,
+    contactName: event.nome_cliente,
+    subject: event.assunto,
+    content: event.mensagem,
+    receivedAt: event.ocorrido_em,
+  }, true, db);
+  if (row.decision === 'revisao' || row.decision === 'unmatched') {
+    return intakeReview(event, row.reason ?? 'unconfirmed_reference');
+  }
+  if (!row.ticket_id || !row.ticket_number || !row.message_id) {
+    throw new Error('support_gmail_intake_missing_ticket');
+  }
+
+  const { profile, error } = await readIntakeAccount(row.user_id, normalizeEmail(event.email_cliente), db);
+  const account = await describeIntakeAccount(profile, Boolean(error || (row.user_id && !profile)), db);
+  const eventType = row.decision === 'continuidade' ? 'support.customer_replied' : 'support.ticket_created';
+  return {
+    context: {
+      event_type: eventType,
+      ticket_id: row.ticket_id,
+      ticket_number: row.ticket_number,
+      ticket_anterior: row.ticket_anterior,
+      status_chamado: row.status,
+      acao_chamado: row.decision,
+      ...account,
+      vinculo_conta: row.user_id ? 'verificado' : 'pendente',
+      motivo_revisao: account.situacao_cadastro === 'desconhecido' ? 'Consulta de cadastro indisponível para este evento.' : null,
+      notion_page_id: row.notion_page_id,
+    },
+    slack_claim: account.situacao_cadastro === 'desconhecido' ? null
+      : await claimIntakeSlackAlert({
+        id: row.ticket_id,
+        slack_thread_ts: row.slack_thread_ts,
+        slack_channel_id: row.slack_channel_id,
+      }, eventType, event.event_id, db),
+  };
 }
 
 // Formulários já foram persistidos pelo site. A leitura da outbox valida a reentrega
 // sem gravar outro chamado e sem confiar nos vínculos de conta enviados pelo n8n.
 export async function resolveSupportIntake(
-  event: IntakeFormEvent,
+  event: IntakeFormEvent | IntakeGmailEvent,
   db: SupabaseClient = defaultSupabase,
-): Promise<ResolveFormIntakeResult> {
+): Promise<ResolveIntakeResult> {
+  if (event.origem === 'gmail') return resolveGmailIntake(event, db);
   if (!event.ticket_id || !event.ticket_number || !event.event_type) {
     return intakeReview(event, 'Evento ou identificadores do chamado ausentes.');
   }
@@ -1058,16 +856,8 @@ export async function resolveSupportIntake(
     return intakeReview(event, 'Evento de reabertura emitido pelo fluxo anterior do site.');
   }
 
-  const situation = accountError || (ownerId && !profile)
-    ? 'desconhecido'
-    : profile
-      ? await classifyIntakeAccount(profile, db)
-      : 'sem_cadastro';
-  if (situation === 'desconhecido') {
-    console.warn(JSON.stringify({ scope: 'support_intake_account_lookup', ok: false }));
-  }
-
-  const slackClaim = situation === 'desconhecido'
+  const account = await describeIntakeAccount(profile, Boolean(accountError || (ownerId && !profile)), db);
+  const slackClaim = account.situacao_cadastro === 'desconhecido'
     ? null
     : await claimIntakeSlackAlert(ticket, event.event_type, eventId, db);
 
@@ -1079,9 +869,9 @@ export async function resolveSupportIntake(
       ticket_anterior: null,
       status_chamado: ticket.status,
       acao_chamado: isOpening ? 'abertura' : 'continuidade',
-      situacao_cadastro: situation,
+      ...account,
       vinculo_conta: ownerId ? 'verificado' : 'pendente',
-      motivo_revisao: situation === 'desconhecido' ? 'Consulta de cadastro indisponível para este evento.' : null,
+      motivo_revisao: account.situacao_cadastro === 'desconhecido' ? 'Consulta de cadastro indisponível para este evento.' : null,
       notion_page_id: ticket.notion_page_id ?? null,
     },
     slack_claim: slackClaim,

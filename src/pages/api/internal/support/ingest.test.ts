@@ -21,6 +21,7 @@ interface TicketRow {
   reopened_at: string | null;
   reopen_count: number;
   resolved_at: string | null;
+  previous_ticket_id?: string;
   last_message_at: string;
   updated_at: string;
 }
@@ -62,6 +63,7 @@ const outbox: Array<Record<string, unknown>> = [];
 const profiles: Array<Record<string, unknown>> = [];
 const subscriptions: Array<Record<string, unknown>> = [];
 let accountReadFails = false;
+let subscriptionReadFails = false;
 let seq = 100;
 
 function resetDb() {
@@ -72,6 +74,8 @@ function resetDb() {
   profiles.length = 0;
   subscriptions.length = 0;
   accountReadFails = false;
+  subscriptionReadFails = false;
+  gmailResults.clear();
   seq = 100;
 }
 
@@ -245,21 +249,84 @@ function createFrom() {
           }
           return Promise.resolve({ error: null }).then(onFulfilled, onRejected);
         }
-        return Promise.resolve({ data: matchAll(), error: null }).then(onFulfilled, onRejected);
+        const response = table === 'subscriptions' && subscriptionReadFails
+          ? { data: null, error: { code: 'unavailable' } }
+          : { data: matchAll(), error: null };
+        return Promise.resolve(response).then(onFulfilled, onRejected);
       },
     };
     return builder;
   };
 }
 
-let mockRpcHandler:
-  | ((fn: string, params: Record<string, unknown>) => Promise<{ data: unknown; error: { code?: string; message?: string } | null }>)
-  | undefined;
+type RpcResult = { data: unknown; error: { code: string } | null };
+const gmailResults = new Map<string, Record<string, unknown>>();
+let mockRpcHandler: (fn: string, params: Record<string, unknown>) => Promise<RpcResult>;
 
+async function fakeGmailRpc(fn: string, params: Record<string, unknown>): Promise<RpcResult> {
+  assert.equal(fn, 'resolve_support_gmail_intake_atomic');
+  const gmailId = String(params.p_gmail_message_id);
+  const sender = String(params.p_sender_email);
+  const mailbox = String(params.p_mailbox);
+  const thread = params.p_gmail_thread_id as string | null;
+  const eventId = String(params.p_event_id);
+  const existing = gmailResults.get(eventId) ?? gmailResults.get(gmailId);
+  if (existing) return { data: { ...existing, replayed: true }, error: null };
+
+  const references = params.p_reference_ids as string[];
+  const candidates = tickets.filter((row) =>
+    (row.gmail_mailbox === mailbox && thread && row.gmail_thread_id === thread) ||
+    messages.some((message) => message.ticket_id === row.id && references.includes(message.mime_message_id ?? '')),
+  );
+  const leaves = candidates.filter((row) => !candidates.some((other) => other.previous_ticket_id === row.id));
+  const candidate = leaves[0];
+  if (leaves.length > 1 || (candidate && candidate.contact_email !== sender) || (!candidate && references.length)) {
+    const reason = leaves.length > 1 ? 'multiple_tickets_matched'
+      : candidate ? 'unexpected_sender' : 'unconfirmed_reference';
+    return { data: { decision: 'revisao', reason }, error: null };
+  }
+  if (!candidate && !params.p_allow_opening) return { data: { decision: 'unmatched' }, error: null };
+
+  const previousStatus = candidate?.status ?? null;
+  const afterClosing = previousStatus === 'closed' || previousStatus === 'resolved';
+  // Synchronous mutations model the single RPC boundary, independent of API delivery order.
+  let ticket = candidate;
+  if (!ticket || afterClosing) {
+    const created = await mockSupabase.from('support_tickets').insert({
+      gmail_mailbox: mailbox, gmail_thread_id: thread, gmail_message_id: gmailId,
+      mime_message_id: params.p_mime_message_id, contact_email: sender, subject: params.p_subject,
+    }).single();
+    ticket = created.data as TicketRow;
+    if (afterClosing) ticket.previous_ticket_id = candidate.id;
+  }
+  const result = {
+    decision: afterClosing ? 'abertura_apos_encerramento' : candidate ? 'continuidade' : 'abertura',
+    ticket_id: ticket.id, ticket_number: ticket.ticket_number,
+    ticket_anterior: afterClosing ? candidate.ticket_number : null,
+    status: ticket.status, previous_status: previousStatus, user_id: ticket.user_id,
+    notion_page_id: ticket.notion_page_id, slack_thread_ts: null, slack_channel_id: null,
+    message_id: `msg-${gmailId}`,
+  };
+  gmailResults.set(eventId, result);
+  gmailResults.set(gmailId, result);
+  await mockSupabase.from('support_messages').insert({
+    ticket_id: ticket.id, gmail_message_id: gmailId, gmail_thread_id: thread,
+    mime_message_id: params.p_mime_message_id, content: params.p_content,
+  }).single();
+  return { data: result, error: null };
+}
+
+let gmailRpcQueue = Promise.resolve();
 const mockSupabase = {
   from: createFrom(),
-  get rpc() {
-    return mockRpcHandler;
+  rpc(fn: string, params: Record<string, unknown>) {
+    return {
+      single: () => {
+        const pending = gmailRpcQueue.then(() => mockRpcHandler(fn, params));
+        gmailRpcQueue = pending.then(() => undefined, () => undefined);
+        return pending;
+      },
+    };
   },
 } as unknown as SupabaseClient;
 
@@ -284,7 +351,7 @@ async function callIngest(body: unknown, secret = 'segredo-interno-teste') {
 describe('POST /api/internal/support/ingest (DEV-365)', { concurrency: false }, () => {
   beforeEach(() => {
     resetDb();
-    mockRpcHandler = undefined;
+    mockRpcHandler = fakeGmailRpc;
     process.env.INTERNAL_API_SECRET = 'segredo-interno-teste';
   });
 
@@ -305,7 +372,7 @@ describe('POST /api/internal/support/ingest (DEV-365)', { concurrency: false }, 
     assert.equal(tickets.length, 0);
   });
 
-  it('cria chamado de e-mail com dedupe por gmailMessageId e correlaciona retorno + reabertura', async () => {
+  it('mantém a rota legada e abre novo protocolo após encerramento', async () => {
     const createRes = await callIngest({
       action: 'create_from_email',
       mailbox: 'suporte@nomemagnetico.com.br',
@@ -337,7 +404,7 @@ describe('POST /api/internal/support/ingest (DEV-365)', { concurrency: false }, 
     assert.equal(dup.action, 'duplicate');
     assert.equal(tickets.length, 1);
 
-    // Fecha o chamado e testa reabertura por resposta na mesma thread com mesmo remetente
+    // A resposta na mesma conversa cria o sucessor sem reabrir o chamado.
     tickets[0].status = 'closed';
     const replyRes = await callIngest({
       action: 'correlate_email_reply',
@@ -349,10 +416,12 @@ describe('POST /api/internal/support/ingest (DEV-365)', { concurrency: false }, 
       content: 'Complementando minha dúvida após fechamento.',
     });
     const reply = await replyRes.json();
-    assert.equal(reply.action, 'reopened');
-    assert.equal(reply.reopened, true);
-    assert.equal(tickets[0].status, 'open');
-    assert.equal(tickets[0].reopen_count, 1);
+    assert.equal(reply.action, 'created_after_closed');
+    assert.equal(reply.reopened, false);
+    assert.equal(reply.ticketAnterior, created.ticketNumber);
+    assert.notEqual(reply.ticketId, created.ticketId);
+    assert.equal(tickets[0].status, 'closed');
+    assert.equal(tickets[0].reopen_count, 0);
     assert.equal(messages.length, 2);
   });
 
@@ -473,148 +542,25 @@ describe('POST /api/internal/support/ingest (DEV-365)', { concurrency: false }, 
     assert.equal(messages.length, 2);
   });
 
-  it('usa create_support_ticket_from_email_atomic com rollback total em falha da mensagem e dedupe', async () => {
-    let failOnMessage = false;
-    const rpcCalls: Array<{ fn: string; params: Record<string, unknown> }> = [];
-
+  it('falha sem escrever fora da RPC quando a operação transacional falha', async () => {
     mockRpcHandler = async (fn, params) => {
-      rpcCalls.push({ fn, params });
-      if (fn !== 'create_support_ticket_from_email_atomic') {
-        return { data: null, error: { code: '42883', message: 'unknown_fn' } };
-      }
-
-      const mailbox = String(params.p_mailbox);
-      const gmailMessageId = String(params.p_gmail_message_id);
-      const dupMsg = messages.find((m) => m.gmail_message_id === gmailMessageId);
-      if (dupMsg) {
-        const dupTicket = tickets.find((t) => t.id === dupMsg.ticket_id);
-        return {
-          data: [
-            {
-              action: 'duplicate',
-              ticket_id: dupMsg.ticket_id,
-              ticket_number: dupTicket?.ticket_number ?? null,
-              message_id: dupMsg.id,
-            },
-          ],
-          error: null,
-        };
-      }
-
-      // Simula transação atômica com rollback caso falhe ao inserir a mensagem
-      const snapshotTickets = [...tickets];
-      const snapshotMessages = [...messages];
-      try {
-        seq += 1;
-        const ticketId = `00000000-0000-4000-8000-${String(seq).padStart(12, '0')}`;
-        const ticketNumber = `TKT-${seq}`;
-        tickets.push({
-          id: ticketId,
-          ticket_number: ticketNumber,
-          subject: String(params.p_subject),
-          status: 'open',
-          contact_email: String(params.p_contact_email),
-          contact_name: (params.p_contact_name as string) ?? null,
-          user_id: null,
-          source: 'email',
-          gmail_mailbox: mailbox,
-          gmail_message_id: gmailMessageId,
-          gmail_thread_id: String(params.p_gmail_thread_id),
-          mime_message_id: (params.p_mime_message_id as string) ?? null,
-          notion_page_id: null,
-          slack_thread_ts: null,
-          slack_channel_id: null,
-          reopened_at: null,
-          reopen_count: 0,
-          resolved_at: null,
-          last_message_at: String(params.p_received_at),
-          updated_at: String(params.p_received_at),
-        });
-        if (failOnMessage) {
-          throw new Error('message_insert_failed');
-        }
-        const messageId = `10000000-0000-4000-8000-${String(seq).padStart(12, '0')}`;
-        messages.push({
-          id: messageId,
-          ticket_id: ticketId,
-          author_id: null,
-          is_admin: false,
-          visibility: 'public',
-          channel: 'email',
-          sender_type: 'customer',
-          delivery_status: 'sent',
-          gmail_message_id: gmailMessageId,
-          gmail_thread_id: String(params.p_gmail_thread_id),
-          mime_message_id: (params.p_mime_message_id as string) ?? null,
-          in_reply_to: null,
-          references_header: null,
-          content: String(params.p_content),
-          created_at: String(params.p_received_at),
-        });
-        return {
-          data: [
-            {
-              action: 'created',
-              ticket_id: ticketId,
-              ticket_number: ticketNumber,
-              message_id: messageId,
-            },
-          ],
-          error: null,
-        };
-      } catch {
-        tickets.splice(0, tickets.length, ...snapshotTickets);
-        messages.splice(0, messages.length, ...snapshotMessages);
-        return { data: null, error: { code: 'XX000', message: 'message_insert_failed' } };
-      }
+      assert.equal(fn, 'resolve_support_gmail_intake_atomic');
+      assert.equal(params.p_sender_email, 'cliente@example.com');
+      assert.equal(params.p_allow_opening, true);
+      return { data: null, error: { code: '23514' } };
     };
-
-    // 1. Falha ao gravar 1a mensagem -> rollback completo, zero tickets órfãos
-    failOnMessage = true;
-    const failedRes = await callIngest({
+    const response = await callIngest({
       action: 'create_from_email',
       mailbox: 'suporte@nomemagnetico.com.br',
       gmailMessageId: 'gm-atomic-fail',
       gmailThreadId: 'th-atomic-fail',
-      contactEmail: 'cliente@example.com',
-      subject: 'Falha atômica',
-      content: 'Conteúdo inicial',
+      contactEmail: 'Cliente@Example.com',
+      subject: 'Assunto',
+      content: 'Mensagem',
     });
-    assert.equal(failedRes.status, 500);
+    assert.equal(response.status, 500);
     assert.equal(tickets.length, 0);
     assert.equal(messages.length, 0);
-
-    // 2. Sucesso -> cria ticket + 1a mensagem na mesma transação RPC
-    failOnMessage = false;
-    const okRes = await callIngest({
-      action: 'create_from_email',
-      mailbox: 'suporte@nomemagnetico.com.br',
-      gmailMessageId: 'gm-atomic-ok',
-      gmailThreadId: 'th-atomic-ok',
-      contactEmail: 'ClienteAtomic@Example.com',
-      subject: 'Sucesso atômico',
-      content: 'Primeira mensagem atômica.',
-    });
-    assert.equal(okRes.status, 200);
-    const created = await okRes.json();
-    assert.equal(created.action, 'created');
-    assert.equal(tickets.length, 1);
-    assert.equal(messages.length, 1);
-    assert.equal(rpcCalls.some((c) => c.fn === 'create_support_ticket_from_email_atomic'), true);
-
-    // 3. Reenvio -> deduplica via RPC
-    const dupRes = await callIngest({
-      action: 'create_from_email',
-      mailbox: 'suporte@nomemagnetico.com.br',
-      gmailMessageId: 'gm-atomic-ok',
-      gmailThreadId: 'th-atomic-ok',
-      contactEmail: 'clienteatomic@example.com',
-      subject: 'Sucesso atômico',
-      content: 'Primeira mensagem atômica.',
-    });
-    assert.equal(dupRes.status, 200);
-    assert.equal((await dupRes.json()).action, 'duplicate');
-    assert.equal(tickets.length, 1);
   });
 });
 
@@ -670,6 +616,7 @@ describe('resolve_intake — eventos de formulário (DEV-367)', () => {
 
   beforeEach(() => {
     resetDb();
+    mockRpcHandler = fakeGmailRpc;
     process.env.INTERNAL_API_SECRET = 'segredo-interno-teste';
   });
 
@@ -691,6 +638,8 @@ describe('resolve_intake — eventos de formulário (DEV-367)', () => {
         status_chamado: 'open',
         acao_chamado: 'abertura',
         situacao_cadastro: 'ativo',
+        situacao_cadastro_detalhe: 'Pagante ativo',
+        acesso_ate: '2099-01-01',
         vinculo_conta: 'verificado',
         motivo_revisao: null,
         notion_page_id: 'notion-18',
@@ -803,16 +752,108 @@ describe('resolve_intake — eventos de formulário (DEV-367)', () => {
     }
   });
 
-  it('retorna indisponibilidade recuperável para Gmail sem acionar a reabertura legada', async () => {
-    const event = {
+  it('detalha acesso pago, vencido, de teste, interno e falhas de assinatura', async () => {
+    const event = seedForm(ownerId);
+    const profile = { id: ownerId, email, role: 'customer', is_test: false, test_ends_at: null };
+    profiles.push(profile);
+    const cases = [
+      { detail: 'Conta sem compra', situation: 'inativo', until: null },
+      { detail: 'Pagou - acesso vencido', situation: 'inativo', until: '2020-01-31T00:00:00Z',
+        subscription: { starts_at: '2020-01-01T00:00:00Z', ends_at: '2020-01-31T00:00:00Z' } },
+      { detail: 'Acesso teste ativo', situation: 'ativo', until: '2099-01-31T00:00:00Z', isTest: true,
+        subscription: { stripe_session_id: 'trial_sintetico', starts_at: '2099-01-01T00:00:00Z', ends_at: '2099-01-31T00:00:00Z' } },
+      { detail: 'Interno ou teste', situation: 'ativo', until: null, role: 'admin' },
+      { detail: 'Desconhecido', situation: 'desconhecido', until: null, lookupError: true },
+    ];
+    for (const scenario of cases) {
+      Object.assign(profile, { is_test: scenario.isTest ?? false, role: scenario.role ?? 'customer' });
+      subscriptions.length = 0;
+      if (scenario.subscription) {
+        subscriptions.push({ user_id: ownerId, product_type: 'nome_social', ...scenario.subscription });
+      }
+      subscriptionReadFails = scenario.lookupError ?? false;
+      const response = await callIngest({ action: 'resolve_intake', event });
+      assert.equal(response.status, scenario.lookupError ? 503 : 200);
+      const { context } = await response.json();
+      assert.equal(context.situacao_cadastro, scenario.situation);
+      assert.equal(context.situacao_cadastro_detalhe, scenario.detail);
+      assert.equal(context.acesso_ate, scenario.until);
+    }
+  });
+
+  function gmailEvent(id: string, fields: Record<string, unknown> = {}) {
+    return {
       versao: 1,
       origem: 'gmail',
-      event_id: 'gmail:studio-mlk:<email@example.com>',
-      rfc_message_id: '<email@example.com>',
+      event_id: `gmail:studio-mlk:<${id}@example.com>`,
+      rfc_message_id: `<${id}@example.com>`,
+      gmail_message_id: id,
+      gmail_thread_id: 'gmail-thread-teste',
+      caixa_suporte: 'suporte@nomemagnetico.com.br',
       email_cliente: email,
+      assunto: 'Chamado de teste',
+      mensagem: 'Mensagem sintética',
+      ...fields,
     };
-    assert.equal((await callIngest({ action: 'resolve_intake', event })).status, 503);
-    assert.equal((await callIngest({ action: 'resolve_intake', event: { ...event, event_id: 'inventado' } })).status, 400);
-    assert.equal(tickets.length, 0);
+  }
+
+  async function resolveGmail(event: ReturnType<typeof gmailEvent>) {
+    const response = await callIngest({ action: 'resolve_intake', event });
+    assert.equal(response.status, 200);
+    return (await response.json()).context;
+  }
+
+  it('reentrega Gmail novo em paralelo, continua no mesmo TKT e cria sucessor após encerramento', async () => {
+    profiles.push({ id: ownerId, email, role: 'customer', is_test: false });
+    const start = gmailEvent('abertura');
+    const results = await Promise.all([resolveGmail(start), resolveGmail(start)]);
+    const [opened] = results;
+    assert.deepEqual(results[0], results[1]);
+    assert.equal(opened.acao_chamado, 'abertura');
+    assert.equal(opened.situacao_cadastro_detalhe, 'Conta sem compra');
+    assert.equal(opened.vinculo_conta, 'pendente');
+    assert.equal(tickets.length, 1);
+    assert.equal(messages.length, 1);
+    assert.equal(tickets[0].user_id, null);
+
+    tickets[0].status = 'in_progress';
+    const continued = await resolveGmail(gmailEvent('resposta', { in_reply_to: start.rfc_message_id }));
+    assert.equal(continued.acao_chamado, 'continuidade');
+    assert.equal(continued.ticket_number, opened.ticket_number);
+
+    tickets[0].status = 'resolved';
+    const followup = gmailEvent('apos-encerramento', { in_reply_to: start.rfc_message_id });
+    const successor = await resolveGmail(followup);
+    assert.equal(successor.acao_chamado, 'abertura_apos_encerramento');
+    assert.equal(successor.ticket_anterior, opened.ticket_number);
+    assert.notEqual(successor.ticket_number, opened.ticket_number);
+    assert.equal(tickets[0].status, 'resolved');
+    assert.deepEqual(await resolveGmail(followup), successor);
+    assert.equal(tickets.length, 2);
+    assert.equal(messages.length, 3);
+
+    const other = await resolveGmail(gmailEvent('outro-assunto', { gmail_thread_id: 'outra-conversa' }));
+    assert.equal(other.acao_chamado, 'abertura');
+    assert.notEqual(other.ticket_number, successor.ticket_number);
+  });
+
+  it('encaminha Gmail ambíguo para revisão e ignora cópias internas antes da RPC', async () => {
+    await resolveGmail(gmailEvent('original'));
+    const badSender = await resolveGmail(gmailEvent('outro-remetente', { email_cliente: 'terceiro@example.com' }));
+    assert.equal(badSender.acao_chamado, 'revisao');
+    assert.equal(badSender.ticket_id, null);
+    assert.equal(badSender.motivo_revisao, 'unexpected_sender');
+    const badMailbox = await resolveGmail(gmailEvent('caixa-errada', { caixa_suporte: 'caixa@example.com' }));
+    assert.equal(badMailbox.acao_chamado, 'revisao');
+
+    for (const fields of [{ email_cliente: 'contato@nomemagnetico.com.br' }, { assunto: '[Contato NM] Web' }]) {
+      const ignored = await resolveGmail(gmailEvent('copia-interna', fields));
+      assert.equal(ignored.acao_chamado, 'ignorado');
+      assert.equal(ignored.ticket_number, null);
+    }
+    const invalid = await callIngest({ action: 'resolve_intake', event: gmailEvent('invalido', { event_id: 'inventado' }) });
+    assert.equal(invalid.status, 400);
+    assert.equal(tickets.length, 1);
+    assert.equal(messages.length, 1);
   });
 });
