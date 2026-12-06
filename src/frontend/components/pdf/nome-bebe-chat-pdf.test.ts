@@ -126,7 +126,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     },
   };
 
-  it('menina + data prevista + 2 pais + bloqueio dos pais: gera 19 páginas com calendário dos dias e sem termos proibidos', async () => {
+  it('menina + data prevista + 2 pais + bloqueio dos pais: gera 20 páginas com calendário dos dias e sem termos proibidos', async () => {
     assertPdfOfflineHarnessReady();
     const buf = await renderToBuffer(
       React.createElement(NomeBebeChatPDF, {
@@ -137,7 +137,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     );
     assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-');
     const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 19);
+    assert.equal(pages, 20);
     assertCleanBabyText(text);
     assert.ok(text.includes(escolhidoReal.nomeCompleto));
     assert.match(text, /Mariana/);
@@ -164,7 +164,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Dia natalício/i);
   });
 
-  it('menino + data exata + só mãe: gera 20 páginas sem "Dias possíveis do parto"', async () => {
+  it('menino + data exata + só mãe: gera 21 páginas sem "Dias possíveis do parto"', async () => {
     assertPdfOfflineHarnessReady();
     const fixtureMeninoExata = {
       id: 'bebe-2',
@@ -208,7 +208,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
       }) as any,
     );
     const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 20);
+    assert.equal(pages, 21);
     assertCleanBabyText(text);
     assert.equal(text.includes('Dias possíveis do parto'), false);
     assert.match(text, /Camila/);
@@ -219,7 +219,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Dia natalício/i);
   });
 
-  it('indefinido (neutro) + bebê registrado sem nomes dos pais: gera 20 páginas com dados mínimos', async () => {
+  it('indefinido (neutro) + bebê registrado sem nomes dos pais: gera 21 páginas com dados mínimos', async () => {
     assertPdfOfflineHarnessReady();
     const fixtureNeutro = {
       id: 'bebe-3',
@@ -247,7 +247,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
       }) as any,
     );
     const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 20);
+    assert.equal(pages, 21);
     assertCleanBabyText(text);
     assert.match(text, /Alex Oliveira/);
     assert.match(text, /Para a família/);
@@ -303,7 +303,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
       }) as any,
     );
     const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 25);
+    assert.equal(pages, 26);
     // A quebra de linha muda conforme a versão do pdftotext: compara o texto corrido.
     const corrido = text.replace(/\s+/g, ' ');
     assertCleanBabyText(corrido);

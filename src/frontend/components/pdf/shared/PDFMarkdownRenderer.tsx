@@ -236,7 +236,7 @@ export function TrianguloPiramideInline({
   /** Quando true: renderiza a grade estrutural com células vazias (sem números, sem marcações
    *  de bloqueio). Usado nos triângulos bloqueados do PDF gratuito. */
   hideValues?: boolean;
-  papel?: { celula: string; texto: string; larguraMaxima: number; alturaMaxima: number };
+  papel?: { celula: string; texto: string; largura: number };
 }) {
   // Com hideValues, nenhuma célula é colorida como bloqueio ou arcano regente
   const bloqueioPositions = hideValues ? new Set<string>() : buildBloqueioPositions(data.linhas);
@@ -253,8 +253,8 @@ export function TrianguloPiramideInline({
     const cols = data.linhas[0].length;
     const svgWidth = Math.max(cellSize, cols * hStep);
     const svgHeight = Math.max(cellSize, totalHeight);
-    // O card pode ocupar a folha toda, mas a pirâmide mantém a mesma escala nos dois eixos.
-    const escala = papel ? Math.min(1, papel.larguraMaxima / svgWidth, papel.alturaMaxima / svgHeight) : 1;
+    // Ajusta a pirâmide ao papel com a mesma escala nos dois eixos.
+    const escala = papel ? papel.largura / svgWidth : 1;
 
     let normalPath = '';
     let bloqueioPath = '';

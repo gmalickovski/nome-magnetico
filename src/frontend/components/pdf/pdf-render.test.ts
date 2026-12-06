@@ -119,11 +119,34 @@ describe('PDF Render Tests (DEV-192)', () => {
     const pdf = await renderToBuffer(React.createElement(Document, {}, ...pages));
     const result = spawnSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
-    for (const [[nome, soma], page] of scenarios.map((scenario, i) => [scenario, result.stdout.split('\f')[i]] as const)) {
+    const pdfPages = result.stdout.split('\f').filter((page) => page.trim());
+    assert.equal(pdfPages.length, scenarios.length * 2);
+    for (const [i, [nome, soma]] of scenarios.entries()) {
+      const page = pdfPages[i * 2];
+      assert.match(pdfPages[i * 2 + 1], /Os valores das letras são somados/);
       assert.match(page.replace(/\s+/g, ' '), new RegExp(`Soma antes da redução: ${soma}`), nome);
       assert.match(page, /Expressão +Motivação\s+3 +todas as letras +4 +vogais/);
       assert.match(page, /Impressão +Destino\s+8 +consoantes +8 +data de nascimento/);
       assert.match(page, /Missão\s+11 +Destino \+ Expressão/);
+    }
+  });
+
+  it('mantém triângulos curtos e longos inteiros em uma folha própria', async () => {
+    const data = '14/02/1990';
+    const nomes = ['Li', 'Ana', 'Maria Carolina Albuquerque Costa de Oliveira dos Santos Ferreira'];
+    const pages = nomes.map((nome) => React.createElement(PDFComoCalculamosNome, {
+      key: nome, nome, numeros: calcularCincoNumeros(nome, data), triangulo: calcularTrianguloVida(nome), nota: null,
+    }));
+    const pdf = await renderToBuffer(React.createElement(Document, {}, ...pages));
+    const result = spawnSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    const pdfPages = result.stdout.split('\f').filter((page) => page.trim());
+    assert.equal(pdfPages.length, nomes.length * 2);
+    for (let i = 0; i < nomes.length; i++) {
+      assert.match(pdfPages[i * 2], /Soma antes da redução:/);
+      const trianglePage = pdfPages[i * 2 + 1];
+      assert.match(trianglePage, /Os valores das letras são somados/);
+      assert.match(trianglePage, /[Ss]equências? repetidas?/);
     }
   });
 
@@ -133,14 +156,14 @@ describe('PDF Render Tests (DEV-192)', () => {
     const letras = extrairLetras(nome);
     const result = TrianguloPiramideInline({
       data, letras, label: '', cellSize: 14,
-      papel: { celula: '#F4F0E6', texto: '#8A6A12', larguraMaxima: 480, alturaMaxima: 410 },
+      papel: { celula: '#F4F0E6', texto: '#8A6A12', largura: 480 },
     });
     const svg = React.Children.toArray(result.props.children).find((child) =>
       React.isValidElement<{ viewBox?: string }>(child) && child.props.viewBox,
     );
     assert.ok(React.isValidElement<{ width: number; height: number; children: React.ReactNode }>(svg));
-    assert.ok(svg.props.width <= 480 && svg.props.width > 330);
-    assert.ok(svg.props.height <= 410);
+    assert.equal(svg.props.width, 480);
+    assert.ok(svg.props.height <= 680);
     const [, , viewWidth, viewHeight] = svg.props.viewBox!.split(' ').map(Number);
     assert.equal(viewWidth, letras.length * 15, 'Mantém a geometria horizontal das células de 14 pt');
     assert.ok(Math.abs(svg.props.width / viewWidth - svg.props.height / viewHeight) < 1e-9);

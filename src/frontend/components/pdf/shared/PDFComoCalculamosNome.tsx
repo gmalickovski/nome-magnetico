@@ -62,8 +62,9 @@ export function PDFComoCalculamosNome({
   }).filter(({ valor }) => valor > 0);
   const soma = letras.reduce((total, { valor }) => total + valor, 0);
   const quantidadeLinhas = triangulo.linhas.length;
-  const nomeLongo = quantidadeLinhas > 20;
-  const cellSize = nomeLongo ? 14 : Math.max(5, Math.min(15, Math.floor((children ? 83 : 150) / Math.max(1, quantidadeLinhas)) - 3));
+  const cabecalhoDeLetrasSeparado = quantidadeLinhas <= 3;
+  const margemHorizontal = header ? 46 : 36;
+  const larguraTriangulo = 595.28 - 2 * (margemHorizontal + styles.card.padding);
   const faixa = nota == null ? null : faixaNotaPapel(nota);
   const grupos = CATEGORIAS.map(([categoria, rotulo]) => {
     const pontos = descontos?.filter((item) => item.categoria === categoria)
@@ -72,84 +73,105 @@ export function PDFComoCalculamosNome({
   });
   const totalDescontos = grupos.reduce((total, { pontos }) => total + pontos, 0);
 
+  const pageStyle = {
+    backgroundColor: theme.paginaFundo, paddingTop: header ? 44 : 36, paddingHorizontal: margemHorizontal,
+    paddingBottom: footer ? 59 : 28, fontFamily: theme.fonteTexto, fontSize: 9, color: theme.tinta,
+  };
+  const pageHeader = header ?? <PDFPageHeader brand={theme.marca} subtitle="Cálculo do nome" />;
+
   return (
-    <Page size="A4" style={{ backgroundColor: theme.paginaFundo, paddingTop: header ? 44 : 36, paddingHorizontal: header ? 46 : 36, paddingBottom: footer ? 59 : 28, fontFamily: theme.fonteTexto, fontSize: 9, color: theme.tinta }}>
-      <PDFSectionAnchor id={CALCULO_NOME_ID} bookmark={{ title: CALCULO_NOME_TITLE, fit: true }} />
-      {header ?? <PDFPageHeader brand={theme.marca} subtitle="Cálculo do nome" />}
-      {sectionLabel ?? <SeloParte theme={theme}>Seu cálculo</SeloParte>}
-      <H1 theme={theme}>{CALCULO_NOME_TITLE}</H1>
-      <View style={{ marginBottom: 8 }}><P theme={theme}>{nome}</P></View>
+    <>
+      <Page size="A4" style={pageStyle}>
+        <PDFSectionAnchor id={CALCULO_NOME_ID} bookmark={{ title: CALCULO_NOME_TITLE, fit: true }} />
+        {pageHeader}
+        {sectionLabel ?? <SeloParte theme={theme}>Seu cálculo</SeloParte>}
+        <H1 theme={theme}>{CALCULO_NOME_TITLE}</H1>
+        <View style={{ marginBottom: 8 }}><P theme={theme}>{nome}</P></View>
 
-      <Card theme={theme} style={styles.card}>
-        <H3 theme={theme} color={theme.destaqueTexto}>Letra por letra</H3>
-        <Nota theme={theme}>Os valores incluem acentos e apóstrofos. Soma antes da redução: {soma}.</Nota>
-        <View style={[styles.row, { marginTop: 4 }]}>
-          {letras.map(({ letra, valor, ajuste }, i) => (
-            <View key={i} style={[styles.cell, { backgroundColor: theme.cardFundoAlt }]} wrap={false}>
-              <Text style={{ fontFamily: theme.fonteTextoBold, color: theme.destaqueTexto }}>{letra}</Text>
-              <Text>{valor}{ajuste > 0 ? ` (+${ajuste})` : ''}</Text>
-            </View>
-          ))}
-        </View>
-      </Card>
-
-      <Card theme={theme} style={styles.card}>
-        <H3 theme={theme} color={theme.destaqueTexto}>De onde vêm os cinco números</H3>
-        <View style={styles.row}>
-          {NUMEROS.map(([chave, rotulo, origem], i) => (
-            <View key={chave} style={[styles.number, { backgroundColor: theme.cardFundoAlt, width: i === NUMEROS.length - 1 ? '100%' : '49%' }]}>
-              <View style={[styles.badge, { backgroundColor: theme.cardFundo }]}>
-                <Text style={[styles.numberValue, { fontFamily: theme.fonteTitulo, color: theme.destaqueTexto }]}>{numeros[chave] || '—'}</Text>
+        <Card theme={theme} style={styles.card}>
+          <H3 theme={theme} color={theme.destaqueTexto}>Letra por letra</H3>
+          <Nota theme={theme}>Os valores incluem acentos e apóstrofos. Soma antes da redução: {soma}.</Nota>
+          <View style={[styles.row, { marginTop: 4 }]}>
+            {letras.map(({ letra, valor, ajuste }, i) => (
+              <View key={i} style={[styles.cell, { backgroundColor: theme.cardFundoAlt }]} wrap={false}>
+                <Text style={{ fontFamily: theme.fonteTextoBold, color: theme.destaqueTexto }}>{letra}</Text>
+                <Text>{valor}{ajuste > 0 ? ` (+${ajuste})` : ''}</Text>
               </View>
-              <View>
-                <Text style={[styles.numberLabel, { fontFamily: theme.fonteTextoBold, color: theme.destaqueTexto }]}>{rotulo}</Text>
-                <Text style={[styles.numberOrigin, { color: theme.apagado }]}>{origem}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-      </Card>
+            ))}
+          </View>
+        </Card>
 
-      <Card theme={theme} style={styles.card}>
-        <H3 theme={theme} color={theme.destaqueTexto}>Triângulo da Vida</H3>
-        <Nota theme={theme}>Os valores das letras são somados de dois em dois para formar cada nova linha.</Nota>
-        {quantidadeLinhas > 0 && (
-          <TrianguloPiramideInline
-            data={triangulo}
-            label=""
-            cellSize={cellSize}
-            papel={{ celula: theme.cardFundoAlt, texto: theme.destaqueTexto, larguraMaxima: header ? 480 : 500, alturaMaxima: 410 }}
-            letras={letras.map(({ letra }) => letra)}
-          />
-        )}
-        <Nota theme={theme}>{triangulo.sequenciasNegativas.length
-          ? `Sequências repetidas: ${triangulo.sequenciasNegativas.join(', ')}.`
-          : 'Sem sequência repetida no Triângulo da Vida.'}</Nota>
-      </Card>
-
-      <Card theme={theme} style={styles.card}>
-        <H3 theme={theme} color={theme.destaqueTexto}>Como a nota é formada</H3>
-        <Text style={{ color: faixa?.texto ?? theme.tinta, fontFamily: theme.fonteTextoBold, fontSize: 12 }}>
-          {nota == null ? 'Nota indisponível nesta análise.' : `Nota do nome: ${nota} de 100.`}
-        </Text>
-        {descontos ? (
-          <>
-            <Nota theme={theme}>A conta parte de 100 e aplica os descontos abaixo.</Nota>
-            <View style={styles.row}>
-              {grupos.map(({ rotulo, pontos }) => (
-                <View key={rotulo} style={styles.discount}>
-                  <Text style={{ flex: 1, fontSize: 8 }}>{rotulo}</Text>
-                  <Text style={{ fontSize: 8, fontFamily: theme.fonteTextoBold }}>{pontos} pontos</Text>
+        <Card theme={theme} style={styles.card}>
+          <H3 theme={theme} color={theme.destaqueTexto}>De onde vêm os cinco números</H3>
+          <View style={styles.row}>
+            {NUMEROS.map(([chave, rotulo, origem], i) => (
+              <View key={chave} style={[styles.number, { backgroundColor: theme.cardFundoAlt, width: i === NUMEROS.length - 1 ? '100%' : '49%' }]}>
+                <View style={[styles.badge, { backgroundColor: theme.cardFundo }]}>
+                  <Text style={[styles.numberValue, { fontFamily: theme.fonteTitulo, color: theme.destaqueTexto }]}>{numeros[chave] || '—'}</Text>
                 </View>
-              ))}
-            </View>
-            {nota != null && nota > 100 - totalDescontos && <Nota theme={theme}>O cálculo aplica um piso à nota.</Nota>}
-          </>
-        ) : <Nota theme={theme}>O detalhamento por categoria não está disponível para esta nota.</Nota>}
-      </Card>
-      {referencia && <Card theme={theme} style={styles.card}><H3 theme={theme} color={theme.destaqueTexto}>Referência do método</H3><P theme={theme} size={9}>{referencia}</P></Card>}
-      {children && <Card theme={theme} style={styles.card}>{children}</Card>}
-      {footer}
-    </Page>
+                <View>
+                  <Text style={[styles.numberLabel, { fontFamily: theme.fonteTextoBold, color: theme.destaqueTexto }]}>{rotulo}</Text>
+                  <Text style={[styles.numberOrigin, { color: theme.apagado }]}>{origem}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </Card>
+
+        <Card theme={theme} style={styles.card}>
+          <H3 theme={theme} color={theme.destaqueTexto}>Como a nota é formada</H3>
+          <Text style={{ color: faixa?.texto ?? theme.tinta, fontFamily: theme.fonteTextoBold, fontSize: 12 }}>
+            {nota == null ? 'Nota indisponível nesta análise.' : `Nota do nome: ${nota} de 100.`}
+          </Text>
+          {descontos ? (
+            <>
+              <Nota theme={theme}>A conta parte de 100 e aplica os descontos abaixo.</Nota>
+              <View style={styles.row}>
+                {grupos.map(({ rotulo, pontos }) => (
+                  <View key={rotulo} style={styles.discount}>
+                    <Text style={{ flex: 1, fontSize: 8 }}>{rotulo}</Text>
+                    <Text style={{ fontSize: 8, fontFamily: theme.fonteTextoBold }}>{pontos} pontos</Text>
+                  </View>
+                ))}
+              </View>
+              {nota != null && nota > 100 - totalDescontos && <Nota theme={theme}>O cálculo aplica um piso à nota.</Nota>}
+            </>
+          ) : <Nota theme={theme}>O detalhamento por categoria não está disponível para esta nota.</Nota>}
+        </Card>
+        {referencia && <Card theme={theme} style={styles.card}><H3 theme={theme} color={theme.destaqueTexto}>Referência do método</H3><P theme={theme} size={9}>{referencia}</P></Card>}
+        {children && <Card theme={theme} style={styles.card}>{children}</Card>}
+        {footer}
+      </Page>
+      {quantidadeLinhas > 0 && (
+        <Page size="A4" style={pageStyle}>
+          {pageHeader}
+          <Card theme={theme} style={styles.card}>
+            <H3 theme={theme} color={theme.destaqueTexto}>Triângulo da Vida</H3>
+            <Nota theme={theme}>Os valores das letras são somados de dois em dois para formar cada nova linha.</Nota>
+            {cabecalhoDeLetrasSeparado && (
+              <View style={{ flexDirection: 'row', marginTop: 6 }}>
+                {letras.map(({ letra }, index) => (
+                  <Text key={index} style={{ flex: 1, textAlign: 'center', color: theme.destaqueTexto, fontFamily: theme.fonteTextoBold }}>
+                    {letra}
+                  </Text>
+                ))}
+              </View>
+            )}
+            <TrianguloPiramideInline
+              data={triangulo}
+              label=""
+              cellSize={24}
+              papel={{ celula: theme.cardFundoAlt, texto: theme.destaqueTexto, largura: larguraTriangulo }}
+              letras={cabecalhoDeLetrasSeparado ? undefined : letras.map(({ letra }) => letra)}
+            />
+            <Nota theme={theme}>{triangulo.sequenciasNegativas.length
+              ? `Sequências repetidas: ${triangulo.sequenciasNegativas.join(', ')}.`
+              : 'Sem sequência repetida no Triângulo da Vida.'}</Nota>
+          </Card>
+
+          {footer}
+        </Page>
+      )}
+    </>
   );
 }
