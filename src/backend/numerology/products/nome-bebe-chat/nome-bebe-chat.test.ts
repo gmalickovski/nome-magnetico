@@ -234,22 +234,33 @@ describe('DEV-349 · compostos, família e sobrenomes', () => {
     assert.equal(composto.temBloqueio, false);
   });
 
-  it('prioriza a afinidade familiar entre sugestões empatadas, sem mudar a nota', () => {
+  it('mantém Marta na última vaga mesmo quando Rita teria mais afinidade', () => {
     const entrada = { ...base, modoData: 'exata' as const, sobrenomes: ['Alves'], nomesPais: ['Dora'] };
     const semPais = gerarNomesBebe(entrada);
-    const nomeMae = 'Maria Gomes';
-    const comMae = gerarNomesBebe({ ...entrada, nomesResponsaveis: [nomeMae, null] });
-    const meninas = (r: typeof comMae) => r.sugestoes.filter((s) => s.grupo === 'menina');
-    const antes = meninas(semPais).at(-1)!;
-    const depois = meninas(comMae).at(-1)!;
+    const comMae = gerarNomesBebe({ ...entrada, nomesResponsaveis: ['Maria Gomes', null] });
 
-    assert.equal(antes.primeiroNome, 'Marta');
-    assert.equal(depois.primeiroNome, 'Rita');
-    assert.notEqual(avaliarCompatibilidade(antes.expressao, calcularExpressao(nomeMae)), 'favoravel');
-    assert.equal(avaliarCompatibilidade(depois.expressao, calcularExpressao(nomeMae)), 'favoravel');
-    assert.deepEqual(meninas(comMae).map((s) => s.score), meninas(semPais).map((s) => s.score));
-    assert.deepEqual(comMae.seusNomes, semPais.seusNomes);
+    assert.equal(semPais.sugestoes.filter((nome) => nome.grupo === 'menina').at(-1)?.nomeCompleto, 'Marta Alves');
+    assert.deepEqual(comMae, semPais);
     assert.deepEqual(gerarNomesBebe({ ...entrada, nomesResponsaveis: ['123', null] }), semPais);
+  });
+
+  it('reordena finalistas de mesma nota pela afinidade, mantendo os nomes e resultados', () => {
+    const entrada = { ...base, modoData: 'exata' as const, sobrenomes: ['Vale'] };
+    const nomeMae = 'Maria Gomes';
+    const semPais = gerarNomesBebe(entrada);
+    const comMae = gerarNomesBebe({ ...entrada, nomesResponsaveis: [nomeMae] });
+    const neutros = (resultado: typeof semPais) =>
+      resultado.sugestoes.filter((nome) => nome.grupo === 'neutro');
+
+    assert.deepEqual(neutros(semPais).map((nome) => nome.nomeCompleto), ['Alex Vale', 'Dani Vale']);
+    assert.deepEqual(neutros(comMae), neutros(semPais).reverse());
+    const [dani, alex] = neutros(comMae);
+    assert.equal(dani!.score, alex!.score);
+    assert.equal(avaliarCompatibilidade(dani!.expressao, calcularExpressao(nomeMae)), 'favoravel');
+    assert.notEqual(avaliarCompatibilidade(alex!.expressao, calcularExpressao(nomeMae)), 'favoravel');
+    const ordenarPorNome = (nomes: typeof semPais.sugestoes) =>
+      [...nomes].sort((a, b) => a.nomeCompleto.localeCompare(b.nomeCompleto, 'pt-BR'));
+    assert.deepEqual(ordenarPorNome(comMae.sugestoes), ordenarPorNome(semPais.sugestoes));
   });
 
   it('avisa sobre a troca de ordem no cartão apenas quando os sobrenomes mudaram de posição', () => {

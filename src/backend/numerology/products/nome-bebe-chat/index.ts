@@ -279,7 +279,6 @@ interface Escolhido {
   ordem: MelhorOrdem;
   est: EstatisticaJanela;
   estilo: number;
-  afinidadeFamiliar: number;
 }
 
 /**
@@ -293,7 +292,6 @@ function selecionarSugestoes(
   centro: string,
   datas: readonly string[],
   estilos: EstiloNome[],
-  expressoesResponsaveis: readonly number[],
   aoAvaliar?: (temBloqueio: boolean) => void,
 ): Escolhido[] {
   // Fase 1: data de referência, melhor ordem de sobrenomes.
@@ -305,17 +303,10 @@ function selecionarSugestoes(
     })
     // As regras de oferta são aplicadas antes de considerar estilo e afinidade familiar.
     .filter((x) => candidatoOfertavel(x.ordem.avaliacao, NOTA_MINIMA_NOME_NOVO))
-    .map((x) => ({
-      ...x,
-      afinidadeFamiliar: expressoesResponsaveis.filter(
-        (expressao) => avaliarCompatibilidade(x.ordem.avaliacao.expressao, expressao) === 'favoravel',
-      ).length,
-    }))
     .sort(
       (a, b) =>
         b.estilo - a.estilo ||
         b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
-        b.afinidadeFamiliar - a.afinidadeFamiliar ||
         a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
     )
     .slice(0, Math.max(quant * 3, quant));
@@ -331,7 +322,6 @@ function selecionarSugestoes(
       (a, b) =>
         b.estilo - a.estilo ||
         b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
-        b.afinidadeFamiliar - a.afinidadeFamiliar ||
         b.est.mediaNota - a.est.mediaNota ||
         a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
     )
@@ -455,7 +445,6 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
         centro,
         datas,
         estilos,
-        expressoesResponsaveis,
         (temBloqueio) => {
           testados++;
           if (temBloqueio) testadosComBloqueio++;
@@ -480,7 +469,6 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
           centro,
           datas,
           estilos,
-          expressoesResponsaveis,
         );
         escolhidos.push(
           ...novos.map((x) => ({ ...x, omitidos: sobrenomes.filter((sb) => !x.ordem.sobrenomes.includes(sb)) })),
@@ -488,16 +476,23 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
       }
     }
 
-    // O estilo escolhe quem entra; a lista sai do mais próximo de 100 para baixo.
-    escolhidos.sort(
-      (a, b) =>
-        b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
-        b.afinidadeFamiliar - a.afinidadeFamiliar ||
-        b.est.mediaNota - a.est.mediaNota ||
-        a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
-    );
+    // A afinidade só ordena os finalistas de mesma nota, após todos os cortes.
+    const ordenados = escolhidos
+      .map((x) => ({
+        ...x,
+        afinidadeFamiliar: expressoesResponsaveis.filter(
+          (expressao) => avaliarCompatibilidade(x.ordem.avaliacao.expressao, expressao) === 'favoravel',
+        ).length,
+      }))
+      .sort(
+        (a, b) =>
+          b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
+          b.afinidadeFamiliar - a.afinidadeFamiliar ||
+          b.est.mediaNota - a.est.mediaNota ||
+          a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
+      );
 
-    for (const x of escolhidos) {
+    for (const x of ordenados) {
       const foraDoEstilo = estilos.length > 0 && aderenciaEstilo(x.p, estilos) === 0;
       const notas = [
         avisoOrdemSobrenomes(sobrenomes.filter((sobrenome) => !x.omitidos.includes(sobrenome)), x.ordem.sobrenomes),
