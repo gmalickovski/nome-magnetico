@@ -1,12 +1,27 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import React from 'react';
-import { renderToBuffer } from '@react-pdf/renderer';
+import { Document, renderToBuffer } from '@react-pdf/renderer';
 import { NomeAtualPDF } from './NomeAtualPDF.tsx';
 import { NomeSocialPDF } from './NomeSocialPDF.tsx';
+import { calcularCincoNumeros } from '../../../backend/numerology/numbers';
+import { avaliarNome } from '../../../backend/numerology/score';
+import { calcularTrianguloVida } from '../../../backend/numerology/triangle';
+import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { PDFTriangleDetailsBlock } from './shared/PDFTriangleDetailsBlock.tsx';
 import './nome-artistico-pdf.test.ts';
 import './nome-bebe-chat-pdf.test.ts';
+
+function assertCalculationPage(pdf: Buffer, name: string) {
+  const result = spawnSync('pdftotext', ['-', '-'], { input: pdf, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr);
+  const pages = result.stdout.split('\f');
+  assert.equal(pages.filter((page) => /Como\s+chegamos a este nome/.test(page)).length, 2);
+  const detail = pages.find((page) => page.includes('Letra por letra'));
+  assert.ok(detail?.includes(name));
+  assert.match(detail, /De onde vêm os cinco números/);
+}
 
 describe('PDF Render Tests (DEV-192)', () => {
   const baseAnalysis = {
@@ -50,20 +65,21 @@ describe('PDF Render Tests (DEV-192)', () => {
     assert.ok(buffer.length > 1000);
     // PDF header starts with %PDF-
     assert.equal(buffer.subarray(0, 5).toString('ascii'), '%PDF-');
+    assertCalculationPage(buffer, baseAnalysis.nome_completo);
   });
 
   it('renders NomeSocialPDF successfully to valid PDF buffer under v3', async () => {
     const element = React.createElement(NomeSocialPDF, {
-      analysis: baseAnalysis as any,
+      analysis: { ...baseAnalysis, frequencias_numeros: { selectedNomeSocial: 'Guilherme Málickovski' } } as any,
       magneticNames: sampleMagneticNames as any,
       userName: 'Guilherme',
-      selectedSocialName: 'Guilherme Málickovski',
     });
 
     const buffer = await renderToBuffer(element as any);
     assert.ok(buffer);
     assert.ok(buffer.length > 1000);
     assert.equal(buffer.subarray(0, 5).toString('ascii'), '%PDF-');
+    assertCalculationPage(buffer, 'Guilherme Málickovski');
   });
 
   it('renders NomeSocialPDF with fallback v1 analysis', async () => {
@@ -85,6 +101,29 @@ describe('PDF Render Tests (DEV-192)', () => {
     assert.ok(buffer);
     assert.ok(buffer.length > 1000);
     assert.equal(buffer.subarray(0, 5).toString('ascii'), '%PDF-');
+  });
+
+  it('renderiza as somas e os cinco números de três nomes de referência', async () => {
+    const scenarios = [['Antônio Araújo', 57], ['D’Angelo', 30], ['Luna Vale', 30]] as const;
+    const date = '14/02/1990';
+    const pages = scenarios.map(([nome]) => {
+      const { score_v3, descontos } = avaliarNome(nome, date);
+      return React.createElement(PDFComoCalculamosNome, {
+        key: nome, nome, numeros: calcularCincoNumeros(nome, date),
+        triangulo: calcularTrianguloVida(nome), nota: score_v3, descontos,
+      });
+    });
+    const pdf = await renderToBuffer(React.createElement(Document, {}, ...pages));
+    const result = spawnSync('pdftotext', ['-', '-'], { input: pdf, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    for (const [[nome, soma], page] of scenarios.map((scenario, i) => [scenario, result.stdout.split('\f')[i]] as const)) {
+      assert.match(page.replace(/\s+/g, ' '), new RegExp(`Soma antes da redução: ${soma}`), nome);
+      assert.match(page, /Expressão 3/);
+      assert.match(page, /Motivação 4/);
+      assert.match(page, /Impressão 8/);
+      assert.match(page, /Destino 8/);
+      assert.match(page, /Missão 11/);
+    }
   });
 
   it('PDFTriangleDetailsBlock ordena Pirâmide -> Bloqueios -> Arcanos', () => {

@@ -148,6 +148,8 @@ describe('DEV-329 · NomeArtisticoPDF', () => {
     assert.ok(Number(pagesMatch?.[1]) >= 8, 'PDF artístico com as 5 partes (DEV-359)');
 
     const text = pdfToText(buf);
+    assert.equal((text.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
+    assert.match(text, /Referência do método/);
     const lower = text.toLowerCase();
 
     for (const forbidden of FORBIDDEN_SNIPPETS) {
