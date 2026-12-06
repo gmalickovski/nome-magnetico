@@ -1,7 +1,9 @@
 # Homologar o formulário de suporte (DEV-417)
 
-1. No Zoho Desk da Studio MLK, abra o widget de feedback **Suporte Nome Magnético**. Confira pt-BR e o departamento Nome Magnético (1499814000000443029). Em **Incorporar → iFrame**, copie o endereço público do atributo `src` do iframe. Se houver apenas script, pare e registre a lacuna.
-2. Na worktree de TESTE, edite `src/backend/support/zoho-piloto.json`. Em `src`, cole o endereço HTTPS completo, preservando a consulta e convertendo entidades HTML como `&amp;` em `&`. Em `origem`, coloque apenas o protocolo e host desse endereço, sem barra final. Ambos vêm do snippet oficial. Nunca inclua credenciais.
-3. Inicie `npm run start` na worktree isolada de TESTE e abra `/dev/suporte-piloto`. A rota só funciona no servidor de desenvolvimento. Confira idioma, rótulos e navegação por teclado. No widget, confira quais dos campos nome, e-mail, assunto e descrição realmente aparecem e quais são obrigatórios. Até obter o snippet, esses campos e seus mapeamentos permanecem sem confirmação. Use o nome fictício somente no campo de nome quando disponível. Se faltar um campo, registre a lacuna na DEV-417.
-4. Envie uma única vez pelo widget com assunto identificável e caixa de teste autorizada. Busque o assunto na fila Nome Magnético, confira nome e e-mail separadamente e registre a contagem, o ID e o departamento na DEV-417. Se o envio ficar incerto, consulte a fila antes de repetir. O link de contingência abre o mesmo widget.
-5. Para desligar, restaure as duas strings vazias. Para remover o piloto, reverta o commit da DEV-417.
+Acesse diretamente `/suporte-piloto`. A página usa o iframe público do widget **Suporte Nome Magnético**, em pt-BR, no departamento Nome Magnético (1499814000000443029) do Zoho Desk da Studio MLK. O endereço em `src/backend/support/zoho-piloto.json` vem de **Formulários da web → Widget de feedback → Suporte Nome Magnético → Exibir opções → iFrame**.
+
+Para homologar, use dados fictícios e uma caixa controlada pelo responsável pelo teste. Preencha os campos oferecidos pelo widget, com um assunto exclusivo. Se houver campo de nome, preencha-o separadamente do e-mail. Resolva o CAPTCHA manualmente e envie uma única vez. Se a confirmação ficar incerta, consulte a fila antes de repetir. O link de contingência abre o mesmo widget.
+
+Confirme pelo assunto que há exatamente um chamado no departamento Nome Magnético e nenhum evento correspondente no legado. Registre campos, ID, fila e resultado na DEV-417. O anexo está desabilitado.
+
+Para suspender o piloto, esvazie as strings da configuração e publique a alteração. Para remover a rota, reverta o PR do piloto.
