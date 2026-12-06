@@ -236,7 +236,7 @@ export function TrianguloPiramideInline({
   /** Quando true: renderiza a grade estrutural com células vazias (sem números, sem marcações
    *  de bloqueio). Usado nos triângulos bloqueados do PDF gratuito. */
   hideValues?: boolean;
-  papel?: { celula: string; texto: string };
+  papel?: { celula: string; texto: string; larguraMaxima: number; alturaMaxima: number };
 }) {
   // Com hideValues, nenhuma célula é colorida como bloqueio ou arcano regente
   const bloqueioPositions = hideValues ? new Set<string>() : buildBloqueioPositions(data.linhas);
@@ -247,12 +247,14 @@ export function TrianguloPiramideInline({
   const vStep = cellSize + 3;
   const headerOffset = hasLetters ? letterFontSize + 5 : 0;
   const totalHeight = headerOffset + data.linhas.length * vStep;
-  const canRenderSvg = data.linhas.length > 0 && totalHeight + 60 <= 620;
+  const canRenderSvg = data.linhas.length > 0 && (Boolean(papel) || totalHeight + 60 <= 620);
 
   if (canRenderSvg) {
     const cols = data.linhas[0].length;
     const svgWidth = Math.max(cellSize, cols * hStep);
     const svgHeight = Math.max(cellSize, totalHeight);
+    const escala = papel ? Math.min(1, papel.larguraMaxima / svgWidth, papel.alturaMaxima / svgHeight) : 1;
+
     let normalPath = '';
     let bloqueioPath = '';
     let regentPath = '';
@@ -321,8 +323,8 @@ export function TrianguloPiramideInline({
       <View wrap={false} style={papel ? { alignItems: 'stretch', marginVertical: 6 } : triStyles.card}>
         {(!papel || Boolean(label)) && <Text style={triStyles.cardLabel}>{label}</Text>}
         <Svg
-          width={svgWidth}
-          height={svgHeight}
+          width={svgWidth * escala}
+          height={svgHeight * escala}
           viewBox={`0 0 ${svgWidth} ${svgHeight}`}
           style={{ alignSelf: 'center' }}
         >

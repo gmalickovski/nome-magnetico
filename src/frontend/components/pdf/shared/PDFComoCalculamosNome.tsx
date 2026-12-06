@@ -36,7 +36,7 @@ const styles = StyleSheet.create({
   numberValue: { fontSize: 12, lineHeight: 1.1 },
   numberOrigin: { fontSize: 7, lineHeight: 1.3 },
   cell: { width: 36, padding: 3, borderRadius: 5, textAlign: 'center' },
-  discount: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', gap: 4, paddingVertical: 2 },
+  discount: { width: '49%', flexDirection: 'row', justifyContent: 'space-between', gap: 4, paddingVertical: 2 },
   card: { marginBottom: 8, padding: 9 },
 });
 
@@ -61,9 +61,9 @@ export function PDFComoCalculamosNome({
     return { letra, valor, ajuste: valor - calcularValor(base) };
   }).filter(({ valor }) => valor > 0);
   const soma = letras.reduce((total, { valor }) => total + valor, 0);
-  const linhas = triangulo.linhas.slice(children ? -13 : -24);
-  const resumido = linhas.length < triangulo.linhas.length;
-  const cellSize = Math.max(5, Math.min(17, Math.floor((children ? 112 : 160) / Math.max(1, linhas.length)) - 3));
+  const quantidadeLinhas = triangulo.linhas.length;
+  const nomeLongo = quantidadeLinhas > 20;
+  const cellSize = nomeLongo ? 14 : Math.max(5, Math.min(15, Math.floor((children ? 76 : 116) / Math.max(1, quantidadeLinhas)) - 3));
   const faixa = nota == null ? null : faixaNotaPapel(nota);
   const grupos = CATEGORIAS.map(([categoria, rotulo]) => {
     const pontos = descontos?.filter((item) => item.categoria === categoria)
@@ -110,17 +110,16 @@ export function PDFComoCalculamosNome({
         </View>
       </Card>
 
-      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }} wrap={false}>
-      <Card theme={theme} style={{ ...styles.card, marginBottom: 0, width: '61%' }}>
+      <Card theme={theme} style={styles.card}>
         <H3 theme={theme} color={theme.destaqueTexto}>Triângulo da Vida</H3>
         <Nota theme={theme}>Os valores das letras são somados de dois em dois para formar cada nova linha.</Nota>
-        {linhas.length > 0 && (
+        {quantidadeLinhas > 0 && (
           <TrianguloPiramideInline
-            data={resumido ? { ...triangulo, linhas } : triangulo}
-            label={resumido ? `Últimas ${linhas.length} linhas` : ''}
+            data={triangulo}
+            label=""
             cellSize={cellSize}
-            papel={{ celula: theme.cardFundoAlt, texto: theme.destaqueTexto }}
-            letras={resumido ? undefined : letras.map(({ letra }) => letra)}
+            papel={{ celula: theme.cardFundoAlt, texto: theme.destaqueTexto, larguraMaxima: header ? 480 : 500, alturaMaxima: 410 }}
+            letras={letras.map(({ letra }) => letra)}
           />
         )}
         <Nota theme={theme}>{triangulo.sequenciasNegativas.length
@@ -128,7 +127,7 @@ export function PDFComoCalculamosNome({
           : 'Sem sequência repetida no Triângulo da Vida.'}</Nota>
       </Card>
 
-      <Card theme={theme} style={{ ...styles.card, marginBottom: 0, flex: 1 }}>
+      <Card theme={theme} style={styles.card}>
         <H3 theme={theme} color={theme.destaqueTexto}>Como a nota é formada</H3>
         <Text style={{ color: faixa?.texto ?? theme.tinta, fontFamily: theme.fonteTextoBold, fontSize: 12 }}>
           {nota == null ? 'Nota indisponível nesta análise.' : `Nota do nome: ${nota} de 100.`}
@@ -148,7 +147,6 @@ export function PDFComoCalculamosNome({
           </>
         ) : <Nota theme={theme}>O detalhamento por categoria não está disponível para esta nota.</Nota>}
       </Card>
-      </View>
       {referencia && <Card theme={theme} style={styles.card}><H3 theme={theme} color={theme.destaqueTexto}>Referência do método</H3><P theme={theme} size={9}>{referencia}</P></Card>}
       {children && <Card theme={theme} style={styles.card}>{children}</Card>}
       {footer}

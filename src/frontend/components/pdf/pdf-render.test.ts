@@ -5,10 +5,12 @@ import React from 'react';
 import { Document, Page, renderToBuffer } from '@react-pdf/renderer';
 import { NomeAtualPDF } from './NomeAtualPDF.tsx';
 import { NomeSocialPDF } from './NomeSocialPDF.tsx';
+import { extrairLetras } from '../../../backend/numerology/core';
 import { calcularCincoNumeros } from '../../../backend/numerology/numbers';
 import { avaliarNome } from '../../../backend/numerology/score';
 import { calcularTrianguloVida } from '../../../backend/numerology/triangle';
 import { PDFCalendarioDias } from './shared/PDFCalendarioDias';
+import { TrianguloPiramideInline } from './shared/PDFMarkdownRenderer';
 import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { PDFTriangleDetailsBlock } from './shared/PDFTriangleDetailsBlock.tsx';
 import './nome-artistico-pdf.test.ts';
@@ -123,6 +125,27 @@ describe('PDF Render Tests (DEV-192)', () => {
       assert.match(page, /Impressão +Destino\s+8 +consoantes +8 +data de nascimento/);
       assert.match(page, /Missão\s+11 +Destino \+ Expressão/);
     }
+  });
+
+  it('encaixa um triângulo longo inteiro na largura do card', () => {
+    const nome = 'Maria Carolina Albuquerque Costa de Oliveira dos Santos Ferreira';
+    const data = calcularTrianguloVida(nome);
+    const letras = extrairLetras(nome);
+    const result = TrianguloPiramideInline({
+      data, letras, label: '', cellSize: 14,
+      papel: { celula: '#F4F0E6', texto: '#8A6A12', larguraMaxima: 480, alturaMaxima: 410 },
+    });
+    const svg = React.Children.toArray(result.props.children).find((child) =>
+      React.isValidElement<{ viewBox?: string }>(child) && child.props.viewBox,
+    );
+    assert.ok(React.isValidElement<{ width: number; height: number; children: React.ReactNode }>(svg));
+    assert.ok(svg.props.width <= 480 && svg.props.width > 330);
+    assert.ok(svg.props.height <= 410);
+    const textCells = React.Children.toArray(svg.props.children).filter((child) =>
+      React.isValidElement<{ textAnchor?: string }>(child) && child.props.textAnchor === 'middle',
+    );
+    const expectedCells = data.linhas.reduce((total, row) => total + row.length, letras.length);
+    assert.equal(textCells.length, expectedCells);
   });
 
   it('mantém as datas reais na faixa do bebê quando a janela cruza o mês', async () => {
