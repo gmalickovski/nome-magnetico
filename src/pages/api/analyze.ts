@@ -708,6 +708,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
           analysisId: analysis.id,
           message: errMsg,
           details: { productType: product_type, url: '/api/analyze', friendlyMessage },
+          // Análise paga: o logError avisa o Sentry (a grátis já foi reportada acima).
+          error: err,
+          fluxo: isGratuita ? 'resultado_gratis' : 'nomes_dia_a_dia',
+          sentry: !isGratuita,
         }),
       ]);
     }

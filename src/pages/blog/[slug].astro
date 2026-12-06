@@ -11,6 +11,7 @@ import { listPublishedGlossaryTerms } from '../../backend/glossary/glossary-serv
 import { linkGlossaryTermsInHtml } from '../../shared/glossary/term-linker';
 import { createClient } from '@supabase/supabase-js';
 import { marked } from 'marked';
+import { resolveBlogAuthor } from '../../shared/blog-author';
 
 const supabase = createClient(
   import.meta.env.PUBLIC_SUPABASE_URL,
@@ -139,9 +140,7 @@ function dateKey(dateStr?: string | null): string {
 const readMins = readingTime(post.content_markdown);
 const seoKeywords = (post.keywords ?? post.meta_tags ?? []).join(', ');
 const categorySlug = post.category ?? null;
-const displayAuthor = post.author && post.author !== 'Nome Magnético'
-  ? post.author
-  : 'Claudia Delanni Vitoria';
+const author = resolveBlogAuthor(post.author);
 const wasUpdated = Boolean(
   post.updated_at
   && post.published_at
@@ -158,7 +157,7 @@ const wasUpdated = Boolean(
   articleSlug={post.slug}
   articlePublishedTime={post.published_at ?? post.created_at}
   articleModifiedTime={post.updated_at ?? post.published_at ?? post.created_at}
-  articleAuthor={displayAuthor}
+  articleAuthor={author}
 >
   <BlogHeader client:load activeCategory={categorySlug ?? ''} />
 
@@ -239,7 +238,7 @@ const wasUpdated = Boolean(
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
-                {displayAuthor}
+                {author.name}
               </span>
               {post.published_at && (
                 <span class="flex items-center gap-1.5">
@@ -271,11 +270,12 @@ const wasUpdated = Boolean(
             <div class="mt-5 rounded-2xl bg-white/3 p-4 sm:p-5 ring-1 ring-[#D4AF37]/12">
               <p class="text-[#D4AF37] text-[10px] font-semibold tracking-widest uppercase mb-2">Curadoria editorial</p>
               <p class="text-gray-400 text-xs sm:text-sm leading-relaxed">
-                Conteúdo escrito por <strong class="text-[#e5e2e1]">{displayAuthor}</strong>, com revisão pela metodologia Nome Magnético:
+                {author.type === 'Organization' ? 'Conteúdo da equipe editorial do' : 'Conteúdo escrito por'}{' '}
+                <strong class="text-[#e5e2e1]">{author.name}</strong>, com revisão pela metodologia Nome Magnético:
                 cálculo do Triângulo da Vida, identificação de bloqueios e leitura simbólica aplicada ao nome.
               </p>
               <a href="/blog/sobre" class="inline-flex mt-3 text-xs text-[#D4AF37] hover:text-[#f2ca50] transition-colors">
-                Conheça a autora e a metodologia
+                Conheça o blog e a metodologia
               </a>
             </div>
 

@@ -8,6 +8,7 @@
  * responder, o banco determinístico completa, sem travar o chat.
  */
 
+import { captureFluxoWarning, reportRouteError } from '../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { generateArtisticNameIdeas } from '../../backend/ai/brain';
@@ -147,6 +148,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
         usouIA = ideiasIA.length > 0;
       } catch (err) {
         // Sem IA, o banco determinístico completa. Nunca expor a mensagem de erro.
+        captureFluxoWarning('nomes_artistico', 'IA indisponível no nome artístico, usando o banco local', { rota: 'artistic-names' });
         console.warn('[api/artistic-names] IA indisponível, usando o banco local:', (err as Error)?.message?.slice(0, 120));
       }
     }
@@ -168,6 +170,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       providerUsed: usouIA ? 'ia' : 'banco',
     });
   } catch (err) {
+    reportRouteError('nomes_artistico', err, { rota: 'artistic-names' });
     console.error('[api/artistic-names] erro:', (err as Error)?.message);
     return json({ error: 'Não foi possível gerar os nomes agora.' }, 500);
   }

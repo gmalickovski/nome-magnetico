@@ -7,6 +7,7 @@ import {
   PAGEAD_INT64_ERROR,
   PAGEAD_DENY_URLS,
   STORAGE_ACCESS_DENIED_ERROR,
+  isAstroPrefetchNetworkFailure,
   isLocalDevEvent,
 } from './filters';
 import { sentryInitOptions } from './options';
@@ -156,5 +157,41 @@ describe('beforeSend', () => {
     );
     assert.ok(kept);
     assert.equal(kept && 'message' in kept ? kept.message : undefined, 'falha de teste');
+  });
+});
+
+describe('isAstroPrefetchNetworkFailure (DEV-382)', () => {
+  const ev = (value: string, filename: string) => ({
+    exception: {
+      values: [
+        {
+          type: 'TypeError',
+          value,
+          stacktrace: {
+            frames: [
+              { filename: '/_astro/page.B51kQaaM.js' },
+              { filename },
+            ],
+          },
+        },
+      ],
+    },
+  });
+
+  it('descarta Load failed vindo do prefetch do ClientRouter', () => {
+    const e = ev('Load failed (www.nomemagnetico.com.br)', '/_astro/ClientRouter.astro_astro_type_script_index_0_lang.CJKc9kqq.js');
+    assert.equal(isAstroPrefetchNetworkFailure(e), true);
+    assert.equal(init().beforeSend?.(e as never, {} as never), null);
+  });
+
+  it('mantém Load failed de fetch do próprio app', () => {
+    const e = ev('Load failed', '/_astro/NomeSocialChat.abc123.js');
+    assert.equal(isAstroPrefetchNetworkFailure(e), false);
+  });
+
+  it('mantém outros erros do ClientRouter', () => {
+    const e = ev('Cannot read properties of null', '/_astro/ClientRouter.astro_astro_type_script_index_0_lang.x.js');
+    assert.equal(isAstroPrefetchNetworkFailure(e), false);
+    assert.equal(isAstroPrefetchNetworkFailure({}), false);
   });
 });

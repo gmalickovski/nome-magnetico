@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { verifyInternalHmacRequest } from '@/backend/security/hmac';
@@ -145,6 +146,7 @@ export const POST: APIRoute = async ({ request }) => {
       headers: { 'Content-Type': 'application/json' },
     });
   } catch (err: unknown) {
+    reportRouteError('ops', err, { rota: 'internal/client-mcp/score' });
     const message = err instanceof Error ? err.message : String(err);
     return new Response(JSON.stringify({ ok: false, error: message }), {
       status: 500,

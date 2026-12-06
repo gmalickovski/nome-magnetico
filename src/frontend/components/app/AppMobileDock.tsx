@@ -2,9 +2,12 @@ import React, { useLayoutEffect, useMemo, useRef } from 'react';
 import {
   buildAppNavDockItems,
   showAppNavRouteLoadingBar,
-  type AppNavDockItem,
 } from './app-mobile-nav.js';
+import type { AppNavItemId } from './app-mobile-nav.js';
+import type { ShellIconSet, ShellNavItem } from './shell-nav.js';
+import { DockNavScroller } from './DockNavScroller.js';
 import { iconForNavItem } from './AppNavDockIcons.js';
+import { OpsNavIcon } from '../ops/OpsNavIcons.js';
 import { MobileChatDock } from './chat/MobileChatDock.js';
 import { MobileDockRoot } from './chat/MobileDockRoot.js';
 import { dockShellWidthStyle, MOBILE_DOCK_BAR_CLASS } from './chat/mobile-dock-layout.js';
@@ -21,6 +24,9 @@ export interface AppMobileDockProps {
   /** Mantido por compatibilidade com AppLayout; não afeta itens da dock. */
   isAdmin?: boolean;
   showAnalisesNav: boolean;
+  items?: ShellNavItem[];
+  iconSet?: ShellIconSet;
+  groupLabel?: string;
 }
 
 function prefersReducedMotion(): boolean {
@@ -28,9 +34,9 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
-function activeBtnClass(item: AppNavDockItem): string {
+function activeBtnClass(item: ShellNavItem): string {
   const base =
-    'mobile-chat-dock-btn nm-dock-nav-btn relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#A0A0A0] transition-[transform,background-color,color,box-shadow] duration-150 active:scale-[0.92] active:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px]';
+    'mobile-chat-dock-btn nm-dock-nav-btn relative flex h-11 w-11 shrink-0 snap-start items-center justify-center rounded-full text-[#A0A0A0] transition-[transform,background-color,color,box-shadow] duration-150 active:scale-[0.92] active:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[3px]';
 
   if (item.disabled) {
     return `${base} cursor-not-allowed opacity-45`;
@@ -41,7 +47,7 @@ function activeBtnClass(item: AppNavDockItem): string {
   return `${base} text-[#D4AF37] focus-visible:outline-[#D4AF37]`;
 }
 
-async function navigateFromDock(item: AppNavDockItem) {
+async function navigateFromDock(item: ShellNavItem) {
   if (item.disabled) return;
   if (item.href === window.location.pathname) return;
   showAppNavRouteLoadingBar();
@@ -61,12 +67,16 @@ function assertSingleMobileDockRoot(): void {
 
 /** Navegação global permanece na dock; ações contextuais expandem a mesma barra (DEV-273 + nav DEV-286). */
 export default function AppMobileDock(props: AppMobileDockProps) {
-  const items = useMemo(
-    () => buildAppNavDockItems({ pathname: props.pathname, showAnalisesNav: props.showAnalisesNav }),
-    [props.pathname, props.showAnalisesNav]
+  const iconSet: ShellIconSet = props.iconSet ?? 'app';
+  const groupLabel = props.groupLabel ?? 'Páginas da área do usuário';
+  const items: ShellNavItem[] = useMemo(
+    () =>
+      props.items ??
+      buildAppNavDockItems({ pathname: props.pathname, showAnalisesNav: props.showAnalisesNav }),
+    [props.items, props.pathname, props.showAnalisesNav]
   );
   const snapshot = useMobileDockActionSnapshot();
-  const context = resolveMobileDockContext(props.pathname);
+  const context = props.items ? 'app_nav' : resolveMobileDockContext(props.pathname);
   const action = context === 'action' && snapshot?.handlers ? snapshot : null;
   const keyboardOpen = useMobileKeyboardOpen();
   const dockRootRef = useRef<HTMLDivElement>(null);
@@ -109,14 +119,12 @@ export default function AppMobileDock(props: AppMobileDockProps) {
           style={dockShellWidthStyle(widthPx, reduced)}
         >
           <div ref={innerRef} className={`${barClassName} items-center`}>
-            <div
-              className="inline-flex shrink-0 items-center gap-1"
-              role="group"
-              aria-label="Páginas da área do usuário"
-            >
+            <DockNavScroller groupLabel={groupLabel} measureKey={navMeasureKey}>
               {items.map((item) => {
-                const Icon = iconForNavItem(item.id);
-                const tooltip = item.disabled ? 'Disponível após adquirir um produto' : item.label;
+                const tooltip = item.disabled
+                  ? (item.disabledHint ?? 'Disponível após adquirir um produto')
+                  : item.label;
+                const AppIcon = iconSet === 'app' ? iconForNavItem(item.id as AppNavItemId) : null;
                 return (
                   <DockTooltipButton
                     key={item.id}
@@ -127,7 +135,11 @@ export default function AppMobileDock(props: AppMobileDockProps) {
                     onClick={() => navigateFromDock(item)}
                     className={activeBtnClass(item)}
                   >
-                    <Icon className="h-[22px] w-[22px] shrink-0" />
+                    {iconSet === 'ops' ? (
+                      <OpsNavIcon href={item.href} className="h-[22px] w-[22px] shrink-0" />
+                    ) : (
+                      AppIcon && <AppIcon className="h-[22px] w-[22px] shrink-0" />
+                    )}
                     {item.active ? (
                       <span
                         className="nm-dock-nav-active-mark absolute bottom-1.5 left-1/2 h-0.5 w-0.5 -translate-x-1/2 rounded-full bg-[#D4AF37]"
@@ -137,7 +149,7 @@ export default function AppMobileDock(props: AppMobileDockProps) {
                   </DockTooltipButton>
                 );
               })}
-            </div>
+            </DockNavScroller>
             {showContextActions && action && (
               <>
                 <span

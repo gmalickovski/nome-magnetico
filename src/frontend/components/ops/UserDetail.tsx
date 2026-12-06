@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { PRODUCT_LABELS } from '../../../shared/product-labels';
+import { OpsConfirmDialog } from './ui/OpsConfirmDialog';
+import { OpsResponsiveList, type OpsColumn } from './ui/OpsResponsiveList';
 
 type OpsUser = {
   id: string;
@@ -34,7 +36,7 @@ type SubscriptionRow = {
 };
 
 const fieldClass =
-  'w-full rounded-full bg-[#0c0c0c] px-4 py-2.5 text-sm text-[#e5e2e1] outline outline-1 outline-[#d7c6ff]/15 focus:outline-[#d7c6ff]/40 disabled:opacity-50';
+  'w-full min-h-11 rounded-full bg-[#0c0c0c] px-4 py-2.5 text-sm text-[#e5e2e1] outline outline-1 outline-[#d7c6ff]/15 focus:outline-[#d7c6ff]/40 disabled:opacity-50';
 
 function formatDate(iso: string | null | undefined): string {
   if (!iso) return '—';
@@ -92,6 +94,7 @@ export function UserDetail({ userId }: { userId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState('');
+  const [confirmRoleOpen, setConfirmRoleOpen] = useState(false);
 
   async function load() {
     setLoading(true);
@@ -142,22 +145,12 @@ export function UserDetail({ userId }: { userId: string }) {
     void load();
   }, [userId]);
 
-  async function onSubmit(event: React.FormEvent) {
-    event.preventDefault();
+  async function persistChanges() {
     if (!user) return;
-    setSaved('');
-    setError('');
-
-    const roleChanged = role !== (user.role === 'admin' ? 'admin' : 'user');
-    if (roleChanged) {
-      const nextLabel = role === 'admin' ? 'admin' : 'usuário';
-      const confirmed = window.confirm(`Alterar o papel deste usuário para ${nextLabel}?`);
-      if (!confirmed) return;
-    }
-
     const endsAt = isTest ? localInputToIso(endsLocal) : null;
     if (isTest && endsLocal && !endsAt) {
       setError('Data de expiração inválida.');
+      setConfirmRoleOpen(false);
       return;
     }
 
@@ -196,7 +189,22 @@ export function UserDetail({ userId }: { userId: string }) {
       setError('Não foi possível salvar.');
     } finally {
       setSaving(false);
+      setConfirmRoleOpen(false);
     }
+  }
+
+  async function onSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!user) return;
+    setSaved('');
+    setError('');
+
+    const roleChanged = role !== (user.role === 'admin' ? 'admin' : 'user');
+    if (roleChanged) {
+      setConfirmRoleOpen(true);
+      return;
+    }
+    await persistChanges();
   }
 
   if (loading) {
@@ -207,7 +215,7 @@ export function UserDetail({ userId }: { userId: string }) {
     return (
       <div className="space-y-4">
         <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300">{error || 'Usuário não encontrado.'}</p>
-        <a href="/users" className="inline-flex text-sm text-[#f2ca50]">Voltar para usuários</a>
+        <a href="/users" className="inline-flex min-h-11 items-center text-sm text-[#f2ca50]">Voltar para usuários</a>
       </div>
     );
   }
@@ -225,15 +233,48 @@ export function UserDetail({ userId }: { userId: string }) {
     ['Origem', user.app_source || '—'],
   ];
 
+  const subColumns: OpsColumn<SubscriptionRow>[] = [
+    {
+      key: 'product',
+      header: 'Produto',
+      className: 'text-[#e5e2e1]',
+      cell: (row) => PRODUCT_LABELS[row.product_type] ?? row.product_type,
+    },
+    {
+      key: 'status',
+      header: 'Situação',
+      className: 'text-[#e5e2e1]',
+      cell: (row) => statusLabel(row),
+    },
+    {
+      key: 'origin',
+      header: 'Origem',
+      className: 'text-[#e5e2e1]',
+      cell: (row) => (row.is_trial ? 'Teste' : row.payment_provider === 'asaas' ? 'Asaas' : 'Stripe'),
+    },
+    {
+      key: 'amount',
+      header: 'Valor',
+      className: 'text-[#e5e2e1]',
+      cell: (row) => formatMoney(row.amount_paid, row.currency),
+    },
+    {
+      key: 'ends',
+      header: 'Até',
+      className: 'text-[#76746a]',
+      cell: (row) => formatDate(row.ends_at),
+    },
+  ];
+
   return (
     <div className="space-y-8">
-      <a href="/users" className="inline-flex text-sm text-[#d7c6ff] transition-colors duration-700 hover:text-[#f2ca50]">
+      <a href="/users" className="inline-flex min-h-11 items-center text-sm text-[#d7c6ff] transition-colors duration-700 hover:text-[#f2ca50]">
         Voltar para usuários
       </a>
 
-      <section className="rounded-2xl bg-[#1c1b1a] p-6 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
-        <h2 className="font-cinzel text-xl text-[#e5e2e1]">{user.nome || user.email}</h2>
-        <p className="mt-2 text-sm text-[#76746a]">{user.email}</p>
+      <section className="rounded-2xl bg-[#1c1b1a] p-5 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+        <h2 className="font-cinzel text-xl text-[#e5e2e1] break-words">{user.nome || user.email}</h2>
+        <p className="mt-2 text-sm text-[#76746a] break-all">{user.email}</p>
         <div className="mt-5 flex flex-wrap gap-2">
           {user.active_products.length === 0 && <span className="text-sm text-[#76746a]">Sem produto ativo</span>}
           {user.active_products.map((product) => (
@@ -244,15 +285,15 @@ export function UserDetail({ userId }: { userId: string }) {
         </div>
         <dl className="mt-8 grid gap-x-8 gap-y-4 sm:grid-cols-2">
           {facts.map(([label, value]) => (
-            <div key={label}>
+            <div key={label} className="min-w-0">
               <dt className="text-[11px] uppercase tracking-[0.14em] text-[#76746a]">{label}</dt>
-              <dd className="mt-1 text-sm text-[#e5e2e1]">{value}</dd>
+              <dd className="mt-1 text-sm text-[#e5e2e1] break-words">{value}</dd>
             </div>
           ))}
         </dl>
       </section>
 
-      <form onSubmit={onSubmit} className="space-y-6 rounded-2xl bg-[#1c1b1a] p-6 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+      <form onSubmit={onSubmit} className="space-y-6 rounded-2xl bg-[#1c1b1a] p-5 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
         <div>
           <h2 className="font-cinzel text-xl text-[#e5e2e1]">Acesso</h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#76746a]">
@@ -306,50 +347,65 @@ export function UserDetail({ userId }: { userId: string }) {
         <button
           type="submit"
           disabled={saving}
-          className="rounded-full bg-[#f2ca50] px-6 py-2.5 text-sm font-medium text-[#131313] shadow-[0_0_24px_rgba(242,202,80,0.18)] transition-colors duration-700 hover:bg-[#d4af37] disabled:opacity-50"
+          className="min-h-11 rounded-full bg-[#f2ca50] px-6 py-2.5 text-sm font-medium text-[#131313] shadow-[0_0_24px_rgba(242,202,80,0.18)] transition-colors duration-700 hover:bg-[#d4af37] disabled:opacity-50"
         >
           {saving ? 'Salvando…' : 'Salvar acesso'}
         </button>
       </form>
 
-      <section className="overflow-x-auto rounded-2xl bg-[#1c1b1a] shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
-        <div className="flex items-center justify-between gap-4 px-5 py-5">
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <h2 className="font-cinzel text-xl text-[#e5e2e1]">Assinaturas</h2>
-          <a href={`/subscriptions?q=${encodeURIComponent(user.email)}`} className="text-sm text-[#d7c6ff]">
+          <a
+            href={`/subscriptions?q=${encodeURIComponent(user.email)}`}
+            className="inline-flex min-h-11 items-center text-sm text-[#d7c6ff]"
+          >
             Ver na lista
           </a>
         </div>
-        <table className="w-full min-w-[720px] text-left text-sm">
-          <caption className="sr-only">Assinaturas deste usuário</caption>
-          <thead className="text-[11px] uppercase tracking-[0.14em] text-[#76746a]">
-            <tr>
-              <th className="px-5 py-3 font-medium">Produto</th>
-              <th className="px-5 py-3 font-medium">Situação</th>
-              <th className="px-5 py-3 font-medium">Origem</th>
-              <th className="px-5 py-3 font-medium">Valor</th>
-              <th className="px-5 py-3 font-medium">Até</th>
-            </tr>
-          </thead>
-          <tbody>
-            {subs.length === 0 && (
-              <tr>
-                <td colSpan={5} className="px-5 py-8 text-[#76746a]">Nenhuma assinatura.</td>
-              </tr>
-            )}
-            {subs.map((row) => (
-              <tr key={row.id} className="odd:bg-white/[0.02]">
-                <td className="px-5 py-4 text-[#e5e2e1]">{PRODUCT_LABELS[row.product_type] ?? row.product_type}</td>
-                <td className="px-5 py-4 text-[#e5e2e1]">{statusLabel(row)}</td>
-                <td className="px-5 py-4 text-[#e5e2e1]">
-                  {row.is_trial ? 'Teste' : row.payment_provider === 'asaas' ? 'Asaas' : 'Stripe'}
-                </td>
-                <td className="px-5 py-4 text-[#e5e2e1]">{formatMoney(row.amount_paid, row.currency)}</td>
-                <td className="px-5 py-4 text-[#76746a]">{formatDate(row.ends_at)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+
+        <OpsResponsiveList
+          caption="Assinaturas deste usuário"
+          columns={subColumns}
+          rows={subs}
+          getKey={(row) => row.id}
+          loading={false}
+          loaded={true}
+          emptyText="Nenhuma assinatura."
+          renderCard={(row) => (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-medium text-[#e5e2e1]">
+                  {PRODUCT_LABELS[row.product_type] ?? row.product_type}
+                </span>
+                <span className="text-xs text-[#e5e2e1]">{statusLabel(row)}</span>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#76746a]">
+                <span>Origem: {row.is_trial ? 'Teste' : row.payment_provider === 'asaas' ? 'Asaas' : 'Stripe'}</span>
+                <span>Valor: {formatMoney(row.amount_paid, row.currency)}</span>
+                <span>Até: {formatDate(row.ends_at)}</span>
+              </div>
+            </div>
+          )}
+        />
       </section>
+
+      <OpsConfirmDialog
+        open={confirmRoleOpen}
+        title={role === 'admin' ? 'Alterar papel para Admin?' : 'Alterar papel para Usuário?'}
+        effect={
+          role === 'admin'
+            ? 'O usuário passa a acessar o painel de operação.'
+            : 'O usuário perde o acesso ao painel de operação.'
+        }
+        confirmLabel="Confirmar alteração"
+        tone={role === 'user' ? 'danger' : 'default'}
+        busy={saving}
+        onConfirm={() => void persistChanges()}
+        onCancel={() => {
+          if (!saving) setConfirmRoleOpen(false);
+        }}
+      />
     </div>
   );
 }

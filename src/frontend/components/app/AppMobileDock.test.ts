@@ -147,4 +147,35 @@ describe('AppMobileDock', () => {
     assert.match(sheetSrc, /Gerar análise/);
     assert.doesNotMatch(sheetSrc, /ChatPdfDockCircle/);
   });
+
+  it('modo ops renderiza apenas itens passados, único root e setas de rolagem ocultas no SSR sem setInterval', () => {
+    const opsItems = [
+      { id: '/users', label: 'Usuários', href: '/users', active: true },
+      { id: '/subscriptions', label: 'Assinaturas', href: '/subscriptions', active: false },
+      { id: '/promocoes', label: 'Promoções', href: '/promocoes', active: false },
+      { id: '/support', label: 'Suporte', href: '/support', active: false },
+      { id: '/glossario', label: 'Glossário', href: '/glossario', active: false },
+      { id: '/analise', label: 'Área do Analista', href: '/analise', active: false },
+    ];
+    const html = renderToStaticMarkup(
+      React.createElement(AppMobileDock, {
+        pathname: '/users',
+        showAnalisesNav: true,
+        items: opsItems,
+        iconSet: 'ops',
+        groupLabel: 'Páginas do painel',
+      })
+    );
+    assert.equal((html.match(/data-nm-mobile-dock="single"/g) ?? []).length, 1);
+    for (const item of opsItems) {
+      assert.ok(html.includes('aria-label="' + item.label + '"'), item.label);
+    }
+    assert.doesNotMatch(html, /aria-label="Início"/);
+    assert.doesNotMatch(html, /aria-label="Minhas análises"/);
+    assert.match(html, /aria-label="Ver páginas anteriores"[^>]*class="[^"]*opacity-0[^"]*pointer-events-none/);
+    assert.match(html, /aria-label="Ver páginas seguintes"[^>]*class="[^"]*opacity-0[^"]*pointer-events-none/);
+
+    const scrollerSrc = readFileSync(new URL('./DockNavScroller.tsx', import.meta.url), 'utf8');
+    assert.doesNotMatch(scrollerSrc, /\bsetInterval\b/);
+  });
 });

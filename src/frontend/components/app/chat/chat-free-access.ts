@@ -3,6 +3,8 @@
  * Query string / localStorage nunca liberam o questionário.
  */
 
+import { httpError, reportFrontError } from '../../../lib/report-front-error.js';
+
 export type ChatPhase = 'onboarding' | 'free_paywall' | 'subscriber';
 
 export interface ChatResumeChoicePayload {
@@ -100,14 +102,18 @@ export async function fetchChatResumeState(): Promise<ChatResumeState> {
       credentials: 'same-origin',
       cache: 'no-store',
     });
-    if (!res.ok) return { paid: false };
+    if (!res.ok) {
+      reportFrontError(httpError('chat_resume_failed', res.status), { fluxo: 'painel_analise', etapa: 'retomar_chat' });
+      return { paid: false };
+    }
     const data = (await res.json()) as ChatResumeState;
     if (data?.paid !== true) return { paid: false };
     return {
       paid: true,
       choice: data.choice,
     };
-  } catch {
+  } catch (err) {
+    reportFrontError(err, { fluxo: 'painel_analise', etapa: 'retomar_chat' });
     return { paid: false };
   }
 }

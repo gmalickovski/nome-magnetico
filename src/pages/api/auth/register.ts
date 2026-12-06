@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { createClient } from '@supabase/supabase-js';
 import { supabase } from '../../../backend/db/supabase';
@@ -87,6 +88,7 @@ export const POST: APIRoute = async ({ request }) => {
 
   if (signUpError) {
     console.error('[register] erro ao cadastrar usuario:', signUpError.message);
+    reportRouteError('conta', signUpError, { rota: 'auth/register' });
     const msg = signUpError.message?.includes('already been registered') ||
       signUpError.message?.includes('already registered') ||
       signUpError.message?.includes('User already registered')
@@ -117,6 +119,7 @@ export const POST: APIRoute = async ({ request }) => {
   });
   if (adminUpdateError) {
     console.error('[register] falha ao atualizar app_metadata:', adminUpdateError.message);
+    reportRouteError('conta', adminUpdateError, { rota: 'auth/register' });
   }
 
   // 2. Garantir que o perfil foi criado corretamente via ensure_profile
@@ -127,6 +130,7 @@ export const POST: APIRoute = async ({ request }) => {
   });
   if (profileError) {
     console.error('[register] falha ao garantir profile:', profileError.message);
+    reportRouteError('conta', profileError, { rota: 'auth/register' });
   }
 
   // 3. Salvar dados de nascimento no perfil se fornecidos

@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { setPromotionActive } from '@/backend/ops/promotions';
@@ -30,6 +31,7 @@ export const PATCH: APIRoute = async ({ request, params, locals }) => {
   } catch (error) {
     if (error instanceof OpsRegistryError) return opsJson({ error: error.message }, error.status);
     console.error('[ops/promotions] falha ao atualizar', error instanceof Error ? error.message : 'erro');
+    reportRouteError('ops', error, { rota: 'ops/promotions/id' });
     return opsJson({ error: 'Erro ao atualizar promoção' }, 500);
   }
 };

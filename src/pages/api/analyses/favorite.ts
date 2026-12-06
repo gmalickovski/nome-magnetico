@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { supabase } from '../../../backend/db/supabase';
@@ -43,6 +44,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       .maybeSingle();
 
     if (targetError) {
+      reportRouteError('painel_analise', targetError, { rota: 'analyses/favorite' });
       return jsonResponse({ error: targetError.message }, 500);
     }
 
@@ -79,6 +81,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     .eq('status', 'complete');
 
   if (listError) {
+    reportRouteError('painel_analise', listError, { rota: 'analyses/favorite' });
     return jsonResponse({ error: listError.message }, 500);
   }
 
@@ -108,6 +111,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       .eq('user_id', user.id);
 
     if (updateError) {
+      reportRouteError('painel_analise', updateError, { rota: 'analyses/favorite' });
       return jsonResponse({ error: updateError.message }, 500);
     }
   }

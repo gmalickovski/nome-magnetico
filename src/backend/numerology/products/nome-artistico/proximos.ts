@@ -7,6 +7,9 @@
  * fica por último, só como reserva.
  */
 
+import { custoAcentoPalavra } from '../../distorcao-acento';
+import { acentosParaLetra } from '../../acentos-sugestao';
+
 export type TecnicaProxima =
   | 'prenome'
   | 'sobrenome'
@@ -79,17 +82,30 @@ export function grafiasArtisticas(palavra: string): string[] {
   return [...out].map(cap);
 }
 
-const ACENTO_AGUDO: Record<string, string> = { a: 'á', e: 'é', i: 'í', o: 'ó', u: 'ú' };
-
-/** Um acento agudo na primeira vogal sem acento (reserva, depois das formas naturais). */
-export function comAcento(palavra: string): string | null {
-  const idx = [...palavra].findIndex((c) => ACENTO_AGUDO[c.toLowerCase()]);
-  if (idx < 0) return null;
+/**
+ * Um acento em cada vogal da palavra, com a lista única do motor (DEV-385: agudo, til,
+ * circunflexo, grave e trema). Ordenadas pelo custo de distorção (visual e fonético, ver
+ * `distorcao-acento.ts`): acento na vogal tônica primeiro, grave depois, trema por último.
+ * Em empate, vale a ordem da lista (agudo antes de til, e assim por diante).
+ */
+export function variacoesComAcento(palavra: string): string[] {
   const chars = [...palavra];
-  const c = chars[idx]!;
-  const acentuada = ACENTO_AGUDO[c.toLowerCase()]!;
-  chars[idx] = c === c.toUpperCase() ? acentuada.toUpperCase() : acentuada;
-  return chars.join('');
+  const porAcento: string[][] = [];
+  chars.forEach((c, idx) => {
+    acentosParaLetra(c).forEach((ac, k) => {
+      (porAcento[k] ??= []).push([...chars.slice(0, idx), ac, ...chars.slice(idx + 1)].join(''));
+    });
+  });
+  return porAcento
+    .flat()
+    .map((v, ordem) => ({ v, ordem, custo: custoAcentoPalavra(palavra, v) }))
+    .sort((a, b) => a.custo - b.custo || a.ordem - b.ordem)
+    .map((x) => x.v);
+}
+
+/** Um acento agudo na primeira vogal sem acento (a variação preferida da lista). */
+export function comAcento(palavra: string): string | null {
+  return variacoesComAcento(palavra)[0] ?? null;
 }
 
 export interface OpcoesProximos {
@@ -144,8 +160,7 @@ export function gerarCandidatosProximos(nomeCompleto: string, opcoes: OpcoesProx
   if (!opcoes.semAcento) {
     for (const c of naturais.filter((n) => n.tecnica !== 'apelido' && n.tecnica !== 'apelido_sobrenome')) {
       const [primeira, ...demais] = c.nome.split(' ');
-      const ac = comAcento(primeira!);
-      if (ac) add([ac, ...demais].join(' '), 'acento', c.base);
+      for (const ac of variacoesComAcento(primeira!)) add([ac, ...demais].join(' '), 'acento', c.base);
     }
   }
 

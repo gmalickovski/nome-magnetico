@@ -7,6 +7,7 @@
  * gravados nem registrados em log.
  */
 
+import { reportRouteError } from '../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { createHash, randomBytes } from 'node:crypto';
@@ -141,6 +142,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       combinacoesLivres: r.combinacoesLivres,
     });
   } catch (err) {
+    reportRouteError('nomes_bebe', err, { rota: 'baby-names' });
     console.error('[api/baby-names] erro:', (err as Error)?.message);
     return json({ error: 'Não foi possível calcular os nomes agora.' }, 500);
   }

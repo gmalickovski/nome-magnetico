@@ -1,3 +1,4 @@
+import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { listOpsSubscriptions } from '@/backend/ops/listSubscriptions';
@@ -61,6 +62,7 @@ export const GET: APIRoute = async ({ request, url, locals }) => {
     return json(result);
   } catch (error) {
     console.error('[ops/subscriptions] falha ao listar', error instanceof Error ? error.message : 'erro');
+    reportRouteError('ops', error, { rota: 'ops/subscriptions' });
     return json({ error: 'Erro ao listar assinaturas' }, 500);
   }
 };

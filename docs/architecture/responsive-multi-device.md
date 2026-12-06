@@ -31,19 +31,19 @@ Em nenhuma hipótese um container de conteúdo deve se espalhar infinitamente se
   </main>
   ```
 * **Padrão Admin / Operação (`AdminLayout.astro`)**:
+  Compartilha o mesmo casco de navegação do `/app` (`AppShellSidebar`, `AppDesktopHeader`, `AppMobileHeader`, `AppMobileDock` e `ClientRouter` com `transition:persist`), mantendo host, middleware e rotas `/ops/*` isolados:
   ```astro
-  <div class="min-w-0">
+  <main class="nm-app-main lg:ml-20 overflow-x-hidden lg:pb-10 px-3.5 sm:px-6 md:px-10 lg:px-14 py-6 sm:py-8 md:py-10">
     <div class="max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full">
-      <header class="px-3.5 sm:px-5 py-6 sm:py-8 md:px-10">...</header>
-      <div class="px-3.5 sm:px-5 pb-16 md:px-10"><slot /></div>
+      <slot />
     </div>
-  </div>
+  </main>
   ```
 
 ### 2.2 Preservação de Área Útil em Telas Compactas (280px–360px)
 * **Padding Adaptativo**: Usar `px-3.5 sm:px-6` (14px nas bordas) em vez de `px-6` (24px nas bordas). Em uma tela de `280px`, `px-6` consome 48px (17% da tela), enquanto `px-3.5` consome apenas 28px, preservando 252px de área útil.
-* **Dock mobile (`AppMobileDock.tsx`)** — instância única no layout; conteúdo por rota:
-  * Barra flutuante (glass) com ícones circulares, tooltips e mesma linguagem visual da dock de ações do chat.
+* **Dock mobile (`AppMobileDock.tsx`)** — instância única compartilhada entre `/app` e o painel admin (`transition:persist`); conteúdo por rota e `iconSet`:
+  * Barra flutuante (glass) com ícones circulares, tooltips, rolagem horizontal em `DockNavScroller` com setas chevron sutis que aparecem apenas nos lados com overflow, e mesma linguagem visual da dock de ações do chat.
   * Variáveis CSS em `global.css` (`--nm-mobile-dock-clearance`, `--nm-mobile-dock-stacked-clearance`) definem padding inferior do conteúdo.
 
 ### 2.3 Tipografia Fluida com `clamp()`
@@ -75,6 +75,14 @@ Para evitar truncamento ou quebras bizarras de palavras em telas pequenas sem pr
 * O botão flutuante mobile de download de PDF (`PDFFeedbackButton.tsx`):
   * Usa `--nm-mobile-dock-stacked-clearance` quando há dock de ações + nav empilhadas.
   * Largura responsiva `left-3 right-3 sm:left-4 sm:right-4 max-w-md mx-auto` com `text-xs sm:text-sm font-bold`, impedindo que o texto "BAIXAR ANÁLISE COMPLETA" quebre em duas linhas em telas de `280px–340px`.
+
+### 2.7 Admin no celular (`src/frontend/components/ops/`)
+* **Listas responsivas (`OpsResponsiveList`)**: exibem tabela sem `min-w-[...]` fixo a partir de `lg` (`hidden lg:block`) e cards empilhados com ações integradas abaixo de `lg` (`lg:hidden`).
+* **Filtros (`OpsFilters`)**: em linha no desktop e recolhidos no botão **Filtros** no celular, abrindo `OpsSheet`.
+* **Formulários (`OpsSheet`)**: folha inferior (`max-h-[85dvh]`, alça superior, rodapé fixo com salvar visível e `safe-area-inset-bottom`) no celular e painel lateral direito no desktop (`z-[120]`, acima da dock).
+* **Confirmações (`OpsConfirmDialog`)**: substituem `window.confirm` pelo `Modal` do design system informando o efeito da ação.
+* **Abas (`OpsTabs`)**: rolagem horizontal sem cortar itens (`snap-x`) e setas sutis dinâmicas quando há overflow.
+* **Regra NO-LINE e alvos de toque**: seções e cards usam superfície empilhada (`#1c1b1a` / `bg-white/[0.03]`) sem `border` separadora; controles interativos usam altura mínima de `44px` (`min-h-11`).
 
 ---
 

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { PRODUCT_LABELS } from '../../../shared/product-labels';
+import { OpsFilters } from './ui/OpsFilters';
+import { OpsResponsiveList, type OpsColumn } from './ui/OpsResponsiveList';
 
 type SubscriptionRow = {
   id: string;
@@ -36,7 +38,7 @@ type Filters = {
 };
 
 const fieldClass =
-  'w-full rounded-full bg-[#0c0c0c] px-4 py-2.5 text-sm text-[#e5e2e1] outline outline-1 outline-[#d7c6ff]/15 placeholder:text-[#76746a] focus:outline-[#d7c6ff]/40';
+  'w-full min-h-11 rounded-full bg-[#0c0c0c] px-4 py-2.5 text-sm text-[#e5e2e1] outline outline-1 outline-[#d7c6ff]/15 placeholder:text-[#76746a] focus:outline-[#d7c6ff]/40';
 
 function formatDate(iso: string | null): string {
   if (!iso) return '—';
@@ -137,9 +139,7 @@ export function SubscriptionsList() {
     void load(1, initial);
   }, []);
 
-  function onSubmit(event: React.FormEvent) {
-    event.preventDefault();
-    const next = { q, product, status, provider, kind };
+  function syncUrlAndLoad(next: Filters) {
     setApplied(next);
     const url = new URL(window.location.href);
     url.search = '';
@@ -152,6 +152,27 @@ export function SubscriptionsList() {
     void load(1, next);
   }
 
+  function applyFilters() {
+    syncUrlAndLoad({ q, product, status, provider, kind });
+  }
+
+  function clearFilters() {
+    setQ('');
+    setProduct('');
+    setStatus('');
+    setProvider('');
+    setKind('');
+    syncUrlAndLoad(EMPTY_FILTERS);
+  }
+
+  const activeFiltersCount = [
+    applied.q.trim(),
+    applied.product,
+    applied.status,
+    applied.provider,
+    applied.kind,
+  ].filter(Boolean).length;
+
   const total = result?.total ?? 0;
   const perPage = result?.per_page ?? 20;
   const from = total === 0 ? 0 : (page - 1) * perPage + 1;
@@ -159,13 +180,89 @@ export function SubscriptionsList() {
   const hasPrev = page > 1;
   const hasNext = page * perPage < total;
 
+  const columns: OpsColumn<SubscriptionRow>[] = [
+    {
+      key: 'user',
+      header: 'Usuário',
+      cell: (row) => (
+        <>
+          {row.user_id ? (
+            <a href={`/users/${row.user_id}`} className="text-[#f2ca50] transition-colors duration-700 hover:text-[#d4af37]">
+              {row.user_email || 'Sem email'}
+            </a>
+          ) : (
+            <span className="text-[#76746a]">Conta removida</span>
+          )}
+          {row.user_nome && <p className="mt-1 text-xs text-[#76746a]">{row.user_nome}</p>}
+        </>
+      ),
+    },
+    {
+      key: 'product',
+      header: 'Produto',
+      className: 'text-[#e5e2e1]',
+      cell: (row) => PRODUCT_LABELS[row.product_type] ?? row.product_type,
+    },
+    {
+      key: 'status',
+      header: 'Situação',
+      cell: (row) => {
+        const badge = statusLabel(row);
+        return <span className={`rounded-full px-3 py-1 text-xs ${badge.className}`}>{badge.label}</span>;
+      },
+    },
+    {
+      key: 'origin',
+      header: 'Origem',
+      className: 'text-[#e5e2e1]',
+      cell: (row) => (
+        <>
+          {originLabel(row)}
+          {row.stripe_session_id && (
+            <p className="mt-1 max-w-[180px] truncate text-xs text-[#76746a]" title={row.stripe_session_id}>
+              {row.stripe_session_id}
+            </p>
+          )}
+          {row.asaas_payment_id && (
+            <p className="mt-1 max-w-[180px] truncate text-xs text-[#76746a]" title={row.asaas_payment_id}>
+              {row.asaas_payment_id}
+            </p>
+          )}
+        </>
+      ),
+    },
+    {
+      key: 'amount',
+      header: 'Valor',
+      className: 'text-[#e5e2e1]',
+      cell: (row) => formatMoney(row.amount_paid, row.currency),
+    },
+    {
+      key: 'starts',
+      header: 'Início',
+      className: 'text-[#76746a]',
+      cell: (row) => formatDate(row.starts_at),
+    },
+    {
+      key: 'ends',
+      header: 'Até',
+      className: 'text-[#76746a]',
+      cell: (row) => formatDate(row.ends_at),
+    },
+  ];
+
   return (
     <div className="space-y-8">
       <p className="max-w-2xl text-sm leading-relaxed text-[#76746a]">
         Lista somente leitura das assinaturas gravadas no Nome Magnético. Reembolso e alteração de cobrança ficam fora desta tela.
       </p>
 
-      <form onSubmit={onSubmit} className="grid gap-4 rounded-2xl bg-[#1c1b1a] p-5 md:grid-cols-3 xl:grid-cols-6 xl:items-end">
+      <OpsFilters
+        activeCount={activeFiltersCount}
+        onSubmit={applyFilters}
+        onClear={clearFilters}
+        desktopClassName="grid gap-4 rounded-2xl bg-[#1c1b1a] p-5 md:grid-cols-3 xl:grid-cols-6 xl:items-end"
+      >
         <label className="block text-sm text-[#76746a] xl:col-span-2">
           Busca
           <input
@@ -209,90 +306,67 @@ export function SubscriptionsList() {
             <option value="trial">Teste</option>
           </select>
         </label>
-        <button
-          type="submit"
-          className="rounded-full bg-[#f2ca50] px-6 py-2.5 text-sm font-medium text-[#131313] shadow-[0_0_24px_rgba(242,202,80,0.18)] transition-colors duration-700 hover:bg-[#d4af37] xl:col-span-6 xl:justify-self-start"
-        >
-          Filtrar
-        </button>
-      </form>
+      </OpsFilters>
 
       {error && <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>}
 
-      <div className="overflow-x-auto rounded-2xl bg-[#1c1b1a] shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
-        <table className="w-full min-w-[980px] text-left text-sm">
-          <caption className="sr-only">Assinaturas do Nome Magnético</caption>
-          <thead className="text-[11px] uppercase tracking-[0.14em] text-[#76746a]">
-            <tr>
-              <th className="px-5 py-4 font-medium">Usuário</th>
-              <th className="px-5 py-4 font-medium">Produto</th>
-              <th className="px-5 py-4 font-medium">Situação</th>
-              <th className="px-5 py-4 font-medium">Origem</th>
-              <th className="px-5 py-4 font-medium">Valor</th>
-              <th className="px-5 py-4 font-medium">Início</th>
-              <th className="px-5 py-4 font-medium">Até</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading && !loaded && (
-              <tr>
-                <td colSpan={7} className="px-5 py-10 text-[#76746a]">Carregando assinaturas…</td>
-              </tr>
-            )}
-            {loaded && result?.subscriptions.length === 0 && (
-              <tr>
-                <td colSpan={7} className="px-5 py-10 text-[#76746a]">Nenhuma assinatura encontrada.</td>
-              </tr>
-            )}
-            {result?.subscriptions.map((row) => {
-              const statusBadge = statusLabel(row);
-              return (
-                <tr key={row.id} className="odd:bg-white/[0.02]">
-                  <td className="px-5 py-4">
-                    {row.user_id ? (
-                      <a href={`/users/${row.user_id}`} className="text-[#f2ca50] transition-colors duration-700 hover:text-[#d4af37]">
-                        {row.user_email || 'Sem email'}
-                      </a>
-                    ) : (
-                      <span className="text-[#76746a]">Conta removida</span>
-                    )}
-                    {row.user_nome && <p className="mt-1 text-xs text-[#76746a]">{row.user_nome}</p>}
-                  </td>
-                  <td className="px-5 py-4 text-[#e5e2e1]">{PRODUCT_LABELS[row.product_type] ?? row.product_type}</td>
-                  <td className="px-5 py-4">
-                    <span className={`rounded-full px-3 py-1 text-xs ${statusBadge.className}`}>{statusBadge.label}</span>
-                  </td>
-                  <td className="px-5 py-4 text-[#e5e2e1]">
-                    {originLabel(row)}
-                    {row.stripe_session_id && (
-                      <p className="mt-1 max-w-[180px] truncate text-xs text-[#76746a]" title={row.stripe_session_id}>
-                        {row.stripe_session_id}
-                      </p>
-                    )}
-                    {row.asaas_payment_id && (
-                      <p className="mt-1 max-w-[180px] truncate text-xs text-[#76746a]" title={row.asaas_payment_id}>
-                        {row.asaas_payment_id}
-                      </p>
-                    )}
-                  </td>
-                  <td className="px-5 py-4 text-[#e5e2e1]">{formatMoney(row.amount_paid, row.currency)}</td>
-                  <td className="px-5 py-4 text-[#76746a]">{formatDate(row.starts_at)}</td>
-                  <td className="px-5 py-4 text-[#76746a]">{formatDate(row.ends_at)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <OpsResponsiveList
+        caption="Assinaturas do Nome Magnético"
+        columns={columns}
+        rows={result?.subscriptions ?? []}
+        getKey={(row) => row.id}
+        loading={loading}
+        loaded={loaded}
+        loadingText="Carregando assinaturas…"
+        emptyText="Nenhuma assinatura encontrada."
+        renderCard={(row) => {
+          const badge = statusLabel(row);
+          const externalId = row.stripe_session_id || row.asaas_payment_id;
+          return (
+            <div className="space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  {row.user_id ? (
+                    <a
+                      href={`/users/${row.user_id}`}
+                      className="inline-flex min-h-11 items-center break-all text-sm font-semibold text-[#f2ca50] hover:text-[#d4af37]"
+                    >
+                      {row.user_email || 'Sem email'}
+                    </a>
+                  ) : (
+                    <span className="text-sm text-[#76746a]">Conta removida</span>
+                  )}
+                  {row.user_nome && <p className="text-xs text-[#76746a] break-words">{row.user_nome}</p>}
+                </div>
+                <span className={`shrink-0 rounded-full px-3 py-1 text-xs ${badge.className}`}>{badge.label}</span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[#e5e2e1]">
+                <span>{PRODUCT_LABELS[row.product_type] ?? row.product_type}</span>
+                <span className="font-medium">{formatMoney(row.amount_paid, row.currency)}</span>
+              </div>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#76746a]">
+                <span>Origem: {originLabel(row)}</span>
+                <span>Início: {formatDate(row.starts_at)}</span>
+                <span>Até: {formatDate(row.ends_at)}</span>
+              </div>
+              {externalId && (
+                <p className="truncate text-xs text-[#76746a]" title={externalId}>
+                  {externalId}
+                </p>
+              )}
+            </div>
+          );
+        }}
+      />
 
-      <div className="flex items-center justify-between gap-4 text-sm text-[#76746a]">
+      <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-[#76746a]">
         <p>{loaded ? `${from}–${to} de ${total}` : ' '}</p>
         <div className="flex gap-2">
           <button
             type="button"
             disabled={!hasPrev || loading}
             onClick={() => void load(page - 1, applied)}
-            className="rounded-full bg-[#1c1b1a] px-4 py-2 text-[#e5e2e1] disabled:opacity-40"
+            className="min-h-11 rounded-full bg-[#1c1b1a] px-5 py-2 text-[#e5e2e1] disabled:opacity-40"
           >
             Anterior
           </button>
@@ -300,7 +374,7 @@ export function SubscriptionsList() {
             type="button"
             disabled={!hasNext || loading}
             onClick={() => void load(page + 1, applied)}
-            className="rounded-full bg-[#1c1b1a] px-4 py-2 text-[#e5e2e1] disabled:opacity-40"
+            className="min-h-11 rounded-full bg-[#1c1b1a] px-5 py-2 text-[#e5e2e1] disabled:opacity-40"
           >
             Próxima
           </button>
