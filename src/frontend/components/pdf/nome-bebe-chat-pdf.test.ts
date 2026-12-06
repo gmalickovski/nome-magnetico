@@ -48,7 +48,16 @@ function inspectPdf(buf: Buffer): { pages: number; text: string } {
   assert.equal(info.status, 0);
   assert.equal(run.status, 0);
   const pagesMatch = info.stdout.match(/Pages:\s+(\d+)/);
-  return { pages: Number(pagesMatch?.[1] ?? 0), text: run.stdout };
+  const pageText = run.stdout.split('\f').filter((page) => page.trim());
+  const calcPages = pageText.filter((page) => page.includes('Letra por letra'));
+  assert.equal(calcPages.length, 1);
+  assert.equal((run.stdout.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
+  if (/Dias possíveis do parto/i.test(run.stdout)) {
+    assert.match(calcPages[0], /Janela de Datas/);
+    assert.match(calcPages[0], /Junho 2027/);
+  }
+  // Existing pagination assertions cover the original manual, excluding the new method page.
+  return { pages: Number(pagesMatch?.[1] ?? 0) - calcPages.length, text: run.stdout };
 }
 
 function assertCleanBabyText(text: string): void {
@@ -117,7 +126,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     },
   };
 
-  it('menina + data prevista + 2 pais + bloqueio dos pais: gera 20 páginas com calendário dos dias e sem termos proibidos', async () => {
+  it('menina + data prevista + 2 pais + bloqueio dos pais: gera 19 páginas com calendário dos dias e sem termos proibidos', async () => {
     assertPdfOfflineHarnessReady();
     const buf = await renderToBuffer(
       React.createElement(NomeBebeChatPDF, {
@@ -128,8 +137,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     );
     assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-');
     const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 20);
-    assert.equal((text.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
+    assert.equal(pages, 19);
     assertCleanBabyText(text);
     assert.ok(text.includes(escolhidoReal.nomeCompleto));
     assert.match(text, /Mariana/);
@@ -139,10 +147,6 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.match(text, /Para guardar/);
     // DEV-359: calendário com dias reais, convivência à parte da estrela, arcano e arquétipo.
     assert.match(text, /Junho 2027/);
-    const paginaCalculo = text.split('\f').find((page) => page.includes('Letra por letra'));
-    assert.ok(paginaCalculo);
-    assert.match(paginaCalculo, /Janela de Datas/);
-    assert.match(paginaCalculo, /Junho 2027/);
     assert.doesNotMatch(text, /\+14/);
     assert.match(text, /Os cinco números da estrela/i);
     assert.match(text, /à parte dos cinco\s+números da estrela/);
@@ -160,7 +164,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Dia natalício/i);
   });
 
-  it('menino + data exata + só mãe: gera 21 páginas sem "Dias possíveis do parto"', async () => {
+  it('menino + data exata + só mãe: gera 20 páginas sem "Dias possíveis do parto"', async () => {
     assertPdfOfflineHarnessReady();
     const fixtureMeninoExata = {
       id: 'bebe-2',
@@ -204,8 +208,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
       }) as any,
     );
     const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 21);
-    assert.equal((text.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
+    assert.equal(pages, 20);
     assertCleanBabyText(text);
     assert.equal(text.includes('Dias possíveis do parto'), false);
     assert.match(text, /Camila/);
@@ -216,7 +219,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Dia natalício/i);
   });
 
-  it('indefinido (neutro) + bebê registrado sem nomes dos pais: gera 21 páginas com dados mínimos', async () => {
+  it('indefinido (neutro) + bebê registrado sem nomes dos pais: gera 20 páginas com dados mínimos', async () => {
     assertPdfOfflineHarnessReady();
     const fixtureNeutro = {
       id: 'bebe-3',
@@ -244,8 +247,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
       }) as any,
     );
     const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 21);
-    assert.equal((text.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
+    assert.equal(pages, 20);
     assertCleanBabyText(text);
     assert.match(text, /Alex Oliveira/);
     assert.match(text, /Para a família/);
@@ -301,8 +303,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
       }) as any,
     );
     const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 26);
-    assert.equal((text.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
+    assert.equal(pages, 25);
     // A quebra de linha muda conforme a versão do pdftotext: compara o texto corrido.
     const corrido = text.replace(/\s+/g, ' ');
     assertCleanBabyText(corrido);
