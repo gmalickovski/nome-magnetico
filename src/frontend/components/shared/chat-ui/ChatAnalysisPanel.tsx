@@ -83,7 +83,7 @@ export function ChatProgressBar({
         {leading ? <div className="hidden md:flex items-center shrink-0">{leading}</div> : null}
 
         <div className="flex-1 min-w-0 flex items-center justify-center">
-          <div className="w-full max-w-2xl flex items-center gap-3 rounded-full bg-[#131313] border border-[#D4AF37]/25 px-3 sm:px-4 py-2 md:py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-all duration-300">
+          <div className="w-full max-w-2xl flex items-center gap-3 rounded-full bg-[#131313] border border-[#D4AF37]/25 px-3 sm:px-4 py-2 md:py-1.5 shadow-card transition-all duration-300">
             <span
               className="shrink-0 text-xs sm:text-sm font-semibold tabular-nums w-9 sm:w-10 text-right"
               style={{ color: visual.text }}

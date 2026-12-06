@@ -251,7 +251,7 @@ export function ArquetipoResumoCard({
 
   return (
     <section
-      className="rounded-2xl bg-[#1C1C1C] p-4 shadow-[0_6px_18px_rgba(0,0,0,0.28)]"
+      className="rounded-2xl bg-[#1C1C1C] p-4 shadow-card"
       aria-label={`Arquétipo ${arquetipo.nome}`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">

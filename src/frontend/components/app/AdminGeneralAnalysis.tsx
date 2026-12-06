@@ -491,7 +491,7 @@ export default function AdminGeneralAnalysis() {
     >
       
       {/* CONTAINER 1: HEADER — esconde suavemente ao rolar (só desktop lg+) */}
-      <div className={`flex-none bg-[#111111] lg:z-30 px-4 lg:px-10 py-4 border-b border-[#D4AF37]/10 lg:shadow-md lg:transition-all lg:duration-500 lg:ease-in-out lg:overflow-hidden ${
+      <div className={`flex-none bg-[#111111] lg:z-30 px-4 lg:px-10 py-4 border-b border-[#D4AF37]/10 lg:shadow-card lg:transition-all lg:duration-500 lg:ease-in-out lg:overflow-hidden ${
         isScrollingDown
           ? 'lg:max-h-0 lg:py-0 lg:border-transparent lg:opacity-0'
           : 'lg:py-5 lg:max-h-40 lg:opacity-100'
@@ -566,7 +566,7 @@ export default function AdminGeneralAnalysis() {
           className={`
             bg-[#171717] transition-all duration-500 ease-in-out z-20
             ${isReduced 
-              ? 'sticky top-0 max-h-[68px] overflow-hidden shadow-xl border-b border-white/10 lg:relative lg:top-auto lg:max-h-none lg:shadow-none' 
+              ? 'sticky top-0 max-h-[68px] overflow-hidden shadow-card border-b border-white/10 lg:relative lg:top-auto lg:max-h-none lg:shadow-none' 
               : 'relative max-h-[1500px] lg:max-h-none'
             }
             lg:w-[450px] xl:w-[500px] lg:flex-none border-b lg:border-b-0 lg:border-r border-white/10 lg:overflow-y-auto custom-scrollbar flex flex-col
@@ -1173,7 +1173,7 @@ export default function AdminGeneralAnalysis() {
       {/* MODAL INFORMATIVO MOBILE */}
       {showInfoModal && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm transition-opacity" onClick={() => setShowInfoModal(false)}>
-          <div className="bg-[#171717] rounded-2xl p-4 sm:p-6 border border-white/10 max-w-sm w-full space-y-4 shadow-2xl relative animate-scale-up" onClick={e => e.stopPropagation()}>
+          <div className="bg-[#171717] rounded-2xl p-4 sm:p-6 border border-white/10 max-w-sm w-full space-y-4 shadow-overlay relative animate-scale-up" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-2">
               <h3 className="font-cinzel font-bold text-[#D4AF37] text-lg">Sobre a Área</h3>
               <button onClick={() => setShowInfoModal(false)} className="text-gray-400 hover:text-white p-1">

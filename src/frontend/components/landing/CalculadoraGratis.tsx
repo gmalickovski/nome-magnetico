@@ -70,7 +70,7 @@ export function CalculadoraGratis() {
       <div className="animate-fade-in space-y-5">
 
         {/* Cabeçalho do resultado */}
-        <div className="bg-white/5 border border-[#D4AF37]/20 rounded-2xl p-6 shadow-[var(--nm-card-shadow)]">
+        <div className="bg-white/5 border border-[#D4AF37]/20 rounded-2xl p-6 shadow-card">
           <div className="text-center mb-6">
             <p className="text-[#D4AF37] text-xs font-medium tracking-widest uppercase mb-2">Diagnóstico Concluído</p>
             <h3 className="font-cinzel text-2xl font-bold text-white mb-1">{result.nome_primeiro}</h3>
@@ -99,7 +99,7 @@ export function CalculadoraGratis() {
 
         {/* Card de bloqueios — dramático se tiver */}
         {temBloqueios ? (
-          <div className="bg-amber-950/50 border border-amber-500/40 rounded-2xl p-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+          <div className="bg-amber-950/50 border border-amber-500/40 rounded-2xl p-6 shadow-card">
             <div className="flex items-start gap-4 mb-4">
               <div className="flex-shrink-0 w-10 h-10 rounded-full bg-amber-500/20 flex items-center justify-center">
                 <span className="text-amber-400 text-lg">⚠</span>
@@ -137,7 +137,7 @@ export function CalculadoraGratis() {
         )}
 
         {/* Seção "O que você ainda não sabe" — teaser */}
-        <div className="bg-[#0d0d0d] border border-[#D4AF37]/25 rounded-2xl p-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+        <div className="bg-[#0d0d0d] border border-[#D4AF37]/25 rounded-2xl p-6 shadow-card">
           <div className="flex items-center gap-3 mb-5">
             <div className="w-9 h-9 rounded-full bg-[#D4AF37]/15 flex items-center justify-center flex-shrink-0">
               <svg className="w-4 h-4 text-[#D4AF37]" fill="currentColor" viewBox="0 0 24 24">

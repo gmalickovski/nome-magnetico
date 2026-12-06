@@ -150,7 +150,7 @@ function InfoHint({ text }: { text: string }) {
       >
         !
       </button>
-      <span className="pointer-events-none absolute left-1/2 top-7 z-30 w-72 -translate-x-1/2 rounded-2xl bg-[#111111] p-4 text-xs leading-relaxed text-gray-300 opacity-0 shadow-2xl shadow-black/50 ring-1 ring-[#D4AF37]/20 transition group-hover/info:opacity-100 group-focus-within/info:opacity-100">
+      <span className="pointer-events-none absolute left-1/2 top-7 z-30 w-72 -translate-x-1/2 rounded-2xl bg-[#111111] p-4 text-xs leading-relaxed text-gray-300 opacity-0 shadow-overlay ring-1 ring-[#D4AF37]/20 transition group-hover/info:opacity-100 group-focus-within/info:opacity-100">
         {text}
       </span>
     </span>

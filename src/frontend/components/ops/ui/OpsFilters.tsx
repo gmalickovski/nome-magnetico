@@ -49,7 +49,7 @@ export function OpsFilters({
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#1c1b1a] px-5 text-sm font-medium text-[#e5e2e1] shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-colors hover:bg-white/10"
+          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#1c1b1a] px-5 text-sm font-medium text-[#e5e2e1] shadow-card transition-colors hover:bg-white/10"
         >
           <svg className="h-4 w-4 text-[#f2ca50]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M3 4h18l-7 8v6l-4 2v-8L3 4z" />

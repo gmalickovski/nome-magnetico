@@ -562,7 +562,7 @@ function MyAnalysesWorkspaceInner({
       <div className="w-full h-full min-h-0 flex flex-col overflow-hidden bg-[#1a1a1a]">
         <div className="hidden lg:block h-14 shrink-0" aria-hidden="true" />
         <div className="flex-1 min-h-0 chat-scroll-pane px-4 sm:px-6 md:px-10 py-8 flex items-center justify-center max-lg:pb-[var(--nm-mobile-dock-clearance)]">
-          <section className="w-full max-w-xl rounded-2xl bg-[#1C1C1C] border border-[#D4AF37]/20 p-8 md:p-12 text-center shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+          <section className="w-full max-w-xl rounded-2xl bg-[#1C1C1C] border border-[#D4AF37]/20 p-8 md:p-12 text-center shadow-card">
             <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-[#D4AF37]/20 bg-[#D4AF37]/10 text-[#D4AF37]">
               <svg className="h-7 w-7" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
@@ -655,7 +655,7 @@ function MyAnalysesWorkspaceInner({
                     id="analises-filtro"
                     role="dialog"
                     aria-label="Filtrar análises"
-                    className="hidden md:block absolute left-0 top-full z-[85] mt-2 w-72 rounded-2xl bg-[#1c1c1c] p-3 shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
+                    className="hidden md:block absolute left-0 top-full z-[85] mt-2 w-72 rounded-2xl bg-[#1c1c1c] p-3 shadow-overlay"
                   >
                     {(['origem'] as const).map((grupo) => {
                       const ops = opcoesFiltro.filter((o) => o.grupo === grupo);
@@ -779,7 +779,7 @@ function MyAnalysesWorkspaceInner({
                       }}
                       className={`analysis-card relative min-w-0 w-full text-left cursor-pointer rounded-2xl transition-all duration-150 select-none bg-[#1C1C1C] border focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4AF37] ${
                         isSelected
-                          ? 'border-2 border-[#D4AF37] shadow-[0_0_0_4px_rgba(212,175,55,0.15)] bg-[#D4AF37]/[0.06]'
+                          ? 'border-2 border-[#D4AF37] ring-4 ring-[#D4AF37]/15 bg-[#D4AF37]/[0.06]'
                           : 'border-[#D4AF37]/20 hover:border-[#D4AF37]/50 hover:bg-[#1C1C1C]/90'
                       }`}
                     >
@@ -1026,7 +1026,7 @@ function MyAnalysesWorkspaceInner({
           onClick={() => !deleting && setDeleteTarget(null)}
         >
           <div
-            className="bg-[#1C1C1C] w-full max-w-sm rounded-2xl border border-red-500/20 shadow-[0_20px_50px_rgba(0,0,0,0.7)] overflow-hidden p-6 relative"
+            className="bg-[#1C1C1C] w-full max-w-sm rounded-2xl border border-red-500/20 shadow-overlay overflow-hidden p-6 relative"
             onClick={(e) => e.stopPropagation()}
           >
             <h3 id="delete-modal-title" className="font-cinzel text-xl font-bold text-red-400 mb-2">

@@ -26,7 +26,7 @@ Ver [AGENTS.md — Ambientes](./AGENTS.md#ambientes). Sem segredos no Git; `npm 
 - **Tertiary (Mystical Purple):** `#d7c6ff` e `#bea5ff` (focus, espiritual).
 - **"NO-LINE" Rule:** É ESTRITAMENTE PROIBIDO o uso de `border: 1px solid` para sectioning. Tudo é feito via stacking de fundo ou whitespace. O fallback acessibilidade é uma outline com 15% opacity.
 - **Glassmorphism:** Apenas flutuantes. Opacity 60% e blur 20-40px deixando vazar cor de fundo.
-- **Sombras:** Ambientais, estilo glow de escuridão: `0 20px 50px rgba(0,0,0,0.6)`. Nunca drop-shadows padrão.
+- **Sombras:** fonte única (DEV-411). Card usa `shadow-card` (hover `shadow-card-hover`), modal, dropdown e tooltip usam `shadow-overlay`, sheets usam `shadow-sheet-*`. Valores nos tokens `--nm-*-shadow` do `src/styles/global.css`. Nunca `shadow-lg/xl/2xl/md` nem `shadow-[...]` escura em card. Detalhe em `docs/architecture/sombras-cards.md`.
 - **Animações (Micro-animations):** Lentas (800ms) para emular um ritmo meditativo.
 - **Radius:** `rounded-2xl` (cards) e `rounded-full` (botões/chips). NUNCA sharp corners.
 

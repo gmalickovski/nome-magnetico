@@ -90,7 +90,7 @@ export function FreePDFAutoGenerator({ existingAnalysisId, leadNome, leadData, a
     if (autoRun) {
       return (
         <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/70 px-4 backdrop-blur-md">
-          <div className="w-full max-w-md rounded-2xl border border-[#D4AF37]/30 bg-[#111111] p-6 shadow-2xl shadow-black/70">
+          <div className="w-full max-w-md rounded-2xl border border-[#D4AF37]/30 bg-[#111111] p-6 shadow-overlay">
             <div className="flex items-center gap-4">
               <svg className="h-9 w-9 animate-spin text-[#D4AF37]" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-20" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" />

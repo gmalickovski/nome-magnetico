@@ -37,7 +37,7 @@ export function NicheQuestionsSection({ copy }: NicheQuestionsSectionProps) {
               <article
                 key={item.number}
                 style={anim.style}
-                className={`${anim.className} rounded-2xl p-6 sm:p-7 bg-[#1b1b1e] shadow-[0_20px_50px_rgba(0,0,0,0.5)] transition-transform duration-700 hover:-translate-y-1`}
+                className={`${anim.className} rounded-2xl p-6 sm:p-7 bg-[#1b1b1e] shadow-card transition-transform duration-700 hover:-translate-y-1`}
               >
                 <p className={`font-cinzel text-3xl font-bold mb-3 ${numClass}`}>{item.number}</p>
                 <h3 className="font-cinzel text-lg sm:text-xl font-semibold text-[#e5e2e1] mb-2">

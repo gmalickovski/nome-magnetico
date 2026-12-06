@@ -138,7 +138,7 @@ export function LoginForm() {
   const signupUrl = authPageUrl ? withAuthUtm(signupPath, authPageUrl) : signupPath;
 
   return (
-    <div className="rounded-2xl border border-[#D4AF37]/20 bg-[#111111]/85 p-8 shadow-[0_24px_70px_rgba(0,0,0,0.48)] backdrop-blur-xl">
+    <div className="rounded-2xl border border-[#D4AF37]/20 bg-[#111111]/85 p-8 shadow-card backdrop-blur-xl">
       <h2 className="font-cinzel text-2xl font-bold text-[#e5e2e1] text-center mb-6">
         Entrar
       </h2>

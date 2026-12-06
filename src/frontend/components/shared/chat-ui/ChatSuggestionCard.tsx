@@ -62,10 +62,10 @@ export function ChatSuggestionCard({
         interactive ? 'cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4AF37]' : ''
       } ${
         selected
-          ? 'border-2 border-[#D4AF37] shadow-[0_0_0_4px_rgba(212,175,55,0.15)] scale-100 md:hover:-translate-y-0.5 md:hover:border-[#D4AF37]/60 md:hover:shadow-[0_12px_32px_rgba(0,0,0,0.45)]'
+          ? 'border-2 border-[#D4AF37] ring-4 ring-[#D4AF37]/15 scale-100 md:hover:-translate-y-0.5 md:hover:border-[#D4AF37]/60 md:hover:shadow-card-hover'
           : touchPulse
             ? 'border border-[#D4AF37]/60 scale-[0.98]'
-            : 'border border-[#D4AF37]/20 md:hover:-translate-y-0.5 md:hover:border-[#D4AF37]/60 md:hover:shadow-[0_12px_32px_rgba(0,0,0,0.45)]'
+            : 'border border-[#D4AF37]/20 md:hover:-translate-y-0.5 md:hover:border-[#D4AF37]/60 md:hover:shadow-card-hover'
       } ${className}`}
     >
       {selected && (

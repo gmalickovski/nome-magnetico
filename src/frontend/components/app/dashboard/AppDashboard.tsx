@@ -859,7 +859,7 @@ export function AppDashboard(props: AppDashboardProps) {
           showChecklistCard ? 'lg:grid-cols-2' : 'grid-cols-1'
         }`}
       >
-        <section className="nm-reading-card flex flex-col justify-between rounded-2xl bg-[#1C1C1C] p-5 sm:p-6 shadow-[0_6px_18px_rgba(0,0,0,0.28)]">
+        <section className="nm-reading-card flex flex-col justify-between rounded-2xl bg-[#1C1C1C] p-5 sm:p-6 shadow-card">
           <h2 className="mb-2 font-cinzel text-lg font-bold text-[#e5e2e1]">
             <GlossaryInlineTerm slug="mapa-vibracional">Mapa Vibracional</GlossaryInlineTerm>
           </h2>
@@ -878,7 +878,7 @@ export function AppDashboard(props: AppDashboardProps) {
         </section>
 
         {showChecklistCard && (
-          <section className="rounded-2xl bg-[#1C1C1C] p-5 sm:p-6 shadow-[0_6px_18px_rgba(0,0,0,0.28)]">
+          <section className="rounded-2xl bg-[#1C1C1C] p-5 sm:p-6 shadow-card">
             <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between sm:gap-2">
               <div>
                 <h2 className="font-cinzel text-lg font-bold text-[#e5e2e1]">
@@ -985,7 +985,7 @@ export function AppDashboard(props: AppDashboardProps) {
       {/* Resumo do Arquétipo vinculado ao card selecionado no carrossel */}
       {activeSlide.arquetipo && activeSlide.starNumbers.expressao > 0 && (
         <section
-          className="rounded-2xl bg-[#1C1C1C] p-5 sm:p-6 shadow-[0_6px_18px_rgba(0,0,0,0.28)]"
+          className="rounded-2xl bg-[#1C1C1C] p-5 sm:p-6 shadow-card"
           aria-label="Arquétipo do nome selecionado"
         >
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1031,7 +1031,7 @@ export function AppDashboard(props: AppDashboardProps) {
 
       {/* Histórico */}
       {props.history.length > 0 && (
-        <section className="rounded-2xl bg-[#1C1C1C] p-5 sm:p-6 shadow-[0_6px_18px_rgba(0,0,0,0.28)]">
+        <section className="rounded-2xl bg-[#1C1C1C] p-5 sm:p-6 shadow-card">
           <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="font-cinzel text-lg font-bold text-[#e5e2e1]">Suas análises</h2>
             <a

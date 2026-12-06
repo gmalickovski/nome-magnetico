@@ -159,7 +159,7 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
       {/* Formulário */}
       <form
         onSubmit={handleSubmit}
-        className="bg-[#1a1a1a] border border-[#D4AF37]/20 rounded-2xl p-4 sm:p-8 space-y-5 sm:space-y-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
+        className="bg-[#1a1a1a] border border-[#D4AF37]/20 rounded-2xl p-4 sm:p-8 space-y-5 sm:space-y-6 shadow-card"
       >
         <div className="space-y-2">
           <label htmlFor="pub-nome" className="block text-sm font-semibold uppercase tracking-wider text-gray-400">
@@ -294,7 +294,7 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
           : {};
         return (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4 py-6 backdrop-blur-sm overflow-y-auto">
-            <div className="w-full max-w-lg rounded-2xl border border-[#D4AF37]/30 bg-[#131313] p-6 sm:p-8 shadow-2xl shadow-black/70 relative animate-fade-in my-auto">
+            <div className="w-full max-w-lg rounded-2xl border border-[#D4AF37]/30 bg-[#131313] p-6 sm:p-8 shadow-overlay relative animate-fade-in my-auto">
               {preview ? (
                 <>
                   <p className="text-center text-xs uppercase tracking-[0.18em] text-[#D4AF37] mb-2">
@@ -433,7 +433,7 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
       {/* Popup de Análise Já Solicitada */}
       {showDuplicateModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#D4AF37]/25 bg-[#131313] p-6 sm:p-8 shadow-2xl shadow-black/60 relative animate-fade-in text-center">
+          <div className="w-full max-w-md rounded-2xl border border-[#D4AF37]/25 bg-[#131313] p-6 sm:p-8 shadow-overlay relative animate-fade-in text-center">
             {/* Ícone de alerta celestial */}
             <div className="mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-[#D4AF37]/10 text-[#D4AF37] mx-auto">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="w-7 h-7">

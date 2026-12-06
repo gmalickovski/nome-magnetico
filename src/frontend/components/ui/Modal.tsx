@@ -65,7 +65,7 @@ export function Modal({
           relative z-10 w-full max-w-lg
           bg-[#111111] rounded-2xl
           border border-[#D4AF37]/20
-          shadow-2xl shadow-black/50
+          shadow-overlay
           animate-slide-up
           ${className}
         `}

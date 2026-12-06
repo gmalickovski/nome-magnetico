@@ -125,7 +125,7 @@ export default function ClientMessagePopup() {
         onClick={dismiss}
       />
 
-      <div className="relative flex max-h-[min(86vh,640px)] w-[min(100%,22rem)] flex-col overflow-hidden rounded-3xl bg-[#111111] shadow-2xl shadow-black/60 sm:w-full sm:max-w-lg">
+      <div className="relative flex max-h-[min(86vh,640px)] w-[min(100%,22rem)] flex-col overflow-hidden rounded-3xl bg-[#111111] shadow-overlay sm:w-full sm:max-w-lg">
         <div className="absolute inset-x-0 top-0 h-40 bg-gradient-to-b from-[#D4AF37]/12 to-transparent pointer-events-none" />
 
         <button

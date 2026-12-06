@@ -157,7 +157,7 @@ export function BlogHeader({ activeCategory = '' }: Props) {
             </button>
 
             {catOpen && (
-              <div className="blog-dropdown absolute top-full right-0 mt-2 w-56 bg-[#1a1a1a] border border-[#D4AF37]/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] overflow-hidden py-1.5 z-50">
+              <div className="blog-dropdown absolute top-full right-0 mt-2 w-56 bg-[#1a1a1a] border border-[#D4AF37]/15 rounded-2xl shadow-overlay overflow-hidden py-1.5 z-50">
                 {CATEGORIES.map(cat => (
                   <a
                     key={cat.slug}
