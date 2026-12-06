@@ -2,13 +2,12 @@
 import LandingLayout from '../layouts/LandingLayout.astro';
 import { LandingHeader } from '../frontend/components/landing/LandingHeader';
 import { LandingFooter } from '../frontend/components/landing/LandingFooter';
-import { PublicContactForm } from '../frontend/components/support/PublicContactForm';
+import ZohoSupportForm from '../components/ZohoSupportForm.astro';
 import { FAQSection } from '../frontend/components/landing/FAQSection';
 import type { FaqItemProps } from '../frontend/components/landing/FAQSection';
 import { getSupabaseFaqs } from '../backend/faqs/getSupabaseFaqs';
 
-// DEV-366: com sessão, o servidor usa o e-mail da conta; o formulário avisa e não pede nome/e-mail.
-const loggedInEmail = Astro.locals.user?.email ?? null;
+Astro.response.headers.set('Content-Security-Policy', 'frame-src https://desk.zoho.com');
 
 let faqItems: FaqItemProps[] = [];
 try {
@@ -25,7 +24,7 @@ try {
 >
   <LandingHeader client:load />
 
-  <main class="min-h-screen bg-[#111111] pt-28 pb-20 px-6 md:px-10 lg:px-12">
+  <main class="min-h-screen bg-dark-deeper pt-28 pb-20 px-6 md:px-10 lg:px-12">
     <div class="max-w-[1440px] mx-auto">
 
       <!-- Hero -->
@@ -44,16 +43,7 @@ try {
 
         <!-- Coluna principal: formulário -->
         <div id="contato" class="lg:col-span-2 scroll-mt-24">
-          <div class="bg-white/5 border border-[#D4AF37]/20 rounded-2xl p-6 md:p-10">
-            <div class="flex items-center gap-3 mb-8">
-              <div class="w-10 h-10 rounded-xl bg-[#D4AF37]/10 flex items-center justify-center text-lg">✉</div>
-              <div>
-                <h2 class="font-cinzel text-xl font-bold text-white">Enviar Dúvida</h2>
-                <p class="text-gray-500 text-sm">Resposta em até 24h úteis</p>
-              </div>
-            </div>
-            <PublicContactForm client:visible loggedInEmail={loggedInEmail} />
-          </div>
+          <ZohoSupportForm />
         </div>
 
         <!-- Coluna lateral: contatos e links -->
