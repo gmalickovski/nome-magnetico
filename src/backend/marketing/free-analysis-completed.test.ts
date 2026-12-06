@@ -2,10 +2,35 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   buildDefaultFreeAnalysisMarketingUrls,
+  buildPublicFreeAnalysisMarketingRecord,
   createFireFreeAnalysisMarketingEvent,
   resolvePublicFreeAnalysisMarketingConsent,
 } from './free-analysis-completed';
 import type { FreeAnalysisMarketingNotifyInput } from './free-analysis-completed';
+
+describe('registro de consentimento da análise pública', () => {
+  const attribution = { utm_source: 'newsletter', utm_medium: 'email', utm_campaign: 'teste' };
+
+  it('persiste o mesmo opt-in e data usados na notificação', () => {
+    const consent = resolvePublicFreeAnalysisMarketingConsent(true);
+    assert.deepEqual(buildPublicFreeAnalysisMarketingRecord(consent, attribution), {
+      opt_in: true,
+      opt_in_data: consent.optInEm,
+      opt_in_origem: 'analise_gratuita_publica',
+      opt_in_versao: 'analise-gratuita-email-v1',
+      ...attribution,
+    });
+  });
+
+  it('registra recusa explícita e campo ausente como false, sem data de aceite', () => {
+    for (const choice of [false, undefined]) {
+      const consent = resolvePublicFreeAnalysisMarketingConsent(choice);
+      const record = buildPublicFreeAnalysisMarketingRecord(consent, attribution);
+      assert.equal(record.opt_in, false);
+      assert.equal(record.opt_in_data, null);
+    }
+  });
+});
 
 describe('resolvePublicFreeAnalysisMarketingConsent', () => {
   it('sem campo opt_in dispara fluxo DOI (opt_in false, sem data)', () => {
