@@ -149,7 +149,7 @@ describe('DEV-329 · NomeArtisticoPDF', () => {
 
     const text = pdfToText(buf);
     assert.equal((text.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
-    assert.match(text, /Referência do método/);
+    assert.match(text, /A afinidade orienta a ordem das sugestões/i);
     const lower = text.toLowerCase();
 
     for (const forbidden of FORBIDDEN_SNIPPETS) {

@@ -75,7 +75,7 @@ import {
 import { avisoBebePorSituacao } from '../../../shared/interactive-engine/ramos/bebe';
 import type { NomesBebePersistidos, NomeBebeItemPersistido } from '../../../shared/chat-analysis-persist';
 import type { PerfilChatPersistido } from '../../../shared/interactive-engine/questionnaire-map';
-import { COR_FIXA, faixaNotaPapel } from './layout/pdfLayoutTheme';
+import { COR_FIXA, faixaNotaPapel, LAYOUT_THEME_PADRAO } from './layout/pdfLayoutTheme';
 
 type TomSexo = 'menina' | 'menino' | 'indefinido';
 
@@ -1483,6 +1483,17 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         rodape={<RodapePastel paleta={paleta} notaRodape="Leitura complementar, não muda a nota." />}
       />
       <PDFComoCalculamosNome
+        header={<CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Cálculo do nome`} />}
+        sectionLabel={tagParte('Cálculo do nome')}
+        footer={<RodapePastel paleta={paleta} notaRodape="Tendências, nunca rótulos." />}
+        theme={{
+          ...LAYOUT_THEME_PADRAO,
+          paginaFundo: paleta.fundo,
+          tinta: TINTA_BEBE,
+          tintaSuave: CORPO_BEBE,
+          destaqueTexto: paleta.texto,
+          cardFundoAlt: paleta.suave,
+        }}
         nome={nomeEscolhido}
         numeros={av}
         triangulo={trianguloVida}
@@ -1492,7 +1503,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         {janelaDatas && (
           <View wrap={false}>
             <Text style={{ fontFamily: BODY_FONT_BOLD, marginTop: 8 }}>Janela de Datas · {diasBonsContados} de {diasTotaisContados} dias favoráveis</Text>
-            <PDFCalendarioDias compacto dias={tiraDias} dataPrevista={janelaDatas.centro} corPrevista={paleta.texto} corTexto={TINTA_BEBE} />
+            <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas.centro} corPrevista={paleta.texto} corTexto={TINTA_BEBE} />
           </View>
         )}
       </PDFComoCalculamosNome>

@@ -2,12 +2,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import React from 'react';
-import { Document, renderToBuffer } from '@react-pdf/renderer';
+import { Document, Page, renderToBuffer } from '@react-pdf/renderer';
 import { NomeAtualPDF } from './NomeAtualPDF.tsx';
 import { NomeSocialPDF } from './NomeSocialPDF.tsx';
 import { calcularCincoNumeros } from '../../../backend/numerology/numbers';
 import { avaliarNome } from '../../../backend/numerology/score';
 import { calcularTrianguloVida } from '../../../backend/numerology/triangle';
+import { PDFCalendarioDias } from './shared/PDFCalendarioDias';
 import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { PDFTriangleDetailsBlock } from './shared/PDFTriangleDetailsBlock.tsx';
 import './nome-artistico-pdf.test.ts';
@@ -18,9 +19,9 @@ function assertCalculationPage(pdf: Buffer, name: string) {
   assert.equal(result.status, 0, result.stderr);
   const pages = result.stdout.split('\f');
   assert.equal(pages.filter((page) => /Como\s+chegamos a este nome/.test(page)).length, 2);
-  const detail = pages.find((page) => page.includes('Letra por letra'));
+  const detail = pages.find((page) => /letra por letra/i.test(page));
   assert.ok(detail?.includes(name));
-  assert.match(detail, /De onde vêm os cinco números/);
+  assert.match(detail, /De onde vêm os cinco números/i);
 }
 
 describe('PDF Render Tests (DEV-192)', () => {
@@ -114,16 +115,33 @@ describe('PDF Render Tests (DEV-192)', () => {
       });
     });
     const pdf = await renderToBuffer(React.createElement(Document, {}, ...pages));
-    const result = spawnSync('pdftotext', ['-', '-'], { input: pdf, encoding: 'utf8' });
+    const result = spawnSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     for (const [[nome, soma], page] of scenarios.map((scenario, i) => [scenario, result.stdout.split('\f')[i]] as const)) {
       assert.match(page.replace(/\s+/g, ' '), new RegExp(`Soma antes da redução: ${soma}`), nome);
-      assert.match(page, /Expressão 3/);
-      assert.match(page, /Motivação 4/);
-      assert.match(page, /Impressão 8/);
-      assert.match(page, /Destino 8/);
-      assert.match(page, /Missão 11/);
+      assert.match(page, /Expressão +Motivação\s+3 +todas as letras +4 +vogais/);
+      assert.match(page, /Impressão +Destino\s+8 +consoantes +8 +data de nascimento/);
+      assert.match(page, /Missão\s+11 +Destino \+ Expressão/);
     }
+  });
+
+  it('mantém as datas reais na faixa do bebê quando a janela cruza o mês', async () => {
+    const faixa = React.createElement(PDFCalendarioDias, {
+      dias: [
+        { data: '31/05/2027', status: 'bom' },
+        { data: '01/06/2027', status: 'bom' },
+        { data: '02/06/2027', status: 'atencao' },
+      ],
+      dataPrevista: '01/06/2027',
+      corPrevista: '#99485A',
+      corTexto: '#5C2D1E',
+    });
+    const pdf = await renderToBuffer(React.createElement(Document, {}, React.createElement(Page, { size: 'A4' }, faixa)));
+    const result = spawnSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Maio 2027 · Junho 2027/);
+    assert.match(result.stdout, /31\/05 +01\/06 +02\/06/);
+    assert.match(result.stdout, /Data prevista/);
   });
 
   it('PDFTriangleDetailsBlock ordena Pirâmide -> Bloqueios -> Arcanos', () => {

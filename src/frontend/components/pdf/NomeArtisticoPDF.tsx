@@ -810,6 +810,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         rodape={<PDFFooter />}
       />
       <PDFComoCalculamosNome
+        theme={theme}
         nome={nomeArtistico}
         numeros={cincoArt}
         triangulo={trianguloVidaArt}

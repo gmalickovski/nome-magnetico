@@ -4,7 +4,9 @@ import { calcularValor, extrairLetras } from '../../../../backend/numerology/cor
 import type { CincoNumeros } from '../../../../backend/numerology/numbers';
 import type { DescontoRegra } from '../../../../backend/numerology/score';
 import type { Triangulo } from '../../../../backend/numerology/triangle';
-import { BODY_FONT, BODY_FONT_BOLD } from './PDFFonts';
+import { Card, H1, H3, Nota, P, SeloParte } from '../layout/PDFLayoutBlocks';
+import { faixaNotaPapel, LAYOUT_THEME_PADRAO, type PdfLayoutTheme } from '../layout/pdfLayoutTheme';
+import { TrianguloPiramideInline } from './PDFMarkdownRenderer';
 import { PDFPageHeader } from './PDFPageHeader';
 import { PDFSectionAnchor } from './PDFSectionAnchor';
 
@@ -27,17 +29,19 @@ const CATEGORIAS = [
 ] as const;
 
 const styles = StyleSheet.create({
-  page: { padding: 38, fontFamily: BODY_FONT, fontSize: 9, color: '#292524', lineHeight: 1.45 },
-  title: { fontFamily: BODY_FONT_BOLD, fontSize: 21, lineHeight: 1.2, color: '#292524', marginBottom: 7 },
-  heading: { fontFamily: BODY_FONT_BOLD, marginTop: 10, marginBottom: 3, fontSize: 11, lineHeight: 1.3 },
-  row: { flexDirection: 'row', flexWrap: 'wrap' },
-  cell: { width: 38, padding: 2, textAlign: 'center', backgroundColor: '#f5f1e8', margin: 2 },
-  strong: { fontFamily: BODY_FONT_BOLD },
-  triangle: { textAlign: 'center', fontSize: 8 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  number: { width: '49%', minHeight: 31, padding: 5, borderRadius: 9, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  badge: { width: 22, height: 22, borderRadius: 11, justifyContent: 'center', alignItems: 'center' },
+  numberLabel: { fontSize: 8, lineHeight: 1.25 },
+  numberValue: { fontSize: 12, lineHeight: 1.1 },
+  numberOrigin: { fontSize: 7, lineHeight: 1.3 },
+  cell: { width: 36, padding: 3, borderRadius: 5, textAlign: 'center' },
+  discount: { width: '100%', flexDirection: 'row', justifyContent: 'space-between', gap: 4, paddingVertical: 2 },
+  card: { marginBottom: 8, padding: 9 },
 });
 
 export function PDFComoCalculamosNome({
-  nome, numeros, triangulo, nota, descontos, referencia, children,
+  nome, numeros, triangulo, nota, descontos, referencia, children, header, sectionLabel, footer, theme = LAYOUT_THEME_PADRAO,
 }: {
   nome: string;
   numeros: CincoNumeros;
@@ -46,6 +50,10 @@ export function PDFComoCalculamosNome({
   descontos?: readonly DescontoRegra[];
   referencia?: string;
   children?: ReactNode;
+  theme?: PdfLayoutTheme;
+  header?: ReactNode;
+  sectionLabel?: ReactNode;
+  footer?: ReactNode;
 }) {
   const letras = extrairLetras(nome).map((letra) => {
     const valor = calcularValor(letra);
@@ -53,7 +61,10 @@ export function PDFComoCalculamosNome({
     return { letra, valor, ajuste: valor - calcularValor(base) };
   }).filter(({ valor }) => valor > 0);
   const soma = letras.reduce((total, { valor }) => total + valor, 0);
-  const linhas = triangulo.linhas.slice(-7);
+  const linhas = triangulo.linhas.slice(children ? -13 : -24);
+  const resumido = linhas.length < triangulo.linhas.length;
+  const cellSize = Math.max(5, Math.min(17, Math.floor((children ? 112 : 160) / Math.max(1, linhas.length)) - 3));
+  const faixa = nota == null ? null : faixaNotaPapel(nota);
   const grupos = CATEGORIAS.map(([categoria, rotulo]) => {
     const pontos = descontos?.filter((item) => item.categoria === categoria)
       .reduce((total, item) => total + (item.codigo === 'TETO' ? -item.pontos : item.pontos), 0) ?? 0;
@@ -62,47 +73,85 @@ export function PDFComoCalculamosNome({
   const totalDescontos = grupos.reduce((total, { pontos }) => total + pontos, 0);
 
   return (
-    <Page size="A4" style={styles.page}>
+    <Page size="A4" style={{ backgroundColor: theme.paginaFundo, paddingTop: header ? 44 : 36, paddingHorizontal: header ? 46 : 36, paddingBottom: footer ? 59 : 28, fontFamily: theme.fonteTexto, fontSize: 9, color: theme.tinta }}>
       <PDFSectionAnchor id={CALCULO_NOME_ID} bookmark={{ title: CALCULO_NOME_TITLE, fit: true }} />
-      <PDFPageHeader subtitle="Cálculo do nome" />
-      <Text style={styles.title}>{CALCULO_NOME_TITLE}</Text>
-      <Text>{nome}</Text>
+      {header ?? <PDFPageHeader brand={theme.marca} subtitle="Cálculo do nome" />}
+      {sectionLabel ?? <SeloParte theme={theme}>Seu cálculo</SeloParte>}
+      <H1 theme={theme}>{CALCULO_NOME_TITLE}</H1>
+      <View style={{ marginBottom: 8 }}><P theme={theme}>{nome}</P></View>
 
-      <Text style={styles.heading}>Letra por letra</Text>
-      <Text>Os valores incluem o efeito dos acentos e apóstrofos. Soma antes da redução: {soma}.</Text>
-      <View style={styles.row}>
-        {letras.map(({ letra, valor, ajuste }, i) => (
-          <View key={i} style={styles.cell} wrap={false}>
-            <Text style={styles.strong}>{letra}</Text>
-            <Text>{valor}{ajuste > 0 ? ` (+${ajuste})` : ''}</Text>
-          </View>
-        ))}
+      <Card theme={theme} style={styles.card}>
+        <H3 theme={theme} color={theme.destaqueTexto}>Letra por letra</H3>
+        <Nota theme={theme}>Os valores incluem acentos e apóstrofos. Soma antes da redução: {soma}.</Nota>
+        <View style={[styles.row, { marginTop: 4 }]}>
+          {letras.map(({ letra, valor, ajuste }, i) => (
+            <View key={i} style={[styles.cell, { backgroundColor: theme.cardFundoAlt }]} wrap={false}>
+              <Text style={{ fontFamily: theme.fonteTextoBold, color: theme.destaqueTexto }}>{letra}</Text>
+              <Text>{valor}{ajuste > 0 ? ` (+${ajuste})` : ''}</Text>
+            </View>
+          ))}
+        </View>
+      </Card>
+
+      <Card theme={theme} style={styles.card}>
+        <H3 theme={theme} color={theme.destaqueTexto}>De onde vêm os cinco números</H3>
+        <View style={styles.row}>
+          {NUMEROS.map(([chave, rotulo, origem], i) => (
+            <View key={chave} style={[styles.number, { backgroundColor: theme.cardFundoAlt, width: i === NUMEROS.length - 1 ? '100%' : '49%' }]}>
+              <View style={[styles.badge, { backgroundColor: theme.cardFundo }]}>
+                <Text style={[styles.numberValue, { fontFamily: theme.fonteTitulo, color: theme.destaqueTexto }]}>{numeros[chave] || '—'}</Text>
+              </View>
+              <View>
+                <Text style={[styles.numberLabel, { fontFamily: theme.fonteTextoBold, color: theme.destaqueTexto }]}>{rotulo}</Text>
+                <Text style={[styles.numberOrigin, { color: theme.apagado }]}>{origem}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+      </Card>
+
+      <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }} wrap={false}>
+      <Card theme={theme} style={{ ...styles.card, marginBottom: 0, width: '61%' }}>
+        <H3 theme={theme} color={theme.destaqueTexto}>Triângulo da Vida</H3>
+        <Nota theme={theme}>Os valores das letras são somados de dois em dois para formar cada nova linha.</Nota>
+        {linhas.length > 0 && (
+          <TrianguloPiramideInline
+            data={resumido ? { ...triangulo, linhas } : triangulo}
+            label={resumido ? `Últimas ${linhas.length} linhas` : ''}
+            cellSize={cellSize}
+            papel={{ celula: theme.cardFundoAlt, texto: theme.destaqueTexto }}
+            letras={resumido ? undefined : letras.map(({ letra }) => letra)}
+          />
+        )}
+        <Nota theme={theme}>{triangulo.sequenciasNegativas.length
+          ? `Sequências repetidas: ${triangulo.sequenciasNegativas.join(', ')}.`
+          : 'Sem sequência repetida no Triângulo da Vida.'}</Nota>
+      </Card>
+
+      <Card theme={theme} style={{ ...styles.card, marginBottom: 0, flex: 1 }}>
+        <H3 theme={theme} color={theme.destaqueTexto}>Como a nota é formada</H3>
+        <Text style={{ color: faixa?.texto ?? theme.tinta, fontFamily: theme.fonteTextoBold, fontSize: 12 }}>
+          {nota == null ? 'Nota indisponível nesta análise.' : `Nota do nome: ${nota} de 100.`}
+        </Text>
+        {descontos ? (
+          <>
+            <Nota theme={theme}>A conta parte de 100 e aplica os descontos abaixo.</Nota>
+            <View style={styles.row}>
+              {grupos.map(({ rotulo, pontos }) => (
+                <View key={rotulo} style={styles.discount}>
+                  <Text style={{ flex: 1, fontSize: 8 }}>{rotulo}</Text>
+                  <Text style={{ fontSize: 8, fontFamily: theme.fonteTextoBold }}>{pontos} pontos</Text>
+                </View>
+              ))}
+            </View>
+            {nota != null && nota > 100 - totalDescontos && <Nota theme={theme}>O cálculo aplica um piso à nota.</Nota>}
+          </>
+        ) : <Nota theme={theme}>O detalhamento por categoria não está disponível para esta nota.</Nota>}
+      </Card>
       </View>
-
-      <Text style={styles.heading}>De onde vêm os cinco números</Text>
-      {NUMEROS.map(([chave, rotulo, origem]) => (
-        <Text key={chave}>{rotulo} {numeros[chave] || '—'} · {origem}</Text>
-      ))}
-
-      <Text style={styles.heading}>Triângulo da Vida</Text>
-      <Text>Os valores das letras são somados de dois em dois para formar cada nova linha.</Text>
-      {triangulo.linhas.length > linhas.length && <Text>Miniatura das últimas {linhas.length} linhas.</Text>}
-      {linhas.map((linha, i) => <Text key={i} style={styles.triangle}>{linha.join('   ')}</Text>)}
-      <Text>{triangulo.sequenciasNegativas.length
-        ? `Sequências repetidas: ${triangulo.sequenciasNegativas.join(', ')}.`
-        : 'Sem sequência repetida no Triângulo da Vida.'}</Text>
-
-      <Text style={styles.heading}>Como a nota é formada</Text>
-      <Text>{nota == null ? 'Nota indisponível nesta análise.' : `Nota do nome: ${nota} de 100.`}</Text>
-      {descontos ? (
-        <>
-          <Text>A conta parte de 100 e aplica os descontos abaixo.</Text>
-          {grupos.map(({ rotulo, pontos }) => <Text key={rotulo}>{rotulo} · {pontos} pontos</Text>)}
-          {nota != null && nota > 100 - totalDescontos && <Text>O cálculo aplica um piso à nota.</Text>}
-        </>
-      ) : <Text>O detalhamento por categoria não está disponível para esta nota.</Text>}
-      {referencia && <><Text style={styles.heading}>Referência do método</Text><Text>{referencia}</Text></>}
-      {children}
+      {referencia && <Card theme={theme} style={styles.card}><H3 theme={theme} color={theme.destaqueTexto}>Referência do método</H3><P theme={theme} size={9}>{referencia}</P></Card>}
+      {children && <Card theme={theme} style={styles.card}>{children}</Card>}
+      {footer}
     </Page>
   );
 }

@@ -49,7 +49,7 @@ function inspectPdf(buf: Buffer): { pages: number; text: string } {
   assert.equal(run.status, 0);
   const pagesMatch = info.stdout.match(/Pages:\s+(\d+)/);
   const pageText = run.stdout.split('\f').filter((page) => page.trim());
-  const calcPages = pageText.filter((page) => page.includes('Letra por letra'));
+  const calcPages = pageText.filter((page) => /letra por letra/i.test(page));
   assert.equal(calcPages.length, 1);
   assert.equal((run.stdout.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
   if (/Dias possíveis do parto/i.test(run.stdout)) {

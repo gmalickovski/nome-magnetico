@@ -815,6 +815,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
         <PDFFooter />
       </Page>
       <PDFComoCalculamosNome
+        theme={layoutTheme}
         nome={nomeParaExibir}
         numeros={cincoNumSocial}
         triangulo={triangulosSocial.vida}

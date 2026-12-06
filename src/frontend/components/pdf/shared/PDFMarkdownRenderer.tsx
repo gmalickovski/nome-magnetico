@@ -225,6 +225,7 @@ export function TrianguloPiramideInline({
   bloqueios,
   triKey,
   hideValues = false,
+  papel,
 }: {
   data: TrianguloData;
   label: string;
@@ -235,6 +236,7 @@ export function TrianguloPiramideInline({
   /** Quando true: renderiza a grade estrutural com células vazias (sem números, sem marcações
    *  de bloqueio). Usado nos triângulos bloqueados do PDF gratuito. */
   hideValues?: boolean;
+  papel?: { celula: string; texto: string };
 }) {
   // Com hideValues, nenhuma célula é colorida como bloqueio ou arcano regente
   const bloqueioPositions = hideValues ? new Set<string>() : buildBloqueioPositions(data.linhas);
@@ -257,7 +259,7 @@ export function TrianguloPiramideInline({
     const textEls: React.ReactNode[] = [];
 
     if (hasLetters && letras) {
-      const letterFill = hideValues ? '#9CA3AF' : '#4B5563';
+      const letterFill = hideValues ? '#9CA3AF' : (papel?.texto ?? '#4B5563');
       const letterY = letterFontSize + 1;
       for (let ni = 0; ni < letras.length; ni++) {
         const cx = 0.5 + ni * hStep + cellSize / 2;
@@ -297,7 +299,7 @@ export function TrianguloPiramideInline({
 
         if (!hideValues) {
           let textColor = isBloqueio ? '#FFFFFF' : '#1F2937';
-          if (isFirstRow && !isBloqueio) textColor = '#8A6A12';
+          if (isFirstRow && !isBloqueio) textColor = papel?.texto ?? '#8A6A12';
           if (isRegent && !isBloqueio) textColor = '#4B2E9E';
           textEls.push(
             <SvgText
@@ -316,8 +318,8 @@ export function TrianguloPiramideInline({
     }
 
     return (
-      <View wrap={false} style={triStyles.card}>
-        <Text style={triStyles.cardLabel}>{label}</Text>
+      <View wrap={false} style={papel ? { alignItems: 'stretch', marginVertical: 6 } : triStyles.card}>
+        {(!papel || Boolean(label)) && <Text style={triStyles.cardLabel}>{label}</Text>}
         <Svg
           width={svgWidth}
           height={svgHeight}
@@ -325,7 +327,7 @@ export function TrianguloPiramideInline({
           style={{ alignSelf: 'center' }}
         >
           {normalPath ? (
-            <Path d={normalPath} fill="#F3F4F6" stroke="#D1D5DB" strokeWidth={0.5} />
+            <Path d={normalPath} fill={papel?.celula ?? '#F3F4F6'} stroke={papel ? undefined : '#D1D5DB'} strokeWidth={papel ? 0 : 0.5} />
           ) : null}
           {bloqueioPath ? (
             <Path d={bloqueioPath} fill="#B3261E" stroke="#9B1C14" strokeWidth={0.5} />
