@@ -40,7 +40,7 @@ export function OpsResponsiveList<T>({
 
   return (
     <>
-      <div className="hidden lg:block overflow-x-auto rounded-2xl bg-[#1c1b1a] shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+      <div className="hidden lg:block overflow-x-auto rounded-2xl bg-[#1c1b1a] shadow-card">
         <table className="w-full text-left text-sm">
           <caption className="sr-only">{caption}</caption>
           <thead className="text-[11px] uppercase tracking-[0.14em] text-[#76746a]">
@@ -96,7 +96,7 @@ export function OpsResponsiveList<T>({
               return (
                 <li
                   key={getKey(row)}
-                  className="rounded-2xl bg-[#1c1b1a] p-4 shadow-[0_12px_32px_rgba(0,0,0,0.35)] space-y-3"
+                  className="rounded-2xl bg-[#1c1b1a] p-4 shadow-card space-y-3"
                 >
                   {renderCard(row)}
                   {actions ? <div className="flex flex-wrap items-center gap-2 pt-1">{actions}</div> : null}

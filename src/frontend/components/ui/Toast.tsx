@@ -38,7 +38,7 @@ export function Toast({ message, type = 'info', duration = 4000, onClose }: Toas
     <div
       className={`
         flex items-center gap-3 px-4 py-3 rounded-xl border
-        backdrop-blur-md shadow-lg
+        backdrop-blur-md shadow-overlay
         transition-all duration-300
         ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}
         ${STYLES[type]}

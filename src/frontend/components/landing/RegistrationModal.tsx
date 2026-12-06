@@ -102,7 +102,7 @@ export function RegistrationModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm">
-      <div className="w-full max-w-md rounded-2xl border border-slate-700/80 bg-slate-900/95 p-6 shadow-2xl shadow-black/50">
+      <div className="w-full max-w-md rounded-2xl border border-slate-700/80 bg-slate-900/95 p-6 shadow-overlay">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <p className="mb-2 font-cinzel text-xs font-bold uppercase tracking-[0.2em] text-[#D4AF37]">PDF gratuito</p>

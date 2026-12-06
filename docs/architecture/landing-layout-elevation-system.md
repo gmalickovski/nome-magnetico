@@ -57,6 +57,8 @@ A separação entre seções respeita a regra **NO-LINE** (`DESIGN.md`), alterna
 
 ## 4. Sistema de Elevação e Sombras 3D Realistas para Cards Flutuantes
 
+> **Substituído pela DEV-411.** A sombra de card agora vem de uma fonte única (`--nm-card-shadow` e `shadow-card`). Ver `docs/architecture/sombras-cards.md`. O texto abaixo é histórico.
+
 Definido em `src/styles/global.css` e re-exportado em `LandingSectionIntro.tsx`, substituindo sombras chapadas de 1 camada por uma composição física de 4 camadas inspirada em Material Design 3 (dark mode surface tonal + ambient/key shadow) e Linear/Raycast (luz especular de topo):
 
 1. **Top Specular Rim Light**: `inset 0 1px 0 0 rgba(255, 255, 255, 0.09)` — simula luz zenital incidindo na quina superior do card.

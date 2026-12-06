@@ -89,7 +89,7 @@ function FakeTapOverlay({ tokens }: { tokens: MockupThemeTokens }) {
         style={{ border: `2px solid ${tokens.cursorCoreHex}` }}
       />
       <span
-        className="block w-3.5 h-3.5 rounded-full nm-mockup-tap-core shadow-md"
+        className="block w-3.5 h-3.5 rounded-full nm-mockup-tap-core shadow-card"
         style={{
           backgroundColor: tokens.cursorCoreHex,
           boxShadow: `0 0 14px ${tokens.cursorRingRgba}`,

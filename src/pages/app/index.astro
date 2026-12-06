@@ -1096,7 +1096,7 @@ const onlyFreeAnalysisDashboard = !!freeAnalysis && !bestSocialAnalysis;
     {(freeAnalysisStatus === 'pending' || freeAnalysisStatus === 'processing') && (
       <section
         class="rounded-3xl border bg-white/[0.03] p-6 md:p-8 text-center flex flex-col items-center justify-center min-h-[220px]"
-        style="border-color: rgba(212,175,55,0.22); box-shadow: inset 0 1px 0 rgba(255,255,255,0.03), 0 20px 50px rgba(0,0,0,0.6);"
+        style="border-color: rgba(212,175,55,0.22); box-shadow: inset 0 1px 0 rgba(255,255,255,0.03), var(--nm-card-shadow);"
       >
         <div class="relative flex items-center justify-center w-16 h-16 mb-4">
           <div class="absolute inset-0 rounded-full bg-[#D4AF37]/10 animate-ping pointer-events-none"></div>
@@ -1172,7 +1172,7 @@ const onlyFreeAnalysisDashboard = !!freeAnalysis && !bestSocialAnalysis;
 
     {!showDashboardPanel && freeAnalysisStatus !== 'pending' && freeAnalysisStatus !== 'processing' && (
       hasNomeSocial ? (
-        <section class="rounded-2xl bg-[#1C1C1C] px-6 py-10 text-center shadow-[0_20px_50px_rgba(0,0,0,0.45)] sm:px-10 sm:py-14">
+        <section class="rounded-2xl bg-[#1C1C1C] px-6 py-10 text-center shadow-card sm:px-10 sm:py-14">
           <h2 class="font-cinzel text-2xl font-bold text-[#e5e2e1] sm:text-3xl">
             Inicie sua harmonização no chat
           </h2>
@@ -1191,7 +1191,7 @@ const onlyFreeAnalysisDashboard = !!freeAnalysis && !bestSocialAnalysis;
           </a>
         </section>
       ) : (
-        <section class="rounded-2xl bg-[#1C1C1C] px-6 py-10 text-center shadow-[0_20px_50px_rgba(0,0,0,0.45)] sm:px-10 sm:py-14">
+        <section class="rounded-2xl bg-[#1C1C1C] px-6 py-10 text-center shadow-card sm:px-10 sm:py-14">
           <h2 class="font-cinzel text-2xl font-bold text-[#e5e2e1] sm:text-3xl">
             Comece pela sua análise gratuita
           </h2>

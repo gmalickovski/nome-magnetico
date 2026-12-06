@@ -221,7 +221,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
           ref={cardRef}
       id={overlayId} data-glossary-preview
           onClick={(e) => e.stopPropagation()}
-          className="nm-floating-card w-full max-w-md max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl p-5 shadow-[0_24px_64px_rgba(0,0,0,0.85)]"
+          className="nm-floating-card nm-floating-card--overlay w-full max-w-md max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl p-5"
         >
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -286,7 +286,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
       onMouseEnter={cancelCloseTimer}
       onMouseLeave={scheduleDesktopClose}
       style={{ position: 'fixed', top: `${top}px`, left: `${left}px`, width: `${cardWidth}px`, maxHeight: 'calc(100dvh - 32px)', overflowY: 'auto' }}
-      className="fixed z-[95] nm-floating-card rounded-2xl p-4 shadow-[0_20px_50px_rgba(0,0,0,0.75)] ring-1 ring-[#D4AF37]/30"
+      className="fixed z-[95] nm-floating-card nm-floating-card--overlay rounded-2xl p-4"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#bea5ff]">

@@ -246,7 +246,7 @@ export default function AvatarMenu({ nome, isAdmin, variant = 'app', email, site
   const accountMenu = mounted && isOpen ? createPortal(
     <div
       ref={popoverRef}
-      className="fixed z-[100001] w-60 rounded-2xl border border-[#D4AF37]/20 bg-[#1a1a1a]/95 shadow-2xl shadow-black/60 backdrop-blur-xl"
+      className="fixed z-[100001] w-60 rounded-2xl border border-[#D4AF37]/20 bg-[#1a1a1a]/95 shadow-overlay backdrop-blur-xl"
       style={{
         top: `${menuPosition?.top ?? 72}px`,
         left: `${menuPosition?.left ?? 16}px`,

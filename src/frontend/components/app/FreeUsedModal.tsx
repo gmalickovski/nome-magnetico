@@ -26,7 +26,7 @@ export default function FreeUsedModal() {
       ></div>
 
       {/* Modal Content */}
-      <div className="relative w-full max-w-lg bg-[#111111] border border-[#D4AF37]/30 rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-300">
+      <div className="relative w-full max-w-lg bg-[#111111] border border-[#D4AF37]/30 rounded-3xl shadow-overlay overflow-hidden animate-in fade-in zoom-in-95 duration-300">
         
         {/* Glow effect */}
         <div className="absolute top-0 inset-x-0 h-40 bg-gradient-to-b from-[#D4AF37]/10 to-transparent pointer-events-none"></div>

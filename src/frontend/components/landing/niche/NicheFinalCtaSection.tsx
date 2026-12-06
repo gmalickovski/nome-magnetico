@@ -12,7 +12,7 @@ export function NicheFinalCtaSection({ copy }: NicheFinalCtaSectionProps) {
   return (
     <section id="cta-final" className={`${landingSectionSpacingClass} bg-[#111111]`}>
       <div className={landingSectionShellClass}>
-        <div className="max-w-3xl mx-auto rounded-2xl bg-[#1a1a1d] px-6 py-10 sm:px-10 sm:py-12 text-center shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+        <div className="max-w-3xl mx-auto rounded-2xl bg-[#1a1a1d] px-6 py-10 sm:px-10 sm:py-12 text-center shadow-card">
           <p className="text-xs uppercase tracking-[0.14em] font-semibold text-[#f2ca50] mb-3">
             {copy.finalCta.eyebrow}
           </p>

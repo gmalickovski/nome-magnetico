@@ -85,7 +85,7 @@ export function AppDesktopHeader({
         {/* Barra de Progresso auto-ajustável (flex-1) */}
         <div className="flex-1 min-w-0 flex items-center justify-center px-2 md:px-4">
           <div
-            className={`w-full max-w-2xl flex items-center gap-3 rounded-full bg-[#131313] border border-[#D4AF37]/25 px-3 sm:px-4 py-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-all duration-500 ease-out ${
+            className={`w-full max-w-2xl flex items-center gap-3 rounded-full bg-[#131313] border border-[#D4AF37]/25 px-3 sm:px-4 py-1.5 shadow-card transition-all duration-500 ease-out ${
               hasProgress
                 ? 'opacity-100 scale-100 translate-y-0'
                 : 'opacity-0 scale-95 pointer-events-none -translate-y-2'

@@ -63,7 +63,7 @@ export default function CompatibilityBadge({
         <span className="
           pointer-events-none absolute left-0 bottom-full mb-2 z-50
           w-72 rounded-xl bg-[#1e1c1a] border border-white/10
-          shadow-2xl shadow-black/60 p-4 text-xs text-gray-300 leading-relaxed
+          shadow-overlay p-4 text-xs text-gray-300 leading-relaxed
           opacity-0 group-hover/compat:opacity-100
           transition-opacity duration-200
         ">

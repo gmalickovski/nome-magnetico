@@ -920,7 +920,7 @@ const dimSublabels: Record<TipKey, string> = {
 
     {/* Card do Destino — destaque central */}
     <div class="flex justify-center mb-8">
-      <div class="rounded-2xl bg-[#bea5ff]/8 border border-[#bea5ff]/30 p-3 sm:p-5 md:p-8 text-center flex flex-col items-center gap-2 w-64 transition-all duration-700 hover:shadow-lg hover:shadow-purple-500/10">
+      <div class="rounded-2xl bg-[#bea5ff]/8 border border-[#bea5ff]/30 p-3 sm:p-5 md:p-8 text-center flex flex-col items-center gap-2 w-64 transition-all duration-700 shadow-card hover:shadow-card-hover">
         <span class="text-[#bea5ff]/40 text-2xl leading-none">◈</span>
         <div class="font-cinzel text-7xl font-bold text-[#bea5ff] leading-none">{harmNums.destino ?? '?'}</div>
         <div class="text-white text-sm font-semibold mt-2">Número de Destino</div>
@@ -1077,7 +1077,7 @@ const dimSublabels: Record<TipKey, string> = {
       modal.id = 'candidate-analysis-modal';
       modal.className = 'fixed inset-0 z-[9999] hidden items-center justify-center bg-black/70 px-4 backdrop-blur-md';
       modal.innerHTML = `
-        <div class="w-full max-w-md rounded-2xl bg-[#131313] p-4 sm:p-6 shadow-2xl ring-1 ring-[#D4AF37]/25">
+        <div class="w-full max-w-md rounded-2xl bg-[#131313] p-4 sm:p-6 shadow-overlay ring-1 ring-[#D4AF37]/25">
           <div class="flex items-start gap-4">
             <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#D4AF37]/10 text-[#D4AF37]">
               <span class="candidate-spinner h-7 w-7 animate-spin rounded-full border-2 border-[#D4AF37]/25 border-t-[#D4AF37]"></span>
