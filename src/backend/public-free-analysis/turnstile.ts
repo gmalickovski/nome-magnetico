@@ -40,6 +40,9 @@ export async function verifyTurnstileToken(
     return { ok: false, reason: 'Resposta inválida da verificação de segurança.', unavailable: true };
   }
 
+  if (typeof data?.success !== 'boolean' || data['error-codes']?.includes('internal-error')) {
+    return { ok: false, reason: 'Verificação de segurança indisponível.', unavailable: true };
+  }
   if (data.success) {
     return { ok: true };
   }
