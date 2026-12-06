@@ -34,6 +34,22 @@ export function resolvePublicFreeAnalysisMarketingConsent(
   return { send: true, optIn: false, optInEm: null };
 }
 
+// Update this version when the marketing checkbox copy changes in PublicAnalysisForm.
+const PUBLIC_FREE_ANALYSIS_CONSENT_VERSION = 'analise-gratuita-email-v1';
+
+export function buildPublicFreeAnalysisMarketingRecord(
+  consent: ReturnType<typeof resolvePublicFreeAnalysisMarketingConsent>,
+  attribution: { utm_source: string | null; utm_medium: string | null; utm_campaign: string | null },
+) {
+  return {
+    opt_in: consent.optIn,
+    opt_in_data: consent.optInEm,
+    opt_in_origem: 'analise_gratuita_publica',
+    opt_in_versao: PUBLIC_FREE_ANALYSIS_CONSENT_VERSION,
+    ...attribution,
+  };
+}
+
 export function buildDefaultFreeAnalysisMarketingUrls(
   appUrl: string,
   analiseId: string,
