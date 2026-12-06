@@ -32,21 +32,16 @@ describe('analise_gratis_submit do servidor (DEV-383)', () => {
     assert.equal(ev.properties.$geoip_disable, undefined);
   });
 
-  it('sem consentimento envia um evento anônimo que não cruza com o lead', () => {
+  it('sem consentimento publica só dimensões fixas de contagem', () => {
     for (const missing of [undefined, null, '', '   ']) {
       const now = new Date('2026-12-05T02:30:00Z'); // 04/12 23:30 em São Paulo
-      const ev = buildFreeAnalysisSubmitEvent({ leadId: 42, consentedDistinctId: missing, properties: props, now });
+      const ev = buildFreeAnalysisSubmitEvent({ leadId: 42, consentedDistinctId: missing, properties: { ...props, utm_campaign: 'id-unico-42' }, now });
       assert.notEqual(ev.distinctId, consented);
       assert.match(ev.distinctId, /^[0-9a-f-]{36}$/);
       assert.equal(ev.uuid, undefined);
       assert.equal(ev.timestamp?.toISOString(), '2026-12-04T15:00:00.000Z');
       assert.deepEqual(ev.properties, {
         product_type: 'analise_gratuita',
-        nivel: 'bom',
-        opt_in: false,
-        utm_source: 'meta',
-        utm_medium: 'cpc',
-        utm_campaign: 'lancamento',
         source: 'server_teste_bloqueio',
         $process_person_profile: false,
         $geoip_disable: true,

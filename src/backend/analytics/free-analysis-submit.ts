@@ -7,10 +7,8 @@ import { posthogEventUuid, sanitizeDistinctId } from './posthog-server';
  *
  * - Com consentimento total, o navegador manda o `distinct_id` do SDK e o evento entra
  *   na jornada da pessoa (como na DEV-289), com todas as propriedades.
- * - Sem consentimento, o evento é anônimo de verdade (LGPD art. 12): ids aleatórios que
- *   não derivam do lead, nenhum id de análise, nenhuma nota individual, sem perfil de
- *   pessoa, sem GeoIP e com o horário reduzido ao dia. Não dá para cruzar o evento com
- *   `free_analyses_leads`. Serve só para contar leads por dia e por campanha.
+ * - Sem consentimento, o evento leva apenas dimensões fixas para a contagem diária,
+ *   com identificador aleatório, sem perfil de pessoa, GeoIP ou horário individual.
  */
 export type FreeAnalysisSubmitInput = {
   leadId: string | number;
@@ -26,17 +24,6 @@ export type FreeAnalysisSubmitEvent = {
   timestamp?: Date;
   properties: Record<string, string | number | boolean | null>;
 };
-
-/** Propriedades que vão no evento anônimo: só agregáveis, nada que aponte para um lead. */
-export const ANONYMOUS_ALLOWED_PROPERTIES = [
-  'product_type',
-  'nivel',
-  'opt_in',
-  'utm_source',
-  'utm_medium',
-  'utm_campaign',
-  'source',
-] as const;
 
 const SAO_PAULO_OFFSET_HOURS = 3;
 
@@ -64,17 +51,13 @@ export function buildFreeAnalysisSubmitEvent(input: FreeAnalysisSubmitInput): Fr
     };
   }
 
-  const properties: Record<string, string | number | boolean | null> = {};
-  for (const key of ANONYMOUS_ALLOWED_PROPERTIES) {
-    if (key in input.properties) properties[key] = input.properties[key];
-  }
-
   return {
     distinctId: randomUUID(),
     event: 'analise_gratis_submit',
     timestamp: dayBucket(input.now ?? new Date()),
     properties: {
-      ...properties,
+      product_type: 'analise_gratuita',
+      source: 'server_teste_bloqueio',
       $process_person_profile: false,
       $geoip_disable: true,
       analytics_consent: false,
