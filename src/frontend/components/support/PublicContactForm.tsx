@@ -76,11 +76,6 @@ export function PublicContactForm({ loggedInEmail = null }: PublicContactFormPro
             ? 'Recebemos sua mensagem e responderemos em até 24 horas úteis no e-mail da sua conta.'
             : 'Recebemos sua mensagem e responderemos em até 24 horas úteis no email informado.'}
         </p>
-        {isLoggedIn && (
-          <a href="/app/suporte" className="mt-4 inline-block text-sm text-[#D4AF37] hover:underline">
-            Acompanhar em Meus chamados
-          </a>
-        )}
         <button
           onClick={() => {
             setSent(false);
@@ -101,8 +96,7 @@ export function PublicContactForm({ loggedInEmail = null }: PublicContactFormPro
         {isLoggedIn ? (
           <div className="rounded-xl bg-[#D4AF37]/10 px-4 py-3 text-sm text-gray-300 leading-relaxed">
             Você está conectado como <strong className="text-gray-100">{loggedInEmail}</strong>. O chamado fica
-            registrado na sua conta e a resposta vai para esse e-mail. Você também pode acompanhar em{' '}
-            <a href="/app/suporte" className="text-[#D4AF37] hover:underline">Meus chamados</a>.
+            registrado na sua conta e a resposta vai para esse e-mail.
           </div>
         ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

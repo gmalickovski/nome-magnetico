@@ -3,21 +3,13 @@ import AppLayout from '../../layouts/AppLayout.astro';
 import { FAQSection } from '../../frontend/components/landing/FAQSection';
 import type { FaqItemProps } from '../../frontend/components/landing/FAQSection';
 import { SupportForm } from '../../frontend/components/support/SupportForm';
-import { CustomerTicketHistory } from '../../frontend/components/support/CustomerTicketHistory';
 import { getSupabaseFaqs } from '../../backend/faqs/getSupabaseFaqs';
-import { listCustomerSupportTickets } from '../../backend/support/read-tickets';
 
 const user = Astro.locals.user;
 if (!user) {
   return Astro.redirect('/auth/login');
 }
 Astro.response.headers.set('Cache-Control', 'private, no-store');
-
-const requestedPage = Number(Astro.url.searchParams.get('historico') ?? 1);
-const historyPage = Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 10000
-  ? requestedPage
-  : 1;
-const history = await listCustomerSupportTickets(user.id, historyPage).catch(() => null);
 
 let faqItems: FaqItemProps[] = [];
 try {
@@ -36,16 +28,9 @@ try {
       <p class="text-[#e5e2e1]/70">Encontre respostas ou entre em contato com nossa equipe.</p>
     </div>
 
-    <div class="flex flex-col gap-6">
+    <div id="historico" class="flex flex-col gap-6">
       {/* Container Principal do Formulário */}
       <SupportForm client:visible />
-
-      <CustomerTicketHistory
-        client:visible
-        initialTickets={history?.tickets ?? null}
-        initialHasNext={history?.hasNext ?? false}
-        initialPage={historyPage}
-      />
 
       <div class="bg-white/5 border border-[#D4AF37]/20 rounded-2xl p-6">
         <h3 class="font-cinzel text-lg font-bold text-[#e5e2e1] mb-2">Privacidade e exclusão de conta</h3>

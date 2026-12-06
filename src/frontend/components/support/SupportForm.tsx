@@ -12,9 +12,6 @@ const SUBJECT_OPTIONS = [
   'Solução de Problemas',
 ];
 
-/** Evento para a lista "Meus chamados" incluir o chamado recém-criado (DEV-366). */
-export const SUPPORT_TICKET_CREATED_EVENT = 'nm-support-ticket-created';
-
 export function SupportForm() {
   const [form, setForm] = useState({ assunto: '', mensagem: '' });
   const submitting = useRef(false);
@@ -46,13 +43,6 @@ export function SupportForm() {
         const number = typeof data.ticketNumber === 'string' && data.ticketNumber ? data.ticketNumber : null;
         setTicketNumber(number);
         setSent(true);
-        if (typeof data.ticketId === 'string' && data.ticketId) {
-          window.dispatchEvent(
-            new CustomEvent(SUPPORT_TICKET_CREATED_EVENT, {
-              detail: { id: data.ticketId, ticket_number: number, subject: form.assunto.trim() },
-            }),
-          );
-        }
       } else {
         const data = await res.json().catch(() => ({}));
         addToast(data.error ?? 'Erro ao enviar mensagem. Tente novamente.', 'error');
@@ -74,7 +64,7 @@ export function SupportForm() {
           <p className="text-[#D4AF37] text-sm font-medium mb-2">Seu chamado é {ticketNumber}.</p>
         )}
         <p className="text-gray-400 text-sm">
-          Acompanhe seu chamado aqui. A equipe responderá por e-mail.
+          A equipe responderá por e-mail.
         </p>
         <button
           onClick={() => {
