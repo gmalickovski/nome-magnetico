@@ -39,6 +39,20 @@ Ordem do ambiente: `SENTRY_ENVIRONMENT`, depois `VERCEL_ENV`, depois `APP_ENV`, 
 
 Tracing, Session Replay e instrumentação de SDKs de IA ficam fora. `tracesSampleRate` é `0`.
 
+## Rotinas agendadas (DEV-403)
+
+| Endpoint interno | Monitor | Evidência do agendamento |
+|---|---|---|
+| `POST /api/internal/notify-expiring` e `POST /api/internal/access-lifecycle` | `nm-access-lifecycle` | São aliases do mesmo job. O código indica execução diária pelo n8n e o [guia dos templates](../../email-templates/README.md#endpoint-de-expiração-automação-diária) orienta configurar às 09h. Infra precisa confirmar o disparo ativo, o fuso e qual alias o workflow chama. |
+| `POST /api/internal/paid-conversions` | `nm-paid-conversions` | O [runbook de atribuição](dev353-medicao-midia-paga.md) descreve a chamada de reprocessamento, sem expressão de agendamento. Infra precisa confirmar se a chamada é periódica e qual expressão está ativa. |
+| `POST /api/internal/paid-operations` | Pendente de comprovar recorrência | Os workflows de exemplo DEV-353 usam disparo manual em TESTE. Confirmar recorrência com Infra antes de instrumentar esta rota. |
+
+Cada execução monitorada emite `in_progress`, seguido de `ok` ou `error` com o mesmo ID e a duração. A configuração usa fuso `America/Sao_Paulo`, margem de 10 minutos e duração máxima de 10 minutos. As rotas autenticam antes do check-in. Dry-run, recursos desativados e recusas de autenticação ficam fora do monitor. Falhas de consulta, de envio no ciclo de acesso, de limpeza ou entregas com tentativas esgotadas contam como erro. Conversões com reenvio programado ficam no fluxo normal de retry. As respostas e exceções dos jobs são preservadas. O check-in contém apenas identificação técnica do monitor e estado da execução, sem corpo da requisição, pessoas, pedidos ou detalhes do erro.
+
+O envio exige DSN, SDK habilitado e ambiente `production`. Os horários ficam em `src/sentry/cron-schedules.ts` com valor `null` até a equipe registrar a configuração ativa. Infra precisa confirmar a expressão, o fuso, o endpoint e o modo de execução, além de aprovar a criação dos monitores e verificar a capacidade do plano. Preencher a expressão habilita a criação ou atualização do monitor no primeiro check-in após uma publicação aprovada. Uma expressão desconhecida mantém o job ativo com a configuração atual. [Documentação do Sentry Crons para Astro](https://docs.sentry.io/platforms/javascript/guides/astro/crons/)
+
+O teste `src/pages/api/internal/scheduled-crons.test.ts` chama os três handlers POST com registros sintéticos e mock do SDK. Para desfazer a instrumentação de um job, restaurar a expressão para `null`; caso já exista monitor remoto, o Infra precisa desativá-lo separadamente para evitar alertas de ausência.
+
 ## Variáveis
 
 Colocar na VPS (`/var/www/webapp/nome-magnetico/.env`, lido pelo `start.mjs`) e no ambiente do Cursor Cloud Agents. Não commitar o valor do DSN.
