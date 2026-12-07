@@ -96,6 +96,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
   }
 
   function nmSanitizePostHogEvent(event) {
+    if (event && (event.event === '$identify' || event.event?.startsWith('survey ')) && nmStorageGet('nm-cookie-consent') !== 'all') return null;
     if (!event || !event.properties) return event;
     var props = event.properties;
     if (event.event === '$pageview') props.nm_pagina_anterior = nmPreviousPage(props);
@@ -122,7 +123,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
 
   function nmFlushIdentify() {
     var pending = window.__nm_pending_identify;
-    if (!pending || !pending.userId) return;
+    if (nmStorageGet('nm-cookie-consent') !== 'all' || !pending?.userId) return;
     if (!window.__nm_posthog_ready || typeof window.posthog?.identify !== 'function') return;
     var setProps = {};
     if (pending.email) setProps.email = pending.email;
@@ -142,12 +143,14 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
       if (!posthogKey) return;
       var hasFullConsent = nmStorageGet('nm-cookie-consent') === 'all';
 
+      if (!hasFullConsent) return;
       if (window.__nm_posthog_ready) {
         if (hasFullConsent && window.posthog) {
           try {
             window.posthog.set_config?.({
               persistence: 'localStorage+cookie',
               disable_session_recording: false,
+              disable_surveys: false,
             });
             window.posthog.startSessionRecording?.();
             nmFlushIdentify();
@@ -163,6 +166,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
         defaults: '2026-05-30',
         persistence: hasFullConsent ? 'localStorage+cookie' : 'memory',
         disable_session_recording: !hasFullConsent,
+        disable_surveys: !hasFullConsent,
         session_recording: {
           maskAllInputs: true,
         },
@@ -189,7 +193,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
   function nmStopPostHogPersistence() {
     if (nmStorageGet('nm-cookie-consent') === 'all') return;
     window.posthog?.stopSessionRecording?.();
-    window.posthog?.set_config?.({ persistence: 'memory', disable_session_recording: true });
+    window.posthog?.set_config?.({ persistence: 'memory', disable_session_recording: true, disable_surveys: true });
   }
   window.addEventListener('nm-cookie-preferences-changed', nmStopPostHogPersistence);
   window.addEventListener('storage', function (event) {

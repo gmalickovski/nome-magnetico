@@ -1,4 +1,5 @@
 ---
+import SatisfactionSurvey from '../components/SatisfactionSurvey.astro';
 import BaseLayout from './BaseLayout.astro';
 import { ClientRouter } from 'astro:transitions';
 import { createUserClient } from '../backend/db/supabase';
@@ -126,6 +127,7 @@ const sidebarItems: ShellNavItem[] = [
 ---
 
 <BaseLayout title={title} description={description} noIndex={true}>
+  {!isAdmin && <SatisfactionSurvey person={user.id} />}
   <ClientRouter slot="head" fallback="swap" />
   <script is:inline define:vars={{ analyticsUserId: isAdmin ? '' : user.id }}>
     function identifyNmUser() {
