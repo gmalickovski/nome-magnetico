@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { avaliarNome } from './score';
 import type { Analysis } from '../db/analyses';
 import { buildSavedAnalysesItems } from './saved-analyses-view';
 
@@ -101,7 +102,8 @@ describe('buildSavedAnalysesItems', () => {
     assert.equal(items[0].isFavorite, true);
     assert.ok(items[0].cardData);
     assert.equal(items[0].cardData.nome, 'ANA PAULA FÉRREIRA');
-    assert.equal(items[0].cardData.score, 95);
+    // DEV-421: a nota exibida é a de hoje para o nome exibido, não a salva (95 no fixture).
+    assert.equal(items[0].cardData.score, avaliarNome('ANA PAULA FÉRREIRA', '15/03/1985').score_v3);
     assert.ok(Array.isArray(items[0].cardData.vidaBloqueiosCodigos));
     assert.ok(items[0].panelData.birthPanel);
     assert.ok(items[0].panelData.harmonizedPanel);

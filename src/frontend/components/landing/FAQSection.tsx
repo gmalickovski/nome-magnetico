@@ -9,6 +9,7 @@ import { useLandingSectionReveal } from './useLandingSectionReveal';
 
 export interface FaqItemProps {
   id: string;
+  slug?: string | null;
   question: string;
   answer: string;
   answer_html?: string | null;

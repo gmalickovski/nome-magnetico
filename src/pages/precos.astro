@@ -5,10 +5,12 @@ import { LandingFooter } from '../frontend/components/landing/LandingFooter';
 import { LandingCheckout } from '../frontend/components/purchase/LandingCheckout';
 import { promotionAppliesToProduct } from '../backend/payments/prices';
 import type { PriceInfo, ActivePromotion } from '../backend/payments/prices';
-import { applyPricingPageCache, loadPagePricing } from '../backend/pricing/astro-pricing';
+import { loadPagePricing } from '../backend/pricing/astro-pricing';
 import { Price } from '../frontend/components/ui/Price';
+import { checkoutAuthHref, hasCheckoutPrice } from '../frontend/lib/public-checkout';
 
-applyPricingPageCache(Astro);
+// A página inclui links de retorno com o cupom/UTM da própria visita.
+Astro.response.headers.set('Cache-Control', 'private, no-store');
 
 const user = Astro.locals.user;
 
@@ -40,15 +42,19 @@ function showDiscount(id: string): boolean {
 }
 
 const socialPrice = getPrice('nome_social');
+const priceAvailable = hasCheckoutPrice(socialPrice.cents);
+const publicDiscount = showDiscount('nome_social');
+const signupHref = checkoutAuthHref('cadastro', Astro.url.href);
+const loginHref = checkoutAuthHref('login', Astro.url.href);
 const socialPriceProps = {
   product: 'nome_social' as const,
   baseFormatted: socialPrice.baseFormatted ?? socialPrice.formatted,
-  finalFormatted: socialPrice.discountedFormatted ?? socialPrice.formatted,
-  hasDiscount: showDiscount('nome_social'),
+  finalFormatted: publicDiscount ? socialPrice.discountedFormatted! : socialPrice.baseFormatted ?? socialPrice.formatted,
+  hasDiscount: publicDiscount,
   validUntilLabel: socialPrice.validUntilLabel ?? null,
 };
 
-const schemaPrice = socialPrice.cents > 0 ? (socialPrice.cents / 100).toFixed(2) : undefined;
+const schemaPrice = priceAvailable ? (socialPrice.cents / 100).toFixed(2) : undefined;
 ---
 
 <LandingLayout
@@ -69,7 +75,7 @@ const schemaPrice = socialPrice.cents > 0 ? (socialPrice.cents / 100).toFixed(2)
           <span class="text-[#D4AF37] text-sm font-semibold">🎉 {promotion.name} — desconto ativo!</span>
         </div>
       )}
-      <p class="text-[#D4AF37] text-xs font-medium tracking-widest uppercase mb-4">Planos e Preços</p>
+      <p class="text-[#D4AF37] text-xs font-medium tracking-widest uppercase mb-4">Plano único</p>
       <h1 class="font-cinzel text-4xl md:text-5xl font-bold text-[#e5e2e1] mb-5 leading-tight">
         Investimento em<br/>
         <span style="background: linear-gradient(135deg, #f2ca50, #D4AF37, #B8960E); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
@@ -86,7 +92,7 @@ const schemaPrice = socialPrice.cents > 0 ? (socialPrice.cents / 100).toFixed(2)
     </section>
 
     {/* ── CARDS COMPLETOS ── */}
-    <section class="max-w-[1440px] mx-auto px-6 md:px-10 lg:px-12 mb-24">
+    <section id="oferta" class="scroll-mt-24 max-w-[1440px] mx-auto px-6 md:px-10 lg:px-12 mb-24">
       <div class="mx-auto max-w-xl">
 
         {/* ─── NOME SOCIAL ─── */}
@@ -103,35 +109,59 @@ const schemaPrice = socialPrice.cents > 0 ? (socialPrice.cents / 100).toFixed(2)
               <div class="flex items-center gap-3 mb-2">
                 <span class="text-2xl">✦</span>
                 <div>
-                  <h2 class="font-cinzel text-xl font-bold text-white">Nome Social</h2>
-                  <p class="text-gray-500 text-xs">Harmonização de Assinatura</p>
+                  <h2 class="font-cinzel text-xl font-bold text-white">Análise Completa Nome Magnético</h2>
+                  <p class="text-gray-500 text-xs">Um preço, três caminhos no chat</p>
                 </div>
               </div>
 
               <p class="text-gray-400 text-sm leading-relaxed mt-4 mb-6">
-                Você recebe as 3 versões do seu nome mais bem pontuadas para o seu perfil, pode pedir mais 6 e ainda testar até 5 nomes seus. Cada uma traz nota de 0 a 100 e passou pelo filtro de zero bloqueios no Triângulo da Vida. O PDF completo reúne os 5 números, o Triângulo da Vida, o antes e depois do seu nome e um guia para começar a assinar com a nova versão.
+                O valor é o mesmo para os três caminhos. No chat, escolha o que você quer fazer nesta análise: harmonizar seu Nome Social, criar um Nome Artístico ou escolher o Nome do Bebê. O PDF completo acompanha o caminho escolhido.
               </p>
 
               {/* Preço */}
               <div class="mb-6">
-                <Price client:visible {...socialPriceProps} size="card" />
-                <p class="text-gray-600 text-xs mt-1">pagamento único · acesso por 30 dias</p>
+                {priceAvailable ? (
+                  <>
+                    <Price {...socialPriceProps} size="card" />
+                    <p class="text-gray-400 text-xs mt-1">Pagamento único · 30 dias de acesso à análise</p>
+                  </>
+                ) : (
+                  <p class="text-gray-300 text-sm" role="status">Preço temporariamente indisponível. <a href="/precos" class="underline">Tentar novamente</a>.</p>
+                )}
               </div>
 
-              <LandingCheckout
-                client:load
-                product="nome_social"
-                isLoggedIn={!!user}
-                priceInfo={getPrice('nome_social')}
-                promotion={promotion}
-                label="Harmonizar Meu Nome Agora"
-                ctaId="precos_nome_social"
-                ctaPosition="precos"
-                className="block w-full text-center bg-[#D4AF37] text-[#1A1A1A] font-bold py-4 rounded-2xl hover:bg-[#f2ca50] transition-all duration-300 hover:scale-[1.01] active:scale-[0.99] shadow-lg shadow-[#D4AF37]/25 text-base mb-3 cursor-pointer"
-              />
-              <a href="/nome-social" class="block text-center text-gray-600 hover:text-[#D4AF37] text-xs transition-colors mb-6">
-                Ver página do produto
-              </a>
+              <p class="mb-4 text-sm leading-relaxed text-gray-300">
+                O pagamento é feito no checkout seguro. <a href="/termos" class="text-[#D4AF37] underline">Termos de uso</a> · <a href="/reembolso" class="text-[#D4AF37] underline">Política de reembolso</a>
+              </p>
+              {priceAvailable && (user ? (
+                <LandingCheckout
+                  client:load
+                  product="nome_social"
+                  isLoggedIn={true}
+                  priceInfo={socialPrice}
+                  promotion={promotion}
+                  label="Continuar para o checkout"
+                  ctaId="precos_nome_social"
+                  ctaPosition="precos"
+                  className="block w-full text-center bg-[#D4AF37] text-[#1A1A1A] font-bold py-4 rounded-2xl hover:bg-[#f2ca50] text-base mb-3 cursor-pointer"
+                />
+              ) : (
+                <>
+                  <p class="mb-3 text-sm text-gray-300">Crie uma conta ou entre para continuar ao pagamento. Nenhum valor é cobrado no cadastro.</p>
+                  <a href={signupHref} data-cta-id="precos_nome_social" data-cta-position="precos"
+                    class="block w-full text-center bg-[#D4AF37] text-[#1A1A1A] font-bold py-4 rounded-2xl hover:bg-[#f2ca50] text-base mb-3">
+                    Criar conta e continuar
+                  </a>
+                  <a href={loginHref} class="flex min-h-11 items-center justify-center text-center text-[#D4AF37] text-sm underline mb-3">
+                    Já tenho conta
+                  </a>
+                </>
+              ))}
+              <div class="flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm text-[#D4AF37]">
+                <a href="/nome-social" class="underline">Nome Social</a>
+                <a href="/nome-artistico" class="underline">Nome Artístico</a>
+                <a href="/nome-bebe" class="underline">Nome do Bebê</a>
+              </div>
             </div>
 
             {/* Divisor */}
@@ -148,7 +178,7 @@ const schemaPrice = socialPrice.cents > 0 ? (socialPrice.cents / 100).toFixed(2)
                   ['5 números principais com interpretação completa', true],
                   ['Triângulo da Vida como leitura principal, com Pessoal, Social e Destino como complementares', true],
                   ['Arcanos regentes, sequências de passagem e trânsito atual', true],
-                  ['Bloqueios energéticos em todos os triângulos', true],
+                  ['Sequências repetidas no Triângulo da Vida', true],
                   ['Débitos, lições kármicas e tendências ocultas', true],
                   ['Nome social recomendado e variações harmonizadas para testar', true],
                   ['PDF para download e impressão', true],
@@ -179,7 +209,7 @@ const schemaPrice = socialPrice.cents > 0 ? (socialPrice.cents / 100).toFixed(2)
         {[
           { icon: '⚡', title: 'Acesso Imediato', desc: 'Assim que o pagamento é confirmado, o acesso é liberado automaticamente — sem esperar' },
           { icon: '🔒', title: 'Pagamento Seguro', desc: 'Via Stripe — sem armazenar dados do cartão' },
-          { icon: '🛡', title: 'Garantia de 7 Dias', desc: 'Reembolso total em 7 dias conforme o CDC' },
+          { icon: '🛡', title: 'Garantia de 7 Dias', desc: 'Você pode solicitar o reembolso em até 7 dias da compra' },
           { icon: '💬', title: 'Suporte por E-mail', desc: 'Equipe disponível para dúvidas gerais sobre o produto e seu acesso' },
         ].map(item => (
           <div class="bg-white/3 rounded-2xl p-6 text-center border border-white/5">
@@ -200,9 +230,9 @@ const schemaPrice = socialPrice.cents > 0 ? (socialPrice.cents / 100).toFixed(2)
           <div class="text-5xl mb-5">🛡</div>
           <h2 class="font-cinzel text-2xl font-bold text-white mb-4">Garantia de 7 Dias</h2>
           <p class="text-gray-400 leading-relaxed max-w-xl mx-auto mb-2">
-            Se por qualquer motivo você não ficar satisfeito com sua análise, devolvemos 100% do valor pago sem burocracia. Basta entrar em contato pelo suporte dentro de 7 dias da compra.
+            Você pode solicitar o reembolso em até 7 dias da compra. Veja o que informar no pedido e os prazos de estorno na política de reembolso.
           </p>
-          <p class="text-gray-600 text-sm">Porque confiamos na qualidade do que entregamos.</p>
+          <a href="/reembolso" class="text-[#D4AF37] text-sm underline">Ver política de reembolso</a>
         </div>
       </div>
     </section>
@@ -224,7 +254,7 @@ const schemaPrice = socialPrice.cents > 0 ? (socialPrice.cents / 100).toFixed(2)
           },
           {
             q: 'O que é o "acesso por 30 dias"?',
-            a: 'Após a compra, você tem 30 dias para acessar o painel com sua análise completa, fazer download do PDF e utilizar o suporte. A análise em si é vitalícia — o PDF fica com você para sempre.',
+            a: 'Use os 30 dias para acessar a análise na plataforma e baixar seu PDF. O arquivo que você baixar fica com você.',
           },
           {
             q: 'Como funciona a garantia?',
