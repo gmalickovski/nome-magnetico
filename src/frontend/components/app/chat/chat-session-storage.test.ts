@@ -5,6 +5,7 @@ import {
   hasUnfinishedChatSession,
   loadChatSession,
   saveChatSession,
+  restoreBabyWindow,
   CHAT_SESSION_STORAGE_VERSION,
   type PersistedChatSession,
 } from './chat-session-storage.ts';
@@ -90,6 +91,30 @@ describe('chat-session-storage', () => {
     assert.equal(loaded!.stepIndex, 2);
     assert.equal(loaded!.basePanel?.score, 66);
     assert.equal(loaded!.messages.length, 1);
+  });
+
+  it('restaura resumo de janela na mesma conta', () => {
+    const base = minimalSession();
+    const session: PersistedChatSession = {
+      ...base,
+      collectState: { ...base.collectState, bebeSituacao: 'nao_nasceu', bebeDataTipo: 'prevista', bebeData: '15/06/2027' },
+      babyWindowDays: 29,
+    };
+    saveChatSession(USER, session);
+    const restored = loadChatSession(USER);
+    assert.ok(restored);
+    assert.deepEqual(restoreBabyWindow(restored), { dias: 29, centro: '15/06/2027' });
+    assert.equal(loadChatSession('conta-distinta'), null);
+  });
+
+  it('não cria janela em um snapshot antigo, incompleto ou de bebê registrado', () => {
+    const base = minimalSession();
+    assert.equal(restoreBabyWindow(base), null);
+    assert.equal(restoreBabyWindow({
+      ...base,
+      babyWindowDays: 29,
+      collectState: { ...base.collectState, bebeSituacao: 'nasceu_registrado', bebeData: '15/06/2027' },
+    }), null);
   });
 
   it('descarta sessão de versão anterior', () => {
