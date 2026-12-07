@@ -45,14 +45,53 @@ const styles = StyleSheet.create({
   card: { marginBottom: 8, padding: 9 },
 });
 
+interface NotaNome {
+  nome: string;
+  nota: number | null;
+  descontos?: readonly DescontoRegra[];
+}
+
+function PDFNotaDoNome({ nota, descontos, rotulo, theme }: Omit<NotaNome, 'nome'> & { rotulo: string; theme: PdfLayoutTheme }) {
+  const faixa = nota == null ? null : faixaNotaPapel(nota);
+  const grupos = CATEGORIAS.map(([categoria, titulo]) => {
+    const linhas = descontos?.filter((item) => item.categoria === categoria) ?? [];
+    const pontos = linhas.reduce((total, item) => total + (item.codigo === 'TETO' ? -item.pontos : item.pontos), 0);
+    return { titulo, pontos };
+  });
+  const totalDescontos = grupos.reduce((total, { pontos }) => total + pontos, 0);
+
+  return (
+    <>
+      <Text style={{ color: faixa?.texto ?? theme.tinta, fontFamily: theme.fonteTextoBold, fontSize: 12 }}>
+        {nota == null ? 'Nota indisponível nesta análise.' : `${rotulo}: ${nota} de 100.`}
+      </Text>
+      {descontos ? (
+        <>
+          <Nota theme={theme}>A conta parte de 100 e aplica os descontos abaixo.</Nota>
+          <View style={styles.row}>
+            {grupos.map(({ titulo, pontos }) => (
+              <View key={titulo} style={styles.discount}>
+                <Text style={{ flex: 1, fontSize: 8 }}>{titulo}</Text>
+                <Text style={{ fontSize: 8, fontFamily: theme.fonteTextoBold }}>{pontos} pontos</Text>
+              </View>
+            ))}
+          </View>
+          {nota != null && nota > 100 - totalDescontos && <Nota theme={theme}>O cálculo aplica um piso à nota.</Nota>}
+        </>
+      ) : <Nota theme={theme}>O detalhamento por categoria não está disponível para esta nota.</Nota>}
+    </>
+  );
+}
+
 export function PDFComoCalculamosNome({
-  nome, numeros, triangulo, nota, descontos, triangleAnchor, referencia, children, header, sectionLabel, footer, theme = LAYOUT_THEME_PADRAO,
+  nome, numeros, triangulo, nota, descontos, comparacao, triangleAnchor, referencia, children, header, sectionLabel, footer, theme = LAYOUT_THEME_PADRAO,
 }: {
   nome: string;
   numeros: CincoNumeros;
   triangulo: Triangulo;
   nota: number | null;
   descontos?: readonly DescontoRegra[];
+  comparacao?: NotaNome & { rotulo: string };
   referencia?: string;
   triangleAnchor?: string;
   children?: ReactNode;
@@ -80,14 +119,6 @@ export function PDFComoCalculamosNome({
     ? 'A4' as const
     : { width: larguraFolhaTriangulo, height: Math.ceil(larguraFolhaTriangulo * ALTURA_A4 / LARGURA_A4) };
   const larguraTriangulo = larguraFolhaTriangulo - larguraMargens;
-  const faixa = nota == null ? null : faixaNotaPapel(nota);
-  const grupos = CATEGORIAS.map(([categoria, rotulo]) => {
-    const pontos = descontos?.filter((item) => item.categoria === categoria)
-      .reduce((total, item) => total + (item.codigo === 'TETO' ? -item.pontos : item.pontos), 0) ?? 0;
-    return { rotulo, pontos };
-  });
-  const totalDescontos = grupos.reduce((total, { pontos }) => total + pontos, 0);
-
   const pageStyle = {
     backgroundColor: theme.paginaFundo, paddingTop: header ? 44 : 36, paddingHorizontal: margemHorizontal,
     paddingBottom: footer ? 59 : 28, fontFamily: theme.fonteTexto, fontSize: 9, color: theme.tinta,
@@ -138,24 +169,14 @@ export function PDFComoCalculamosNome({
 
         <Card theme={theme} style={styles.card}>
           <H3 theme={theme} color={theme.destaqueTexto}>Como a nota é formada</H3>
-          <Text style={{ color: faixa?.texto ?? theme.tinta, fontFamily: theme.fonteTextoBold, fontSize: 12 }}>
-            {nota == null ? 'Nota indisponível nesta análise.' : `Nota do nome: ${nota} de 100.`}
-          </Text>
-          {descontos ? (
-            <>
-              <Nota theme={theme}>A conta parte de 100 e aplica os descontos abaixo.</Nota>
-              <View style={styles.row}>
-                {grupos.map(({ rotulo, pontos }) => (
-                  <View key={rotulo} style={styles.discount}>
-                    <Text style={{ flex: 1, fontSize: 8 }}>{rotulo}</Text>
-                    <Text style={{ fontSize: 8, fontFamily: theme.fonteTextoBold }}>{pontos} pontos</Text>
-                  </View>
-                ))}
-              </View>
-              {nota != null && nota > 100 - totalDescontos && <Nota theme={theme}>O cálculo aplica um piso à nota.</Nota>}
-            </>
-          ) : <Nota theme={theme}>O detalhamento por categoria não está disponível para esta nota.</Nota>}
+          <PDFNotaDoNome nota={nota} descontos={descontos} rotulo="Nota do nome" theme={theme} />
         </Card>
+        {comparacao && (
+          <Card theme={theme} style={styles.card}>
+            <H3 theme={theme} color={theme.destaqueTexto}>{comparacao.rotulo} · {comparacao.nome}</H3>
+            <PDFNotaDoNome nota={comparacao.nota} descontos={comparacao.descontos} rotulo="Nota de referência" theme={theme} />
+          </Card>
+        )}
         {referencia && <Card theme={theme} style={styles.card}><H3 theme={theme} color={theme.destaqueTexto}>Referência do método</H3><P theme={theme} size={9}>{referencia}</P></Card>}
         {children && <Card theme={theme} style={styles.card}>{children}</Card>}
         {triangleAnchor && (

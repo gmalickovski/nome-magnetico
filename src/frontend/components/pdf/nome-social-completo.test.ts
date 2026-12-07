@@ -51,7 +51,8 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
   assert.equal(doc.status, 0, doc.stderr);
   const normalize = (text: string) => text.replace(/\s+/g, ' ').trim();
   const compact = (text: string) => text.toLowerCase().replace(/\s+/g, '');
-  const pages = doc.stdout.trimEnd().split('\f').map(normalize);
+  const paginasBrutas = doc.stdout.trimEnd().split('\f');
+  const pages = paginasBrutas.map(normalize);
   const bbox = spawnSync('pdftotext', ['-bbox', '-', '-'], { input: pdf, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   assert.equal(bbox.status, 0, bbox.stderr);
   for (const [, width, height, content] of bbox.stdout.matchAll(/<page width="([^"]+)" height="([^"]+)">([\s\S]*?)<\/page>/g)) {
@@ -171,11 +172,11 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
   const todos = [triNascimento, triHarmonizado].flatMap((triangulos) => Object.values(triangulos));
   const esperados = [...new Set(todos.flatMap((tri) => [tri.arcanoRegente, ...tri.arcanosDePassagem, tri.arcanoAtual?.numero])
     .filter((n): n is number => n != null))].sort((a, b) => a - b);
-  const glossario = compact(trecho('pdf-arcanos', 'pdf-calculo-nome'));
-  const itens = [...glossario.matchAll(/arcano(\d+)·/g)];
-  assert.deepEqual(itens.map((item) => Number(item[1])), esperados);
+  const glossario = paginasBrutas.slice(anchors['pdf-arcanos'] - 1, anchors['pdf-calculo-nome'] - 1).join('\n');
+  const itens = [...glossario.matchAll(/^[ \t]*A[ \t]*R[ \t]*C[ \t]*A[ \t]*N[ \t]*O[ \t]+(\d(?:[ \t]*\d)?)(?=[ \t·]|$)/gm)];
+  assert.deepEqual(itens.map((item) => Number(item[1].replace(/\s/g, ''))), esperados);
   for (const [index, n] of esperados.entries()) {
-    const item = glossario.slice(itens[index].index, itens[index + 1]?.index);
+    const item = compact(glossario.slice(itens[index].index, itens[index + 1]?.index));
     const arcano = getArcano(n);
     assert.ok(item.includes(compact(arcano.descricao)), `descrição integral do arcano ${n}`);
     assert.ok(item.includes(compact(arcano.desafio)), `última linha do arcano ${n}`);

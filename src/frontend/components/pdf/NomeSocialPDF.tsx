@@ -175,9 +175,9 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
   const triCellSizeNasc = Math.min(18, Math.max(5, Math.floor(430 / nascBaseLen) - 1));
 
   const compatNasc = avaliarCompatibilidade(cincoNumNasc.expressao ?? 1, cincoNumNasc.destino ?? 1);
-  const scoreNasc = isV3
-    ? avaliarNome(nomeNascimento, dataNascimentoRaw).score_v3
-    : calcularScoreV1SemOcorrenciasExtras({
+  const avaliacaoNasc = isV3 ? avaliarNome(nomeNascimento, dataNascimentoRaw) : null;
+  const scoreNasc = avaliacaoNasc?.score_v3
+    ?? calcularScoreV1SemOcorrenciasExtras({
         bloqueios: bloqueiosNasc,
         licoesCarmicas: licoesNasc.length,
         tendenciasOcultas: tendenciasNasc.length,
@@ -248,8 +248,9 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
   const debitosAliviados = debitosNasc.filter((d) => !d.fixo && !debitosSocial.some((ds) => ds.numero === d.numero));
   const debitosFixos = debitosNasc.filter((d) => d.fixo);
 
-  const bloqueiosEliminados = bloqueiosNasc.filter((b) => !bloqueiosSocial.some((bs) => bs.codigo === b.codigo));
-  const bloqueiosRestantes = bloqueiosSocial;
+  const bloqueiosRestantes = bloqueiosSocial.filter((b) => b.triangulos.includes('vida'));
+  const bloqueiosEliminados = bloqueiosNasc.filter((b) => b.triangulos.includes('vida')
+    && !bloqueiosRestantes.some((bs) => bs.codigo === b.codigo));
 
   const analiseFormatado = analysis.analise_texto
     ? formatAnalysisText(analysis.analise_texto)
@@ -371,22 +372,28 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
             <H1 theme={layoutTheme}>Opções avaliadas</H1>
             <P theme={layoutTheme} size={9.5}>
               {rankingSomenteChat
-                ? 'Sugestões que você viu neste chat, na mesma ordem. A assinatura em análise neste relatório é a que você selecionou.'
+                ? 'Opções avaliadas neste chat, na mesma ordem. A assinatura em análise neste relatório é a que você selecionou.'
                 : 'Nomes calculados para comparação. A assinatura em análise neste relatório é a que você selecionou; outras opções aparecem como referência.'}
+            </P>
+            <P theme={layoutTheme} size={8.5}>
+              A nota e os alertas são informações diferentes. Só as sequências do Triângulo da Vida descontam pontos.
+              Uma opção de nota maior pode ter sequências nas leituras complementares. A marca “Selecionada” indica a escolha registrada no chat.
             </P>
 
             <View style={{ gap: 7, marginTop: 6 }}>
-              {(rankingSomenteChat ? nomesCandidatos : nomesCandidatos.slice(0, 10)).map((c: any, i: number) => {
+              {(rankingSomenteChat ? nomesCandidatos : nomesCandidatos.slice(0, 10)).map((c, i: number) => {
                 const faixa = faixaNotaPapel(c.score);
                 const isAssinaturaSelecionada =
                   c.nomeCompleto.trim().toLowerCase() === nomeParaExibir.trim().toLowerCase();
+                const podeSerSugerido = !c.temBloqueio && c.compatibilidade !== 'desfavoravel';
+                const vida = c.bloqueios.filter((b) => b.triangulos.includes('vida'));
+                const complementares = c.bloqueios.filter((b) => b.triangulos.some((t) => t !== 'vida'));
                 const isRecomendadoMotor =
                   Boolean(melhorNomeMotor) &&
                   c.nomeCompleto.trim().toLowerCase() === melhorNomeMotor!.trim().toLowerCase() &&
                   !isAssinaturaSelecionada &&
                   c.score >= 85 &&
-                  !c.temBloqueio &&
-                  (c as { semSequenciaVida?: boolean }).semSequenciaVida !== false;
+                  podeSerSugerido;
                 const isIA = c.origemSugerida === 'ia';
 
                 return (
@@ -404,7 +411,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
                           <Chip theme={layoutTheme} fundo={COR_FIXA.igualFundo} cor={COR_FIXA.igualTexto}>Destaque</Chip>
                         )}
                         {isIA && !isAssinaturaSelecionada && (
-                          <Chip theme={layoutTheme} fundo={COR_FIXA.arcanoFundo} cor={COR_FIXA.arcanoTexto}>Sugestão</Chip>
+                          <Chip theme={layoutTheme} fundo={COR_FIXA.arcanoFundo} cor={COR_FIXA.arcanoTexto}>{podeSerSugerido ? 'Sugestão' : 'Avaliado'}</Chip>
                         )}
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -430,11 +437,10 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
                       {c.compatibilidade && (
                         <Nota theme={layoutTheme}>Compatibilidade: {rotuloCompatibilidade(c.compatibilidade)}</Nota>
                       )}
-                      <Text style={{ fontSize: 8, color: c.temBloqueio ? COR_FIXA.bloqueioTexto : layoutTheme.apagado }}>
-                        {c.temBloqueio
-                          ? `${c.bloqueios?.length ?? 1} ${(c.bloqueios?.length ?? 1) === 1 ? 'sequência repetida' : 'sequências repetidas'} nos triângulos`
-                          : 'Sem bloqueio no Triângulo da Vida'}
-                      </Text>
+                      <Nota theme={layoutTheme}>Vida: {vida.length ? vida.map((b) => b.codigo).join(', ') : 'sem bloqueio'}</Nota>
+                      {complementares.length > 0 && (
+                        <Nota theme={layoutTheme}>Leituras complementares: {complementares.map((b) => b.codigo).join(', ')}. Sem desconto na nota.</Nota>
+                      )}
                     </View>
                   </Card>
                 );
@@ -582,7 +588,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
           <PDFSectionAnchor id="pdf-essencia-karma" bookmark={{ title: 'O Peso do Passado', fit: true }} />
           <H2 theme={layoutTheme}>O Peso do Passado: Débitos e Tendências</H2>
           <P theme={layoutTheme} size={9}>
-            Além dos bloqueios nos triângulos, o nome de nascimento mostra os Débitos Kármicos, as Lições Kármicas (números ausentes de 1 a 8) e as Tendências Ocultas (repetições em excesso).
+            Além dos bloqueios nos triângulos, o nome de nascimento mostra os Débitos Kármicos, as Lições Kármicas (números ausentes de 1 a 9) e as Tendências Ocultas (repetições em excesso).
           </P>
 
           <View style={styles.section}>
@@ -723,7 +729,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
             const arc = getArcano(n);
             return (
               <Card key={n} theme={layoutTheme} style={{ marginBottom: 7 }}>
-                <H3 theme={layoutTheme} color={COR_FIXA.arcanoTexto}>{`Arcano ${n} · ${arc.nome}`}</H3>
+                <H3 theme={layoutTheme} color={COR_FIXA.arcanoTexto}>{arc.nome === `Arcano ${n}` ? arc.nome : `Arcano ${n} · ${arc.nome}`}</H3>
                 {arc.numero !== n && <Nota theme={layoutTheme}>Leitura pelo arcano {arc.numero}</Nota>}
                 <H4 theme={layoutTheme}>{arc.palavraChave}</H4>
                 <P theme={layoutTheme} size={9}>{arc.descricao}</P>
@@ -744,6 +750,9 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
         triangulo={triangulosSocial.vida}
         nota={scoreSocial}
         descontos={avaliacaoSocial?.descontos}
+        comparacao={isDifferentName ? {
+          rotulo: 'Nome de nascimento', nome: nomeNascimento, nota: scoreNasc, descontos: avaliacaoNasc?.descontos,
+        } : undefined}
       />
     </Document>
   );

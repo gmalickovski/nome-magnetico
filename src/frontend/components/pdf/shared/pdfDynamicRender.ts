@@ -27,20 +27,6 @@ function buildPageNumbers(
   return out;
 }
 
-function countTocPages(dests: Record<string, number>): number {
-  let max = 1;
-  for (const [id, page] of Object.entries(dests)) {
-    if (id === 'pdf-sumario' || id.startsWith('pdf-sumario-cont-')) {
-      max = Math.max(max, page);
-    }
-  }
-  const first = dests['pdf-sumario'];
-  if (typeof first === 'number' && max >= first) {
-    return max - first + 1;
-  }
-  return 1;
-}
-
 /** Render com sumário após capa: números de página derivados da paginação final (two-pass). */
 export async function renderProductPdfBuffer(
   Component: PdfComponent,
@@ -58,26 +44,23 @@ export async function renderProductPdfBuffer(
     throw new Error(`pdf pass1 destinos: ${pass1Dests.error}`);
   }
 
-  let tocPages = 1;
-  let lastBuf = pass1;
+  let tocPageNumbers = buildPageNumbers(pass1Dests, anchorIds, 1);
 
   for (let attempt = 0; attempt < 6; attempt++) {
-    const tocPageNumbers = buildPageNumbers(pass1Dests, anchorIds, tocPages);
     const pass2 = await renderToBuffer(
       React.createElement(Component, {
         ...props,
         pdfRender: { omitTableOfContents: false, tocPageNumbers },
       }) as React.ReactElement,
     );
-    lastBuf = pass2;
     const pass2Dests = await inspectNamedDestinations(Buffer.from(pass2));
     if ('error' in pass2Dests) {
       throw new Error(`pdf pass2 destinos: ${pass2Dests.error}`);
     }
-    const inferred = countTocPages(pass2Dests);
-    if (inferred === tocPages) return pass2;
-    tocPages = inferred;
+    const actual = buildPageNumbers(pass2Dests, anchorIds, 0);
+    if (anchorIds.every((id) => actual[id] === tocPageNumbers[id])) return pass2;
+    tocPageNumbers = actual;
   }
 
-  return lastBuf;
+  throw new Error('pdf sumário: os destinos não estabilizaram durante a paginação');
 }

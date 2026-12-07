@@ -145,7 +145,9 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.match(text, /Mariana/);
     assert.match(text, /Rafael/);
     assert.match(text, /Dias possíveis do parto/i);
-    assert.match(text, /Tem bloqueio:/);
+    assert.match(text, /Laura Silva\s+Bloqueio na Vida: 444/);
+    assert.doesNotMatch(text, /Bloqueio na Vida:.*(?:111|777)/);
+    assert.match(text.replace(/\s+/g, ' '), /15\/06\/2027 e os 14 dias de cada lado. Cada célula usa dia, mês e ano/);
     assert.match(text, /Para guardar/);
     // DEV-359: calendário com dias reais, convivência à parte da estrela, arcano e arquétipo.
     assert.match(text, /Junho 2027/);
@@ -307,6 +309,9 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     const corrido = text.replace(/\s+/g, ' ');
     assertCleanBabyText(corrido);
     assert.match(corrido, /Do registrado ao harmonizado/i);
+    assert.match(corrido, /Bloqueios na Vida 444 Nenhum/);
+    assert.match(corrido, /Nome de registro.*?Nota de referência: 54 de 100/i);
+    assert.doesNotMatch(corrido, /Janela de Datas|Os dias possíveis do parto/i);
     assert.match(corrido, /Triângulo da Vida do nome harmonizado.*?Os valores das letras do nome harmonizado.*?Arcano regente do nome harmonizado/i);
     const secoes = text.split('').map((page) => page.replace(/\s+/g, ' '));
     const anexo = secoes.findIndex((page) => /Leitura complementar, não muda a nota/i.test(page));
