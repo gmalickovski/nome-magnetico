@@ -12,7 +12,7 @@ export async function opsFetch<T>(
       method: init?.method ?? 'GET',
       headers: {
         Accept: 'application/json',
-        ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(init?.body !== undefined || init?.method === 'DELETE' ? { 'Content-Type': 'application/json' } : {}),
       },
       body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
