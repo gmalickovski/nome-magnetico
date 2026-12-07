@@ -4,7 +4,7 @@ PDFs, páginas de resultado e painéis do chat leem os textos de significado de 
 
 > **Atenção:** onde existe linha publicada no banco, **mudar o texto só no código não muda o produto**. Mude no banco. Para manter a reserva em dia, repita a mudança no código.
 
-Desde 30/11/2026 o banco está ativo **em produção**: editar uma linha publicada muda o produto em até 10 minutos. Produção só com OK do dono do produto, e texto novo precisa da aprovação do dono do método.
+Desde 30/11/2026 o banco está ativo **em produção**: com leituras bem-sucedidas, uma edição publicada pode levar até 10 minutos para aparecer no produto. Produção só com OK do dono do produto, e texto novo precisa da aprovação do dono do método.
 
 Textos de interface continuam no código (seção 11 do documento de arquitetura). A mesma seção mostra em que campo fica cada texto da estrela e dos triângulos.
 
@@ -36,8 +36,7 @@ editor. Os demais campos da leitura são avançados e precisam manter o formato 
    Versões antigas ainda passam pelas regras de conteúdo atuais antes de voltar ao produto.
 
 Sem migration: as duas tabelas e os triggers existentes são reutilizados. Uma edição concorrente
-retorna conflito e não sobrescreve o texto. A publicação invalida a cache do processo que recebeu
-a ação; outros processos podem levar até 10 minutos. Não há criação ou exclusão de chaves pelo editor.
+retorna conflito e não sobrescreve o texto. Publicar ou despublicar invalida o cache do processo que recebeu a ação. O PM2 usa dois processos, cada um com cache próprio. Com o banco disponível, o outro processo pode servir o texto anterior por até 10 minutos. Se a leitura falhar, o processo pode manter o último texto carregado até a próxima leitura bem-sucedida, mesmo depois desses 10 minutos. Não há criação ou exclusão de chaves pelo editor.
 A aprovação editorial e a autorização de produção continuam obrigatórias.
 
 
@@ -73,4 +72,4 @@ Compara o banco TESTE com o código (com o `.env` do cofre TESTE). Depois que os
 npx tsx --env-file=.env scripts/textos-sync.mts --verificar
 ```
 
-No editor **Textos**, abra a ficha publicada, escolha **Despublicar** e confirme. O painel e os novos PDFs passam a usar a reserva do código. Para voltar, restaure uma versão do histórico como rascunho, revise e publique.
+No editor **Textos**, abra a ficha publicada, escolha **Despublicar** e confirme. Após a atualização do cache, o painel e os novos PDFs passam a usar a reserva do código. Para voltar, restaure uma versão do histórico como rascunho, revise e publique.

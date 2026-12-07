@@ -8,6 +8,7 @@ type Conteudo = { titulo: string; resumo: string; texto: string; blocos: Record<
 type Ficha = Linha & Conteudo & { updated_at: string; rascunho: Conteudo | null };
 type Detalhe = { ficha: Ficha; versoes: { versao: number; publicado_em: string }[] };
 type Form = Omit<Conteudo, 'blocos'> & { blocos: string };
+const prazoDespublicacao = 'Com o banco disponível para leitura, o painel e os novos PDFs podem levar até 10 minutos para usar o texto de reserva.';
 const publics: Record<string, string> = { geral: 'Geral', bebe: 'Bebê', artistico: 'Artístico' };
 const categories: Record<string, string> = {
   numero: 'Número', destino: 'Destino', expressao: 'Expressão', motivacao: 'Motivação', impressao: 'Impressão',
@@ -106,7 +107,7 @@ export function TextosManager() {
     } else {
       setDetalhe({ ficha: res.data.ficha, versoes: detalhe?.versoes ?? [] });
       setForm(formDa(res.data.ficha));
-      const mensagens = { publicar: 'Texto publicado.', despublicar: 'Texto despublicado.',
+      const mensagens = { publicar: 'Texto publicado.', despublicar: 'Texto despublicado. ' + prazoDespublicacao,
         salvar: 'Rascunho salvo. O texto publicado não mudou.', restaurar: 'Versão restaurada como rascunho.' };
       setStatus(mensagens[acao]);
       if (acao === 'despublicar') setRefresh((n) => n + 1);
@@ -219,7 +220,7 @@ export function TextosManager() {
         </details>
       </section>}
       <OpsConfirmDialog open={despublicar} title={'Despublicar ' + (ficha?.chave ?? '') + '?'}
-        effect="O painel e os novos PDFs voltam ao texto de reserva. O histórico e o rascunho salvo continuam disponíveis."
+        effect={prazoDespublicacao + ' O histórico e o rascunho salvo continuam disponíveis.'}
         confirmLabel="Confirmar despublicação" tone="danger" busy={ocupado}
         onConfirm={() => void executar('despublicar')} onCancel={() => setDespublicar(false)} />
       <OpsConfirmDialog
