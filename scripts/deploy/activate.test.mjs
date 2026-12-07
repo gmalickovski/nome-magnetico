@@ -5,15 +5,18 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { activate, healthy, smoke } from './activate.mjs';
 
+function writeDist(root, dir, name) {
+  mkdirSync(join(root, dir, 'client'), { recursive: true });
+  mkdirSync(join(root, dir, 'server'));
+  writeFileSync(join(root, dir, 'server/entry.mjs'), dir);
+  writeFileSync(join(root, dir, 'RELEASE'), name);
+}
+
 function fixture(t, previous = true) {
   const root = mkdtempSync(join(tmpdir(), 'dev428-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const dir of previous ? ['dist', '.deploy-staging/dist'] : ['.deploy-staging/dist']) {
-    mkdirSync(join(root, dir, 'client'), { recursive: true });
-    mkdirSync(join(root, dir, 'server'));
-    writeFileSync(join(root, dir, 'server/entry.mjs'), dir);
-    writeFileSync(join(root, dir, 'RELEASE'), dir === 'dist' ? 'old' : 'new');
-  }
+  if (previous) writeDist(root, 'dist', 'old');
+  writeDist(root, '.deploy-staging/dist', 'new');
   return root;
 }
 const release = root => readFileSync(join(root, 'dist/RELEASE'), 'utf8');
@@ -55,6 +58,85 @@ test('primeiro deploy que falha preserva o único dist', async t => {
   const root = fixture(t, false);
   await assert.rejects(activate(root, { ...mocks, check: () => false }), /sem backup/);
   assert.equal(release(root), 'new');
+});
+test('falha apenas no primeiro save restaura, verifica e salva a versão anterior; nova troca funciona', async t => {
+  const root = fixture(t);
+  const steps = [];
+  let saves = 0;
+  await assert.rejects(activate(root, {
+    check: () => { steps.push('health ' + release(root)); return true; },
+    service: ([cmd]) => {
+      steps.push(cmd + ' ' + release(root));
+      if (cmd === 'save' && ++saves === 1) {
+        assert.equal(readFileSync(join(root, 'dist.old/RELEASE'), 'utf8'), 'old');
+        throw new Error('save do candidato falhou');
+      }
+    },
+    telemetry: () => steps.push('smoke'),
+  }), /health profundo confirmado e estado do PM2 salvo/);
+  assert.deepEqual(steps, ['health old', 'restart new', 'health new', 'save new', 'restart old', 'health old', 'save old']);
+  const evidence = readdirSync(root).find(x => x.startsWith('deploy-failed-'));
+  assert.equal(readFileSync(join(root, evidence, 'dist/RELEASE'), 'utf8'), 'new');
+  assert.equal(release(root), 'old');
+  assert.ok(!existsSync(join(root, 'dist.old')));
+
+  writeDist(root, '.deploy-staging/dist', 'retry');
+  await activate(root, mocks);
+  assert.equal(release(root), 'retry');
+  assert.ok(!existsSync(join(root, 'dist.old')));
+  assert.equal(readFileSync(join(root, evidence, 'dist/RELEASE'), 'utf8'), 'new');
+});
+test('falha no save da versão restaurada informa health confirmado e persistência pendente', async t => {
+  const root = fixture(t);
+  const saves = [];
+  const checked = [];
+  const error = t.mock.method(console, 'error', () => {});
+  await assert.rejects(activate(root, {
+    check: () => { checked.push(release(root)); return true; },
+    service: ([cmd]) => {
+      if (cmd === 'save') {
+        saves.push(release(root));
+        throw new Error('save falhou');
+      }
+    },
+    telemetry: mocks.telemetry,
+  }), /dist anterior restaurado e health profundo confirmado, mas pm2 save falhou na recuperação/);
+  assert.deepEqual(checked, ['old', 'new', 'old']);
+  assert.deepEqual(saves, ['new', 'old']);
+  assert.equal(release(root), 'old');
+  const evidence = readdirSync(root).find(x => x.startsWith('deploy-failed-'));
+  assert.equal(readFileSync(join(root, evidence, 'dist/RELEASE'), 'utf8'), 'new');
+  assert.ok(error.mock.calls.some(({ arguments: args }) => args.includes('persistência do PM2 para o candidato')));
+});
+test('falha no primeiro save sem versão anterior mantém o único dist e não executa smoke', async t => {
+  const root = fixture(t, false);
+  const steps = [];
+  await assert.rejects(activate(root, {
+    check: () => { steps.push('health'); return true; },
+    service: ([cmd]) => {
+      steps.push(cmd);
+      if (cmd === 'save') throw new Error('save falhou');
+    },
+    telemetry: () => steps.push('smoke'),
+  }), /Ativação falhou sem backup íntegro; artefatos preservados/);
+  assert.deepEqual(steps, ['start', 'health', 'save']);
+  assert.equal(release(root), 'new');
+  assert.ok(!existsSync(join(root, 'dist.old')));
+});
+test('Sentry indisponível mantém ativação saudável persistida', async t => {
+  const root = fixture(t);
+  writeFileSync(join(root, '.env'), 'INTERNAL_API_SECRET=synthetic-fixture-value');
+  const warn = t.mock.method(console, 'warn', () => {});
+  const saved = [];
+  await activate(root, {
+    ...mocks,
+    service: ([cmd]) => { if (cmd === 'save') saved.push(release(root)); },
+    telemetry: dir => smoke(dir, async () => Response.json({ ok: false }, { status: 503 })),
+  });
+  assert.deepEqual(saved, ['new']);
+  assert.equal(release(root), 'new');
+  assert.equal(warn.mock.callCount(), 1);
+  assert.ok(!existsSync(join(root, 'dist.old')));
 });
 test('health exige HTTP 200 e db ok; esgota 60 s em 12 tentativas', async () => {
   let clock = 0, calls = 0;

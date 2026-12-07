@@ -69,6 +69,9 @@ export async function activate(root, { check = healthy, telemetry = smoke, servi
     service([previous ? 'restart' : 'start', 'ecosystem.config.cjs', '--update-env']);
     phase = 'health profundo do candidato';
     if (!await check()) throw new Error();
+    console.log('Health profundo OK (HTTP 200, db ok).');
+    phase = 'persistência do PM2 para o candidato';
+    service(['save']);
   } catch {
     console.error('Falha na etapa: %s.', phase);
     if (!previous || !usable(backup)) throw new Error('Ativação falhou sem backup íntegro; artefatos preservados.');
@@ -82,14 +85,17 @@ export async function activate(root, { check = healthy, telemetry = smoke, servi
       service(['restart', 'ecosystem.config.cjs', '--update-env']);
       if (!await check()) throw new Error();
     } catch { throw new Error('Ativação e recuperação falharam; preservar dist/dist.old e inspecionar PM2 e banco.'); }
-    throw new Error('Ativação falhou; dist anterior restaurado e health profundo confirmado.');
+    try {
+      service(['save']);
+    } catch {
+      throw new Error('Ativação falhou; dist anterior restaurado e health profundo confirmado, mas pm2 save falhou na recuperação. Estado após reboot não confirmado.');
+    }
+    throw new Error('Ativação falhou; dist anterior restaurado, health profundo confirmado e estado do PM2 salvo.');
   }
-  console.log('Health profundo OK (HTTP 200, db ok).');
-  service(['save']);
   await telemetry(root);
   if (previous) {
     rmSync(backup, { recursive: true });
-    console.log('dist.old removido após confirmação de saúde.');
+    console.log('dist.old removido após confirmação de saúde e persistência do PM2.');
   }
 }
 
