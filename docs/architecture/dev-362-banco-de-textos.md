@@ -194,7 +194,7 @@ Os textos de significado que estavam escritos dentro de componentes e **aparecem
 ### O que continua no código
 
 - **Textos de interface e de método:** nomes dos arcanos no painel, rótulos, legendas, explicações do mapa de alinhamento (radar), "como calculamos", caixas sobre a harmonização e frases de reserva usadas quando um número não tem texto.
-- **Sobras que não aparecem no produto** (não foram migradas nem apagadas): em `PDFKarmicBlock.tsx`, `BLOQUEIOS_EXPANDIDOS`, `CUSTO_INERCIA_MAP` (só com `showAntidoto={false}`, que ninguém usa) e as versões compactas de débitos e lições (ninguém pede `compact`); `SUGESTOES_AMENIZAR` em `NomeAtualPDF.tsx`; `utils/blockageInterpretations.ts` (a função é importada e nunca chamada); `backend/data/arcanos.ts`; `NomeSocialResultado.astro`, `NomeAtualResultado.astro`, `LiveNameTester.tsx` e `CalculadoraGratis.tsx`, que nenhuma página usa. O endpoint `/api/calcular-numero` (textos próprios por número) segue publicado, mas sem tela que o chame.
+- **Sobras que não aparecem no produto** (não foram migradas nem apagadas): em `PDFKarmicBlock.tsx`, `BLOQUEIOS_EXPANDIDOS`, `CUSTO_INERCIA_MAP` (só com `showAntidoto={false}`, que ninguém usa) e as versões compactas de débitos e lições (ninguém pede `compact`); `SUGESTOES_AMENIZAR` em `NomeAtualPDF.tsx`; `utils/blockageInterpretations.ts` (a função é importada e nunca chamada); `backend/data/arcanos.ts`; `NomeSocialResultado.astro`, `NomeAtualResultado.astro` e `LiveNameTester.tsx`, que nenhuma página usa.
 
 ### Prova com o banco marcado (29/11/2026, TESTE)
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { rotuloTecnicaProxima } from '../../../../shared/tecnica-nome-artistico';
 import type { CandidateSuggestion } from './chat-types.js';
 import { Pill } from '../../ui/Pill.js';
 import { toggleSelection } from './selection.js';
@@ -116,6 +117,7 @@ export function SuggestionPicker({
     const isCurrentSelected = selectedId === sug.id;
     const touchPulse = touchPulseId === sug.id;
     const card = mapCandidateToHarmonySuggestion(sug);
+    const tecnica = sug.secao === 'proximo' ? rotuloTecnicaProxima(sug.tecnica) : undefined;
     return (
       <ChatSuggestionCard
         key={sug.id}
@@ -126,8 +128,8 @@ export function SuggestionPicker({
         principal={Boolean(sug.principal)}
         maiorNota={Boolean(sug.maiorNota)}
         origem={sug.origem === 'manual' ? 'manual' : 'gerado'}
-        destaque={sug.destaque}
-        rodape={sug.calendario?.length ? <CalendarioDiasNome dias={sug.calendario} compacto /> : undefined}
+        destaque={sug.secao && sug.destaque ? `Referência do método: ${sug.destaque}` : sug.destaque}
+        rodape={tecnica ? <p className="nm-card-text text-chat-ink">Técnica: {tecnica}</p> : sug.calendario?.length ? <CalendarioDiasNome dias={sug.calendario} compacto /> : undefined}
         stagger={stagger}
         delayIndex={index}
         onSelect={() => handleCardClick(sug.id)}

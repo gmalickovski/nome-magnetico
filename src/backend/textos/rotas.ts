@@ -7,7 +7,6 @@ const APIS_COM_TEXTOS = new Set([
   'analyze-live',
   'artistic-names',
   'baby-names',
-  'calcular-numero',
   'chat-reading-summary',
   'chat-resume',
   'decide-live',
