@@ -47,7 +47,7 @@ A separação entre seções respeita a regra **NO-LINE** (`DESIGN.md`), alterna
 3. `#produtos` (Diagnóstico): `#111111`
 4. `#sugestoes` (Harmonização): `#131313`
 5. `#onde-usar` (Assinatura no dia a dia): `#131313`
-6. `#teste` (Calculadora Gratuita): `#111111`
+6. `#teste` (Análise Gratuita): `#111111`
 7. `#precos` (Investimento): `#131313`
 8. `#votacao-proximo-produto`: `#111111`
 9. `#faq`: `#131313`
