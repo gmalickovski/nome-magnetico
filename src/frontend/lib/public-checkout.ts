@@ -19,7 +19,7 @@ export function hasCheckoutPrice(cents: number | null | undefined): boolean {
   return typeof cents === 'number' && Number.isSafeInteger(cents) && cents > 0;
 }
 
-export function withCurrentOfferFaq<T extends { question: string; answer?: string; answer_html?: string }>(
+export function withCurrentOfferFaq<T extends { question: string; answer: string; answer_html?: string | null }>(
   items: T[],
   cents: number | null | undefined,
 ): T[] {
