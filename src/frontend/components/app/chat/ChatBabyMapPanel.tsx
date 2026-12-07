@@ -201,6 +201,17 @@ function NomeSelecionadoBebe({ selecionado }: { selecionado: NomeBebeSelecionado
   );
 }
 
+export function ChatBabyMapIntro() {
+  return (
+    <ReadingTopicCard eyebrow="Mapa do bebê" title="Por onde começamos">
+      <p className="nm-card-text text-gray-300">
+        Começamos pelos nomes de nascimento de quem vai cuidar do bebê. O painel mostra a Expressão
+        e a Motivação de cada pessoa e, quando vocês informarem a data, o Destino do bebê.
+      </p>
+    </ReadingTopicCard>
+  );
+}
+
 export interface ChatBabyMapPanelProps {
   mapa: MapaBebe;
   selecionado?: NomeBebeSelecionado | null;

@@ -19,7 +19,7 @@ interface PDFDoubleStarProps {
   harmonizado: DoubleStarNumbers;
   scoreNascimento?: number | null;
   scoreHarmonizado?: number | null;
-  /** Largura de referência do bloco (padrão 440). */
+  /** Largura de referência do desenho, até 302 pontos. */
   svgWidth?: number;
   /** Omite a legenda em cards (quando a página já explica cada número). */
   compact?: boolean;
@@ -45,7 +45,7 @@ export function PDFDoubleStar({
   harmonizado,
   scoreNascimento,
   scoreHarmonizado,
-  svgWidth = 440,
+  svgWidth = 302,
   compact = false,
   rotuloNascimento = 'Nome de nascimento',
   rotuloHarmonizado = 'Nome novo',
@@ -58,8 +58,7 @@ export function PDFDoubleStar({
   const chaves = Object.keys(PAPEL) as (keyof DoubleStarNumbers)[];
 
   return (
-    <View style={{ alignItems: 'center', width: '100%' }}>
-      <View wrap={false} style={{ alignItems: 'center' }}>
+    <View wrap={false} style={{ alignItems: 'center', width: '100%' }}>
       <PDFEstrelaNome
         score={novo}
         destino={v(harmonizado.destino)}
@@ -75,9 +74,8 @@ export function PDFDoubleStar({
           impressao: v(nascimento.impressao),
         }}
         scoreNascimento={scoreNascimento ?? 0}
-        largura={302}
+        largura={Math.min(svgWidth, 302)}
       />
-      </View>
       <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 10, marginBottom: compact ? 0 : 12 }}>
         {[
           { cor: tierNasc.stroke, texto: `Dentro · ${rotuloNascimento}${scoreNascimento != null ? ` · nota ${scoreNascimento}` : ''}` },

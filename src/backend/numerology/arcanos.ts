@@ -72,7 +72,7 @@ export const ARCANOS: Record<number, Arcano> = {
     numero: 7,
     nome: 'O Carro',
     palavraChave: 'Determinação e Vitória',
-    descricao: 'Aponta para uma nova direção na vida. Essa nova direção pode levar ao triunfo sobre as tentações mundanas, ou à queda na tentação espiritual do vitorioso pela sua própria vitória – a mais sutil e perigosa de todas as tentações, chamada também de ego espiritualidade. O arcado do Carro nos adverte para o perigo da megalomania e nos ensina sobre o verdadeiro triunfo pelo processo da individuação – a consciência de si mesmo. O autoconhecimento nos torna conscientes da conexão existente entre a jornada interior e a exterior, do destino e da transformação da consciência a partir dessa percepção de si mesmo.',
+    descricao: 'Aponta para uma nova direção na vida. Essa nova direção pode levar ao triunfo sobre as tentações mundanas, ou à queda na tentação espiritual do vitorioso pela sua própria vitória – a mais sutil e perigosa de todas as tentações, chamada também de ego espiritualidade. O arcano do Carro nos adverte para o perigo da megalomania e nos ensina sobre o verdadeiro triunfo pelo processo da individuação – a consciência de si mesmo. O autoconhecimento nos torna conscientes da conexão existente entre a jornada interior e a exterior, do destino e da transformação da consciência a partir dessa percepção de si mesmo.',
     desafio: 'Para triunfar é preciso humildade; a queda resulta da arrogância e megalomania.',
   },
   8: {
