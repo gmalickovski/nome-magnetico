@@ -398,8 +398,14 @@ export function AccessCodesPanel() {
         <p>Receita sem reembolsos: {(detail.totalCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
         <ul>{detail.uses.map((use,i)=><li key={i}>{formatDateTime(use.date)} · {use.account} · {use.paid===null?'Sem valor conciliado':(use.paid/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</li>)}</ul>
         <button className={ghostButtonClass} onClick={()=>setDetail(undefined)}>Fechar detalhe</button></section>}
-      {batchCodes.length > 0 && <label>Códigos do lote (CSV)<textarea readOnly className={fieldClass}
-        value={['codigo', ...batchCodes].join('\n')} onFocus={e=>e.target.select()}/></label>}
+      {batchCodes.length > 0 && <div className="space-y-2">
+        <label>Códigos do lote (CSV)<textarea readOnly className={fieldClass}
+          value={['codigo', ...batchCodes].join('\n')} onFocus={e => e.target.select()} /></label>
+        <a className={ghostButtonClass} download="cupons-lote.csv"
+          href={'data:text/csv;charset=utf-8,' + encodeURIComponent(['codigo', ...batchCodes].join('\r\n'))}>
+          Baixar CSV
+        </a>
+      </div>}
       <OpsFilters
         activeCount={activeFiltersCount}
         onSubmit={applyFilters}
