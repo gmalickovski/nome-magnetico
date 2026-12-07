@@ -106,6 +106,9 @@ export function PDFComoCalculamosNome({
         <Card theme={theme} style={styles.card} wrap>
           <H3 theme={theme} color={theme.destaqueTexto}>Letra por letra</H3>
           <Nota theme={theme}>Os valores incluem acentos e apóstrofos. Soma antes da redução: {soma}.</Nota>
+          <Nota theme={theme}>
+            Na primeira linha do Triângulo da Vida, somamos os algarismos de cada valor até sobrar um só. Em Antônio, o Ô vale 14 na tabela e vira 5 (1 + 4). Nas linhas seguintes, somamos os números vizinhos e reduzimos cada soma do mesmo jeito.
+          </Nota>
           <View style={[styles.row, { marginTop: 4 }]}>
             {letras.map(({ letra, valor, ajuste }, i) => (
               <View key={i} style={[styles.cell, { backgroundColor: theme.cardFundoAlt }]} wrap={false}>
@@ -167,7 +170,7 @@ export function PDFComoCalculamosNome({
           {pageHeader}
           <Card theme={theme} style={styles.card}>
             <H3 theme={theme} color={theme.destaqueTexto}>Triângulo da Vida</H3>
-            <Nota theme={theme}>Os valores das letras são somados de dois em dois para formar cada nova linha.</Nota>
+            <Nota theme={theme}>Somamos os números vizinhos e reduzimos cada soma a um algarismo para formar a próxima linha.</Nota>
             {cabecalhoDeLetrasSeparado && (
               <View style={{ flexDirection: 'row', marginTop: 6 }}>
                 {letras.map(({ letra }, index) => (

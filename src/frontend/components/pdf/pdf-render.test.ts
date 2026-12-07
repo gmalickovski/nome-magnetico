@@ -5,7 +5,7 @@ import React from 'react';
 import { Document, Page, renderToBuffer } from '@react-pdf/renderer';
 import { NomeAtualPDF } from './NomeAtualPDF.tsx';
 import { NomeSocialPDF } from './NomeSocialPDF.tsx';
-import { extrairLetras } from '../../../backend/numerology/core';
+import { calcularValor, extrairLetras } from '../../../backend/numerology/core';
 import { calcularCincoNumeros } from '../../../backend/numerology/numbers';
 import { avaliarNome } from '../../../backend/numerology/score';
 import { calcularTrianguloVida } from '../../../backend/numerology/triangle';
@@ -122,9 +122,18 @@ describe('PDF Render Tests (DEV-192)', () => {
     assert.equal(result.status, 0, result.stderr);
     const pdfPages = result.stdout.split('\f').filter((page) => page.trim());
     assert.equal(pdfPages.length, scenarios.length * 2);
+    const [nomeAcentuado] = scenarios[0];
+    const posicao = extrairLetras(nomeAcentuado.toUpperCase()).indexOf('Ô');
+    const [linhaBase, segundaLinha] = calcularTrianguloVida(nomeAcentuado).linhas;
+    assert.equal(calcularValor('Ô'), 14);
+    assert.equal(linhaBase[posicao], 5);
+    assert.equal(segundaLinha[posicao], 1, '5 + 5 = 10, reduzido a 1');
+    assert.match(pdfPages[0].replace(/\s+/g, ' '), /Em Antônio, o Ô vale 14 na tabela e vira 5 \(1 \+ 4\)\. Nas linhas seguintes, somamos os números vizinhos e reduzimos cada soma do mesmo jeito\./);
+    assert.match(pdfPages[1], /1 +5 +4 +5 +5 +1 +7 +1 +2 +1 +8 +1 +7/);
+    assert.match(pdfPages[1], /6 +9 +9 +1 +6 +8 +8 +3 +3 +9 +9 +8/);
     for (const [i, [nome, soma]] of scenarios.entries()) {
       const page = pdfPages[i * 2];
-      assert.match(pdfPages[i * 2 + 1], /Os valores das letras são somados/);
+      assert.match(pdfPages[i * 2 + 1], /Somamos os números vizinhos e reduzimos cada soma/);
       assert.match(page.replace(/\s+/g, ' '), new RegExp(`Soma antes da redução: ${soma}`), nome);
       assert.match(page, /Expressão +Motivação\s+3 +todas as letras +4 +vogais/);
       assert.match(page, /Impressão +Destino\s+8 +consoantes +8 +data de nascimento/);
@@ -144,7 +153,7 @@ describe('PDF Render Tests (DEV-192)', () => {
     const result = spawnSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
     const pdfPages = result.stdout.split('\f').filter((page) => page.trim());
-    const trianglePages = pdfPages.filter((page) => page.includes('Os valores das letras são somados'));
+    const trianglePages = pdfPages.filter((page) => page.includes('Somamos os números vizinhos e reduzimos cada soma'));
     assert.equal(trianglePages.length, nomes.length);
     for (const trianglePage of trianglePages) {
       assert.match(trianglePage, /[Ss]equências? repetidas?/);
