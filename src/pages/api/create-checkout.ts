@@ -257,6 +257,7 @@ export async function createCheckoutResponse(args: {
         productType: product_type,
         couponValidation,
         renewalTablePrice: isRenewal,
+        requireCatalog: true,
       });
     } catch (err) {
       console.error('[create-checkout] Falha ao calcular preço:', err);

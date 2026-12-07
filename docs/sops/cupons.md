@@ -9,3 +9,11 @@ Use Campanha para uma ação com início e fim. Presente pode ser repassado e us
 Em caso de falha da migration, reverta a transação inteira. Depois de confirmada, preserve as colunas, as reservas e a proteção contra exclusão de histórico. Para reverter o código, retire da circulação os códigos tipados emitidos durante o ensaio antes de voltar à versão anterior da aplicação, que desconhece a segmentação. O RPC continua conferindo o destinatário e o período. Não restaure cópias sobre o histórico nem remova objetos com CASCADE. A migration não reescreve registros anteriores.
 
 O catálogo de TESTE não tem pg_cron instalado. Para o futuro agendamento diário via n8n, a rotina precisa considerar a data em que o código encerrou e arquivar só depois de 90 dias. A instalação ou ativação do workflow é uma etapa separada.
+
+### Configuração proposta do agendamento
+
+Workflow diário no n8n, às 03:00 em America/Sao_Paulo. O destino TESTE deve ser confirmado pelo ref antes da homologação da rotina. Uma única operação seleciona códigos com `archived_at IS NULL` e encerramento comprovado há mais de 90 dias. Para vencidos, usa `expires_at`; para esgotados, a data do uso confirmado que atingiu o limite, excluindo reservas; para desativados, `deactivated_at`. Reconfere a condição sob bloqueio da linha antes de atualizar somente `archived_at` e `is_active`. Uma segunda execução não modifica o registro já arquivado. Nenhuma exclusão ou alteração de usos.
+
+### Preservação do histórico
+
+A exclusão de um código tipado fica bloqueada no banco enquanto houver reserva ou uso. Códigos legados passam para o arquivo porque podem ter resgates anteriores à tabela de usos. Uma promoção ainda agendada, sem importação nem edição desde a criação, pode ser excluída. Para as demais, a ação preserva a promoção no arquivo: as assinaturas anteriores não persistem o identificador de promoção. O detalhe de cupons concilia valores por sessão, omite reservas e não soma pagamentos reembolsados.

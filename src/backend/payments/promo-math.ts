@@ -242,7 +242,7 @@ export function selectActivePromotion(rows: PromotionRow[], now = new Date()): P
     if (!row.is_active) return false;
     const start = new Date(row.starts_at).getTime();
     const end = new Date(row.ends_at).getTime();
-    return start <= ts && ts <= end;
+    return start <= ts && ts < end;
   });
   if (active.length === 0) return null;
   active.sort((a, b) => {

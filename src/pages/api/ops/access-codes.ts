@@ -56,7 +56,7 @@ const createSchema = z
       ctx.addIssue({ code: 'custom', message: 'Informe a quantidade e um prefixo de 4 a 18 caracteres sem 0, O, 1 ou I.' });
     }
     if ((body.coupon_type === 'trial') !== (body.kind !== 'coupon')
-        || (body.coupon_type === 'pessoal') !== Boolean(body.bound_email)
+        || ((body.coupon_type === 'pessoal') !== Boolean(body.bound_email))
         || (body.coupon_type === 'campanha' && !body.starts_at)
         || (body.starts_at && Date.parse(body.starts_at) >= Date.parse(body.expires_at))) {
       ctx.addIssue({ code: 'custom', message: 'Confira o tipo, o destinatário e o período do código.' });
@@ -146,7 +146,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       discountValue: data.kind === 'coupon' ? (data.discount_value ?? null) : null,
       expiresAt: data.expires_at ?? null,
       note: data.note ?? null,
-      maxUses: ['presente','pessoal'].includes(data.coupon_type) ? 1 : data.max_uses ?? null,
+      maxUses: ['presente','pessoal','lote'].includes(data.coupon_type) ? 1 : data.max_uses ?? null,
       excludedUserIds: data.excluded_user_ids ?? [],
       newCustomersOnly: data.new_customers_only ?? false,
       actorId: gate.profile.id,

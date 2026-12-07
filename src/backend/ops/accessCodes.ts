@@ -89,7 +89,7 @@ export async function listAccessCodes(params: ListAccessCodesParams): Promise<Li
 
   let query = supabase
     .from('access_codes_status')
-    .select(COLUMNS + ',state,redemptions,reason,coupon_type,created_by', { count: 'exact' })
+    .select(COLUMNS + ',state,redemptions,reason,coupon_type,created_by,starts_at,batch_id', { count: 'exact' })
     .order('created_at', { ascending: false })
     .range(from, to);
 
@@ -225,4 +225,64 @@ export async function createCouponBatch(input: CreateAccessCodeInput, quantity: 
   const rows = data as {code:string;batch_id:string}[];
   console.info('[ops/access-codes] create-batch', {actorId:input.actorId, batchId:rows[0].batch_id});
   return rows.map(row => row.code);
+}
+
+export async function retireAccessCode(id: string, actorId: string, requestDelete: boolean) {
+  if (requestDelete) {
+    // Os legados podem ter resgates na tabela anterior. Preserve-os.
+    const removed = await supabase.from('access_codes').delete().eq('id', id)
+      .not('coupon_type','is',null).select('id').maybeSingle();
+    if (removed.data) {
+      console.info('[ops/access-codes] delete', {actorId, accessCodeId:id});
+      return 'deleted';
+    }
+    if (removed.error && removed.error.code !== '23503') throw removed.error;
+  }
+  const {data,error} = await supabase.from('access_codes').update({
+    archived_at:new Date().toISOString(), is_active:false,
+  }).eq('id',id).select('id').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new OpsRegistryError(404,'Código não encontrado');
+  console.info('[ops/access-codes] archive', {actorId, accessCodeId:id});
+  return 'archived';
+}
+
+export async function updateCodeRules(id:string, input:{reason:string;note:string|null;expires_at:string;max_uses:number|null;product_types:string[]},actorId:string) {
+  const {data,error}=await supabase.from('access_codes').update({
+    ...input, updated_at:new Date().toISOString(),
+  }).eq('id',id).is('archived_at',null).select(COLUMNS).maybeSingle();
+  if (error) throw error;
+  if (!data) throw new OpsRegistryError(404,'Código não encontrado');
+  console.info('[ops/access-codes] edit',{actorId,accessCodeId:id});
+  return data;
+}
+
+export async function getCouponUsage(id:string) {
+  const uses: {date:string;account:string;paid:number|null}[] = [];
+  let totalCents = 0;
+  const limit=100;
+  for (let offset=0;;offset+=limit) {
+    const {data,error}=await supabase.from('access_code_uses')
+      .select('id,used_at,user_email,stripe_session_id').eq('code_id',id).neq('source','reserved')
+      .order('used_at',{ascending:false}).order('id').range(offset,offset+limit-1);
+    if (error) throw error;
+    const rows=data ?? [];
+    const ids=rows.flatMap(row=>row.stripe_session_id ? [row.stripe_session_id as string] : []);
+    const paid=new Map<string,number>();
+    if (ids.length) {
+      const receipts=await supabase.from('subscriptions').select('stripe_session_id,amount_paid')
+        .in('stripe_session_id',ids).is('refunded_at',null);
+      if (receipts.error) throw receipts.error;
+      for (const sub of receipts.data ?? []) {
+        if (typeof sub.amount_paid==='number') paid.set(sub.stripe_session_id,sub.amount_paid);
+      }
+    }
+    for (const row of rows) {
+      const amount=paid.get(row.stripe_session_id) ?? null;
+      totalCents+=amount ?? 0;
+      uses.push({date:row.used_at,account:row.user_email ? row.user_email.slice(0,1)+'•••' : '•••',paid:amount});
+    }
+    if (rows.length<limit) break;
+  }
+  return {uses,totalCents};
 }
