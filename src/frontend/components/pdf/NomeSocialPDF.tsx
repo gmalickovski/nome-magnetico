@@ -591,7 +591,6 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
           titulo="O arquétipo do seu nome de nascimento"
         />
 
-
         <View style={{ marginTop: 14 }}>
           <PDFSectionAnchor id="pdf-essencia-karma" bookmark={{ title: 'O Peso do Passado', fit: true }} />
           <H2 theme={layoutTheme}>O Peso do Passado: Débitos e Tendências</H2>
@@ -707,16 +706,6 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
         <PDFFooter />
       </Page>
 
-      <PDFComoCalculamosNome
-        triangleAnchor="pdf-harmonizado-triangulo-vida"
-        theme={layoutTheme}
-        nome={nomeParaExibir}
-        numeros={cincoNumSocial}
-        triangulo={triangulosSocial.vida}
-        nota={scoreSocial}
-        descontos={avaliacaoSocial?.descontos}
-      />
-
       {tVidaNasc && (
         <Page size="A4" style={styles.page}>
           <PDFSectionAnchor id="pdf-anexos" bookmark={{ title: 'Anexos', fit: true }} />
@@ -825,6 +814,15 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
         <PDFFooter />
       </Page>
 
+      <PDFComoCalculamosNome
+        triangleAnchor="pdf-harmonizado-triangulo-vida"
+        theme={layoutTheme}
+        nome={nomeParaExibir}
+        numeros={cincoNumSocial}
+        triangulo={triangulosSocial.vida}
+        nota={scoreSocial}
+        descontos={avaliacaoSocial?.descontos}
+      />
     </Document>
   );
 }

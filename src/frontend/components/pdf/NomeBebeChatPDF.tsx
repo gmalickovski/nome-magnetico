@@ -1485,6 +1485,25 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
 
         <RodapePastel paleta={paleta} notaRodape="Imprima e preencha à mão." />
       </Page>
+      {/* ANEXOS (DEV-359) · triângulos complementares e fases do crescimento */}
+      <PDFAnexosNome
+        nome={nomeEscolhido}
+        triangulos={calcularTodosTriangulos(nomeEscolhido, dataRaw)}
+        contexto="bebe"
+        tema={{ fundoPagina: paleta.fundo, texto: paleta.texto, tinta: TINTA_BEBE, corpo: CORPO_BEBE, apagado: paleta.apagado, arcanoFundo: paleta.suave2, arcanoTexto: paleta.texto, destaque: paleta.texto }}
+        pageStyle={pageStyle}
+        nomeCabecalho={primeiro}
+        rodape={<RodapePastel paleta={paleta} notaRodape="Leitura complementar, não muda a nota." />}
+      />
+      {harmonizado && (
+        <Page size="A4" style={pageStyle}>
+          <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Anexos`} />
+          {tagParte('Anexos · Triângulo da Vida do nome registrado')}
+          {trianguloDoNomeEscolhido}
+          {arcanoDoNomeEscolhido}
+          <RodapePastel paleta={paleta} notaRodape="Leitura complementar." />
+        </Page>
+      )}
       <PDFComoCalculamosNome
         triangleAnchor="pdf-bebe-triangulo"
         header={<CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Cálculo do nome`} />}
@@ -1511,25 +1530,6 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           </View>
         )}
       </PDFComoCalculamosNome>
-      {/* ANEXOS (DEV-359) · triângulos complementares e fases do crescimento */}
-      <PDFAnexosNome
-        nome={nomeEscolhido}
-        triangulos={calcularTodosTriangulos(nomeEscolhido, dataRaw)}
-        contexto="bebe"
-        tema={{ fundoPagina: paleta.fundo, texto: paleta.texto, tinta: TINTA_BEBE, corpo: CORPO_BEBE, apagado: paleta.apagado, arcanoFundo: paleta.suave2, arcanoTexto: paleta.texto, destaque: paleta.texto }}
-        pageStyle={pageStyle}
-        nomeCabecalho={primeiro}
-        rodape={<RodapePastel paleta={paleta} notaRodape="Leitura complementar, não muda a nota." />}
-      />
-      {harmonizado && (
-        <Page size="A4" style={pageStyle}>
-          <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Anexos`} />
-          {tagParte('Anexos · Triângulo da Vida do nome registrado')}
-          {trianguloDoNomeEscolhido}
-          {arcanoDoNomeEscolhido}
-          <RodapePastel paleta={paleta} notaRodape="Leitura complementar." />
-        </Page>
-      )}
     </Document>
   );
 }

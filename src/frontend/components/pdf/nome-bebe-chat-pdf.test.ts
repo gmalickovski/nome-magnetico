@@ -57,7 +57,9 @@ function inspectPdf(buf: Buffer): { text: string } {
     assert.match(calcPages[0], /Junho 2027/);
   }
   assert.equal(pageText.length, Number(pagesMatch?.[1]), 'nenhuma página sem texto');
-  assert.match(calcPages[0], /Consulte o Triângulo da Vida do nome em análise/);
+  assert.match(pageText.at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
+  assert.ok(pageText.slice(2, -1).some(page => /Triângulo Pessoal/i.test(page)));
+  assert.ok(pageText.slice(2, -1).some(page => /Fases do crescimento/i.test(page)));
   return { text: run.stdout };
 }
 

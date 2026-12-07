@@ -49,8 +49,8 @@ export function buildGratuitoTocEntries(options: { hasPotencialCta?: boolean } =
     ...buildEssenciaTocEntries().map((e) => (e.id === 'pdf-essencia' ? { ...e, title: 'Parte 1 · Você hoje' } : e)),
     { id: 'pdf-mapa', title: 'O que este mapa mostrou', level: 0 },
     { id: 'pdf-score', title: 'Como chegamos à sua nota', level: 1 },
-    calculoNomeEntry,
     ...(hasPotencialCta ? [{ id: 'pdf-nome-social', title: 'Potencial da sua assinatura', level: 1 as const }] : []),
+    calculoNomeEntry,
   ];
 }
 
@@ -84,7 +84,6 @@ export function buildPaidTocEntries(hasRanking: boolean, options: { hasConclusio
     entry('pdf-guia', 'Parte 4 · Como usar', 0),
     entry('pdf-score', 'Como chegamos às sugestões', 1),
     entry('pdf-treino', 'Folha de treino de assinatura', 1),
-    calculoNomeEntry,
     entry('pdf-anexos', 'Anexos', 0),
     entry('pdf-essencia-triangulo-vida', 'Triângulo da Vida (Nascimento)', 1),
     entry('pdf-anexos-triangulos', 'Triângulos complementares', 1),
@@ -96,6 +95,7 @@ export function buildPaidTocEntries(hasRanking: boolean, options: { hasConclusio
     entry('pdf-harmonizado-triangulo-destino', 'Triângulo do Destino (Nome novo)', 3),
     entry('pdf-anexos-ciclos', 'Ciclos do nome', 1),
     entry('pdf-arcanos', 'Os Arcanos da Sua Análise', 1),
+    calculoNomeEntry,
   ];
 }
 
@@ -131,9 +131,9 @@ export function buildArtisticoTocEntries(): PdfTocEntry[] {
     entry('pdf-artistico-opcoes', 'Parte 4 · As opções que você viu', 0),
     entry('pdf-artistico-palco', 'Parte 5 · No palco', 0),
     entry('pdf-artistico-assinatura', 'A assinatura artística', 1),
-    calculoNomeEntry,
     entry('pdf-anexos', 'Anexos · triângulos complementares', 0),
     entry('pdf-anexos-ciclos', 'Fases da carreira', 1),
+    calculoNomeEntry,
   ];
 }
 
@@ -159,10 +159,10 @@ export function buildBebeChatTocEntries(
     entry('pdf-bebe-parte4', 'Parte 4 · Crescer juntos', 0),
     entry('pdf-bebe-cores', 'As cores do bebê', 1),
     entry('pdf-bebe-guardar', 'Para guardar', 0),
-    calculoNomeEntry,
     entry('pdf-anexos', 'Anexos · triângulos complementares', 0),
     entry('pdf-anexos-ciclos', 'Fases do crescimento', 1),
     ...(options.harmonizado ? [entry('pdf-bebe-triangulo-registrado', 'Triângulo da Vida do nome registrado', 1)] : []),
+    calculoNomeEntry,
   ];
 }
 

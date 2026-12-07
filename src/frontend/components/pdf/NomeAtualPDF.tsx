@@ -515,16 +515,6 @@ export function NomeAtualPDF({
       <PDFParte1Gratuito {...gratuitoProps} />
       <PDFMapaMostrouGratuito {...gratuitoProps} />
 
-      <PDFComoCalculamosNome
-        triangleAnchor="pdf-essencia-triangulo-vida"
-        theme={layoutTheme}
-        nome={nomeNascimento}
-        numeros={cincoNumNasc}
-        triangulo={tVida}
-        nota={rawScore}
-        descontos={avaliacaoV3?.descontos}
-      />
-
       {exibirBlocoPotencial ? (
         <PDFPotencialMaximoCtaPage
           notaBase={potencialAssinatura.notaBase}
@@ -534,6 +524,15 @@ export function NomeAtualPDF({
           qrDataUrl={variantePotencial === 'com_cta' ? potencialCtaQrDataUrl : undefined}
         />
       ) : null}
+      <PDFComoCalculamosNome
+        triangleAnchor="pdf-essencia-triangulo-vida"
+        theme={layoutTheme}
+        nome={nomeNascimento}
+        numeros={cincoNumNasc}
+        triangulo={tVida}
+        nota={rawScore}
+        descontos={avaliacaoV3?.descontos}
+      />
     </Document>
   );
 }

@@ -809,16 +809,6 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <PDFFooter />
       </Page>
 
-      <PDFComoCalculamosNome
-        triangleAnchor="pdf-artistico-triangulo"
-        theme={theme}
-        nome={nomeArtistico}
-        numeros={cincoArt}
-        triangulo={trianguloVidaArt}
-        nota={scoreArt}
-        descontos={avaliacaoArt.descontos}
-        referencia={`A Expressão ${expArtChave} tem ${rotuloAfinidadeDetalhe(pesoAfinidadeArt)} com ${areaRotulo}. A afinidade orienta a ordem das sugestões.`}
-      />
       {/* ANEXOS (DEV-359) · triângulos complementares e fases da carreira */}
       <PDFAnexosNome
         nome={nomeArtistico}
@@ -830,6 +820,16 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         rodape={<PDFFooter />}
       />
 
+      <PDFComoCalculamosNome
+        triangleAnchor="pdf-artistico-triangulo"
+        theme={theme}
+        nome={nomeArtistico}
+        numeros={cincoArt}
+        triangulo={trianguloVidaArt}
+        nota={scoreArt}
+        descontos={avaliacaoArt.descontos}
+        referencia={`A Expressão ${expArtChave} tem ${rotuloAfinidadeDetalhe(pesoAfinidadeArt)} com ${areaRotulo}. A afinidade orienta a ordem das sugestões.`}
+      />
     </Document>
   );
 }

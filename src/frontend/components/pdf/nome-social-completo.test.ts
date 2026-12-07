@@ -61,7 +61,6 @@ it('preserva o Social completo, pagina a conclusão e leva os triângulos de ref
     ['pdf-conclusao', 'O Encerramento do Seu Mapa'],
     ['pdf-guia', 'Parte 4'],
     ['pdf-treino', 'Folha de treino de assinatura'],
-    ['pdf-calculo-nome', 'Como chegamos a este nome'],
     ['pdf-anexos', 'Nascimento'],
     ['pdf-essencia-triangulo-pessoal', 'Triângulo Pessoal'],
     ['pdf-harmonizado-triangulo-pessoal', 'Triângulo Pessoal'],
@@ -71,6 +70,7 @@ it('preserva o Social completo, pagina a conclusão e leva os triângulos de ref
     ['pdf-harmonizado-triangulo-destino', 'Triângulo do Destino'],
     ['pdf-anexos-ciclos', 'Ciclos do nome'],
     ['pdf-arcanos', 'Os Arcanos da Sua Análise'],
+    ['pdf-calculo-nome', 'Como chegamos a este nome'],
   ];
   let previous = 0;
   for (const [id, title] of content) {
@@ -86,7 +86,8 @@ it('preserva o Social completo, pagina a conclusão e leva os triângulos de ref
   assert.ok(pages[anchors['pdf-guia'] - 2]?.includes(fim));
   assert.match(compact(pages.slice(anchors['pdf-harmonizado-triangulo-vida'] - 1, anchors['pdf-conclusao'] - 1).join(' ')), /(?:bloqueios:|sembloqueios).*?somaosvalores.*?améliaávilaauroramonteverde\d+.*?arcanoregentedonomenovo/);
   assert.match(compact(pages[anchors['pdf-harmonizado-triangulo-pessoal'] - 1]), /(?:sembloqueios|bloqueios:).*?nomedenascimento.*?améliaávilaauroramonteverde\d+.*?arcanoregente/);
-  assert.match(pages[anchors['pdf-calculo-nome'] - 1], /Consulte o Triângulo da Vida do nome em análise/);
+  assert.match(pages.at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
+  assert.ok(pages.length >= anchors['pdf-calculo-nome']);
   for (let i = 1; i <= paragrafos.length; i++) {
     assert.ok(principal.includes(`Observação ${i}.`), `parágrafo ${i} ausente`);
   }
