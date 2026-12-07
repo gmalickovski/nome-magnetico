@@ -33,23 +33,19 @@ describe('registro de consentimento da análise pública', () => {
 });
 
 describe('resolvePublicFreeAnalysisMarketingConsent', () => {
-  it('sem campo opt_in dispara fluxo DOI (opt_in false, sem data)', () => {
+  it('campo ausente mantém marketing desabilitado e sem data', () => {
     const result = resolvePublicFreeAnalysisMarketingConsent(undefined);
-    assert.deepEqual(result, { send: true, optIn: false, optInEm: null });
+    assert.deepEqual(result, { optIn: false, optInEm: null });
   });
 
   it('opt_in true registra consentimento explícito', () => {
     const result = resolvePublicFreeAnalysisMarketingConsent(true);
-    assert.equal(result.send, true);
-    if (result.send) {
-      assert.equal(result.optIn, true);
-      assert.match(result.optInEm ?? '', /^\d{4}-\d{2}-\d{2}T/);
-    }
+    assert.equal(result.optIn, true);
+    assert.match(result.optInEm ?? '', /^\d{4}-\d{2}-\d{2}T/);
   });
 
-  it('opt_in false dispara fluxo DOI/transacional sem consentimento de marketing (optIn: false)', () => {
+  it('recusa mantém marketing desabilitado e sem data', () => {
     assert.deepEqual(resolvePublicFreeAnalysisMarketingConsent(false), {
-      send: true,
       optIn: false,
       optInEm: null,
     });
