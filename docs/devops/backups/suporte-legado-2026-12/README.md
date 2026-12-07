@@ -26,8 +26,8 @@ Os arquivos contêm a topologia no formato JSON de workflow do n8n, tipos e vers
 
 Conferir o SHA-256 da cópia saneada e importá-la apenas em uma instância de ensaio isolada, como fluxo inativo, com todos os nós desabilitados. Comparar nós, portas e conexões com a tabela. O pacote recupera a topologia. Código, expressões, destinos e vínculos de credenciais foram removidos; a recuperação da lógica completa depende de uma fonte integral verificada. A validação deste inventário foi estrutural e local.
 
-O pacote não inclui o código do Apps Script nem uma exportação de Notion Tickets. O projeto original do script permanece intacto e o Notion conserva o histórico. Guilherme dispensou novas exportações.
+Os 11 chamados do Notion foram copiados para um destino privado. A cópia do código do Apps Script segue pendente. Os chamados e o código do script ficam fora deste repositório.
 
 ## Aceite dos canais Zoho
 
-O #255 fica fora da v1.55.0, com publicação separada. Conferir o widget da fila padrão nas rotas pública e autenticada. Para o e-mail, confirmar o encaminhamento da caixa de suporte e, no teste autorizado, enviar uma mensagem com assunto exclusivo de uma caixa controlada. Verificar que chegou um único chamado na fila padrão Studio MLK. Responder pelo Zoho, conferir a entrega na caixa de teste e responder pela mesma conversa de e-mail. No Zoho, confirmar que a resposta entrou no mesmo ID de chamado e que nenhum segundo chamado foi aberto. Registrar o resultado na DEV-431 e manter a vigia e a reconciliação.
+O formulário do #255 foi publicado na v1.55.1. O teste de e-mail na fila padrão do Zoho segue pendente. Para concluí-lo, confirmar o encaminhamento da caixa de suporte e, no teste autorizado, enviar uma mensagem com assunto exclusivo de uma caixa controlada. Verificar que chegou um único chamado na fila padrão Studio MLK. Responder pelo Zoho, conferir a entrega na caixa de teste e responder pela mesma conversa de e-mail. No Zoho, confirmar que a resposta entrou no mesmo ID de chamado e que nenhum segundo chamado foi aberto. Registrar o resultado na DEV-431 e manter a vigia e a reconciliação.
