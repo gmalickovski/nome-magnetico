@@ -26,6 +26,7 @@ export interface EstadoTextos {
 }
 
 let ultimo: Omit<EstadoTextos, 'falhou'> = { fonte: 'codigo', versao: 'codigo', aplicados: 0 };
+let geracao = 0;
 let ultimasLinhas: TextoNumerologia[] = [];
 
 /** Linhas publicadas aplicadas por último; vazio enquanto vale o texto do código. */
@@ -58,13 +59,15 @@ export async function lerTextosPublicados(): Promise<TextoNumerologia[]> {
 export async function atualizarTextos(
   ler: () => Promise<TextoNumerologia[]> = lerTextosPublicados,
 ): Promise<EstadoTextos> {
-  return memoize<EstadoTextos>(
-    CHAVE_CACHE,
+  const leitura = geracao;
+  const chave = CHAVE_CACHE + leitura;
+  const resultado = await memoize<EstadoTextos>(
+    chave,
     (r) => (r.falhou ? TTL_ERRO_MS : TTL_MS),
     async () => {
       try {
         const linhas = await ler();
-        if (!linhas.length) throw new Error('nenhum texto publicado');
+        if (leitura !== geracao) return { ...ultimo, falhou: false };
         const { aplicados, ignorados } = aplicarTextos(linhas);
         if (ignorados.length) {
           console.warn(`[textos] ${ignorados.length} linha(s) ignorada(s): ${ignorados.slice(0, 5).join(' | ')}`);
@@ -82,9 +85,14 @@ export async function atualizarTextos(
       }
     },
   );
+  if (leitura === geracao) return resultado;
+  // Uma leitura iniciada antes da edição não pode repor os textos retirados.
+  invalidate(chave);
+  return atualizarTextos(ler);
 }
 
 /** Para o admin (fase 5) e testes: a próxima chamada lê o banco de novo. */
 export function invalidarTextos(): void {
-  invalidate(CHAVE_CACHE);
+  invalidate(CHAVE_CACHE + geracao);
+  geracao++;
 }

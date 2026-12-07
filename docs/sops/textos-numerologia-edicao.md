@@ -4,7 +4,7 @@ PDFs, páginas de resultado e painéis do chat leem os textos de significado de 
 
 > **Atenção:** onde existe linha publicada no banco, **mudar o texto só no código não muda o produto**. Mude no banco. Para manter a reserva em dia, repita a mudança no código.
 
-Desde 30/11/2026 o banco está ativo **em produção**: editar uma linha publicada muda o produto em até 10 minutos. Produção só com OK do dono do produto, e texto novo precisa da aprovação do dono do método.
+Desde 30/11/2026 o banco está ativo **em produção**: com leituras bem-sucedidas, uma edição publicada pode levar até 10 minutos para aparecer no produto. Produção só com OK do dono do produto, e texto novo precisa da aprovação do dono do método.
 
 Textos de interface continuam no código (seção 11 do documento de arquitetura). A mesma seção mostra em que campo fica cada texto da estrela e dos triângulos.
 
@@ -22,6 +22,23 @@ Textos de interface continuam no código (seção 11 do documento de arquitetura
 **Painéis montados no navegador** (bebê, nome artístico, estrela e triângulos) recebem os textos por `GET /api/textos` (a estrela e os triângulos, com `publico=geral`, pelo hook `useLeituraTelas`). Categoria nova usada por um painel entra em `src/backend/textos/pacote-painel.ts`. Uma mudança publicada aparece no painel ao recarregar a página.
 
 ## Editar
+
+Para conferir a fase 5 em TESTE, entre no painel staff e abra **Textos da numerologia** (`/textos`).
+Filtre por público, categoria e chave; abra uma leitura. Título, resumo e texto completo ficam no
+editor. Os demais campos da leitura são avançados e precisam manter o formato da categoria.
+
+1. Edite uma leitura de fixture, salve um **rascunho** e reabra para conferir a persistência.
+   O texto publicado continua igual. A prévia é editorial, não é uma prévia do PDF.
+2. Confira o rascunho, escolha **Revisar para publicar** e depois **Publicar versão**.
+   Gere um novo PDF e recarregue o painel que usa a leitura. Registre a versão e a evidência.
+3. Em **Histórico de versões**, restaure a anterior **como rascunho**, confira e publique.
+   A versão restaurada não apaga o histórico; quando o conteúdo muda, ele ganha um novo número.
+   Versões antigas ainda passam pelas regras de conteúdo atuais antes de voltar ao produto.
+
+Sem migration: as duas tabelas e os triggers existentes são reutilizados. Uma edição concorrente
+retorna conflito e não sobrescreve o texto. Publicar ou despublicar invalida o cache do processo que recebeu a ação. O PM2 usa dois processos, cada um com cache próprio. Com o banco disponível, o outro processo pode servir o texto anterior por até 10 minutos. Se a leitura falhar, o processo pode manter o último texto carregado até a próxima leitura bem-sucedida, mesmo depois desses 10 minutos. Não há criação ou exclusão de chaves pelo editor.
+A aprovação editorial e a autorização de produção continuam obrigatórias.
+
 
 Por agente, via Supabase MCP, primeiro no TESTE (`kbqrkkltjvmxomrgsrbc`). Produção (`bhxneaeuhybtucmbmpvg`) só com OK explícito.
 
@@ -54,3 +71,5 @@ Compara o banco TESTE com o código (com o `.env` do cofre TESTE). Depois que os
 ```powershell
 npx tsx --env-file=.env scripts/textos-sync.mts --verificar
 ```
+
+No editor **Textos**, abra a ficha publicada, escolha **Despublicar** e confirme. Após a atualização do cache, o painel e os novos PDFs passam a usar a reserva do código. Para voltar, restaure uma versão do histórico como rascunho, revise e publique.
