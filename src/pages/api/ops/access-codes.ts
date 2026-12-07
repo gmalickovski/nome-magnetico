@@ -1,7 +1,7 @@
 import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { createAccessCode, listAccessCodes } from '@/backend/ops/accessCodes';
+import { createAccessCode, createCouponBatch, listAccessCodes } from '@/backend/ops/accessCodes';
 import { OpsRegistryError } from '@/backend/ops/registry';
 import {
   couponEligibilitySchema,
@@ -18,7 +18,7 @@ const KINDS = ['trial', 'gift', 'coupon'] as const;
 const querySchema = z.object({
   q: z.string().trim().max(60).optional(),
   kind: z.enum(KINDS).optional(),
-  state: stateSchema.exclude(['scheduled']).optional(),
+  state: z.union([stateSchema,z.enum(['closed','exhausted','archived'])]).optional(),
   ...pageSchema,
 });
 
@@ -28,13 +28,18 @@ const createSchema = z
       .string()
       .trim()
       .transform((value) => value.toUpperCase())
-      .pipe(z.string().regex(/^[A-Z0-9_-]{3,40}$/, 'Código com 3 a 40 letras, números, - ou _')),
+      .pipe(z.string().regex(/^[A-Z0-9-]{4,32}$/, 'Código com 4 a 32 letras, números ou hífen')),
     kind: z.enum(KINDS),
+    coupon_type: z.enum(['campanha','presente','pessoal','lote','trial']),
+    quantity: z.number().int().min(1).max(1000).optional(),
+    reason: z.enum(['campanha','desculpas','parceiro','retencao','teste']),
+    starts_at: z.string().datetime({ offset: true }).optional(),
+    bound_email: z.string().trim().email().max(254).toLowerCase().optional(),
     product_types: productTypesSchema,
     trial_days: z.number().int().min(1).max(365).nullable().optional(),
     discount_type: z.enum(['percent', 'fixed']).nullable().optional(),
     discount_value: z.number().int().positive().nullable().optional(),
-    expires_at: z.string().datetime({ offset: true }).nullable().optional(),
+    expires_at: z.string().datetime({ offset: true }),
     max_uses: z.number().int().min(1).max(100000).nullable().optional(),
     ...couponEligibilitySchema.partial().shape,
     note: z
@@ -47,6 +52,15 @@ const createSchema = z
   })
   .strict()
   .superRefine((body, ctx) => {
+    if (body.coupon_type === 'lote' && (!body.quantity || !/^[A-HJ-NP-Z2-9-]{4,18}$/.test(body.code))) {
+      ctx.addIssue({ code: 'custom', message: 'Informe a quantidade e um prefixo de 4 a 18 caracteres sem 0, O, 1 ou I.' });
+    }
+    if ((body.coupon_type === 'trial') !== (body.kind !== 'coupon')
+        || (body.coupon_type === 'pessoal') !== Boolean(body.bound_email)
+        || (body.coupon_type === 'campanha' && !body.starts_at)
+        || (body.starts_at && Date.parse(body.starts_at) >= Date.parse(body.expires_at))) {
+      ctx.addIssue({ code: 'custom', message: 'Confira o tipo, o destinatário e o período do código.' });
+    }
     if (body.kind === 'coupon') {
       if (!body.discount_type || !body.discount_value) {
         ctx.addIssue({ code: 'custom', path: ['discount_value'], message: 'Informe o desconto do cupom' });
@@ -119,20 +133,29 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const data = parsed.data;
   try {
-    const accessCode = await createAccessCode({
+    const input = {
       code: data.code,
       kind: data.kind,
+      couponType: data.coupon_type,
+      reason: data.reason,
+      startsAt: data.starts_at ?? null,
+      boundEmail: data.bound_email ?? null,
       productTypes: data.product_types,
       trialDays: data.kind === 'coupon' ? null : (data.trial_days ?? null),
       discountType: data.kind === 'coupon' ? (data.discount_type ?? null) : null,
       discountValue: data.kind === 'coupon' ? (data.discount_value ?? null) : null,
       expiresAt: data.expires_at ?? null,
       note: data.note ?? null,
-      maxUses: data.max_uses ?? null,
+      maxUses: ['presente','pessoal'].includes(data.coupon_type) ? 1 : data.max_uses ?? null,
       excludedUserIds: data.excluded_user_ids ?? [],
       newCustomersOnly: data.new_customers_only ?? false,
       actorId: gate.profile.id,
-    });
+    };
+    if (data.coupon_type === 'lote' && data.quantity) {
+      const codes = await createCouponBatch(input, data.quantity);
+      return opsJson({ codes }, 201);
+    }
+    const accessCode = await createAccessCode(input);
     return opsJson({ access_code: accessCode }, 201);
   } catch (error) {
     return failure(error, 'criar');

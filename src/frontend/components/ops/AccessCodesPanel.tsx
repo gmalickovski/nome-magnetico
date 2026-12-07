@@ -50,6 +50,7 @@ const EMPTY_ELIGIBILITY: EligibilityForm = { excludedUserIds: '', newCustomersOn
 const EMPTY_FORM = {
   code: '',
   kind: 'trial' as Kind,
+  couponType: 'trial', reason: 'teste', startsAt: '', boundEmail: '', quantity: '10',
   products: [] as string[],
   trialDays: '7',
   discountType: 'percent' as 'percent' | 'fixed',
@@ -116,6 +117,7 @@ export function AccessCodesPanel() {
   const [result, setResult] = useState<ListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [batchCodes, setBatchCodes] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -167,6 +169,11 @@ export function AccessCodesPanel() {
     const body: Record<string, unknown> = {
       code: form.code,
       kind: form.kind,
+      coupon_type: form.couponType,
+      reason: form.reason,
+      ...(form.couponType === 'lote' ? {quantity:Number(form.quantity)} : {}),
+      ...(form.startsAt ? { starts_at: localInputToIso(form.startsAt) } : {}),
+      ...(form.couponType === 'pessoal' ? { bound_email: form.boundEmail.trim() } : {}),
       product_types: form.products,
       note: form.note.trim() || null,
     };
@@ -209,7 +216,7 @@ export function AccessCodesPanel() {
     }
 
     setSaving(true);
-    const response = await opsFetch<{ access_code: AccessCode }>('/api/ops/access-codes', {
+    const response = await opsFetch<{ access_code: AccessCode } | {codes:string[]}>('/api/ops/access-codes', {
       method: 'POST',
       body,
     });
@@ -221,7 +228,10 @@ export function AccessCodesPanel() {
     }
     setForm(EMPTY_FORM);
     setFormOpen(false);
-    setNotice(`Código ${response.data.access_code.code} criado.`);
+    if ('codes' in response.data) {
+      setBatchCodes(response.data.codes);
+      setNotice(`Lote criado com ${response.data.codes.length} códigos.`);
+    } else setNotice(`Código ${response.data.access_code.code} criado.`);
     void load(1, applied);
   }
 
@@ -340,6 +350,8 @@ export function AccessCodesPanel() {
 
   return (
     <div className="space-y-6">
+      {batchCodes.length > 0 && <label>Códigos do lote (CSV)<textarea readOnly className={fieldClass}
+        value={['codigo', ...batchCodes].join('\n')} onFocus={e=>e.target.select()}/></label>}
       <OpsFilters
         activeCount={activeFiltersCount}
         onSubmit={applyFilters}
@@ -389,8 +401,11 @@ export function AccessCodesPanel() {
             onChange={(event) => setFilters({ ...filters, state: event.target.value })}
             className={`${fieldClass} mt-2 min-h-11`}
           >
-            <option value="">Todas</option>
+            <option value="">Ativos e agendados</option>
             <option value="active">Ativos</option>
+            <option value="scheduled">Agendados</option>
+            <option value="closed">Encerrados</option>
+            <option value="archived">Arquivados</option>
             <option value="expired">Expirados</option>
             <option value="inactive">Desativados</option>
           </select>
@@ -426,30 +441,43 @@ export function AccessCodesPanel() {
         }
       >
         <form id={createFormId} onSubmit={onCreate} className="grid gap-4">
+          <label className="block text-sm">
+            Tipo
+            <select value={form.couponType} className={fieldClass} onChange={(event) => {
+              const couponType = event.target.value;
+              const single = couponType === 'presente' || couponType === 'pessoal';
+              const end = new Date();
+              end.setDate(end.getDate() + 30);
+              end.setMinutes(end.getMinutes() - end.getTimezoneOffset());
+              setForm({ ...form, couponType, kind: couponType === 'trial' ? 'trial' : 'coupon',
+                expiresAt: single ? end.toISOString().slice(0, 16) : form.expiresAt,
+                maxUses: single ? '1' : '', boundEmail: '' });
+            }}>
+              <option value="trial">Acesso grátis</option><option value="campanha">Campanha</option>
+              <option value="lote">Lote</option><option value="presente">Presente transferível</option><option value="pessoal">Pessoal</option>
+            </select>
+          </label>
+          {form.couponType === 'lote' && <label>Quantidade<input type="number" min={1} max={1000} required value={form.quantity}
+            className={fieldClass} onChange={e=>setForm({...form,quantity:e.target.value})}/></label>}
+          <label>Motivo<select className={fieldClass} value={form.reason} onChange={e => setForm({...form, reason:e.target.value})}>
+            <option value="campanha">Campanha</option><option value="desculpas">Desculpas</option>
+            <option value="parceiro">Parceiro</option><option value="retencao">Retenção</option><option value="teste">Teste</option>
+          </select></label>
+          {form.couponType === 'pessoal' && <label>E-mail autorizado<input type="email" required className={fieldClass}
+            value={form.boundEmail} onChange={e => setForm({...form,boundEmail:e.target.value})}/></label>}
+          <label>Início<input type="datetime-local" required={form.couponType === 'campanha'} className={fieldClass}
+            value={form.startsAt} onChange={e => setForm({...form,startsAt:e.target.value})}/></label>
           <label className="block text-sm text-[#76746a]">
-            Código
+            {form.couponType === 'lote' ? 'Prefixo do lote' : 'Código'}
             <input
               value={form.code}
               onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })}
-              maxLength={40}
+              minLength={4} maxLength={32} pattern="[A-Z0-9\-]{4,32}"
               required
               placeholder="BEMVINDO7"
               className={`${fieldClass} mt-2 min-h-11 font-mono tracking-wider`}
             />
           </label>
-          <label className="block text-sm text-[#76746a]">
-            Tipo
-            <select
-              value={form.kind}
-              onChange={(event) => setForm({ ...form, kind: event.target.value as Kind })}
-              className={`${fieldClass} mt-2 min-h-11`}
-            >
-              <option value="trial">Teste (acesso por dias)</option>
-              <option value="gift">Presente (acesso por dias)</option>
-              <option value="coupon">Cupom (desconto)</option>
-            </select>
-          </label>
-
           {form.kind === 'coupon' ? (
             <>
               <label className="block text-sm text-[#76746a]">
@@ -493,10 +521,10 @@ export function AccessCodesPanel() {
           )}
 
           <label className="block text-sm text-[#76746a]">
-            Validade do código (opcional)
+            Validade do código
             <input
               type="datetime-local"
-              value={form.expiresAt}
+              required value={form.expiresAt}
               onChange={(event) => setForm({ ...form, expiresAt: event.target.value })}
               className={`${fieldClass} mt-2 min-h-11`}
             />
@@ -506,7 +534,7 @@ export function AccessCodesPanel() {
             <input
               type="number"
               min={1}
-              value={form.maxUses}
+              disabled={['presente','pessoal'].includes(form.couponType)} value={form.maxUses}
               onChange={(event) => setForm({ ...form, maxUses: event.target.value })}
               placeholder="Ilimitado"
               className={`${fieldClass} mt-2 min-h-11`}

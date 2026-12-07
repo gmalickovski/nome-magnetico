@@ -104,7 +104,6 @@ mock.module('../../backend/notifications/notify', {
 
 mock.module('../../backend/payments/stripe', {
   namedExports: {
-    stripe: { promotionCodes: { list: async () => ({ data: [] }) } },
     createCheckoutSession: async (params: Record<string, unknown>) => {
       if (!allowStripeSession) {
         throw new Error('stripe should not run in these tests');

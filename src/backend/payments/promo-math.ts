@@ -50,6 +50,7 @@ export interface ActivePromotion {
 export interface HqCouponValidation {
   valid: boolean;
   accessCodeId?: string;
+  singleUseCheckout?: boolean;
   error?: string;
   code?: string;
   description?: string | null;
@@ -90,6 +91,10 @@ export interface AccessCodeRow {
   id: string;
   code: string;
   kind: 'trial' | 'gift' | 'coupon';
+  coupon_type?: string | null;
+  starts_at?: string | null;
+  archived_at?: string | null;
+  bound_email?: string | null;
   product_types: string[] | null;
   trial_days: number | null;
   discount_type: 'percent' | 'fixed' | null;
@@ -316,6 +321,13 @@ export function evaluateCoupon(
   if (!row || row.kind !== 'coupon' || !row.is_active || isExpired(row.expires_at, now)) {
     return { valid: false, error: COUPON_INVALID };
   }
+  if (row.archived_at) return { valid: false, error: COUPON_INVALID };
+  if (row.starts_at && Date.parse(row.starts_at) > now.getTime()) {
+    return { valid: false, error: 'Este cupom ainda não começou.' };
+  }
+  if (row.bound_email && row.bound_email !== ctx.userEmail?.trim().toLowerCase()) {
+    return { valid: false, error: 'Este cupom é de outra pessoa.' };
+  }
   if (!codeAppliesToProduct(row, ctx.productType)) {
     return { valid: false, error: COUPON_WRONG_PRODUCT, code: row.code };
   }
@@ -349,8 +361,9 @@ export function evaluateCoupon(
   return {
     valid: true,
     accessCodeId: row.id,
+    singleUseCheckout: ['presente', 'pessoal', 'lote'].includes(row.coupon_type ?? ''),
     code: row.code,
-    description: row.note ?? row.code,
+    description: row.code,
     productTypes: codeProductTypes(row),
     stripeCouponId: row.stripe_coupon_id ?? null,
     stripePromoCodeId: row.stripe_promo_code_id ?? null,
@@ -367,7 +380,7 @@ export function evaluateTrial(
   ctx: TrialEvalContext,
 ): TrialValidation {
   const now = ctx.now ?? new Date();
-  if (!row || (row.kind !== 'trial' && row.kind !== 'gift') || !row.is_active || isExpired(row.expires_at, now)) {
+  if (!row || (row.kind !== 'trial' && row.kind !== 'gift') || row.archived_at || (row.starts_at && Date.parse(row.starts_at) > now.getTime()) || !row.is_active || isExpired(row.expires_at, now)) {
     return { valid: false, error: TRIAL_INVALID };
   }
   if (!row.trial_days || row.trial_days < 1) {

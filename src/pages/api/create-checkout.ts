@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { createCheckoutSession, stripe, type ProductType } from '../../backend/payments/stripe';
+import { createCheckoutSession, type ProductType } from '../../backend/payments/stripe';
 import { randomUUID } from 'node:crypto';
 import { releaseCouponReservation, reserveCouponUse } from '../../backend/payments/coupon-reservations';
 import { supabase } from '../../backend/db/supabase';
@@ -283,32 +283,7 @@ export async function createCheckoutResponse(args: {
     }
 
     const unitAmount = effective.final_cents;
-    let couponHandled = effective.discountSource === 'coupon';
-    let couponId: string | undefined;
-    let promotionCodeId: string | undefined;
-
-    if (!isRenewal && couponCode && effective.discountSource === 'none') {
-      return json({ error: 'Cupom inválido ou expirado' }, 400);
-    }
-
-    if (!isRenewal && !couponHandled && couponCode && !couponValidation?.accessCodeId) {
-      try {
-        const promos = await stripe.promotionCodes.list({ code: couponCode, active: true, limit: 1 });
-        if (promos.data.length > 0) {
-          const promo = promos.data[0];
-          const appliesToProducts = promo.coupon.applies_to?.products ?? [];
-          const productId = process.env[`STRIPE_PRODUCT_${product_type.toUpperCase()}`];
-          if (appliesToProducts.length === 0 || (productId && appliesToProducts.includes(productId))) {
-            promotionCodeId = promo.id;
-            couponHandled = true;
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-
-    if (couponCode && !couponHandled && !couponId && !promotionCodeId && effective.discountSource !== 'promotion') {
+    if (couponCode?.trim() && effective.discountSource === 'none') {
       return json({ error: 'Cupom inválido ou expirado' }, 400);
     }
 
@@ -350,11 +325,8 @@ export async function createCheckoutResponse(args: {
       cancelUrl: isRenewal
         ? `${baseUrl}/app/renovar${renewalQuery}`
         : `${baseUrl}/comprar?checkout=cancel`,
-      couponId,
-      promotionCodeId,
-      couponCode: couponReservationId
-        ? couponValidation?.code
-        : !isRenewal && !couponValidation?.accessCodeId ? couponCode?.trim() : undefined,
+      singleUseCheckout: couponValidation?.singleUseCheckout,
+      couponCode: couponReservationId ? couponValidation?.code : undefined,
       couponReservationId,
       gaClientId: paidAttributionEnabled() ? undefined : getGaClientIdFromRequest(request),
       paidAttributionRef: isRenewal ? undefined : await createPaidCheckoutReference(request),
