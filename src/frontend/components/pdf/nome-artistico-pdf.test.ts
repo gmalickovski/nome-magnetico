@@ -148,6 +148,14 @@ describe('DEV-329 · NomeArtisticoPDF', () => {
     assert.ok(Number(pagesMatch?.[1]) >= 8, 'PDF artístico com as 5 partes (DEV-359)');
 
     const text = pdfToText(buf);
+    assert.equal((text.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
+    assert.match(text, /A afinidade orienta a ordem das sugestões/i);
+    assert.match(text.split('\f').filter(page => page.trim()).at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
+    assert.match(text, /Triângulo Pessoal/);
+    assert.match(text, /Fases da carreira/);
+    const corrido = text.replace(/\s+/g, ' ');
+    assert.match(corrido, /no Triângulo da Vida.*?reúne as letras do nome artístico.*?L U N A V A L E.*?O Mago · Vontade e Iniciativa/i);
+
     const lower = text.toLowerCase();
 
     for (const forbidden of FORBIDDEN_SNIPPETS) {

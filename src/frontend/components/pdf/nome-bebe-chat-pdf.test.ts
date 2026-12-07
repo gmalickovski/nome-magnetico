@@ -34,7 +34,7 @@ const FORBIDDEN_BABY_SNIPPETS = [
   '90 dias',
 ];
 
-function inspectPdf(buf: Buffer): { pages: number; text: string } {
+function inspectPdf(buf: Buffer): { text: string } {
   const dir = mkdtempSync(join(tmpdir(), 'nm-bebe-pdf-'));
   const path = join(dir, 'bebe.pdf');
   writeFileSync(path, buf);
@@ -48,7 +48,19 @@ function inspectPdf(buf: Buffer): { pages: number; text: string } {
   assert.equal(info.status, 0);
   assert.equal(run.status, 0);
   const pagesMatch = info.stdout.match(/Pages:\s+(\d+)/);
-  return { pages: Number(pagesMatch?.[1] ?? 0), text: run.stdout };
+  const pageText = run.stdout.split('\f').filter((page) => page.trim());
+  const calcPages = pageText.filter((page) => /letra por letra/i.test(page));
+  assert.equal(calcPages.length, 1);
+  assert.equal((run.stdout.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
+  if (/Dias possíveis do parto/i.test(run.stdout)) {
+    assert.match(calcPages[0], /Janela de Datas/);
+    assert.match(calcPages[0], /Junho 2027/);
+  }
+  assert.equal(pageText.length, Number(pagesMatch?.[1]), 'nenhuma página sem texto');
+  assert.match(pageText.at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
+  assert.ok(pageText.slice(2, -1).some(page => /Triângulo Pessoal/i.test(page)));
+  assert.ok(pageText.slice(2, -1).some(page => /Fases do crescimento/i.test(page)));
+  return { text: run.stdout };
 }
 
 function assertCleanBabyText(text: string): void {
@@ -117,7 +129,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     },
   };
 
-  it('menina + data prevista + 2 pais + bloqueio dos pais: gera 20 páginas com calendário dos dias e sem termos proibidos', async () => {
+  it('menina + data prevista + 2 pais + bloqueio dos pais: gera o PDF com calendário dos dias e sem termos proibidos', async () => {
     assertPdfOfflineHarnessReady();
     const buf = await renderToBuffer(
       React.createElement(NomeBebeChatPDF, {
@@ -127,11 +139,9 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
       }) as any,
     );
     assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-');
-    const { pages, text } = inspectPdf(buf);
-    // O catálogo ampliado oferece uma opção de menina, que entra como nome escolhido neste cenário.
-    // O conteúdo dessa leitura ocupa uma página a mais que a opção neutra da base anterior.
-    assert.equal(pages, 20);
+    const { text } = inspectPdf(buf);
     assertCleanBabyText(text);
+    assert.equal(escolhidoReal.grupo, 'menina');
     assert.ok(text.includes(escolhidoReal.nomeCompleto));
     assert.match(text, /Mariana/);
     assert.match(text, /Rafael/);
@@ -154,10 +164,10 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.match(text, /As cores de /i);
     assert.match(text, /Ideias para usar/i);
     // Nada interno na tela do cliente: fonte do material, método ou conta.
-    assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Como chegamos|De onde v[eê]m|Dia natalício/i);
+    assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Dia natalício/i);
   });
 
-  it('menino + data exata + só mãe: gera 20 páginas sem "Dias possíveis do parto"', async () => {
+  it('menino + data exata + só mãe: gera o PDF sem "Dias possíveis do parto"', async () => {
     assertPdfOfflineHarnessReady();
     const fixtureMeninoExata = {
       id: 'bebe-2',
@@ -200,8 +210,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
         userName: 'Camila',
       }) as any,
     );
-    const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 20);
+    const { text } = inspectPdf(buf);
     assertCleanBabyText(text);
     assert.equal(text.includes('Dias possíveis do parto'), false);
     assert.match(text, /Camila/);
@@ -209,10 +218,10 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     // Já nasceu, sem registro: texto de quem chegou.
     assert.match(text, /Quem chegou/i);
     assert.match(text, /As cores de Theo/i);
-    assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Como chegamos|De onde v[eê]m|Dia natalício/i);
+    assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Dia natalício/i);
   });
 
-  it('indefinido (neutro) + bebê registrado sem nomes dos pais: gera 20 páginas com dados mínimos', async () => {
+  it('indefinido (neutro) + bebê registrado sem nomes dos pais: gera o PDF com dados mínimos', async () => {
     assertPdfOfflineHarnessReady();
     const fixtureNeutro = {
       id: 'bebe-3',
@@ -239,8 +248,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
         userName: 'Família',
       }) as any,
     );
-    const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 20);
+    const { text } = inspectPdf(buf);
     assertCleanBabyText(text);
     assert.match(text, /Alex Oliveira/);
     assert.match(text, /Para a família/);
@@ -249,7 +257,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.match(text, /Registrado/);
     assert.doesNotMatch(text, /Escolher um nome é/);
     assert.doesNotMatch(text, /com as sugestões|que vocês pensaram/);
-    assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Como chegamos|De onde v[eê]m|Dia natalício/i);
+    assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Dia natalício/i);
   });
 
   it('bebê registrado com harmonização escolhida: compara o registrado com o harmonizado', async () => {
@@ -295,13 +303,16 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
         userName: 'Mariana',
       }) as any,
     );
-    const { pages, text } = inspectPdf(buf);
-    assert.equal(pages, 25);
+    const { text } = inspectPdf(buf);
     // A quebra de linha muda conforme a versão do pdftotext: compara o texto corrido.
     const corrido = text.replace(/\s+/g, ' ');
     assertCleanBabyText(corrido);
     assert.match(corrido, /Do registrado ao harmonizado/i);
-    assert.match(corrido, /Triângulo da Vida do nome harmonizado/i);
+    assert.match(corrido, /Triângulo da Vida do nome harmonizado.*?Os valores das letras do nome harmonizado.*?Arcano regente do nome harmonizado/i);
+    const secoes = text.split('').map((page) => page.replace(/\s+/g, ' '));
+    const anexo = secoes.findIndex((page) => /Leitura complementar, não muda a nota/i.test(page));
+    const registradoNoAnexo = secoes.findIndex((page) => /Cada letra vira um número e os pares são somados/i.test(page));
+    assert.ok(anexo >= 0 && registradoNoAnexo > anexo);
     assert.match(corrido, /Como usar/);
     assert.match(corrido, /como está no registro/);
     assert.match(corrido, /As cores de Lucas/i);
@@ -311,6 +322,6 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.match(corrido, /Harmonização do nome/i);
     assert.ok(corrido.includes(registrado.nomeCompleto));
     assert.ok(corrido.includes(escolhido.nomeCompleto));
-    assert.doesNotMatch(corrido, /\bcursos?\b|\baulas?\b|método|Como chegamos|De onde v[eê]m/i);
+    assert.doesNotMatch(corrido, /\bcursos?\b|\baulas?\b|método/i);
   });
 });

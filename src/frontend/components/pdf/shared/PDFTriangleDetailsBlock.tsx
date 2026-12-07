@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { View, Text, StyleSheet } from '@react-pdf/renderer';
 import { PDF_TYPOGRAPHY } from './PDFTheme';
 import { TITLE_FONT } from './PDFFonts';
@@ -46,6 +47,7 @@ export interface PDFTriangleDetailsBlockProps {
   compact?: boolean;
   /** Layout base DEV-322: bloqueios e arcano regente no estilo novo. */
   layoutTheme?: PdfLayoutTheme;
+  introducao?: ReactNode;
 }
 
 /**
@@ -64,6 +66,7 @@ export function PDFTriangleDetailsBlock({
   bloqueiosFootnote,
   compact = false,
   layoutTheme,
+  introducao,
 }: PDFTriangleDetailsBlockProps) {
   const filteredBloqueios = allBloqueios.filter((b: any) =>
     b.triangulos?.includes(triangulo),
@@ -73,6 +76,17 @@ export function PDFTriangleDetailsBlock({
 
   return (
     <>
+      {layoutTheme && introducao && (
+        <>
+          {filteredBloqueios.length > 0 && (
+            <>
+              <H3 theme={layoutTheme} color={COR_FIXA.bloqueioTexto}>{bloqueiosTitle}</H3>
+              <BloqueiosLayout theme={layoutTheme} bloqueios={filteredBloqueios} />
+            </>
+          )}
+          <View style={{ marginVertical: 8 }}>{introducao}</View>
+        </>
+      )}
       <TrianguloPiramideInline
         data={data}
         label={pyramidLabel}
@@ -82,7 +96,7 @@ export function PDFTriangleDetailsBlock({
 
       {layoutTheme ? (
         <View style={{ marginTop: 12, gap: 6 }}>
-          {filteredBloqueios.length > 0 ? (
+          {!introducao && filteredBloqueios.length > 0 ? (
             <>
               <H3 theme={layoutTheme} color={COR_FIXA.bloqueioTexto}>{bloqueiosTitle}</H3>
               <BloqueiosLayout theme={layoutTheme} bloqueios={filteredBloqueios} />

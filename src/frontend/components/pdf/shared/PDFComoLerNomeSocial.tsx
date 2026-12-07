@@ -35,10 +35,10 @@ interface Props {
 }
 
 const PARTES: Array<[string, string]> = [
-  ['Parte 1 · Você hoje', 'O mapa completo do nome de nascimento: números, arquétipo, triângulo e pontos de atenção.'],
-  ['Parte 2 · O que muda', 'O veredito, a estrela e o Mapa Vibracional comparativos, e o antes e depois item por item.'],
-  ['Parte 3 · Seu nome novo', 'Só os números e arcanos que mudaram, o Triângulo da Vida do nome novo e o arquétipo.'],
-  ['Parte 4 · Como usar', 'O guia de uso da assinatura, como chegamos às sugestões, a folha de treino e os anexos.'],
+  ['Parte 1 · Essência', 'O mapa do nome de nascimento: números, arquétipo, Triângulo da Vida e pontos de atenção.'],
+  ['Parte 2 · Harmonização', 'O veredito, a estrela, o Mapa Vibracional, a comparação item por item e o Triângulo da Vida do nome harmonizado.'],
+  ['Parte 3 · Seu nome novo', 'Os números que mudaram e a leitura do arquétipo do nome escolhido.'],
+  ['Parte 4 · Como usar', 'O guia de uso da assinatura, como chegamos às sugestões e a folha de treino.'],
 ];
 
 export function PDFComoLerNomeSocial({ entityName, layoutTheme = LAYOUT_THEME_PADRAO }: Props) {

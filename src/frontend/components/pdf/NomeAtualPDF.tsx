@@ -14,6 +14,7 @@
  *   N-1. Como Calculamos o Seu Score Cabalístico
  *   N. Potencial da Assinatura / CTA (Nome Social)
  */
+import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { Document, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
 import { THEMES, PDF_TYPOGRAPHY } from './shared/PDFTheme';
 import { PDFCover } from './shared/PDFCover';
@@ -523,6 +524,15 @@ export function NomeAtualPDF({
           qrDataUrl={variantePotencial === 'com_cta' ? potencialCtaQrDataUrl : undefined}
         />
       ) : null}
+      <PDFComoCalculamosNome
+        triangleAnchor="pdf-essencia-triangulo-vida"
+        theme={layoutTheme}
+        nome={nomeNascimento}
+        numeros={cincoNumNasc}
+        triangulo={tVida}
+        nota={rawScore}
+        descontos={avaliacaoV3?.descontos}
+      />
     </Document>
   );
 }
