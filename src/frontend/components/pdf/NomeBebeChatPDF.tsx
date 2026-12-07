@@ -358,7 +358,8 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   const sequenciasVida = trianguloVida.sequenciasNegativas;
 
   // Lições kármicas como qualidades positivas para cultivar juntos.
-  const licoesLista = av.licoesCarmicas.map((l) => QUALIDADE_LICAO_BEBE[l.numero] ?? l.titulo);
+  const licoesLista = av.licoesCarmicas.map((l) => QUALIDADE_LICAO_BEBE[l.numero] ??
+    `${l.titulo.split(' — ').pop()?.toLocaleLowerCase('pt-BR')} (${l.numero})`);
 
   // Janela de 29 dias (SOMENTE quando data prevista).
   const seusSalvos = nomesSalvos?.seusNomes ?? [];

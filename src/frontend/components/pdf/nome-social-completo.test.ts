@@ -28,11 +28,12 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
     nome_harmonizado: escolhido,
     product_type: 'nome_social',
     status: 'complete',
+    score_version: 'v3',
     frequencias_numeros: {
       ranking: {
         nomeNascimento: nascimento, dataNascimento: data,
-        melhorNome: { nomeCompleto: 'Amélia Aurora' },
-        nomesCandidatos: [{ nomeCompleto: escolhido, origemSugerida: 'usuario' }, { nomeCompleto: 'Amélia Aurora', origemSugerida: 'ia' }],
+        melhorNome: { nomeCompleto: 'Amélia Sol' },
+        nomesCandidatos: [{ nomeCompleto: escolhido, origemSugerida: 'usuario' }, { nomeCompleto: 'Amélia Sol', origemSugerida: 'ia' }, { nomeCompleto: 'Amélia Lua', origemSugerida: 'usuario' }],
       },
     },
     analise_texto: [
@@ -96,6 +97,7 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
   }
 
   assert.doesNotMatch(pages.join(' '), /Vida e complementares|\bo homem\b|O arcado do Carro/i);
+  assert.match(pages[anchors['pdf-ranking'] - 1], /A nota é uma referência. As opções são válidas/);
   const principal = pages.slice(anchors['pdf-ranking'] - 1, anchors['pdf-anexos'] - 1).join(' ');
   assert.doesNotMatch(principal, /Triângulo (?:Pessoal|Social|do Destino) · regente/i);
   assert.ok(anchors['pdf-essencia-arquetipo'] < anchors['pdf-essencia-triangulo-vida']);

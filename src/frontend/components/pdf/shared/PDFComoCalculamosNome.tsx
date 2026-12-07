@@ -85,12 +85,12 @@ function PDFNotaDoNome({ nota, descontos, rotulo, theme }: Omit<NotaNome, 'nome'
               <View key={titulo} style={{ width: '49%' }} wrap={false}>
                 <View style={styles.discount}>
                   <Text style={{ flex: 1, fontSize: 8, fontFamily: theme.fonteTextoBold }}>{titulo}</Text>
-                  <Text style={{ fontSize: 8 }}>{pontos} pontos</Text>
+                  <Text style={{ fontSize: 8 }}>{pontos > 0 ? `−${pontos}` : pontos} pontos</Text>
                 </View>
                 {itens.map((item) => (
                   <View key={item.titulo} style={[styles.discount, { paddingLeft: 8 }]}>
                     <Text style={{ fontSize: 8 }}>{item.titulo}</Text>
-                    <Text style={{ fontSize: 8 }}>{item.pontos > 0 ? '+' : ''}{item.pontos} pontos</Text>
+                    <Text style={{ fontSize: 8 }}>{item.pontos < 0 ? '−' : item.pontos > 0 ? '+' : ''}{Math.abs(item.pontos)} pontos</Text>
                   </View>
                 ))}
               </View>

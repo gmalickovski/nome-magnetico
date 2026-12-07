@@ -131,10 +131,12 @@ describe('PDF Render Tests (DEV-192)', () => {
     assert.equal(segundaLinha[posicao], 1, '5 + 5 = 10, reduzido a 1');
     assert.match(pdfPages[0].replace(/\s+/g, ' '), /Em Antônio, o Ô vale 14 na tabela e vira 5 \(1 \+ 4\)\. Nas linhas seguintes, somamos os números vizinhos e reduzimos cada soma do mesmo jeito\./);
     assert.match(pdfPages[0], /Nota do nome: 65 de 100\./);
-    assert.match(pdfPages[0], /Tensão entre Expressão e Destino +18 pontos/);
-    assert.match(pdfPages[0], /Débitos kármicos +8 pontos/);
-    assert.match(pdfPages[0], /Tendências ocultas +3 pontos/);
-    assert.match(pdfPages[0], /Lições kármicas +6 pontos/);
+    assert.match(pdfPages[0], /Sequências no Triângulo da Vida +0 pontos/);
+    assert.match(pdfPages[0], /Tensão vibracional +−18 pontos/);
+    assert.match(pdfPages[0], /Tensão entre Expressão e Destino +−18 pontos/);
+    assert.match(pdfPages[0], /Débitos kármicos +−8 pontos/);
+    assert.match(pdfPages[0], /Tendências ocultas +−3 pontos/);
+    assert.match(pdfPages[0], /Lições kármicas +−6 pontos/);
     assert.match(pdfPages[1], /1 +5 +4 +5 +5 +1 +7 +1 +2 +1 +8 +1 +7/);
     assert.match(pdfPages[1], /6 +9 +9 +1 +6 +8 +8 +3 +3 +9 +9 +8/);
     for (const [i, [nome, soma]] of scenarios.entries()) {

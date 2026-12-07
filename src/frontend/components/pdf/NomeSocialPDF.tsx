@@ -392,7 +392,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
                 <P theme={layoutTheme} size={9}>
                   {!escolhidaTemBloqueioVida && alternativaComBloqueioNaVida
                     ? `A maior nota nem sempre é a escolhida. ${alternativaComBloqueioNaVida.nomeCompleto} recebeu ${alternativaComBloqueioNaVida.score} e tem bloqueio no Triângulo da Vida. ${nomeParaExibir}, com nota ${scoreSocial}, não tem esse bloqueio. A escolha é sua.`
-                    : 'A nota é uma referência. As duas opções são válidas, e a assinatura deste relatório foi escolhida por você.'}
+                    : 'A nota é uma referência. As opções são válidas, e a assinatura deste relatório foi escolhida por você.'}
                 </P>
               </Card>
             )}
