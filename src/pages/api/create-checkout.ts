@@ -164,10 +164,6 @@ export async function createCheckoutResponse(args: {
     );
   }
 
-  if (isRenewal && couponCode?.trim()) {
-    return json({ error: 'Cupom não se aplica à renovação.' }, 400);
-  }
-
   const phDistinctId = resolveCheckoutDistinctId({
     phDistinctId: parsed.data.ph_distinct_id,
     analyticsConsent: parsed.data.ph_analytics_consent,
@@ -258,10 +254,11 @@ export async function createCheckoutResponse(args: {
         couponValidation,
         renewalTablePrice: isRenewal,
         requireCatalog: true,
+        requirePromotion: !!couponValidation,
       });
     } catch (err) {
       console.error('[create-checkout] Falha ao calcular preço:', err);
-      return json({ error: 'Não foi possível calcular o preço. Tente novamente.' }, 503);
+      return json({ error: couponValidation ? 'Não foi possível validar o cupom. Tente novamente.' : 'Não foi possível calcular o preço. Tente novamente.' }, 503);
     }
 
     if (effectiveFinalBelowFloor(effective.final_cents, effective.min_cents)) {
@@ -284,7 +281,7 @@ export async function createCheckoutResponse(args: {
     }
 
     const unitAmount = effective.final_cents;
-    if (couponCode?.trim() && effective.discountSource === 'none') {
+    if (!isRenewal && couponCode?.trim() && effective.discountSource === 'none') {
       return json({ error: 'Cupom inválido ou expirado' }, 400);
     }
 
@@ -358,7 +355,7 @@ export async function createCheckoutResponse(args: {
           base_cents: effective.base_cents,
           final_cents: effective.final_cents,
           promo_id: effective.promo_id ?? '',
-          promo_code: effective.promoCode ?? couponCode?.trim() ?? '',
+          promo_code: isRenewal ? '' : effective.promoCode ?? couponCode?.trim() ?? '',
           discount_source: effective.discountSource,
           currency: 'BRL',
           value: Number((effective.final_cents / 100).toFixed(2)),

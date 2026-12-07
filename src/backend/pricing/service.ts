@@ -39,6 +39,7 @@ export async function getEffectivePriceCore(params: {
   couponValidation?: HqCouponValidation | null;
   renewalTablePrice?: boolean;
   requireCatalog?: boolean;
+  requirePromotion?: boolean;
   priceMap?: Map<ProductType, ProductPriceRow>;
   productRow?: ProductPriceRow | null;
   promotion?: ActivePromotion | null;
@@ -53,12 +54,7 @@ export async function getEffectivePriceCore(params: {
 
   let promotion = params.promotion;
   if (promotion === undefined && !params.renewalTablePrice) {
-    try {
-      promotion = await fetchActivePromotion(now,params.requireCatalog);
-    } catch (error) {
-      if (params.requireCatalog) throw error;
-      promotion = null;
-    }
+    promotion = await fetchActivePromotion(now, params.requirePromotion ?? params.requireCatalog);
   }
 
   return computeEffectivePricePure({
