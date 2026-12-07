@@ -2,6 +2,8 @@
 
 O Supabase define a elegibilidade e o valor. O checkout usa o menor preço entre promoção e cupom, respeita o piso do produto e envia o valor final ao Stripe. O webhook confirma ou libera a reserva pelo identificador existente.
 
+Se a leitura de promoções falhar ou atingir o limite de 2 segundos, uma compra sem cupom usa o preço cheio confirmado no catálogo do produto. Numa compra nova com cupom, essa falha interrompe a validação antes de abrir a sessão Stripe. Na renovação, vale o preço de tabela mesmo que o link contenha um código. Sem preço ativo confirmado para o produto, a cobrança fica bloqueada.
+
 Use Campanha para uma ação com início e fim. Presente pode ser repassado e usado uma vez. Pessoal vincula o desconto a um e-mail normalizado. Presente e Pessoal sugerem 30 dias. Acesso grátis libera dias sem uma cobrança.
 
 ## Reversão no TESTE
