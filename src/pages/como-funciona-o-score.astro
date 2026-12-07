@@ -3,10 +3,13 @@ import LandingLayout from '../layouts/LandingLayout.astro';
 import { LandingHeader } from '../frontend/components/landing/LandingHeader';
 import { LandingFooter } from '../frontend/components/landing/LandingFooter';
 import { SCORE_CONFIG_V3 } from '../backend/numerology/score-config';
+import { NIVEIS_SCORE_V3 } from '../shared/score-v3';
 import { AVISO_AUTOCONHECIMENTO } from '../shared/legal';
 import { LetterNumberExample } from '../frontend/components/landing/LetterNumberExample';
 
 const cfg = SCORE_CONFIG_V3;
+const niveis = Object.values(NIVEIS_SCORE_V3);
+const faixasScore = niveis.map(nivel => `${nivel.rotulo} (${nivel.min} a ${nivel.max})`).join('; ');
 
 const TITLE = 'Como Calculamos a Nota do Seu Nome';
 const DESCRIPTION =
@@ -138,7 +141,7 @@ const FAQ_SCHEMA = {
     },
     {
       q: 'Como a nota de 0 a 100 é calculada?',
-      a: 'A nota parte de 100 e desconta pontos por bloqueios no Triângulo da Vida, pela tensão entre Expressão e Destino, por dívidas kármicas do nome, por tendências ocultas e por lições kármicas. As faixas vão de Crítico (0 a 19) a Excelente (90 a 100).',
+      a: `A nota parte de ${cfg.base} e desconta pontos por bloqueios no Triângulo da Vida, pela tensão entre Expressão e Destino, por dívidas kármicas do nome, por tendências ocultas e por lições kármicas. A nota calculada tem piso ${cfg.piso}. Faixas: ${faixasScore}.`,
     },
     {
       q: 'Quais nomes o sistema sugere?',
@@ -375,35 +378,17 @@ const FAQ_SCHEMA = {
             <h2 class="font-cinzel text-lg sm:text-2xl font-bold text-[#f2ca50] leading-snug">As 5 Faixas de Nível e Seu Potencial</h2>
           </div>
           <p class="text-gray-300 leading-relaxed text-sm sm:text-base text-left sm:text-justify [text-align-last:left]">
-            A pontuação final resultante (entre 5 e 100) é classificada em cinco níveis oficiais:
+            A escala vai de 0 a {cfg.base} e a nota calculada tem piso de {cfg.piso}. Veja as cinco faixas:
           </p>
 
           <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 sm:gap-3 pt-1">
-            <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center">
-              <span class="text-xs font-bold text-emerald-400 block mb-1">N5</span>
-              <span class="text-xs text-white font-medium block">Harmonioso</span>
-              <span class="text-xs text-gray-400 mt-1 block">85 a 100</span>
-            </div>
-            <div class="p-3.5 rounded-xl bg-lime-500/10 border border-lime-500/30 text-center">
-              <span class="text-xs font-bold text-lime-400 block mb-1">N4</span>
-              <span class="text-xs text-white font-medium block">Favorável</span>
-              <span class="text-xs text-gray-400 mt-1 block">70 a 84</span>
-            </div>
-            <div class="p-3.5 rounded-xl bg-yellow-500/10 border border-yellow-500/30 text-center">
-              <span class="text-xs font-bold text-yellow-400 block mb-1">N3</span>
-              <span class="text-xs text-white font-medium block">Equilíbrio Parcial</span>
-              <span class="text-xs text-gray-400 mt-1 block">50 a 69</span>
-            </div>
-            <div class="p-3.5 rounded-xl bg-orange-500/10 border border-orange-500/30 text-center">
-              <span class="text-xs font-bold text-orange-400 block mb-1">N2</span>
-              <span class="text-xs text-white font-medium block">Pede Atenção</span>
-              <span class="text-xs text-gray-400 mt-1 block">30 a 49</span>
-            </div>
-            <div class="col-span-2 sm:col-span-1 p-3.5 rounded-xl bg-red-500/10 border border-red-500/30 text-center">
-              <span class="text-xs font-bold text-red-400 block mb-1">N1</span>
-              <span class="text-xs text-white font-medium block">Em Tensão</span>
-              <span class="text-xs text-gray-400 mt-1 block">0 a 29</span>
-            </div>
+            {niveis.map(nivel => (
+              <div class:list={['p-3.5 rounded-xl border text-center', nivel.corBg, nivel.codigo === 'N1' && 'col-span-2 sm:col-span-1']}>
+                <span class:list={['text-xs font-bold block mb-1', nivel.corTexto]}>{nivel.codigo}</span>
+                <span class="text-xs text-white font-medium block">{nivel.rotulo}</span>
+                <span class="text-xs text-gray-400 mt-1 block">{nivel.min} a {nivel.max}</span>
+              </div>
+            ))}
           </div>
 
           <div class="p-5 rounded-xl bg-[#222222] border border-white/10 space-y-2">

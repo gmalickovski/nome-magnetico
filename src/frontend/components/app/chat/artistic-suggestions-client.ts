@@ -6,8 +6,21 @@
  * somente via fetch para `/api/artistic-names`.
  */
 
-import type { CandidateSuggestion } from './chat-types.js';
+import type { CandidateSuggestion, ResultPanelData } from './chat-types.js';
 import { mapCandidate, type ChatCollectState } from './decide-live-bridge.js';
+
+export type NascimentoArtistico = Pick<ResultPanelData, 'nome' | 'score' | 'expressao' | 'destino'>;
+
+export function artisticoNascimentoDoPainel(painel: NascimentoArtistico | null): NascimentoArtistico | null {
+  if (!painel) return null;
+  const { nome, score, expressao, destino } = painel;
+  const nomeConfirmado = nome?.trim();
+  if (!nomeConfirmado || !Number.isFinite(score) || score < 0 || score > 100
+    || !Number.isInteger(expressao) || expressao <= 0 || !Number.isInteger(destino) || destino <= 0) {
+    return null;
+  }
+  return { nome: nomeConfirmado, score, expressao, destino };
+}
 
 export const NOTICE_CRIANDO_NOMES_ARTISTICOS = 'Estou criando os nomes artísticos para você...';
 

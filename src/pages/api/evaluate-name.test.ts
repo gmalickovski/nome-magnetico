@@ -26,7 +26,7 @@ describe('DEV-299 /api/evaluate-name (sem banco e sem LLM)', () => {
   });
   it('duplica sem consumo e retorna a nota oficial sem filtro de melhoria', async () => {
     const { data } = await request(startBody());
-    const duplicate = await request({ action: 'evaluate', sessionId: data.sessionId, nome: 'ANA VALE' });
+    const duplicate = await request({ action: 'evaluate', sessionId: data.sessionId, nome: 'ANA VALE', sugestoesExistentes: ['Ana Vale'] });
     assert.equal(duplicate.data.duplicata, true); assert.equal(duplicate.data.used, 0);
     const nome = 'Aaaaaaa';
     const result = await request({ action: 'evaluate', sessionId: data.sessionId, nome });
@@ -35,13 +35,22 @@ describe('DEV-299 /api/evaluate-name (sem banco e sem LLM)', () => {
     assert.equal(result.data.candidate.origem, 'manual');
     assert.equal(result.data.candidate.nome, nome);
     assert.equal(result.data.used, 1);
-    assert.equal((await request({ action: 'evaluate', sessionId: data.sessionId, nome: 'AAAAAAA' })).data.used, 1);
-    assert.equal((await request({ action: 'evaluate', sessionId: data.sessionId, nome }, 'other')).status, 410);
+    assert.equal((await request({ action: 'evaluate', sessionId: result.data.sessionId, nome: 'AAAAAAA' })).data.used, 1);
+    assert.equal((await request({ action: 'evaluate', sessionId: result.data.sessionId, nome }, 'other')).status, 410);
   });
   it('cinco únicos e retry idempotente, sem confiar em contador do cliente', async () => {
     const { data } = await request(startBody());
-    for (const nome of ['Ana Rosa', 'Ana Silva', 'Ana Maria', 'Ana Prado', 'Ana Santos']) assert.equal((await request({ action: 'evaluate', sessionId: data.sessionId, nome, used: 0 })).status, 200);
-    assert.equal((await request({ action: 'evaluate', sessionId: data.sessionId, nome: 'Ana Rosa' })).data.used, 5);
-    assert.equal((await request({ action: 'evaluate', sessionId: data.sessionId, nome: 'Ana Souza' })).status, 429);
+    let sessionId = data.sessionId as string;
+    for (const nome of ['Ana Rosa', 'Ana Silva', 'Ana Maria', 'Ana Prado', 'Ana Santos']) {
+      const r = await request({ action: 'evaluate', sessionId, nome, used: 0 });
+      assert.equal(r.status, 200);
+      sessionId = r.data.sessionId;
+    }
+    assert.equal((await request({ action: 'evaluate', sessionId, nome: 'Ana Rosa' })).data.used, 5);
+    assert.equal((await request({ action: 'evaluate', sessionId, nome: 'Ana Souza' })).status, 429);
+  });
+  it('DEV-421: id de sessão antigo (antes do deploy) responde 410 para o cliente abrir outra', async () => {
+    const r = await request({ action: 'evaluate', sessionId: randomUUID(), nome: 'Ana Rosa' });
+    assert.equal(r.status, 410); assert.equal(r.data.expired, true);
   });
 });
