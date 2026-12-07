@@ -48,10 +48,10 @@ Fonte de funil para Growth. O GA4 continua para Ads, Search Console e remarketin
 - **Snippet:** `src/components/posthog.astro`, incluído no `BaseLayout` (não há layout separado).
 - **Liga só com** `PUBLIC_POSTHOG_KEY`. Host: `PUBLIC_POSTHOG_HOST` (padrão `https://us.i.posthog.com`). As duas variáveis são lidas em runtime (`process.env`), no mesmo padrão do GA4, para a VPS injetar o `.env` sem rebuild.
 - **Servidor:** `src/backend/analytics/posthog-server.ts` (`posthog-node`). Chave `POSTHOG_API_KEY` ou, se vazia, `PUBLIC_POSTHOG_KEY`. Host `POSTHOG_HOST` ou `PUBLIC_POSTHOG_HOST`. Sem chave, o capture não envia e não lança.
-- **Consentimento:** o mesmo banner (`nm-cookie-consent=all`). Sem aceite, somente contadores de página, clique em CTA, marco de rolagem e abertura de resultado seguem para a API de captura. O identificador aleatório dura uma página e as rotas vêm de uma lista fechada. O payload omite ID da análise, nota, texto do DOM, URLs livres, UTMs e dados da conta.
+- **Consentimento:** o mesmo banner (`nm-cookie-consent=all`). Sem aceite, o SDK não inicializa.
 - **Projeto:** `639826` (US Cloud). `defaults: '2026-05-30'`.
 - **Pessoa:** no login, no cadastro bem-sucedido e na sessão das páginas `/app` de quem não é admin, `posthog.identify(user.id, undefined, setOnce)` usa apenas o id do Supabase como identificador. O logout limpa o identificador e qualquer identificação pendente.
-- **UTM first-touch:** `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` e `utm_term` da primeira URL com aceite total ficam em `localStorage` (`nm-utm-first-touch`) só se a chave ainda não existir. No `identify`, os cinco parâmetros vão em `$set_once` com os prefixos `initial_` e `$initial_`. O envio continua atrás do consentimento.
+- **UTM first-touch:** `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` e `utm_term` da primeira URL ficam em `localStorage` (`nm-utm-first-touch`) só se a chave ainda não existir. No `identify`, os cinco parâmetros vão em `$set_once` com os prefixos `initial_` e `$initial_`. O envio continua atrás do consentimento.
 - **Pathname e origem:** `before_send` agrupa `/app/resultado/<id>`, remove referrers do próprio domínio e retira os parâmetros pessoais das URLs de autenticação. Referrers externos são preservados.
 - **Session replay:** `disable_session_recording` fica `false`. Depois de `nm-cookie-consent=all`, o init chama `posthog.startSessionRecording()` com `session_recording.maskAllInputs: true`. Sem consentimento o SDK não sobe.
 - **Checkout:** após o aceite, o browser envia `ph_distinct_id`, `ph_session_id` e `ph_analytics_consent`. O servidor grava esses dados na metadata do Stripe. O webhook usa o mesmo `distinct_id` e repassa `ph_session_id` em `$session_id` quando presente. O Stripe mantém seu próprio identificador em `stripe_session_id` e no campo legado `session_id`. Sem consentimento registrado no checkout, os eventos PostHog desse fluxo são omitidos.
@@ -96,6 +96,12 @@ A confirmação de sessão compartilhada, pessoa única e origem no painel depen
 > **Nota sobre eventos de blog:** `blog_view`, `blog_article_view` e `blog_cta_click` são disparados via `window.gtag` diretamente nos arquivos `.astro` (não via wrapper `track()`). Todos possuem guard de consentimento (`nm-cookie-consent=all`) e filtro anti-admin (`nm-user-role !== 'admin'`) desde jun/2026.
 
 ---
+
+### Pesquisa de satisfação (DEV-404)
+
+A configuração proposta está em [survey.json](../qa/dev-404/survey.json). Após autorização, somente no projeto de TESTE identificado, configurar uma pesquisa API não recorrente, excluir pessoas com a propriedade `nm_satisfaction_v1_shown = true` e conferir que o SDK retorna as duas perguntas com seus IDs. Homologar o reconhecimento da mesma conta em dois dispositivos antes da ativação. A propagação do perfil entre dispositivos depende do PostHog.
+
+Com aceite total, o app aguarda 20 s após o resultado grátis concluído ou após receber o PDF pago válido por completo e iniciar sua transferência ao navegador. O navegador não confirma gravação em disco. O sinal de PDF fica na página e não cria um evento analítico de download. A exibição usa o mesmo marcador por conta nas duas superfícies. Ao revogar, o formulário e o texto digitado são descartados. Uma resposta contém a nota e, se preenchido, o comentário de até 240 caracteres. Nos ensaios, usar somente dados sintéticos.
 
 ## Exclusão de Tráfego de Administradores (Filtro Anti-Ruído)
 
@@ -290,9 +296,3 @@ Tabela de referência para queries na extensão:
 **Limite:** sem consentimento total o PostHog usa memória, e cada carregamento de página abre pessoa e sessão novas. Nesse grupo, `nm_pagina_anterior` mostra as transições agregadas, mas não a jornada de uma pessoa.
 
 Funil sugerido: `chat_caminho_escolhido` → `chat_completed` → `suggestion_selected` → `nm_paywall_cta_clicked` → `checkout_viewed` → `begin_checkout` → `purchase`, quebrado por `caminho`.
-
-### Pesquisa de satisfação (DEV-404)
-
-A configuração proposta está em [survey.json](../qa/dev-404/survey.json). Após autorização, somente no projeto de TESTE identificado, configurar uma pesquisa API não recorrente, excluir pessoas com a propriedade `nm_satisfaction_v1_shown = true` e conferir que o SDK retorna as duas perguntas com seus IDs. Homologar o reconhecimento da mesma conta em dois dispositivos antes da ativação. A propagação do perfil entre dispositivos depende do PostHog.
-
-Com aceite total, o app aguarda 20 s após o resultado grátis concluído ou após receber o PDF pago válido por completo e iniciar sua transferência ao navegador. O navegador não confirma gravação em disco. O sinal de PDF fica na página e não cria um evento analítico de download. A exibição usa o mesmo marcador por conta nas duas superfícies. Ao revogar, o formulário e o texto digitado são descartados. Uma resposta contém a nota e, se preenchido, o comentário de até 240 caracteres. Nos ensaios, usar somente dados sintéticos.

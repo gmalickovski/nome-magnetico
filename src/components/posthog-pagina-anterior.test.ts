@@ -12,11 +12,9 @@ function carregar(referrer: string, host = 'nomemagnetico.com.br') {
   const factory = new Function(
     'document',
     'window',
-    'nmStorageGet',
-    `var nmCountedUrl;
-${source.slice(inicio, fim)}\nreturn nmSanitizePostHogEvent;`,
-  ) as (d: unknown, w: unknown, storage: () => string) => (e: { event: string; properties: Record<string, unknown> }) => { properties: Record<string, unknown> };
-  return factory({ referrer }, { location: { hostname: host } }, () => 'all');
+    `${source.slice(inicio, fim)}\nreturn nmSanitizePostHogEvent;`,
+  ) as (d: unknown, w: unknown) => (e: { event: string; properties: Record<string, unknown> }) => { properties: Record<string, unknown> };
+  return factory({ referrer }, { location: { hostname: host } });
 }
 
 const pagina = (sanitize: ReturnType<typeof carregar>, props: Record<string, unknown> = {}) =>
@@ -43,34 +41,4 @@ test('página anterior do SDK tem ids trocados por :id', () => {
 test('só o $pageview recebe a propriedade', () => {
   const s = carregar('');
   assert.equal(s({ event: 'cta_click', properties: {} }).properties.nm_pagina_anterior, undefined);
-});
-
-test('sem aceite, o coletor recebe só campos fechados e ID efêmero da página', () => {
-  const received: RequestInit[] = [];
-  const create = new Function('posthogKey', 'posthogHost', 'location', 'document', 'nmStorageGet', 'fetch',
-    source.slice(inicio, fim) + source.slice(source.indexOf('  var nmAnonymousPageId'), source.indexOf('  function loadPostHog')) +
-    '\nreturn nmCaptureAnonymous;');
-  function page(consent: string | null) {
-    return create('fixture', 'http://localhost', { pathname: '/app/resultado/fixture-private' }, { referrer: '' },
-      (key: string) => key === 'nm-cookie-consent' ? consent : null,
-      (_url: string, init: RequestInit) => { received.push(init); return Promise.resolve(); });
-  }
-  const capture = page(null);
-  capture('resultado_view', { analise_id: 'fixture-private', score: 99 });
-  capture('$identify', { $set: { email: 'fixture-private' } });
-  capture('survey shown', {});
-  capture('checkout_viewed', {});
-  capture('scroll_depth', { percent: 50 });
-  page('essential')('$pageview');
-  page('all')('$pageview');
-  assert.equal(received.length, 3);
-  const events = received.map(req => JSON.parse(String(req.body)));
-  assert.deepEqual(events[0].properties, {
-    $pathname: '/app/resultado/:id', $process_person_profile: false, $geoip_disable: true,
-  });
-  assert.equal(events[1].properties.percent, 50);
-  assert.equal(events[0].distinct_id, events[1].distinct_id);
-  assert.notEqual(events[1].distinct_id, events[2].distinct_id);
-  assert.ok(received.every(req => req.credentials === 'omit' && req.referrerPolicy === 'no-referrer'));
-  assert.ok(!JSON.stringify(events).includes('fixture-private'));
 });
