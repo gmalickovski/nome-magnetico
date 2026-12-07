@@ -9,3 +9,11 @@ Use a verificação simples para o processo HTTP. Para um monitor que precisa de
 O processo guarda o resultado profundo por 30 segundos após o fim da leitura, inclusive em caso de falha. Chamadas que chegam durante a mesma leitura aguardam seu resultado (`cached: false`, `ageSeconds: 0`). Respostas reutilizadas trazem `cached: true` e a idade em segundos inteiros. O cabeçalho `no-store` continua valendo para clientes e proxies. O parâmetro `deep=0` retorna HTTP 400.
 
 Cada processo registra no máximo uma falha no Sentry a cada cinco minutos. O próximo evento informa quantas leituras falharam com registro suprimido desde o evento anterior. O arquivo `ecosystem.config.cjs` configura dois workers PM2 em cluster. Cada worker mantém seu próprio cache, leitura em andamento e intervalo de registro. Reiniciar um worker zera seu estado. Os limites são por processo.
+
+### Ativação e recuperação no deploy (DEV-428)
+
+O job serializa os deploys e executa `scripts/deploy/activate.mjs` no diretório do aplicativo. São necessários Node 20+, PM2, dotenv, staging no mesmo sistema de arquivos, `client/`, `server/entry.mjs` e `RELEASE` no candidato. Se houver dist anterior, o script verifica a estrutura e a saúde antes da troca. Um `dist.old` já existente bloqueia a operação para inspeção pelo Infra. Nenhum backup pendente é sobrescrito.
+
+Depois do restart, cada janela de health dura até 60 s, em loopback na porta 4321, com tentativas a cada 5 s. Exige HTTP 200 e JSON com `db: "ok"`. O processo PM2 tem timeout de 30 s por comando. Em falha de promoção, restart ou health, o script preserva o candidato promovido em `deploy-failed-*/dist`, repõe o backup como `dist`, reinicia e verifica a saúde novamente. O job falha mesmo com recuperação bem-sucedida. Se a recuperação falhar, o Infra deve inspecionar as pastas preservadas e a saúde do banco antes de repetir. No primeiro deploy, sem backup, preserva o candidato. Em caso de interrupção, conferir os diretórios e os processos antes de liberar uma nova troca.
+
+O escopo do rollback é o diretório dist. Dependências, startup, configuração do PM2 e banco têm recuperação própria. Após health positivo, o script salva o estado do PM2, faz o smoke de telemetria e remove o backup. Falha no save interrompe o job e mantém o backup.

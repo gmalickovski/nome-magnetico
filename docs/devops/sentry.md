@@ -160,3 +160,9 @@ Buscar pela mensagem `Sentry smoke test — Nome Magnético`.
 - Falha de rede pura (`Failed to fetch`, `Load failed`, `AbortError`) não vai como erro.
 - Resposta 4xx não vai. HTTP 5xx e exceção de JavaScript vão. Para o status chegar ao catch, o código lança `httpError(mensagem, res.status)`.
 - `FluxoErrorBoundary` envolve o chat (`NomeSocialChat`, `fluxo=questionario` com o caminho da URL), o painel de análises (`MyAnalysesWorkspace`) e os painéis do bebê e do artístico. Erro de render mostra mensagem amigável com botão "Recarregar" e cria evento com `etapa=render`.
+
+### Smoke automático do deploy (DEV-428)
+
+Após a confirmação do banco, o ativador lê `INTERNAL_API_SECRET` do .env com dotenv e envia o header em memória para o endpoint interno existente em 127.0.0.1:4321. A requisição tem timeout de 5 s e rejeita redirecionamentos. O log de sucesso contém o eventId validado. Resposta 503, falha de autenticação, resposta inválida ou timeout geram aviso de telemetria; o app saudável permanece ativo.
+
+O endpoint do servidor define `smoke=server` sem tag `fluxo`. As regras por fluxo documentadas acima exigem essa última tag. No primeiro deploy autorizado, conferir evento, release, ambiente e regras genéricas de nova issue no Sentry. Um ID retornado pelo SDK sozinho não comprova ingestão. O runner tenta registrar deploy e commits usando o token existente; a integração do repositório permite associação automática. Falhas geram avisos. Os ensaios locais usam respostas sintéticas.
