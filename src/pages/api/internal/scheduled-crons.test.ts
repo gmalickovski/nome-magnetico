@@ -3,8 +3,13 @@ import { beforeEach, it, mock } from 'node:test';
 import type { APIContext } from 'astro';
 import type { captureCheckIn } from '@sentry/astro';
 
+const { cronSchedules } = await import('../../../sentry/cron-schedules');
+it('mantém somente o horário confirmado do n8n', () => {
+  assert.deepEqual(cronSchedules, { 'nm-access-lifecycle': '0 9 * * *', 'nm-paid-conversions': null });
+});
+
 const schedules = {
-  'nm-access-lifecycle': '13 8 * * *',
+  'nm-access-lifecycle': cronSchedules['nm-access-lifecycle'],
   'nm-paid-conversions': '*/17 * * * *',
 } as Record<string, string | null>;
 const checkIns: Parameters<typeof captureCheckIn>[] = [];
@@ -72,7 +77,7 @@ beforeEach(() => {
   databaseCalls = [];
   failingQuery = null;
   failingCheckIn = null;
-  schedules['nm-access-lifecycle'] = '13 8 * * *';
+  schedules['nm-access-lifecycle'] = cronSchedules['nm-access-lifecycle'];
   schedules['nm-paid-conversions'] = '*/17 * * * *';
   process.env.INTERNAL_API_SECRET = secret;
   process.env.ACCESS_LIFECYCLE_SEND_ENABLED = 'true';
@@ -84,7 +89,7 @@ beforeEach(() => {
 
 const routes = [
   ['notify-expiring', notifyExpiring, 'nm-access-lifecycle', 'subscription', 500],
-  ['access-lifecycle', accessLifecycle, 'nm-access-lifecycle', 'subscription', 500],
+  ['access-lifecycle', accessLifecycle, null, 'subscription', 500],
   ['paid-conversions', paidConversions, 'nm-paid-conversions', 'cleanup', 503],
 ] as const;
 
@@ -108,17 +113,19 @@ function assertCheckIns(monitorSlug: string, finalStatus: 'ok' | 'error') {
 }
 
 for (const [path, run, slug, failedQuery, failedStatus] of routes) {
-  it(`POST ${path}: execução aceita registra início e sucesso`, async () => {
+  it(`POST ${path}: execução aceita respeita a política de check-in`, async () => {
     const response = await run(request(path));
     assert.equal(response.status, 200);
     assert.ok(databaseCalls.length > 0);
-    assertCheckIns(slug, 'ok');
+    if (slug) assertCheckIns(slug, 'ok');
+    else assert.deepEqual(checkIns, []);
   });
 
-  it(`POST ${path}: erro de banco registra falha e preserva o HTTP ${failedStatus}`, async () => {
+  it(`POST ${path}: erro de banco respeita a política de check-in e preserva o HTTP ${failedStatus}`, async () => {
     failingQuery = failedQuery;
     assert.equal((await run(request(path))).status, failedStatus);
-    assertCheckIns(slug, 'error');
+    if (slug) assertCheckIns(slug, 'error');
+    else assert.deepEqual(checkIns, []);
   });
 
   it(`POST ${path}: recusa autenticação antes da consulta e do check-in`, async () => {
@@ -129,7 +136,7 @@ for (const [path, run, slug, failedQuery, failedStatus] of routes) {
 }
 
 it('exclui dry-run e operação desativada do monitor', async () => {
-  const response = await accessLifecycle(request('access-lifecycle?dry_run=1'));
+  const response = await notifyExpiring(request('notify-expiring?dry_run=1'));
   assert.equal(response.status, 200);
   assert.equal((await response.json()).dry_run, true);
   process.env.PAID_ATTRIBUTION_ENABLED = '0';

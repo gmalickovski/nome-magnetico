@@ -628,7 +628,7 @@ async function rollbackSend(subscriptionId: string, etapa: LifecycleEtapa): Prom
   }
 }
 
-export async function handleAccessLifecycle(request: Request, now = new Date()): Promise<Response> {
+export async function handleAccessLifecycle(request: Request, now = new Date(), scheduled = false): Promise<Response> {
   const auth = authorizeInternalRequest(request.headers.get('X-Internal-Secret'));
   if (!auth.ok) return json({ error: auth.error }, auth.status);
 
@@ -640,7 +640,7 @@ export async function handleAccessLifecycle(request: Request, now = new Date()):
 
   try {
     const run = () => runAccessLifecycle({ now, dryRun, appUrl });
-    const result = dryRun ? await run() : await runMonitoredCron(
+    const result = dryRun || !scheduled ? await run() : await runMonitoredCron(
       'nm-access-lifecycle',
       run,
       (outcome) => Object.values(outcome.counts).some((etapa) => etapa.errors > 0),
