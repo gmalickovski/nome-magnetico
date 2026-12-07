@@ -139,6 +139,7 @@ import {
   buildPersistedChatSession,
   CHAT_SESSION_STORAGE_VERSION,
   clearChatSession,
+  restoreBabyWindow,
   loadChatSession,
   saveChatSession,
   type ChatSessionSnapshotFields,
@@ -388,7 +389,7 @@ function NomeSocialChatInner({
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
-  const persistReady = useRef(false);
+  const [persistReady, setPersistReady] = useState(false);
   const demoMode = isDemoChatUser(userId);
 
   const hasRegisteredBirthName =
@@ -534,6 +535,7 @@ function NomeSocialChatInner({
     setCollectState(saved.collectState);
     setSobrenomesDetectados(saved.sobrenomesDetectados);
     setRadarAxes(saved.radarAxes);
+    setBabyJanela(restoreBabyWindow(saved));
     setSummaryItems(saved.summaryItems);
     setBirthReadingSummary(saved.birthReadingSummary ?? null);
     setHarmonizedSummaries(saved.harmonizedSummaries ?? {});
@@ -583,7 +585,8 @@ function NomeSocialChatInner({
     } else {
       applyFreshSession();
     }
-    persistReady.current = true;
+    // A gravação deve esperar o render que contém o snapshot restaurado.
+    setPersistReady(true);
   }, [userId]);
 
   const buildCurrentSessionSnapshot = (): ChatSessionSnapshotFields => ({
@@ -601,6 +604,7 @@ function NomeSocialChatInner({
     collectState,
     sobrenomesDetectados,
     radarAxes,
+    babyWindowDays: babyJanela?.dias,
     summaryItems,
     basePanel,
     birthReadingSummary,
@@ -619,7 +623,7 @@ function NomeSocialChatInner({
     (birthConfirmed || Object.keys(answers).length > 0 || messages.length > 1 || stepIndex > 0);
 
   const flushChatSessionToStorage = (overrides?: Partial<ChatSessionSnapshotFields>) => {
-    if (!userId || !persistReady.current) return;
+    if (!userId || !persistReady) return;
     if (!hasChatProgress) {
       clearChatSession(userId);
       return;
@@ -634,7 +638,7 @@ function NomeSocialChatInner({
   };
 
   useEffect(() => {
-    if (!userId || !persistReady.current) return;
+    if (!userId || !persistReady) return;
     if (!hasChatProgress) {
       clearChatSession(userId);
       return;
@@ -654,6 +658,7 @@ function NomeSocialChatInner({
 
   }, [
     hasChatProgress,
+    persistReady,
     userId,
     messages,
     answers,
@@ -669,6 +674,7 @@ function NomeSocialChatInner({
     collectState,
     sobrenomesDetectados,
     radarAxes,
+    babyJanela,
     summaryItems,
     basePanel,
     birthReadingSummary,
@@ -763,6 +769,8 @@ function NomeSocialChatInner({
   };
 
   const appendUserBubble = (content: string, stepId: string) => {
+    // A confirmação de reinício invalida o snapshot anterior, não as novas respostas.
+    sessionClearedRef.current = false;
     setMessages((prev) => [
       ...prev,
       {
