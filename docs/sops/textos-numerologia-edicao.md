@@ -23,6 +23,24 @@ Textos de interface continuam no código (seção 11 do documento de arquitetura
 
 ## Editar
 
+Para conferir a fase 5 em TESTE, entre no painel staff e abra **Textos da numerologia** (`/textos`).
+Filtre por público, categoria e chave; abra uma leitura. Título, resumo e texto completo ficam no
+editor. Os demais campos da leitura são avançados e precisam manter o formato da categoria.
+
+1. Edite uma leitura de fixture, salve um **rascunho** e reabra para conferir a persistência.
+   O texto publicado continua igual. A prévia é editorial, não é uma prévia do PDF.
+2. Confira o rascunho, escolha **Revisar para publicar** e depois **Publicar versão**.
+   Gere um novo PDF e recarregue o painel que usa a leitura. Registre a versão e a evidência.
+3. Em **Histórico de versões**, restaure a anterior **como rascunho**, confira e publique.
+   A versão restaurada não apaga o histórico; quando o conteúdo muda, ele ganha um novo número.
+   Versões antigas ainda passam pelas regras de conteúdo atuais antes de voltar ao produto.
+
+Sem migration: as duas tabelas e os triggers existentes são reutilizados. Uma edição concorrente
+retorna conflito e não sobrescreve o texto. A publicação invalida a cache do processo que recebeu
+a ação; outros processos podem levar até 10 minutos. Não há criação ou exclusão de chaves pelo editor.
+A aprovação editorial e a autorização de produção continuam obrigatórias.
+
+
 Por agente, via Supabase MCP, primeiro no TESTE (`kbqrkkltjvmxomrgsrbc`). Produção (`bhxneaeuhybtucmbmpvg`) só com OK explícito.
 
 Preparar sem publicar:
