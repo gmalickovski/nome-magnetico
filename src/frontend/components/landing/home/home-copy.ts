@@ -23,7 +23,7 @@ export const HOME_COPY = {
       {
         id: 'hero-social',
         theme: 'social' as const,
-        label: 'Harmonizar Meu Nome', // [TEXTO]
+        label: 'Conhecer a análise de Nome Social', // [TEXTO]
         href: HOME_PATH_URLS.social,
         ctaId: 'home_hero_nome_social',
         variant: 'primary' as const,
@@ -50,7 +50,7 @@ export const HOME_COPY = {
     trustLine:
       'Acesso imediato · Pagamento único por 30 dias · Garantia de 7 dias · Sem mudar o nome em cartório', // [TEXTO]
     heroSceneSummary:
-      'Prévia animada do atendimento escolhendo Harmonizar o meu nome, respondendo duas perguntas rápidas, revelando três assinaturas sem bloqueios e finalizando na Estrela Cabalística comparativa de 58 para 93.', // [TEXTO]
+      'Exemplo de atendimento: após escolher a harmonização e responder a duas perguntas, o painel compara a nota de nascimento, 58, com a da sugestão, 93.', // [TEXTO]
   },
 
   // [TEXTO] Seção 2 — Para quem é
@@ -113,7 +113,7 @@ export const HOME_COPY = {
         number: '02',
         title: 'Compare nomes já filtrados', // [TEXTO]
         description:
-          'Você vê primeiro as 3 sugestões mais bem pontuadas para o seu perfil, com nota de 0 a 100 e a relação entre Expressão e Destino. Quer mais opções? Gere novas ou teste os nomes que você mesmo imaginou.', // [TEXTO]
+          'No Nome Social, Principal é a sugestão escolhida para o seu perfil. Ela aparece primeiro. Maior nota indica a opção com a pontuação mais alta, que pode ser outra. Quer mais opções? Gere novas ou teste os nomes que você mesmo imaginou.', // [TEXTO]
       },
       {
         number: '03',

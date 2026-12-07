@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ChatContextChips,
   ChatOptionPills,
@@ -54,7 +54,7 @@ function HeroTapOverlay({ tokens }: { tokens: MockupThemeTokens }) {
  * escolha do caminho -> 2 perguntas -> 3 nomes sugeridos -> estrela comparativa (58 -> 93).
  */
 export function HomeHeroScene({
-  device = 'both',
+  device = 'responsive',
   srSummary,
   forceReducedMotion = false,
   className = '',
@@ -63,10 +63,11 @@ export function HomeHeroScene({
   const result = RESULT_SCRIPTS.social;
   const tokens = MOCKUP_THEMES.social;
 
+  const [skipAnimation, setSkipAnimation] = useState(false);
   const timeline = useMockupTimeline<HomeHeroAction>({
     steps: HOME_HERO_STEPS,
-    loopPauseMs: 2000,
-    forceReducedMotion,
+    loop: false,
+    forceReducedMotion: forceReducedMotion || skipAnimation,
   });
 
   const triggered = useMemo(
@@ -81,21 +82,17 @@ export function HomeHeroScene({
     { key: 'path', ex: script.exchanges[0] },
     { key: 'q1', ex: script.exchanges[1] },
     { key: 'q2', ex: script.exchanges[2] },
-    { key: 'q3', ex: script.more[0] },
-    { key: 'q4', ex: script.more[1] },
   ] as const;
 
   const stepIndex = showStarFinale
     ? 4
-    : triggered.has('q4_answered')
+    : triggered.has('q2_answered')
       ? 3
-      : triggered.has('q2_answered')
-        ? 3
-        : triggered.has('q1_answered')
-          ? 2
-          : triggered.has('path_answered')
-            ? 1
-            : 0;
+      : triggered.has('q1_answered')
+        ? 2
+        : triggered.has('path_answered')
+          ? 1
+          : 0;
 
   const harmVisual = getScoreTierVisual(result.harmonized.nota);
 
@@ -190,8 +187,13 @@ export function HomeHeroScene({
       data-mockup-playing={timeline.isPlaying ? 'true' : 'false'}
       data-mockup-in-view={timeline.isInView ? 'true' : 'false'}
       data-mockup-reduced-motion={timeline.reducedMotion ? 'true' : 'false'}
-      className={`relative w-full min-w-0 ${className}`}
+      className={`relative w-full min-w-0 [&_.nm-score-eyebrow]:whitespace-normal ${className}`}
     >
+      <button type="button" onClick={() => setSkipAnimation(!skipAnimation)}
+        aria-pressed={skipAnimation}
+        className="mb-2 rounded-full px-4 py-2 text-sm text-chat-ink bg-chat-drawer focus-visible:outline focus-visible:outline-chat-orb motion-reduce:hidden">
+        Mostrar resultado da animação
+      </button>
       <DeviceFrame
         variant={device}
         theme="social"

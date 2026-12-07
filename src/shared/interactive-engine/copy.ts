@@ -133,7 +133,7 @@ export const NOME_MAGNETICO_COPY = {
     botaoPrimario: 'Fez todo sentido para mim',
     botaoSecundario: 'Quero acrescentar um detalhe',
   },
-  ctaFormulario: 'Ver Minhas Opções de Assinatura',
+  ctaFormulario: 'Ver sugestões para o meu nome',
   vitrineSugestoes: {
     eyebrow: 'SUAS OPÇÕES DE ASSINATURA',
     titulo: 'Escolha a Assinatura Que Mais Combina Com Você',
@@ -171,7 +171,7 @@ export const NOME_MAGNETICO_COPY = {
     },
     labelCampoProprio: 'Ou digite como você gostaria de assinar para vermos a nota na hora:',
     placeholderCampoProprio: 'Ex.: Quero manter Ferreira sem acento, ou testar só Ana Lima...',
-    botaoGerarNovas: 'Gerar Novas Opções de Assinatura',
+    botaoGerarNovas: 'Gerar novas sugestões de nome',
     feedbackPadrao:
       'Pronto! Calculamos novas opções respeitando a sua preferência e mantendo o Triângulo da Vida limpo.',
     feedbackSobrenomeComAcentoTemplate:
