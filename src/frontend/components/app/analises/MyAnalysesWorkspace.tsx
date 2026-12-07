@@ -296,7 +296,7 @@ function AnalysesRightPanelChrome({
         </div>
       </div>
 
-      <div className="flex-1 min-h-0 chat-scroll-pane pt-0.5">
+      <div className={`flex-1 min-h-0 chat-scroll-pane pt-1 pb-6 ${expanded ? '' : '!px-4'}`}>
         {expanded ? (
           <div className="max-w-4xl mx-auto w-full px-4 sm:px-6">{children}</div>
         ) : (
@@ -620,7 +620,7 @@ function MyAnalysesWorkspaceInner({
             panelExpanded ? 'hidden' : ''
           }`}
         >
-          <div className="flex-1 min-h-0 chat-scroll-pane space-y-3 pb-4 pt-1 pl-0.5 max-lg:pb-[var(--nm-mobile-dock-clearance)] lg:pb-6 pr-0.5 sm:pr-1">
+          <div className="flex-1 min-h-0 chat-scroll-pane space-y-3 pb-4 pt-1 !px-1.5 max-lg:pb-[var(--nm-mobile-dock-clearance)] lg:pb-6">
             {/* Cabeçalho da coluna esquerda */}
             <h1 className="px-0.5 font-cinzel text-2xl sm:text-[1.65rem] font-bold text-[#e5e2e1] tracking-wide leading-tight">
               Minhas Análises
