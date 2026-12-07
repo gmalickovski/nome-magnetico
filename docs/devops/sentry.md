@@ -41,11 +41,13 @@ Tracing, Session Replay e instrumentação de SDKs de IA ficam fora. `tracesSamp
 
 ## Rotinas agendadas (DEV-403)
 
-| Endpoint interno | Monitor | Evidência do agendamento |
-|---|---|---|
-| `POST /api/internal/notify-expiring` e `POST /api/internal/access-lifecycle` | `nm-access-lifecycle` | São aliases do mesmo job. O código indica execução diária pelo n8n e o [guia dos templates](../../email-templates/README.md#endpoint-de-expiração-automação-diária) orienta configurar às 09h. A busca de leitura no n8n encontrou o workflow ativo `[NM]-[OPS]-Renovação diária` (`9XvOsaMgX3tVFVNz`). O conector não expõe sua definição. Infra precisa confirmar o disparo ativo, o fuso e qual alias o workflow chama. |
-| `POST /api/internal/paid-conversions` | `nm-paid-conversions` | O [runbook de atribuição](dev353-medicao-midia-paga.md) descreve a chamada de reprocessamento, sem expressão de agendamento. A busca de leitura no n8n não identificou um workflow recorrente dessa fila. Infra precisa confirmar se a chamada é periódica e qual expressão está ativa. |
-| `POST /api/internal/paid-operations` | Pendente de comprovar recorrência | Os workflows de exemplo DEV-353 usam disparo manual em TESTE. Confirmar recorrência com Infra antes de instrumentar esta rota. |
+| Rotas implementadas | Monitor | Estado observado em 07/12/2026 | Cron e fuso do disparo |
+|---|---|---|---|
+| `POST /api/internal/notify-expiring` e `POST /api/internal/access-lifecycle` | `nm-access-lifecycle` | Aliases do mesmo job. O catálogo do n8n mostra Renovação diária (`9XvOsaMgX3tVFVNz`) ativo. A versão publicada está indisponível para leitura via MCP; alias e modo efetivamente chamados permanecem desconhecidos. | Pendentes. As 09h no [guia](../../email-templates/README.md#endpoint-de-expiração-automação-diária) são orientação de configuração. |
+| `POST /api/internal/paid-conversions` | `nm-paid-conversions` | O [runbook](dev353-medicao-midia-paga.md) documenta reprocessamento. A busca por nome no catálogo não identificou o agendador. Recorrência, estado ativo e modo pendentes. | Pendentes. |
+| `POST /api/internal/paid-operations` | Sem instrumentação | Os exemplos DEV-353 usam disparo manual em TESTE. A recorrência em produção permanece sem comprovação. | Pendentes se houver agendamento. |
+
+Com os dois horários em `null`, as rotinas mantêm o comportamento anterior e **nenhum check-in é emitido**, inclusive em falhas. Para habilitar, Infra deve fornecer a configuração publicada do trigger (ou a entrada de cron), o fuso efetivo, o estado habilitado, o método, o caminho e o modo da chamada, omitindo segredos. Para os aliases, indicar se há um ou dois disparos. Para as operações pagas, distinguir reprocessamento manual de recorrência.
 
 Cada execução monitorada emite `in_progress`, seguido de `ok` ou `error` com o mesmo ID e a duração. A configuração usa fuso `America/Sao_Paulo`, margem de 10 minutos e duração máxima de 10 minutos. As rotas autenticam antes do check-in. Dry-run, recursos desativados e recusas de autenticação ficam fora do monitor. Falhas de consulta, de envio no ciclo de acesso, de limpeza ou entregas com tentativas esgotadas contam como erro. Conversões com reenvio programado ficam no fluxo normal de retry. As respostas e exceções dos jobs são preservadas. O check-in contém apenas identificação técnica do monitor e estado da execução, sem corpo da requisição, pessoas, pedidos ou detalhes do erro.
 
