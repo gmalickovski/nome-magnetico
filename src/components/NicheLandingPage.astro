@@ -1,4 +1,5 @@
 ---
+import { publicCheckoutHref } from '../frontend/lib/public-checkout';
 import LandingLayout from '../layouts/LandingLayout.astro';
 import { LandingHeader } from '../frontend/components/landing/LandingHeader';
 import { LandingFooter } from '../frontend/components/landing/LandingFooter';
@@ -22,6 +23,15 @@ export interface Props {
 }
 
 const { copy, ssr } = Astro.props;
+const publicOfferHref = publicCheckoutHref(Astro.url.href);
+const hasCheckoutIntent = Astro.url.searchParams.get('checkout') === 'nome_social';
+if (hasCheckoutIntent && !ssr.isLoggedIn) {
+  const response = Astro.redirect(publicOfferHref);
+  response.headers.set('Cache-Control', 'private, no-store');
+  return response;
+}
+if (Astro.url.search || ssr.isLoggedIn) Astro.response.headers.set('Cache-Control', 'private, no-store');
+const primaryHref = ssr.isLoggedIn ? copy.ctaHref : publicOfferHref;
 const isArtistico = copy.id === 'artistico';
 const isBebe = copy.id === 'bebe';
 const heroGlowClass = isBebe
@@ -69,12 +79,12 @@ const heroGlowClass = isBebe
 
             <div class="mt-8 w-full sm:w-auto flex flex-col sm:flex-row items-center gap-3">
               <a
-                href={copy.ctaHref}
+                href={primaryHref}
                 data-cta-id={copy.hero.primaryCtaId}
                 data-cta-position="hero"
                 class="w-full sm:w-auto inline-flex min-h-12 items-center justify-center rounded-full bg-[#D4AF37] hover:bg-[#f2ca50] px-8 py-3.5 text-base font-semibold text-[#131313] shadow-lg shadow-[#D4AF37]/20 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]"
               >
-                {copy.hero.primaryCtaLabel}
+                {ssr.isLoggedIn ? copy.hero.primaryCtaLabel : 'Ver preço e como começar'}
               </a>
               <a
                 href={copy.hero.secondaryCtaHref}
@@ -113,6 +123,8 @@ const heroGlowClass = isBebe
     {/* Seção 7: Preço */}
     <PricingSection
       client:visible
+      publicOfferHref={publicOfferHref}
+      offerContext={copy.id}
       hqPrices={ssr.hqPrices}
       promotion={ssr.promotion}
       isLoggedIn={ssr.isLoggedIn}
@@ -122,7 +134,7 @@ const heroGlowClass = isBebe
     <FAQSection client:visible items={ssr.faqItems} />
 
     {/* Seção 9: CTA final */}
-    <NicheFinalCtaSection client:visible copy={copy} />
+    <NicheFinalCtaSection client:visible copy={copy} href={primaryHref} reviewOffer={!ssr.isLoggedIn} />
   </main>
 
   <LandingFooter client:visible />

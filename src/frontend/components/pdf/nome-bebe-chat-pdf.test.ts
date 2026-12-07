@@ -141,6 +141,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-');
     const { text } = inspectPdf(buf);
     assertCleanBabyText(text);
+    assert.equal(escolhidoReal.grupo, 'menina');
     assert.ok(text.includes(escolhidoReal.nomeCompleto));
     assert.match(text, /Mariana/);
     assert.match(text, /Rafael/);
