@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { getPostHogDistinctId, identifyUser, track } from '../../lib/analytics';
 import { marketingBodyFields } from '../../lib/utm';
 import { TurnstileWidget } from './TurnstileWidget';
@@ -34,6 +34,8 @@ function isValidEmail(val: string) {
 }
 
 export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: string }) {
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const [nome, setNome] = useState('');
   const [data, setData] = useState('');
   const [email, setEmail] = useState('');
@@ -71,15 +73,17 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
       errs.email = 'Informe um e-mail válido';
     }
     setErrors(errs);
+    const firstInvalid = (['nome', 'data', 'email'] as const).find(key => errs[key]);
+    if (firstInvalid) document.getElementById(`pub-${firstInvalid}`)?.focus();
     return Object.keys(errs).length === 0;
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    setApiError('');
     if (!validate()) return;
 
     setLoading(true);
-    setApiError('');
 
     if (TURNSTILE_SITE_KEY && !turnstileToken) {
       setApiError('Confirme a verificação de segurança antes de continuar.');
@@ -158,15 +162,18 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
     <div className="w-full max-w-2xl mx-auto">
       {/* Formulário */}
       <form
+        noValidate={hydrated}
         onSubmit={handleSubmit}
         className="bg-[#1a1a1a] border border-[#D4AF37]/20 rounded-2xl p-4 sm:p-8 space-y-5 sm:space-y-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
       >
         <div className="space-y-2">
           <label htmlFor="pub-nome" className="block text-sm font-semibold uppercase tracking-wider text-gray-400">
-            Nome Completo de Nascimento
+            Nome Completo de Nascimento (obrigatório)
           </label>
           <input
             id="pub-nome"
+            aria-invalid={Boolean(errors.nome)}
+            aria-describedby={errors.nome ? 'pub-nome-error' : undefined}
             type="text"
             value={nome}
             onChange={e => { setNome(e.target.value); setErrors(prev => ({ ...prev, nome: undefined })); }}
@@ -175,16 +182,19 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
             autoComplete="name"
             required
           />
-          {errors.nome && <p className="text-red-400 text-xs mt-1">{errors.nome}</p>}
+          {errors.nome && <p id="pub-nome-error" role="alert" className="text-red-400 text-xs mt-1">{errors.nome}</p>}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           <div className="space-y-2">
             <label htmlFor="pub-data" className="block text-sm font-semibold uppercase tracking-wider text-gray-400">
-              Data de Nascimento
+              Data de Nascimento (obrigatória)
             </label>
             <input
               id="pub-data"
+              inputMode="numeric"
+              aria-invalid={Boolean(errors.data)}
+              aria-describedby={errors.data ? 'pub-data-tip pub-data-error' : 'pub-data-tip'}
               type="text"
               value={data}
               onChange={e => { handleDataInput(e); setErrors(prev => ({ ...prev, data: undefined })); }}
@@ -193,15 +203,18 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
               className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3.5 text-white placeholder-gray-500 text-base focus:outline-none focus:border-[#D4AF37]/50 focus:ring-1 focus:ring-[#D4AF37]/35 transition-all duration-300"
               required
             />
-            {errors.data && <p className="text-red-400 text-xs mt-1">{errors.data}</p>}
+            <p id="pub-data-tip" className="text-xs text-gray-400">A data entra no cálculo dos seus números. Use DD/MM/AAAA.</p>
+            {errors.data && <p id="pub-data-error" role="alert" className="text-red-400 text-xs mt-1">{errors.data}</p>}
           </div>
 
           <div className="space-y-2">
             <label htmlFor="pub-email" className="block text-sm font-semibold uppercase tracking-wider text-gray-400">
-              Seu Melhor E-mail
+              Seu E-mail (obrigatório)
             </label>
             <input
               id="pub-email"
+              aria-invalid={Boolean(errors.email)}
+              aria-describedby={errors.email ? 'pub-email-error' : undefined}
               type="email"
               value={email}
               onChange={e => { setEmail(e.target.value); setErrors(prev => ({ ...prev, email: undefined })); }}
@@ -210,7 +223,7 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
               autoComplete="email"
               required
             />
-            {errors.email && <p className="text-red-400 text-xs mt-1">{errors.email}</p>}
+            {errors.email && <p id="pub-email-error" role="alert" className="text-red-400 text-xs mt-1">{errors.email}</p>}
           </div>
         </div>
 
@@ -228,7 +241,7 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
             className="mt-0.5 h-5 w-5 shrink-0 accent-[#d4af37] rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[#bea5ff]/50"
           />
           <span className="text-sm leading-relaxed text-[#e5e2e1]">
-            Quero receber dicas e novidades do Nome Magnético por e-mail
+            Também quero receber dicas e novidades do Nome Magnético por e-mail (opcional).
           </span>
         </label>
 
@@ -257,7 +270,7 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
         ) : null}
 
         {apiError && (
-          <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-red-400 text-sm">
+          <div role="alert" className="bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-red-400 text-sm">
             {apiError}
           </div>
         )}
@@ -270,15 +283,16 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
           {loading ? (
             <>
               <span className="w-5 h-5 border-2 border-[#e5e2e1]/30 border-t-[#e5e2e1] rounded-full animate-spin" />
-              Processando e Gerando PDF...
+              Preparando sua análise...
             </>
           ) : (
-            'Receber Minha Análise'
+            'Ver minha nota grátis'
           )}
         </button>
 
         <p className="text-center text-gray-500 text-xs mt-4">
-          Sua análise gratuita será enviada em formato PDF premium diretamente para seu e-mail.
+          Veja a nota na tela. O PDF gratuito é enviado para o e-mail informado.
+          {' '}Saiba como tratamos seus dados na <a href="/privacidade" className="text-[#D4AF37] underline">Política de Privacidade</a>.
         </p>
       </form>
 

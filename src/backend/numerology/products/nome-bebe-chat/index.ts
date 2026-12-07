@@ -6,7 +6,7 @@
  *
  * - Nomes dos pais (até 5) entram no ranking com a etiqueta "Seu nome", analisados mesmo
  *   quando não passam nas regras (a pessoa pediu para ver).
- * - Sugestões: zero bloqueio nos 4 triângulos, sem tensão vibracional e nota mínima de 70.
+ * - Sugestões: zero bloqueio nos 4 triângulos, sem tensão vibracional e nota mínima de 80.
  * - Data prevista: cada nome é calculado em todos os dias da janela; ganha quem fica bom no
  *   maior número de dias ("Bom em X dos Y dias possíveis").
  * - Ordem dos sobrenomes: testa as permutações (até 3 sobrenomes) e usa a melhor.
@@ -119,18 +119,26 @@ function semAcento(s: string): string {
 }
 
 /**
- * Chaves dos primeiros nomes já mostrados. O chat envia o nome completo, com os sobrenomes em
- * qualquer ordem ou só parte deles; o banco de nomes guarda só o primeiro nome.
+ * O chat envia nomes completos. Retira cada sobrenome inteiro no máximo uma vez,
+ * preservando as palavras do prenome composto e as partículas de sobrenomes como "de Souza".
  */
 function primeirosNomesVistos(vistos: readonly string[], sobrenomes: readonly string[]): Set<string> {
-  const daFamilia = new Set(sobrenomes.flatMap((x) => semAcento(x).split(/\s+/)).filter(Boolean));
-  return new Set(
-    vistos.map((v) => {
-      const partes = semAcento(v).split(/\s+/).filter(Boolean);
-      while (partes.length > 1 && daFamilia.has(partes[partes.length - 1]!)) partes.pop();
-      return partes.join(' ');
-    }),
-  );
+  const daFamilia = sobrenomes
+    .map((s) => semAcento(s.trim().replace(/\s+/g, ' ')))
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length);
+  return new Set(vistos.flatMap((v) => {
+    const completo = semAcento(v.trim().replace(/\s+/g, ' '));
+    let prenome = completo;
+    const restantes = [...daFamilia];
+    while (restantes.length > 0) {
+      const indice = restantes.findIndex((s) => prenome.endsWith(' ' + s));
+      if (indice < 0) break;
+      const [sobrenome] = restantes.splice(indice, 1);
+      prenome = prenome.slice(0, -(sobrenome!.length + 1));
+    }
+    return [completo, prenome];
+  }));
 }
 
 /** Todas as ordens dos sobrenomes (até 3). Com mais, só a ordem informada. */
@@ -151,6 +159,11 @@ export function ordensDeSobrenomes(sobrenomes: readonly string[]): string[][] {
 
 function nomeCompleto(primeiro: string, sobrenomes: readonly string[]): string {
   return [primeiro, ...sobrenomes].filter(Boolean).join(' ');
+}
+
+function avisoOrdemSobrenomes(informados: readonly string[], usados: readonly string[]): string {
+  if (!usados.some((sobrenome, indice) => sobrenome !== informados[indice])) return '';
+  return 'A ordem dos sobrenomes mudou em relação à que vocês informaram.';
 }
 
 interface MelhorOrdem {
@@ -274,16 +287,16 @@ function selecionarSugestoes(
   centro: string,
   datas: readonly string[],
   estilos: EstiloNome[],
-  aoAvaliar?: (a: AvaliacaoCandidato) => void,
+  aoAvaliar?: (temBloqueio: boolean) => void,
 ): Escolhido[] {
   // Fase 1: data de referência, melhor ordem de sobrenomes.
   const fase1 = candidatos
     .map((p) => {
       const ordem = melhorOrdem(p.nome, ordens, centro);
-      aoAvaliar?.(ordem.avaliacao);
+      aoAvaliar?.(ordem.avaliacao.temBloqueio);
       return { p, ordem, estilo: aderenciaEstilo(p, estilos) };
     })
-    // Regra geral: sem bloqueio e nota 80 ou mais, do mais próximo de 100 para baixo (estilo só desempata).
+    // As regras de oferta são aplicadas antes de considerar o estilo.
     .filter((x) => candidatoOfertavel(x.ordem.avaliacao, NOTA_MINIMA_NOME_NOVO))
     .sort(
       (a, b) =>
@@ -361,6 +374,7 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
   const estilos: EstiloNome[] = estilosValidos(entrada.estilos);
   const sobrenomes = entrada.sobrenomes.map((x) => x.trim()).filter(Boolean);
   const sobrenomesSeq = sobrenomesComSequencia(sobrenomes, centro);
+  const sobrenomesBloqueados = new Set(sobrenomesSeq.map((item) => item.sobrenome));
   const extras = {
     sobrenomesComSequencia: sobrenomesSeq,
     combinacoesLivres: sobrenomesSeq.length > 0 ? combinacoesLivresDeSobrenome(sobrenomes, centro) : [],
@@ -381,7 +395,7 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
     vistosPais.add(chave);
     const ordem = melhorOrdem(nome, ordens, centro);
     const est = estatisticaJanela(nomeCompleto(nome, ordem.sobrenomes), datas);
-    const itemPais = montar(nome, 'seus_nomes', 'seu', ordem, est, '');
+    const itemPais = montar(nome, 'seus_nomes', 'seu', ordem, est, avisoOrdemSobrenomes(sobrenomes, ordem.sobrenomes));
     if (datas.length > 1) itemPais.calendario = calendarioDoNome(itemPais.nomeCompleto, datas, NOTA_MINIMA_NOME_LIVRE);
     seusNomes.push(itemPais);
   }
@@ -408,24 +422,35 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
     // (com certos sobrenomes, poucos nomes passam nas regras).
     const candidatos = pool.filter((p) => p.grupo === grupo);
 
-    const escolhidos: Array<Escolhido & { omitidos: string[] }> = selecionarSugestoes(
-      candidatos,
-      quant,
-      ordens,
-      centro,
-      datas,
-      estilos,
-      (a) => {
-        testados++;
-        if (a.temBloqueio) testadosComBloqueio++;
-      },
-    ).map((x) => ({ ...x, omitidos: [] as string[] }));
+    const escolhidos: Array<Escolhido & { omitidos: string[] }> = [];
+    if (sobrenomesBloqueados.size > 0) {
+      // Uma sequência interna do sobrenome permanece em qualquer ordem ou combinação que o use.
+      testados += candidatos.length;
+      testadosComBloqueio += candidatos.length;
+    } else {
+      const nomes = selecionarSugestoes(
+        candidatos,
+        quant,
+        ordens,
+        centro,
+        datas,
+        estilos,
+        (temBloqueio) => {
+          testados++;
+          if (temBloqueio) testadosComBloqueio++;
+        },
+      );
+      escolhidos.push(...nomes.map((x) => ({ ...x, omitidos: [] })));
+    }
 
     // DEV-359: um sobrenome já forma sequência. Completa o grupo com combinações menores dos
     // sobrenomes (primeiro as que mantêm mais nomes da família), com as mesmas regras.
     if (sobrenomesSeq.length > 0) {
       for (let n = Math.min(sobrenomes.length, 4) - 1; n >= 1 && escolhidos.length < quant; n--) {
-        const ordensMenores = subconjuntos(sobrenomes.slice(0, 4), n).flatMap((c) => ordensDeSobrenomes(c));
+        const ordensMenores = subconjuntos(sobrenomes.slice(0, 4), n)
+          .filter((combo) => combo.every((sobrenome) => !sobrenomesBloqueados.has(sobrenome)))
+          .flatMap(ordensDeSobrenomes);
+        if (ordensMenores.length === 0) continue;
         const usados = new Set(escolhidos.map((x) => x.p.nome));
         const novos = selecionarSugestoes(
           candidatos.filter((p) => !usados.has(p.nome)),
@@ -441,17 +466,18 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
       }
     }
 
-    // O estilo escolhe quem entra; a lista sai do mais próximo de 100 para baixo.
-    escolhidos.sort(
+    // O estilo só seleciona finalistas. A ordem exibida segue nota, média e nome.
+    const ordenados = escolhidos.sort(
       (a, b) =>
         b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
         b.est.mediaNota - a.est.mediaNota ||
         a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
     );
 
-    for (const x of escolhidos) {
+    for (const x of ordenados) {
       const foraDoEstilo = estilos.length > 0 && aderenciaEstilo(x.p, estilos) === 0;
       const notas = [
+        avisoOrdemSobrenomes(sobrenomes.filter((sobrenome) => !x.omitidos.includes(sobrenome)), x.ordem.sobrenomes),
         x.omitidos.length > 0 ? `Sem ${x.omitidos.join(' e ')} no nome, para ficar livre de sequências.` : '',
         foraDoEstilo ? 'Fora do estilo escolhido, mas combina com o mapa do bebê.' : '',
       ]

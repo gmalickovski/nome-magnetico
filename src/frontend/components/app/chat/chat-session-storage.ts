@@ -38,6 +38,8 @@ export interface PersistedChatSession {
   collectState: ChatCollectState;
   sobrenomesDetectados: string[];
   radarAxes: RadarAxesData | null;
+  /** Só a quantidade; a data prevista já fica em collectState.bebeData. */
+  babyWindowDays?: number;
   summaryItems: ReadingSummaryItem[];
   basePanel: ResultPanelData | null;
   birthReadingSummary?: ChatReadingSummary | null;
@@ -82,6 +84,17 @@ export function loadChatSession(userId: string): PersistedChatSession | null {
   } catch {
     return null;
   }
+}
+
+/** Remonta a janela sem gravar outra cópia da data de nascimento prevista. */
+export function restoreBabyWindow(
+  session: Pick<PersistedChatSession, 'collectState' | 'babyWindowDays'>,
+): { dias: number; centro: string } | null {
+  const { bebeSituacao, bebeDataTipo, bebeData } = session.collectState;
+  const dias = session.babyWindowDays;
+  if (bebeSituacao !== 'nao_nasceu' || bebeDataTipo !== 'prevista' || !bebeData) return null;
+  if (typeof dias !== 'number' || !Number.isSafeInteger(dias) || dias < 1) return null;
+  return { dias, centro: bebeData };
 }
 
 export type ChatSessionSnapshotFields = Omit<PersistedChatSession, 'version' | 'savedAt'>;

@@ -1,0 +1,8 @@
+---
+if (!Astro.locals.user) {
+  return Astro.redirect('/auth/login');
+}
+
+// Mantém a URL da área logada e serve o mesmo widget e a mesma política de frames.
+return Astro.rewrite('/suporte-piloto');
+---

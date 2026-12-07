@@ -3,12 +3,14 @@ import type { NichePageCopy } from './niche-types.js';
 
 export interface NicheFinalCtaSectionProps {
   copy: NichePageCopy;
+  href?: string;
+  reviewOffer?: boolean;
 }
 
 /**
  * Seção 9 das páginas de nicho: CTA final abrindo o chat já no caminho certo.
  */
-export function NicheFinalCtaSection({ copy }: NicheFinalCtaSectionProps) {
+export function NicheFinalCtaSection({ copy, href, reviewOffer }: NicheFinalCtaSectionProps) {
   return (
     <section id="cta-final" className={`${landingSectionSpacingClass} bg-[#111111]`}>
       <div className={landingSectionShellClass}>
@@ -24,12 +26,12 @@ export function NicheFinalCtaSection({ copy }: NicheFinalCtaSectionProps) {
           </p>
           <div className="mt-8 flex justify-center">
             <a
-              href={copy.ctaHref}
+              href={href ?? copy.ctaHref}
               data-cta-id={copy.finalCta.ctaId}
               data-cta-position="cta_final"
               className="inline-flex min-h-12 items-center justify-center rounded-full bg-[#D4AF37] hover:bg-[#f2ca50] px-8 py-3.5 text-base font-semibold text-[#131313] shadow-lg shadow-[#D4AF37]/20 transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]"
             >
-              {copy.finalCta.ctaLabel}
+              {reviewOffer ? 'Ver preço e como começar' : copy.finalCta.ctaLabel}
             </a>
           </div>
           <p className="mt-5 text-xs sm:text-sm text-[#9e9b95]">{copy.finalCta.footnote}</p>

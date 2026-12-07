@@ -158,21 +158,23 @@ describe('DEV-266 · PDF integração offline', () => {
     assert.ok(pDest['pdf-harmonizacao-comparativa'] >= 1, 'pdf-harmonizacao-comparativa pago');
     assert.ok(pDest['pdf-harmonizacao-mapa'] >= pDest['pdf-harmonizacao']);
     assert.ok(pDest['pdf-essencia-arquetipo'] >= pDest['pdf-essencia'] && pDest['pdf-essencia-arquetipo'] < pDest['pdf-essencia-triangulo-vida'], 'arquétipo de nascimento na Essência antes do Triângulo da Vida');
-    assert.ok(pDest['pdf-harmonizado-arquetipo'] >= pDest['pdf-nome-harmonizado'] && pDest['pdf-harmonizado-arquetipo'] <= pDest['pdf-harmonizado-triangulo-vida'], 'arquétipo harmonizado na Parte 3 antes/junto do Triângulo da Vida');
+    assert.ok(pDest['pdf-essencia-triangulo-vida'] < pDest['pdf-essencia-karma'], 'Triângulo da Vida antes de O Peso do Passado');
+    assert.ok(pDest['pdf-harmonizacao-comparativa'] < pDest['pdf-harmonizado-triangulo-vida']);
+    assert.ok(pDest['pdf-harmonizado-triangulo-vida'] < pDest['pdf-nome-harmonizado'], 'Triângulo da Vida na Harmonização, antes da Parte 3');
+    assert.ok(pDest['pdf-harmonizado-arquetipo'] >= pDest['pdf-nome-harmonizado'], 'arquétipo harmonizado na Parte 3');
     assert.ok(pDest['pdf-harmonizado-arquetipo'] < pDest['pdf-anexos'], 'arquétipo fora dos anexos');
     assert.ok(pDest['pdf-guia'] > pDest['pdf-nome-harmonizado'], 'Parte 4 após Parte 3');
     assert.ok(pDest['pdf-anexos'] > pDest['pdf-treino'], 'Anexos após folha de treino');
     const annexFirstPage = paidTextPages[pDest['pdf-anexos'] - 1];
-    assert.ok(compactText(annexFirstPage).includes('triangulopessoal'), 'Anexo 1 abre com Triângulo Pessoal lado a lado');
-    assert.equal(pDest['pdf-anexos-triangulos'], pDest['pdf-anexos'], 'triângulos pertencem à abertura de Anexos');
-    for (const prefix of ['pdf-essencia-triangulo-', 'pdf-harmonizado-triangulo-']) {
-      for (const suffix of ['pessoal', 'social', 'destino']) assert.ok(pDest[prefix + suffix] >= pDest['pdf-anexos-triangulos']);
-    }
-    assert.ok(pDest['pdf-essencia-triangulo-vida'] < pDest['pdf-anexos-triangulos']);
-    assert.ok(pDest['pdf-harmonizado-triangulo-vida'] < pDest['pdf-anexos-triangulos']);
-    assert.ok(pDest['pdf-anexos-ciclos'] > pDest['pdf-essencia-triangulo-destino'], 'Ciclos do nome após os 3 anexos de dimensão');
-    assert.ok(paidTextPages.length <= 36, `PDF pago enxuto esperado (<=36 págs); got ${paidTextPages.length}`);
-
+    assert.ok(compactText(annexFirstPage).includes('leituracomplementar'));
+    assert.equal(pDest['pdf-anexos-essencia'], pDest['pdf-essencia-triangulo-pessoal']);
+    assert.equal(pDest['pdf-anexos-harmonizado'], pDest['pdf-harmonizado-triangulo-pessoal']);
+    const annexOrder = [
+      'pdf-essencia-triangulo-pessoal', 'pdf-essencia-triangulo-social', 'pdf-essencia-triangulo-destino',
+      'pdf-harmonizado-triangulo-pessoal', 'pdf-harmonizado-triangulo-social', 'pdf-harmonizado-triangulo-destino',
+      'pdf-anexos-ciclos', 'pdf-anexos-transicoes', 'pdf-arcanos',
+    ];
+    assert.deepEqual(annexOrder.map((id) => pDest[id]), [...new Set(annexOrder.map((id) => pDest[id]))].sort((a, b) => a - b));
 
     for (const [label, dests, ids] of [
       ['gratuito', gDest, PDF_TOC_ANCHOR_IDS.gratuito],

@@ -2,9 +2,15 @@
 import LandingLayout from '../layouts/LandingLayout.astro';
 import { LandingHeader } from '../frontend/components/landing/LandingHeader';
 import { LandingFooter } from '../frontend/components/landing/LandingFooter';
+import { loadPagePricing } from '../backend/pricing/astro-pricing';
+import { withCurrentOfferFaq } from '../frontend/lib/public-checkout';
 import { getSupabaseFaqs } from '../backend/faqs/getSupabaseFaqs';
 
-const faqs = await getSupabaseFaqs().catch(() => []);
+const [storedFaqs, pricing] = await Promise.all([
+  getSupabaseFaqs().catch(() => []),
+  loadPagePricing().catch(() => null),
+]);
+const faqs = withCurrentOfferFaq(storedFaqs, pricing?.prices.nome_social?.cents);
 
 const schemaFAQPage = {
   '@context': 'https://schema.org',
@@ -95,7 +101,7 @@ const schemaFAQPage = {
             href="/precos"
             class="bg-[#D4AF37] text-[#1A1A1A] font-bold px-6 py-3 rounded-xl hover:bg-[#f2ca50] transition-all duration-300 text-sm"
           >
-            Ver os Produtos
+            Ver o plano
           </a>
         </div>
       </div>
