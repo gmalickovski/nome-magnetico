@@ -1,4 +1,5 @@
 import React from 'react';
+import { captureFluxoWarning } from '../../../../sentry/fluxo.ts';
 import { renderToBuffer } from '@react-pdf/renderer';
 import type { ProductPDFProps } from './PDFTypes.ts';
 import { inspectNamedDestinations } from './pdfDestinationInspect.ts';
@@ -40,11 +41,8 @@ export async function renderProductPdfBuffer(
     }) as React.ReactElement,
   );
   const pass1Dests = await inspectNamedDestinations(Buffer.from(pass1));
-  if ('error' in pass1Dests) {
-    throw new Error(`pdf pass1 destinos: ${pass1Dests.error}`);
-  }
-
-  let tocPageNumbers = buildPageNumbers(pass1Dests, anchorIds, 1);
+  let tocPageNumbers = 'error' in pass1Dests ? {} : buildPageNumbers(pass1Dests, anchorIds, 1);
+  let ultimoBuffer = pass1;
 
   for (let attempt = 0; attempt < 6; attempt++) {
     const pass2 = await renderToBuffer(
@@ -53,14 +51,17 @@ export async function renderProductPdfBuffer(
         pdfRender: { omitTableOfContents: false, tocPageNumbers },
       }) as React.ReactElement,
     );
+    ultimoBuffer = pass2;
     const pass2Dests = await inspectNamedDestinations(Buffer.from(pass2));
-    if ('error' in pass2Dests) {
-      throw new Error(`pdf pass2 destinos: ${pass2Dests.error}`);
+    if ('error' in pass1Dests || 'error' in pass2Dests) {
+      captureFluxoWarning('pdf_sumario', 'pdf_sumario_destinos_indisponiveis');
+      return ultimoBuffer;
     }
     const actual = buildPageNumbers(pass2Dests, anchorIds, 0);
     if (anchorIds.every((id) => actual[id] === tocPageNumbers[id])) return pass2;
     tocPageNumbers = actual;
   }
 
-  throw new Error('pdf sumário: os destinos não estabilizaram durante a paginação');
+  captureFluxoWarning('pdf_sumario', 'pdf_sumario_paginacao_nao_estabilizou');
+  return ultimoBuffer;
 }

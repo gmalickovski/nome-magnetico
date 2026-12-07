@@ -58,7 +58,7 @@ function inspectPdf(buf: Buffer): { text: string } {
   }
   assert.equal(pageText.length, Number(pagesMatch?.[1]), 'nenhuma página sem texto');
   assert.match(pageText.at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
-  assert.ok(pageText.slice(2, -1).some(page => /Triângulo Pessoal/i.test(page)));
+  assert.ok(pageText.slice(2, -1).some(page => /Triângulos? Pessoal/i.test(page)));
   assert.ok(pageText.slice(2, -1).some(page => /Fases do crescimento/i.test(page)));
   return { text: run.stdout };
 }
@@ -309,6 +309,12 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     const corrido = text.replace(/\s+/g, ' ');
     assertCleanBabyText(corrido);
     assert.match(corrido, /Do registrado ao harmonizado/i);
+    assert.match(corrido, /é um ponto de atenção, e não uma sentença sobre a criança/i);
+    assert.doesNotMatch(corrido, /conversem com o cartório ou com um advogado/i);
+    assert.match(corrido, /Triângulos Social e da Vida/i);
+    assert.match(corrido, /Triângulos Pessoal e do Destino/i);
+    assert.match(corrido, /Sequência 444/);
+    assert.match(corrido, /Lição \d.*?pontos/i);
     assert.match(corrido, /Bloqueios na Vida 444 Nenhum/);
     assert.match(corrido, /Nome de registro.*?Nota de referência: 54 de 100/i);
     assert.doesNotMatch(corrido, /Janela de Datas|Os dias possíveis do parto/i);
@@ -316,7 +322,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     const secoes = text.split('').map((page) => page.replace(/\s+/g, ' '));
     const anexo = secoes.findIndex((page) => /Leitura complementar, não muda a nota/i.test(page));
     const registradoNoAnexo = secoes.findIndex((page) => /Cada letra vira um número e os pares são somados/i.test(page));
-    assert.ok(anexo >= 0 && registradoNoAnexo > anexo);
+    assert.ok(anexo >= 0 && registradoNoAnexo >= anexo);
     assert.match(corrido, /Como usar/);
     assert.match(corrido, /como está no registro/);
     assert.match(corrido, /As cores de Lucas/i);

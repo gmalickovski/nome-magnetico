@@ -17,6 +17,7 @@
  *
  * Caminhos: próximo, totalmente novo, os dois, nome testado por você (pode ter bloqueio) e personagem.
  */
+import { textoArcanoNoPdf } from './shared/pdfTextoArcano';
 import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { Document, Page, View, Text, Svg, Circle } from '@react-pdf/renderer';
 import { PDFPageHeader } from './shared/PDFPageHeader';
@@ -177,8 +178,9 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
   const areaRotulo =
     areaId === 'outra'
       ? perfilChat.areaArtisticaOutro?.trim() || 'Artista'
-      : labelAreaArtistica(areaId) ?? 'Artista';
-  const areaLower = areaRotulo.toLowerCase();
+      : areaId === 'cantor' ? 'Canto' : labelAreaArtistica(areaId) ?? 'Artista';
+  const areaLower = areaId === 'cantor' ? 'quem canta' : areaRotulo.toLowerCase();
+  const trabalhoNaArea = areaId === 'cantor' ? 'no seu trabalho musical' : `no seu trabalho como ${areaLower}`;
 
   const detalhesLista = (perfilChat.detalheArtistico ?? [])
     .map((id) => labelDetalheArtistico(perfilChat.areaArtistica, id))
@@ -194,7 +196,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
     : 'Livre';
 
   const cincoArt = calcularCincoNumeros(nomeArtistico, dataNascRaw);
-  const avaliacaoArt = avaliarNome(nomeArtistico, dataNascRaw);
+  const avaliacaoArt = avaliarNome(nomeArtistico, dataNascRaw, { detalharDescontos: true });
   const scoreArt = avaliacaoArt.score_v3;
   const faixaArt = faixaNotaPapel(scoreArt);
   const expArtChave = chaveExpressao(cincoArt.expressao);
@@ -378,7 +380,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
           <H3 theme={theme}>Seu nome artístico em 1 página</H3>
           <H1 theme={theme}>{nomeArtistico}</H1>
           <P theme={theme} size={9.5}>
-            O nome escolhido para o palco, calculado com a sua data de nascimento e pensado para a sua área: {areaLower}, com imagem {imagemTexto.toLowerCase()}.
+            O nome escolhido para o palco, calculado com a sua data de nascimento e pensado para a sua área: {areaRotulo.toLowerCase()}, com imagem {imagemTexto.toLowerCase()}.
           </P>
         </View>
 
@@ -421,7 +423,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
               1. {nomeArtistico} {bloqueiosArt.length === 0 ? 'não apresenta bloqueios nos triângulos' : 'tem bloqueio nos triângulos'} e {sintoniaDestino === 'desfavoravel' ? 'fica em Tensão Vibracional com' : 'combina com'} a sua data de nascimento.
             </P>
             <P theme={theme} size={9.5}>
-              2. {explicacaoArea || `Este nome favorece ${qualidadeExp} para o seu trabalho como ${areaLower}.`}
+              2. {explicacaoArea || `Este nome favorece ${qualidadeExp} ${trabalhoNaArea}.`}
             </P>
             <P theme={theme} size={9.5}>
               3. Nos contratos e documentos vale o nome civil, {nomeCivil}: o nome artístico convive com ele.
@@ -490,7 +492,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
               Expressão {expArtChave} · {qualidadeExp} · {rotuloAfinidadeDetalhe(pesoAfinidadeArt)}
             </Text>
             <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>
-              {explicacaoArea || `Este nome favorece ${qualidadeExp} no trabalho como ${areaLower}.`}
+              {explicacaoArea || `Este nome favorece ${qualidadeExp} ${trabalhoNaArea}.`}
             </Text>
           </Card>
 
@@ -634,10 +636,10 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
               {trianguloVidaArt?.arcanoRegente} · {arcanoArt.nome} · {arcanoArt.palavraChave}
             </Text>
             <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>
-              {textoNoPalco('arcano', trianguloVidaArt?.arcanoRegente ?? 0, arcanoArt.descricao)}
+              {textoNoPalco('arcano', trianguloVidaArt?.arcanoRegente ?? 0, textoArcanoNoPdf(arcanoArt.descricao))}
             </Text>
             <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10, color: '#2E1B6B', marginTop: 6 }}>No palco, o desafio deste arcano</Text>
-            <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>{arcanoArt.desafio}</Text>
+            <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>{textoArcanoNoPdf(arcanoArt.desafio)}</Text>
           </Card>
         )}
 
@@ -815,6 +817,8 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
       <PDFAnexosNome
         nome={nomeArtistico}
         triangulos={triangulosArt}
+        dataNascimento={dataNascRaw}
+        vidaAnchor="pdf-artistico-triangulo"
         contexto="artista"
         tema={{ fundoPagina: theme.paginaFundo, texto: theme.destaqueTexto, tinta: theme.tinta, corpo: theme.tintaSuave, apagado: theme.apagado, arcanoFundo: COR_FIXA.arcanoFundo, arcanoTexto: COR_FIXA.arcanoTexto, destaque: COR_FIXA.arcano }}
         pageStyle={pagePaperStyle}
@@ -830,7 +834,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         triangulo={trianguloVidaArt}
         nota={scoreArt}
         descontos={avaliacaoArt.descontos}
-        referencia={`A Expressão ${expArtChave} tem ${rotuloAfinidadeDetalhe(pesoAfinidadeArt)} com ${areaRotulo}. A afinidade orienta a ordem das sugestões.`}
+        referencia={`A Expressão ${expArtChave} tem ${rotuloAfinidadeDetalhe(pesoAfinidadeArt)} com a área de ${areaRotulo.toLowerCase()}. A afinidade orienta a ordem das sugestões.`}
       />
     </Document>
   );

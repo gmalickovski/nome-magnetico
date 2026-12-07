@@ -1,3 +1,4 @@
+import { textoArcanoNoPdf } from './pdfTextoArcano';
 import type { ReactNode } from 'react';
 import { View, Text, StyleSheet } from '@react-pdf/renderer';
 import { PDF_TYPOGRAPHY } from './PDFTheme';
@@ -106,7 +107,7 @@ export function PDFTriangleDetailsBlock({
             <Card theme={layoutTheme} fundo={COR_FIXA.arcanoFundo}>
               <H3 theme={layoutTheme} color={COR_FIXA.arcanoTexto}>{arcanosTitle}</H3>
               <H4 theme={layoutTheme} color="#2E1B6B">{`${data.arcanoRegente} · ${arc.nome}`}</H4>
-              <P theme={layoutTheme} size={9}>{arc.descricao}</P>
+              <P theme={layoutTheme} size={9}>{textoArcanoNoPdf(arc.descricao)}</P>
               <Nota theme={layoutTheme}>É o número da ponta do triângulo, marcado em roxo.</Nota>
             </Card>
           ) : null}
@@ -134,10 +135,10 @@ export function PDFTriangleDetailsBlock({
         <PDFArcanosBlock
           title={arcanosTitle}
           titleColor="#7C3AED"
-          arcanoRegente={arc}
+          arcanoRegente={arc && { ...arc, descricao: textoArcanoNoPdf(arc.descricao), desafio: textoArcanoNoPdf(arc.desafio) }}
           arcanosDePassagem={compact ? undefined : data.arcanosDePassagem}
           arcanoAtual={compact ? undefined : data.arcanoAtual}
-          arcanoAtualDescricao={!compact && arcAtual ? arcAtual.descricao : undefined}
+          arcanoAtualDescricao={!compact && arcAtual ? textoArcanoNoPdf(arcAtual.descricao) : undefined}
         />
       )}
     </>

@@ -13,6 +13,7 @@
  *   9. Parte 4 · Como usar (Guia + Como chegamos às sugestões + Folha de treino)
  *  10. Anexos (Leituras complementares + Ciclos do nome + Arcanos de Transição + Arcanos do mapa)
  */
+import { textoArcanoNoPdf } from './shared/pdfTextoArcano';
 import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { Document, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
 import { THEMES } from './shared/PDFTheme';
@@ -175,7 +176,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
   const triCellSizeNasc = Math.min(18, Math.max(5, Math.floor(430 / nascBaseLen) - 1));
 
   const compatNasc = avaliarCompatibilidade(cincoNumNasc.expressao ?? 1, cincoNumNasc.destino ?? 1);
-  const avaliacaoNasc = isV3 ? avaliarNome(nomeNascimento, dataNascimentoRaw) : null;
+  const avaliacaoNasc = isV3 ? avaliarNome(nomeNascimento, dataNascimentoRaw, { detalharDescontos: true }) : null;
   const scoreNasc = avaliacaoNasc?.score_v3
     ?? calcularScoreV1SemOcorrenciasExtras({
         bloqueios: bloqueiosNasc,
@@ -229,7 +230,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
     : debitosNasc;
 
   const compatSocial = avaliarCompatibilidade(cincoNumSocial.expressao ?? 1, cincoNumSocial.destino ?? 1);
-  const avaliacaoSocial = isV3 ? avaliarNome(nomeParaExibir, dataNascimentoRaw) : null;
+  const avaliacaoSocial = isV3 ? avaliarNome(nomeParaExibir, dataNascimentoRaw, { detalharDescontos: true }) : null;
   const scoreSocial = avaliacaoSocial?.score_v3
     ?? (isDifferentName
         ? calcularScoreV1SemOcorrenciasExtras({
@@ -248,6 +249,12 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
   const debitosAliviados = debitosNasc.filter((d) => !d.fixo && !debitosSocial.some((ds) => ds.numero === d.numero));
   const debitosFixos = debitosNasc.filter((d) => d.fixo);
 
+  const escolhidaTemBloqueioVida = triangulosSocial.vida.sequenciasNegativas.length > 0;
+  const opcoesExibidas = rankingSomenteChat ? nomesCandidatos : nomesCandidatos.slice(0, 10);
+  const opcoesComNotaMaior = opcoesExibidas.filter((opcao) => opcao.score > scoreSocial);
+  const alternativaComBloqueioNaVida = opcoesComNotaMaior.find((opcao) =>
+    opcao.bloqueios.some((bloqueio) => bloqueio.triangulos.includes('vida')),
+  );
   const bloqueiosRestantes = bloqueiosSocial.filter((b) => b.triangulos.includes('vida'));
   const bloqueiosEliminados = bloqueiosNasc.filter((b) => b.triangulos.includes('vida')
     && !bloqueiosRestantes.some((bs) => bs.codigo === b.codigo));
@@ -380,8 +387,17 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
               Uma opção de nota maior pode ter sequências nas leituras complementares. A marca “Selecionada” indica a escolha registrada no chat.
             </P>
 
+            {opcoesComNotaMaior.length > 0 && (
+              <Card theme={layoutTheme} alt style={{ marginTop: 8 }}>
+                <P theme={layoutTheme} size={9}>
+                  {!escolhidaTemBloqueioVida && alternativaComBloqueioNaVida
+                    ? `A maior nota nem sempre é a escolhida. ${alternativaComBloqueioNaVida.nomeCompleto} recebeu ${alternativaComBloqueioNaVida.score} e tem bloqueio no Triângulo da Vida. ${nomeParaExibir}, com nota ${scoreSocial}, não tem esse bloqueio. A escolha é sua.`
+                    : 'A nota é uma referência. As duas opções são válidas, e a assinatura deste relatório foi escolhida por você.'}
+                </P>
+              </Card>
+            )}
             <View style={{ gap: 7, marginTop: 6 }}>
-              {(rankingSomenteChat ? nomesCandidatos : nomesCandidatos.slice(0, 10)).map((c, i: number) => {
+              {opcoesExibidas.map((c, i: number) => {
                 const faixa = faixaNotaPapel(c.score);
                 const isAssinaturaSelecionada =
                   c.nomeCompleto.trim().toLowerCase() === nomeParaExibir.trim().toLowerCase();
@@ -696,6 +712,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
 
       {/* 10. ANEXOS */}
       <PDFAnexoTriangulos
+        dataNascimento={dataNascimentoRaw}
         nomeNascimento={nomeNascimento}
         nomeParaExibir={nomeParaExibir}
         triangulosNasc={triangulosNasc}
@@ -732,8 +749,8 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
                 <H3 theme={layoutTheme} color={COR_FIXA.arcanoTexto}>{arc.nome === `Arcano ${n}` ? arc.nome : `Arcano ${n} · ${arc.nome}`}</H3>
                 {arc.numero !== n && <Nota theme={layoutTheme}>Leitura pelo arcano {arc.numero}</Nota>}
                 <H4 theme={layoutTheme}>{arc.palavraChave}</H4>
-                <P theme={layoutTheme} size={9}>{arc.descricao}</P>
-                {arc.desafio && <P theme={layoutTheme} size={8.5}>Desafio: {arc.desafio}</P>}
+                <P theme={layoutTheme} size={9}>{textoArcanoNoPdf(arc.descricao)}</P>
+                {arc.desafio && <P theme={layoutTheme} size={8.5}>Desafio: {textoArcanoNoPdf(arc.desafio)}</P>}
               </Card>
             );
           })}

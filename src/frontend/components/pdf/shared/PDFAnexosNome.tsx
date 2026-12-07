@@ -1,13 +1,15 @@
+import { textoArcanoNoPdf } from './pdfTextoArcano';
 import type { ReactNode } from 'react';
 /**
  * Anexos de um nome só (DEV-359): triângulos Pessoal, Social e do Destino e os ciclos do nome
  * (arcanos de trânsito), para o manual do bebê e o PDF do nome artístico. Leitura complementar:
  * não entra na nota. Cada triângulo ocupa a largura inteira, com o arcano e o texto completo abaixo.
  */
-import { Page, View, Text } from '@react-pdf/renderer';
+import { Link, Page, View, Text } from '@react-pdf/renderer';
 import type { Style } from '@react-pdf/types';
 import { BODY_FONT, BODY_FONT_BOLD, TITLE_FONT } from './PDFFonts';
 import { TrianguloPiramideInline } from './PDFMarkdownRenderer';
+import { agruparTriangulosComplementares, DIMENSAO_TITULO } from './pdfTriangulosIguais';
 import { PDFSectionAnchor } from './PDFSectionAnchor';
 import { LEITURA } from '../../../../shared/textos/leitura-telas';
 import { getArcano } from '../../../../backend/numerology/arcanos';
@@ -24,12 +26,6 @@ export interface TemaAnexos {
   arcanoTexto: string;
   destaque: string;
 }
-
-const DIMENSOES: Array<{ k: 'pessoal' | 'social' | 'destino'; titulo: string }> = [
-  { k: 'pessoal', titulo: 'Triângulo Pessoal' },
-  { k: 'social', titulo: 'Triângulo Social' },
-  { k: 'destino', titulo: 'Triângulo do Destino' },
-];
 
 function letrasDe(nome: string): string[] {
   return nome.replace(/\s+/g, '').replace(/[^a-zA-ZÀ-ÖØ-öø-ÿ]/g, '').toUpperCase().split('');
@@ -68,7 +64,7 @@ function CartaoArcano({ numero, rotulo, tema, contexto, passagem = false }: {
           <Text style={texto}>Como acolher: {bebe.comoAcolher}</Text>
         </View>
       ) : (
-        <Text style={texto}>{arc.descricao}</Text>
+        <Text style={texto}>{textoArcanoNoPdf(arc.descricao)}</Text>
       )}
     </View>
   );
@@ -128,6 +124,9 @@ function Ciclos({ triangulo, tema, contexto }: { triangulo: Triangulo; tema: Tem
 export function PDFAnexosNome({
   nome,
   triangulos,
+  dataNascimento,
+  vidaAnchor,
+  vidaNoAnexo,
   contexto,
   tema,
   pageStyle,
@@ -136,6 +135,9 @@ export function PDFAnexosNome({
 }: {
   nome: string;
   triangulos: TodosTriangulos;
+  dataNascimento: string;
+  vidaAnchor: string;
+  vidaNoAnexo?: ReactNode;
   contexto: 'bebe' | 'artista';
   tema: TemaAnexos;
   pageStyle: Style;
@@ -143,28 +145,40 @@ export function PDFAnexosNome({
   /** Rodapé do PDF que usa os anexos (aviso e número da página). */
   rodape?: ReactNode;
 }) {
+  const grupos = agruparTriangulosComplementares(triangulos, dataNascimento);
   const letras = letrasDe(nome);
   const cell = Math.min(13, Math.max(5, Math.floor(430 / Math.max(letras.length, 1)) - 1));
   const p = (s: string) => <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: tema.corpo, marginBottom: 8 }}>{s}</Text>;
   return (
     <>
-      {DIMENSOES.map((d, ordem) => {
-        const tri = triangulos[d.k];
-        if (!tri) return null;
+      {grupos.map(({ primeira, dimensoes, titulo, coincideVida, coincidencia }, ordem) => {
+        const tri = triangulos[primeira];
         return (
-          <Page key={d.k} size="A4" style={pageStyle}>
+          <Page key={primeira} size="A4" style={pageStyle}>
             {ordem === 0 && <PDFSectionAnchor id="pdf-anexos" bookmark={{ title: 'Anexos', fit: true }} />}
-            <Cabecalho titulo={d.titulo} rotulo={`Anexos · leitura complementar · ${ordem + 1} de 3`} tema={tema} nomeCabecalho={nomeCabecalho} />
+            <Cabecalho titulo={titulo} rotulo={`Anexos · leitura complementar · ${ordem + 1} de ${grupos.length}`} tema={tema} nomeCabecalho={nomeCabecalho} />
+            {dimensoes.map((dimensao) => (
+              <PDFSectionAnchor key={dimensao} id={`pdf-anexos-triangulo-${dimensao}`} bookmark={{ title: DIMENSAO_TITULO[dimensao], fit: true }} />
+            ))}
             <View style={{ backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10, marginBottom: 8 }} wrap={false}>
               <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: tri.sequenciasNegativas.length > 0 ? '#92400E' : '#047857' }}>
                 {tri.sequenciasNegativas.length > 0 ? `Sequência ${tri.sequenciasNegativas.join(', ')}` : 'Sem sequência repetida'}
               </Text>
             </View>
-            {p((contexto === 'bebe' ? LEITURA.trianguloBebe : LEITURA.trianguloArtistico)[d.k]!)}
-            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, alignItems: 'center' }}>
-              <TrianguloPiramideInline data={tri} label="" cellSize={cell} letras={letras} />
-            </View>
-            {tri.arcanoRegente ? <CartaoArcano numero={tri.arcanoRegente} rotulo="Arcano regente deste triângulo" tema={tema} contexto={contexto} /> : null}
+            {dimensoes.map((dimensao) => <View key={dimensao}>{p((contexto === 'bebe' ? LEITURA.trianguloBebe : LEITURA.trianguloArtistico)[dimensao]!)}</View>)}
+            {coincidencia && p(coincidencia)}
+            {coincideVida ? vidaNoAnexo ?? (
+              <Link src={`#${vidaAnchor}`} style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: tema.destaque }}>
+                Consulte o diagrama e o arcano no Triângulo da Vida.
+              </Link>
+            ) : (
+              <>
+                <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, alignItems: 'center' }}>
+                  <TrianguloPiramideInline data={tri} label="" cellSize={cell} letras={letras} />
+                </View>
+                {tri.arcanoRegente ? <CartaoArcano numero={tri.arcanoRegente} rotulo="Arcano regente deste triângulo" tema={tema} contexto={contexto} /> : null}
+              </>
+            )}
             {rodape}
           </Page>
         );

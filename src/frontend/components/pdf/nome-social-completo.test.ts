@@ -5,6 +5,7 @@ import { getArquetipo } from '../../../backend/numerology/archetypes';
 import { calcularCincoNumeros } from '../../../backend/numerology/numbers';
 import { getArcano } from '../../../backend/numerology/arcanos';
 import { calcularTodosTriangulos, type Triangulo } from '../../../backend/numerology/triangle';
+import { textoArcanoNoPdf } from './shared/pdfTextoArcano';
 import { NomeSocialPDF } from './NomeSocialPDF';
 import { extrairEncerramento } from './layout/PDFEncerramentoNomeSocial';
 import { formatAnalysisText } from '../../../utils/textFormatter';
@@ -94,6 +95,7 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
     previous = page;
   }
 
+  assert.doesNotMatch(pages.join(' '), /Vida e complementares|\bo homem\b|O arcado do Carro/i);
   const principal = pages.slice(anchors['pdf-ranking'] - 1, anchors['pdf-anexos'] - 1).join(' ');
   assert.doesNotMatch(principal, /Triângulo (?:Pessoal|Social|do Destino) · regente/i);
   assert.ok(anchors['pdf-essencia-arquetipo'] < anchors['pdf-essencia-triangulo-vida']);
@@ -117,7 +119,7 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
     if (exigeStatus || triangulo.sequenciasNegativas.length > 0) {
       assert.match(leitura.slice(0, intro), /bloqueios/);
     }
-    assert.ok(leitura.slice(arcano).includes(compact(getArcano(triangulo.arcanoRegente!).descricao)));
+    assert.ok(leitura.slice(arcano).includes(compact(textoArcanoNoPdf(getArcano(triangulo.arcanoRegente!).descricao))));
   };
   verificarLeitura(trecho('pdf-essencia-triangulo-vida', 'pdf-essencia-karma'), 'mostra os padrões da assinatura original', triNascimento.vida, false);
   verificarLeitura(trecho('pdf-harmonizado-triangulo-vida', 'pdf-nome-harmonizado'), 'usa os valores das letras desse nome', triHarmonizado.vida);
@@ -178,8 +180,8 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
   for (const [index, n] of esperados.entries()) {
     const item = compact(glossario.slice(itens[index].index, itens[index + 1]?.index));
     const arcano = getArcano(n);
-    assert.ok(item.includes(compact(arcano.descricao)), `descrição integral do arcano ${n}`);
-    assert.ok(item.includes(compact(arcano.desafio)), `última linha do arcano ${n}`);
+    assert.ok(item.includes(compact(textoArcanoNoPdf(arcano.descricao))), `descrição integral do arcano ${n}`);
+    assert.ok(item.includes(compact(textoArcanoNoPdf(arcano.desafio))), `última linha do arcano ${n}`);
   }
 });
 
