@@ -1,3 +1,7 @@
+import { z } from 'zod';
+
+const deepParameter = z.literal('1').nullable();
+
 type ProbeResult = { status: 'ok'; db: 'ok'; ms: number } | { status: 'degraded'; db: 'error' };
 
 type Dependencies = {
@@ -43,9 +47,9 @@ export function createHealthProbe({ readDatabase, reportFailure, now = () => per
   }
 
   return async (url: URL): Promise<Response> => {
-    const deep = url.searchParams.get('deep');
-    if (deep === null) return json({ status: 'ok' });
-    if (deep !== '1') return json({ status: 'invalid_request' }, 400);
+    const deep = deepParameter.safeParse(url.searchParams.get('deep'));
+    if (!deep.success) return json({ status: 'invalid_request' }, 400);
+    if (deep.data === null) return json({ status: 'ok' });
 
     const age = last ? now() - last.completedAt : Infinity;
     if (last && age < 30_000) {
