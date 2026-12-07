@@ -207,7 +207,13 @@ it('revalida opções artísticas por nome e descarta uma opção legada que nã
 
   const real = opcoes.novos[0]!;
   const item = (s: typeof real) => ({ nome: s.nomeCompleto, nota: s.score, expressao: s.expressao, afinidade: s.afinidade });
-  const realPdf = parte4(await render(real.nomeCompleto, opcoes.proximos.map(item), opcoes.novos.map(item)));
+  const completo = await render(real.nomeCompleto, opcoes.proximos.map(s => ({ ...item(s), tecnica: s.tecnica })), opcoes.novos.map(item));
+  const realPdf = parte4(completo);
+  assert.match(completo, /Técnica:/);
+  const kit = completo.split('\f').find(page => page.includes('Cartão para compartilhar'));
+  assert.ok(kit?.includes(real.nomeCompleto));
+  assert.match(kit!, /Bio curta/);
+  assert.match(kit!, /Assinatura de e-mail/);
   assert.doesNotMatch(realPdf, /\bo homem\b|cantor ou cantora/i);
   for (const candidato of [...opcoes.novos, ...opcoes.proximos]) {
     assert.ok(realPdf.includes(candidato.nomeCompleto));
@@ -219,5 +225,6 @@ it('revalida opções artísticas por nome e descarta uma opção legada que nã
     { nome: escolhido, nota: 90, expressao: 3, afinidade: 1 }, { nome: 'Aurora Lis', nota: 87, expressao: 6 },
   ])).replace(/\s+/g, ' ');
   assert.match(antigo, new RegExp(`Tália Luar.*?${avaliarNome(escolhido, data).score_v3}.*?Expressão ${calcularExpressao(escolhido)}`));
+  assert.doesNotMatch(antigo, /Técnica:/);
   assert.doesNotMatch(antigo, /Aurora Lis|90 ·|Expressão 3 · maior afinidade/);
 });
