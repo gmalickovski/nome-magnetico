@@ -1894,23 +1894,34 @@ function NomeSocialChatInner({
     const abort = new AbortController(); manualAbort.current = abort;
     capturePostHogEvent('manual_name_started', {});
     try {
-      let sessionId = manualSessionId;
-      if (!sessionId) {
+      const iniciarSessao = async (): Promise<string> => {
         const context = resolveRadarContext(collectState);
         const start = await fetchWithAuth('/api/evaluate-name', {
           method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abort.signal,
           body: JSON.stringify({ action: 'start', chatKey: manualChatKey, nomeNascimento: confirmedName, dataNascimento: confirmedDate, areaFoco: context.areaFoco, ondeAssinaRaw: context.ondeAssinaRaw, sugestoesExistentes: suggestions.map(s => s.nome) }),
         });
-        const data = await start.json();
-        if (!start.ok) throw httpError(data.error || 'Não foi possível iniciar a avaliação.', start.status);
-        sessionId = data.sessionId; setManualSessionId(sessionId);
-        flushChatSessionToStorage({ manualSessionId: sessionId, manualChatKey });
-      }
-      const response = await fetchWithAuth('/api/evaluate-name', {
+        const startData = await start.json();
+        if (!start.ok) throw httpError(startData.error || 'Não foi possível iniciar a avaliação.', start.status);
+        return startData.sessionId as string;
+      };
+      const avaliar = (id: string) => fetchWithAuth('/api/evaluate-name', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: abort.signal,
-        body: JSON.stringify({ action: 'evaluate', sessionId, nome: manualDraft, sugestoesExistentes: suggestions.map(s => s.nome) }),
+        body: JSON.stringify({ action: 'evaluate', sessionId: id, nome: manualDraft, sugestoesExistentes: suggestions.map(s => s.nome) }),
       });
-      const data = await response.json();
+      let sessionId = manualSessionId || await iniciarSessao();
+      let response = await avaliar(sessionId);
+      let data = await response.json();
+      // DEV-421: sessão de antes do deploy (id antigo) ou vencida. Abre outra uma vez, sem pedir
+      // para a pessoa reiniciar a análise.
+      if (response.status === 410 && data.expired) {
+        sessionId = await iniciarSessao();
+        response = await avaliar(sessionId);
+        data = await response.json();
+      }
+      // O token muda a cada nome avaliado: guarda sempre o último.
+      if (typeof data.sessionId === 'string' && data.sessionId) sessionId = data.sessionId;
+      setManualSessionId(sessionId);
+      flushChatSessionToStorage({ manualSessionId: sessionId, manualChatKey, ...(response.ok && typeof data.used === 'number' ? { manualUsed: data.used } : {}) });
       if (!response.ok) {
         if (data.limiteManuais) setManualUsed(NOME_SOCIAL_MAX_MANUAIS);
         capturePostHogEvent(data.limiteManuais ? 'manual_name_limit' : 'manual_name_failed', { status: response.status });
