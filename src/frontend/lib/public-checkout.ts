@@ -19,18 +19,21 @@ export function hasCheckoutPrice(cents: number | null | undefined): boolean {
   return typeof cents === 'number' && Number.isSafeInteger(cents) && cents > 0;
 }
 
-export function withCurrentOfferFaq<T extends { question: string; answer: string; answer_html?: string | null }>(
+export const OFFER_FAQ_SLUG = 'quais-sao-os-precos';
+
+export function withCurrentOfferFaq<T extends { slug?: string | null; question: string; answer: string; answer_html?: string | null }>(
   items: T[],
   cents: number | null | undefined,
 ): T[] {
   return items.map(item => {
-    if (item.question.trim() !== 'Quais são os preços de cada produto?') return item;
+    if (item.slug !== OFFER_FAQ_SLUG && (item.slug || item.question.trim() !== 'Quais são os preços de cada produto?')) return item;
     const price = hasCheckoutPrice(cents) ? ` por ${formatBRLDisplayFromCents(cents!)}` : '';
+    const answer = `Há um único plano, com pagamento único${price}, sem mensalidade. No chat, escolha Nome Social, Nome Artístico ou Nome do Bebê. O preço é o mesmo para os três caminhos.`;
     return {
       ...item,
       question: 'Quanto custa a análise completa?',
-      answer: 'Há um único plano, com três caminhos.',
-      answer_html: `<p>Há um único plano, com pagamento único${price}, sem mensalidade. No chat, escolha Nome Social, Nome Artístico ou Nome do Bebê. O preço é o mesmo para os três caminhos.</p><p><a href="/precos#oferta">Veja o preço atual e como começar</a>.</p>`,
+      answer,
+      answer_html: `<p>${answer}</p><p><a href="/precos#oferta">Veja o preço atual e como começar</a>.</p>`,
     };
   });
 }
