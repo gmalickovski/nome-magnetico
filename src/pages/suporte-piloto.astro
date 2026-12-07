@@ -1,0 +1,34 @@
+---
+import config from '../backend/support/zoho-piloto.json';
+import '../styles/global.css';
+
+const url = URL.canParse(config.src) ? new URL(config.src) : null;
+const widget = url && url.protocol === 'https:' && url.origin === config.origem
+  && !url.username && !url.password ? url : null;
+
+Astro.response.headers.set('Cache-Control', 'no-store');
+Astro.response.headers.set('Content-Security-Policy', `frame-src ${widget?.origin ?? "'none'"}; form-action 'none'; object-src 'none'`);
+---
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Suporte Nome Magnético · Piloto</title>
+  </head>
+  <body class="min-h-screen bg-[#111111] text-white">
+    <main class="mx-auto max-w-[930px] px-5 py-10">
+      <h1 class="text-3xl font-bold">Suporte Nome Magnético</h1>
+      {widget ? (
+        <>
+          <p class="my-4">Use apenas dados fictícios neste teste.</p>
+          <iframe src={widget.href} title="Formulário de suporte Nome Magnético"
+            referrerpolicy="no-referrer" class="w-full rounded-lg bg-white" width="890" height="570"></iframe>
+          <p class="mt-4">Se o formulário não carregar, <a class="text-[#D4AF37] underline"
+            href={widget.href} rel="noreferrer">abra o formulário diretamente no Zoho Desk</a>.</p>
+        </>
+      ) : <p class="mt-4">O formulário piloto está indisponível para envio.</p>}
+    </main>
+  </body>
+</html>
