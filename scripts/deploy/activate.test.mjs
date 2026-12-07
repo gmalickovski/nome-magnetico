@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, readlinkSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { activate, healthy, smoke } from './activate.mjs';
@@ -21,6 +21,9 @@ function fixture(t, previous = true) {
 }
 const release = root => readFileSync(join(root, 'dist/RELEASE'), 'utf8');
 const mocks = { check: async () => true, service() {}, telemetry() {} };
+const missingProcess = () => Object.assign(new Error('restart falhou'), {
+  status: 1, stderr: '[PM2][ERROR] Process or Namespace nome-magnetico not found',
+});
 
 test('promoção só remove backup após PM2, health e smoke', async t => {
   const root = fixture(t);
@@ -48,12 +51,107 @@ for (const failure of ['restart', 'health', 'rollback']) {
     assert.equal(release(root), 'old');
   });
 }
-test('backup pendente bloqueia nova troca', async t => {
+test('dist anterior sem saúde permite ativar candidato saudável e libera o backup após save', async t => {
   const root = fixture(t);
-  mkdirSync(join(root, 'dist.old'));
+  const steps = [];
+  const warn = t.mock.method(console, 'warn', () => {});
+  await activate(root, {
+    ...mocks,
+    check: () => { steps.push('health ' + release(root)); return release(root) === 'new'; },
+    service: ([cmd]) => {
+      assert.equal(readFileSync(join(root, 'dist.old/RELEASE'), 'utf8'), 'old');
+      steps.push(cmd);
+    },
+  });
+  assert.deepEqual(steps, ['health old', 'restart', 'health new', 'save']);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.equal(release(root), 'new');
+  assert.ok(!existsSync(join(root, 'dist.old')));
+});
+test('candidato e anterior sem saúde preservam ambos sem salvar estado quebrado', async t => {
+  const root = fixture(t);
+  const steps = [];
+  await assert.rejects(activate(root, {
+    check: () => { steps.push('health ' + release(root)); return false; },
+    service: ([cmd]) => steps.push(cmd + ' ' + release(root)),
+    telemetry: () => steps.push('smoke'),
+  }), /Ativação e recuperação falharam/);
+  assert.deepEqual(steps, ['health old', 'restart new', 'health new', 'restart old', 'health old']);
+  assert.equal(release(root), 'old');
+  const evidence = readdirSync(root).find(x => x.startsWith('deploy-failed-'));
+  assert.equal(readFileSync(join(root, evidence, 'dist/RELEASE'), 'utf8'), 'new');
+});
+test('artefato anterior incompleto é preservado e não é reiniciado em caso de falha', async t => {
+  const root = fixture(t);
+  rmSync(join(root, 'dist/server/entry.mjs'));
+  const commands = [];
+  await assert.rejects(activate(root, {
+    ...mocks,
+    check: () => false,
+    service: ([cmd]) => commands.push(cmd),
+  }), /sem backup íntegro; artefatos preservados/);
+  assert.deepEqual(commands, ['restart']);
+  assert.equal(release(root), 'new');
+  assert.equal(readFileSync(join(root, 'dist.old/RELEASE'), 'utf8'), 'old');
+});
+test('backup pendente bloqueia nova troca sem alterar o conteúdo', async t => {
+  const root = fixture(t);
+  writeDist(root, 'dist.old', 'pending');
   await assert.rejects(activate(root, mocks), /preexistente/);
   assert.equal(release(root), 'old');
+  assert.equal(readFileSync(join(root, 'dist.old/RELEASE'), 'utf8'), 'pending');
+  assert.equal(readFileSync(join(root, '.deploy-staging/dist/RELEASE'), 'utf8'), 'new');
 });
+test('um link pendente no caminho do backup também bloqueia a troca', async t => {
+  const root = fixture(t);
+  symlinkSync('backup-pendente', join(root, 'dist.old'));
+  await assert.rejects(activate(root, mocks), /preexistente/);
+  assert.equal(readlinkSync(join(root, 'dist.old')), 'backup-pendente');
+  assert.equal(release(root), 'old');
+});
+for (const rollback of [false, true]) {
+  test('processo comprovadamente ausente usa start e persiste ' + (rollback ? 'o rollback' : 'o candidato'), async t => {
+    const root = fixture(t);
+    const target = rollback ? 'old' : 'new';
+    const steps = [];
+    const result = activate(root, {
+      ...mocks,
+      check: () => !rollback || release(root) === 'old',
+      service: ([cmd, ...args]) => {
+        if (cmd === 'restart' || cmd === 'start') assert.deepEqual(args, ['ecosystem.config.cjs', '--update-env']);
+        steps.push(cmd + ' ' + release(root));
+        if (cmd === 'restart' && release(root) === target) throw missingProcess();
+        if (cmd === 'jlist') return JSON.stringify([{ name: 'outro-app' }]);
+      },
+    });
+    if (rollback) await assert.rejects(result, /health profundo confirmado e estado do PM2 salvo/);
+    else await result;
+    assert.deepEqual(steps, [...(rollback ? ['restart new'] : []), ...['restart', 'jlist', 'start', 'save'].map(cmd => cmd + ' ' + target)]);
+    assert.equal(release(root), target);
+    assert.ok(!existsSync(join(root, 'dist.old')));
+  });
+}
+for (const [label, restartError, listing] of [
+  ['erro real mesmo com saída indicando ausência', { status: 1, stderr: missingProcess().stderr + '\nconfig inválida' }],
+  ['timeout', { signal: 'SIGKILL', stderr: missingProcess().stderr }],
+  ['processo ainda presente', missingProcess(), '[{"name":"nome-magnetico"}]'],
+  ['listagem inválida', missingProcess(), '{"erro":true}'],
+]) {
+  test('sem fallback com ' + label, async t => {
+    const root = fixture(t);
+    const commands = [];
+    await assert.rejects(activate(root, {
+      ...mocks,
+      service: ([cmd]) => {
+        commands.push(cmd + ' ' + release(root));
+        if (cmd === 'restart' && release(root) === 'new') throw restartError;
+        if (cmd === 'jlist') return listing;
+      },
+    }), /dist anterior restaurado/);
+    assert.deepEqual(commands, ['restart new', ...(listing ? ['jlist new'] : []), 'restart old', 'save old']);
+    assert.equal(release(root), 'old');
+  });
+}
 test('primeiro deploy que falha preserva o único dist', async t => {
   const root = fixture(t, false);
   await assert.rejects(activate(root, { ...mocks, check: () => false }), /sem backup/);
