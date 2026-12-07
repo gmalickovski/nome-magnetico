@@ -304,3 +304,5 @@ O navegador não manda o evento ao PostHog quando a resposta traz `posthogSubmit
 **Limite:** sem consentimento total o PostHog usa memória, e cada carregamento de página abre pessoa e sessão novas. Nesse grupo, `nm_pagina_anterior` mostra as transições agregadas, mas não a jornada de uma pessoa.
 
 Funil sugerido: `chat_caminho_escolhido` → `chat_completed` → `suggestion_selected` → `nm_paywall_cta_clicked` → `checkout_viewed` → `begin_checkout` → `purchase`, quebrado por `caminho`.
+
+Na contagem diária da DEV-383, o servidor usa dois UUIDv4 independentes (evento e distinct_id) e envia um lote sem sent_at. O SDK 5.56.1 acrescenta a hora atual ao envelope mesmo quando recebe o UUID explícito. A hora de chegada e outros metadados gerados pelo destino precisam de verificação em TESTE. [API de captura do PostHog](https://posthog.com/docs/api/capture)

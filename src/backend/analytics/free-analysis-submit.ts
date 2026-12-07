@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { posthogEventUuid, sanitizeDistinctId } from './posthog-server';
+import { captureServerEvent, posthogEventUuid, resolvePostHogConfig, sanitizeDistinctId } from './posthog-server';
 
 /**
  * DEV-383: o lead da análise grátis sempre vira um `analise_gratis_submit` no PostHog,
@@ -53,6 +53,7 @@ export function buildFreeAnalysisSubmitEvent(input: FreeAnalysisSubmitInput): Fr
 
   return {
     distinctId: randomUUID(),
+    uuid: randomUUID(),
     event: 'analise_gratis_submit',
     timestamp: dayBucket(input.now ?? new Date()),
     properties: {
@@ -63,4 +64,34 @@ export function buildFreeAnalysisSubmitEvent(input: FreeAnalysisSubmitInput): Fr
       analytics_consent: false,
     },
   };
+}
+
+export async function captureFreeAnalysisSubmit(input: FreeAnalysisSubmitInput): Promise<void> {
+  const event = buildFreeAnalysisSubmitEvent(input);
+  if (event.properties.analytics_consent === true) return captureServerEvent(event);
+
+  const config = resolvePostHogConfig();
+  if (!config) return;
+  // O SDK inclui sent_at individual mesmo com UUIDv4 e timestamp diário.
+  const body = JSON.stringify({
+    api_key: config.apiKey,
+    batch: [{
+      event: event.event,
+      uuid: event.uuid,
+      distinct_id: event.distinctId,
+      timestamp: event.timestamp,
+      properties: event.properties,
+    }],
+  });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const response = await fetch(config.host + '/batch/', {
+        method: 'POST', redirect: 'error', signal: AbortSignal.timeout(3000),
+        headers: { 'Content-Type': 'application/json' }, body,
+      });
+      if (response.ok) return;
+      if (response.status < 500) break;
+    } catch { /* Reutilizar o UUID e o corpo se a entrega for incerta. */ }
+  }
+  console.error('[posthog-server] Falha ao capturar: analise_gratis_submit');
 }

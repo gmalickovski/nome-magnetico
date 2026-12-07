@@ -23,7 +23,7 @@ import {
   getPostHogServer,
   posthogEventUuid,
 } from '../../backend/analytics/posthog-server';
-import { buildFreeAnalysisSubmitEvent } from '../../backend/analytics/free-analysis-submit';
+import { captureFreeAnalysisSubmit } from '../../backend/analytics/free-analysis-submit';
 
 function json(body: object, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -93,26 +93,24 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     // DEV-383: um evento por lead, com ou sem consentimento (sem ele, id anônimo do lead).
     const posthogSubmitQueued = Boolean(getPostHogServer());
     if (posthogSubmitQueued) {
-      void captureServerEvent(
-        buildFreeAnalysisSubmitEvent({
-          leadId: lead.id,
-          consentedDistinctId: posthog_distinct_id,
-          properties: {
-            product_type: 'analise_gratuita',
-            analise_id: lead.id,
-            score: preview.score,
-            score_v3: avaliacaoV3.score_v3,
-            nivel: avaliacaoV3.nivel.codigo,
-            potencial_max: preview.potencialMax,
-            marca_da_data_count: avaliacaoV3.marcaDaData.length,
-            opt_in: Boolean(opt_in),
-            utm_source: utm_source ?? null,
-            utm_medium: utm_medium ?? null,
-            utm_campaign: utm_campaign ?? null,
-            source: 'server_teste_bloqueio',
-          },
-        }),
-      );
+      void captureFreeAnalysisSubmit({
+        leadId: lead.id,
+        consentedDistinctId: posthog_distinct_id,
+        properties: {
+          product_type: 'analise_gratuita',
+          analise_id: lead.id,
+          score: preview.score,
+          score_v3: avaliacaoV3.score_v3,
+          nivel: avaliacaoV3.nivel.codigo,
+          potencial_max: preview.potencialMax,
+          marca_da_data_count: avaliacaoV3.marcaDaData.length,
+          opt_in: Boolean(opt_in),
+          utm_source: utm_source ?? null,
+          utm_medium: utm_medium ?? null,
+          utm_campaign: utm_campaign ?? null,
+          source: 'server_teste_bloqueio',
+        },
+      });
     }
 
     const paidCampaign = await readPaidCampaignProperties(request);
