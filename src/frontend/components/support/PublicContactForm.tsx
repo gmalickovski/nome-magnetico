@@ -1,6 +1,9 @@
 import React, { useRef, useState } from 'react';
+import { TurnstileWidget } from '../landing/TurnstileWidget';
 import { Button } from '../ui/Button';
 import { ToastContainer, useToast } from '../ui/Toast';
+
+const TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
 
 const SUBJECT_OPTIONS = [
   'Pagamento, reembolso ou acesso',
@@ -20,6 +23,9 @@ export function PublicContactForm({ loggedInEmail = null }: PublicContactFormPro
   const isLoggedIn = Boolean(loggedInEmail);
   const [form, setForm] = useState({ nome: '', email: '', assunto: '', mensagem: '' });
   const submitting = useRef(false);
+  const website = useRef<HTMLInputElement>(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [challengeAttempt, setChallengeAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [ticketNumber, setTicketNumber] = useState<string | null>(null);
@@ -44,6 +50,8 @@ export function PublicContactForm({ loggedInEmail = null }: PublicContactFormPro
           ...(isLoggedIn ? {} : { nome: form.nome.trim(), email: form.email.trim() }),
           assunto: form.assunto,
           mensagem: form.mensagem.trim(),
+          website: website.current?.value ?? '',
+          turnstile_token: turnstileToken || undefined,
         }),
       });
 
@@ -58,6 +66,8 @@ export function PublicContactForm({ loggedInEmail = null }: PublicContactFormPro
     } catch {
       addToast('Erro de conexão. Tente novamente.', 'error');
     } finally {
+      setTurnstileToken('');
+      setChallengeAttempt((attempt) => attempt + 1);
       submitting.current = false;
       setLoading(false);
     }
@@ -181,6 +191,13 @@ export function PublicContactForm({ loggedInEmail = null }: PublicContactFormPro
             <p className="text-xs text-red-400 mt-1">Mínimo de 10 caracteres</p>
           )}
         </div>
+
+        <div className="absolute left-[-9999px] top-auto h-0 w-0 overflow-hidden" aria-hidden="true">
+          <label>Website <input ref={website} name="website" type="text" tabIndex={-1} autoComplete="off" /></label>
+        </div>
+        {TURNSTILE_SITE_KEY && (
+          <TurnstileWidget key={challengeAttempt} siteKey={TURNSTILE_SITE_KEY} onToken={setTurnstileToken} />
+        )}
 
         <Button
           type="submit"

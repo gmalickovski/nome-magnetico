@@ -1,6 +1,9 @@
 import React, { useRef, useState } from 'react';
+import { TurnstileWidget } from '../landing/TurnstileWidget';
 import { Button } from '../ui/Button';
 import { ToastContainer, useToast } from '../ui/Toast';
+
+const TURNSTILE_SITE_KEY = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
 
 const SUBJECT_OPTIONS = [
   'Bug',
@@ -18,6 +21,9 @@ export const SUPPORT_TICKET_CREATED_EVENT = 'nm-support-ticket-created';
 export function SupportForm() {
   const [form, setForm] = useState({ assunto: '', mensagem: '' });
   const submitting = useRef(false);
+  const website = useRef<HTMLInputElement>(null);
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [challengeAttempt, setChallengeAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
   const [ticketNumber, setTicketNumber] = useState<string | null>(null);
@@ -38,6 +44,8 @@ export function SupportForm() {
         body: JSON.stringify({
           assunto: form.assunto.trim(),
           mensagem: form.mensagem.trim(),
+          website: website.current?.value ?? '',
+          turnstile_token: turnstileToken || undefined,
         }),
       });
 
@@ -60,6 +68,8 @@ export function SupportForm() {
     } catch {
       addToast('Erro de conexão. Tente novamente.', 'error');
     } finally {
+      setTurnstileToken('');
+      setChallengeAttempt((attempt) => attempt + 1);
       submitting.current = false;
       setLoading(false);
     }
@@ -145,6 +155,13 @@ export function SupportForm() {
               transition duration-300 placeholder-gray-500 hover:border-gray-600"
           />
         </div>
+
+        <div className="absolute left-[-9999px] top-auto h-0 w-0 overflow-hidden" aria-hidden="true">
+          <label>Website <input ref={website} name="website" type="text" tabIndex={-1} autoComplete="off" /></label>
+        </div>
+        {TURNSTILE_SITE_KEY && (
+          <TurnstileWidget key={challengeAttempt} siteKey={TURNSTILE_SITE_KEY} onToken={setTurnstileToken} />
+        )}
 
         <Button
           type="submit"
