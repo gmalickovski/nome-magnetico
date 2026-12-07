@@ -141,7 +141,7 @@ export function PDFComoCalculamosNome({
   const larguraTriangulo = larguraFolhaTriangulo - larguraMargens;
   const pageStyle = {
     backgroundColor: theme.paginaFundo, paddingTop: header ? 44 : 36, paddingHorizontal: margemHorizontal,
-    paddingBottom: footer ? 67 : triangleAnchor ? 39 : 28, fontFamily: theme.fonteTexto, fontSize: 9, color: theme.tinta,
+    paddingBottom: footer ? 59 : triangleAnchor ? 39 : 28, fontFamily: theme.fonteTexto, fontSize: 9, color: theme.tinta,
   };
   const pageHeader = header ?? <PDFPageHeader brand={theme.marca} subtitle="Cálculo do nome" />;
 
@@ -201,9 +201,12 @@ export function PDFComoCalculamosNome({
         {children && <Card theme={theme} style={styles.card}>{children}</Card>}
         {triangleAnchor && (
           <Link
-            fixed
+            fixed={!footer}
             src={`#${triangleAnchor}`}
-            style={{ position: 'absolute', bottom: footer ? 47 : 22, left: margemHorizontal, color: theme.destaqueTexto }}
+            style={{
+              color: theme.destaqueTexto,
+              ...(!footer && { position: 'absolute', bottom: 22, left: margemHorizontal }),
+            }}
           >
             Consulte o Triângulo da Vida do nome em análise.
           </Link>
