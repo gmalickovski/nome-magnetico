@@ -128,6 +128,26 @@ describe('DEV-362 · serviço de textos', () => {
     assert.equal(DESTINO_DESC[1], 'outro');
   });
 
+  it('despublicar o último texto volta à reserva e muda a versão dos PDFs', async () => {
+    const antes = await atualizarTextos(async () => structuredClone(linhas));
+    invalidarTextos();
+    const depois = await atualizarTextos(async () => []);
+    assert.equal(depois.falhou, false);
+    assert.equal(depois.aplicados, 0);
+    assert.notEqual(depois.versao, antes.versao);
+    assert.equal(DESTINO_DESC[1], doCodigo('destino/1/geral').texto);
+  });
+
+  it('leitura anterior à retirada não repõe o texto no cache', async () => {
+    let concluir!: (valor: typeof linhas) => void;
+    const pendente = atualizarTextos(() => new Promise(resolve => { concluir = resolve; }));
+    invalidarTextos();
+    const atual = await atualizarTextos(async () => []);
+    concluir(linhas);
+    assert.deepEqual(await pendente, atual);
+    assert.equal(DESTINO_DESC[1], doCodigo('destino/1/geral').texto);
+  });
+
   it('falha do banco mantém os últimos textos lidos', async () => {
     await atualizarTextos(async () => structuredClone(linhas));
     invalidarTextos();
