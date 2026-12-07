@@ -24,9 +24,6 @@ import {
 } from '../shared/avaliar-candidato';
 import { gerarJanelaDatas, parseDataPt, JANELA_PADRAO_DIAS } from './janela';
 import { analisarNomesSocial } from '../nome-social';
-import { avaliarCompatibilidade } from '../../harmonization';
-import { calcularExpressao } from '../../numbers';
-import { parseNomeCompletoPessoa } from '../../../../shared/interactive-engine/ramos/bebe';
 import type { DiaNome } from '../../../../shared/nome-bebe/calendario';
 import {
   aderenciaEstilo,
@@ -50,8 +47,6 @@ export interface EntradaNomesBebe {
   estilos?: string[];
   /** Nomes que os pais já estão pensando (até 5). */
   nomesPais?: string[];
-  /** Nomes completos dos responsáveis, quando informados no chat. */
-  nomesResponsaveis?: Array<string | null | undefined>;
   evitar?: string[];
   /** Nomes já mostrados (para "Gerar outras opções"). */
   excluir?: string[];
@@ -301,7 +296,7 @@ function selecionarSugestoes(
       aoAvaliar?.(ordem.avaliacao.temBloqueio);
       return { p, ordem, estilo: aderenciaEstilo(p, estilos) };
     })
-    // As regras de oferta são aplicadas antes de considerar estilo e afinidade familiar.
+    // As regras de oferta são aplicadas antes de considerar o estilo.
     .filter((x) => candidatoOfertavel(x.ordem.avaliacao, NOTA_MINIMA_NOME_NOVO))
     .sort(
       (a, b) =>
@@ -409,11 +404,6 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
     return { seusNomes, sugestoes: [], nomesPaisIgnorados: ignorados, semSugestoes: false, gruposSemSugestoes: [], motivoSemSugestoes: null, janela: null, modoSugestoes: 'padrao', ...extras };
   }
 
-  const expressoesResponsaveis = (entrada.nomesResponsaveis ?? [])
-    .map((nome) => parseNomeCompletoPessoa(nome ?? ''))
-    .filter((nome): nome is string => nome !== null)
-    .map(calcularExpressao);
-
   // 2) Sugestões por grupo.
   const quantidades = quantidadePorGrupo(entrada.sexo);
   const pool = poolPorSexo(entrada.sexo).filter((p) => {
@@ -476,21 +466,13 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
       }
     }
 
-    // A afinidade só ordena os finalistas de mesma nota, após todos os cortes.
-    const ordenados = escolhidos
-      .map((x) => ({
-        ...x,
-        afinidadeFamiliar: expressoesResponsaveis.filter(
-          (expressao) => avaliarCompatibilidade(x.ordem.avaliacao.expressao, expressao) === 'favoravel',
-        ).length,
-      }))
-      .sort(
-        (a, b) =>
-          b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
-          b.afinidadeFamiliar - a.afinidadeFamiliar ||
-          b.est.mediaNota - a.est.mediaNota ||
-          a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
-      );
+    // O estilo só seleciona finalistas. A ordem exibida segue nota, média e nome.
+    const ordenados = escolhidos.sort(
+      (a, b) =>
+        b.ordem.avaliacao.score - a.ordem.avaliacao.score ||
+        b.est.mediaNota - a.est.mediaNota ||
+        a.p.nome.localeCompare(b.p.nome, 'pt-BR'),
+    );
 
     for (const x of ordenados) {
       const foraDoEstilo = estilos.length > 0 && aderenciaEstilo(x.p, estilos) === 0;

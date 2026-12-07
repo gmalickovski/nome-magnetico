@@ -25,8 +25,6 @@ export function buildBabyNamesBody(collect: ChatCollectState, excluir: string[] 
     sexo: collect.bebeSexo ?? 'indefinido',
     sobrenomes: registrado ? [] : (collect.bebeSobrenomes ?? []),
     nomes_pais: registrado ? [] : (collect.bebeNomesPais ?? []),
-    nome_mae: registrado ? undefined : (collect.bebeMae ?? undefined),
-    nome_pai: registrado ? undefined : (collect.bebePai ?? undefined),
     nome_registrado: registrado ? (collect.bebeNomeRegistrado ?? undefined) : undefined,
     estilos: collect.bebeEstilos?.length ? collect.bebeEstilos : undefined,
     excluir: excluir.length > 0 ? excluir : undefined,

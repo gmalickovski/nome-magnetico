@@ -29,8 +29,6 @@ const schema = z.object({
   sobrenomes: z.array(z.string().max(40)).max(4).default([]),
   nomes_pais: z.array(z.string().max(40)).max(5).default([]),
   nome_registrado: z.string().max(80).optional(),
-  nome_mae: z.string().max(80).nullish(),
-  nome_pai: z.string().max(80).nullish(),
   estilos: z
     .array(z.enum(['classico', 'moderno', 'curto', 'biblico', 'internacional', 'tanto_faz']))
     .max(2)
@@ -128,7 +126,6 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       sexo: d.sexo,
       estilos: (d.estilos ?? []).filter((e) => e !== 'tanto_faz'),
       nomesPais: d.nomes_pais,
-      nomesResponsaveis: [d.nome_mae, d.nome_pai],
       excluir: d.excluir,
     });
     if (r.motivoSemSugestoes === 'data_invalida') return json({ error: 'Confira a data informada.' }, 400);
