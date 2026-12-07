@@ -16,7 +16,6 @@
  *
  * NOTA: preliminary_analysis_submit foi removido do fluxo principal em jun/2026.
  * O antigo fluxo de "preview + criação de conta" foi substituído pelo fluxo email-first.
- * O evento calculadora_submit (CalculadoraGratis) continua existindo como widget auxiliar.
  */
 
 import { readLocalStorage } from '../../utils/browser-storage';
@@ -44,7 +43,6 @@ type AnalyticsEvent =
   | 'cta_produto_click'
   | 'cta_nome_social_hero'
   | 'analise_resultado_cta_click'
-  | 'calculadora_submit'           // Widget calculadora auxiliar (não é o evento principal de funil)
 
   // --- Checkout ---
   | 'checkout_start'               // Evento interno (mantido para série histórica; use begin_checkout para GA4)
