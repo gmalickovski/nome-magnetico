@@ -18,6 +18,7 @@ export type Fluxo =
   | 'nomes_bebe'
   | 'questionario'
   | 'pdf'
+  | 'pdf_sumario'
   | 'painel_analise'
   | 'ia'
   | 'conta'

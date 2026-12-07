@@ -388,7 +388,7 @@ export function NomeAtualPDF({
 
   const avaliacaoV3 =
     nomeNascimento && birthForScore && isV3
-      ? avaliarNome(nomeNascimento, birthForScore, { calcularPotencial: true })
+      ? avaliarNome(nomeNascimento, birthForScore, { calcularPotencial: true, detalharDescontos: true })
       : null;
 
   const rawScore = isV3

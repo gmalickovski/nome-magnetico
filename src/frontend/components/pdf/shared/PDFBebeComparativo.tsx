@@ -25,7 +25,7 @@ const RELACAO: Record<AvaliacaoCandidato['compatibilidade'], string> = {
 };
 
 const listaBloqueios = (a: AvaliacaoCandidato) =>
-  a.bloqueios.length > 0 ? a.bloqueios.map((b) => b.codigo).join(', ') : 'Nenhum';
+  a.bloqueios.filter((b) => b.triangulos.includes('vida')).map((b) => b.codigo).join(', ') || 'Nenhum';
 
 export function PDFBebeComparativo({
   registrado,
@@ -38,7 +38,7 @@ export function PDFBebeComparativo({
 }) {
   const linhas: Array<[string, string, string]> = [
     ['Nota', String(registrado.score), String(harmonizado.score)],
-    ['Bloqueios', listaBloqueios(registrado), listaBloqueios(harmonizado)],
+    ['Bloqueios na Vida', listaBloqueios(registrado), listaBloqueios(harmonizado)],
     ['Expressão com o Destino', RELACAO[registrado.compatibilidade], RELACAO[harmonizado.compatibilidade]],
     ['Expressão', String(registrado.expressao), String(harmonizado.expressao)],
     ['Motivação', String(registrado.motivacao), String(harmonizado.motivacao)],

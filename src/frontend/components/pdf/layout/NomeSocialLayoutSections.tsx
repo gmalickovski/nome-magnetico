@@ -10,7 +10,8 @@
  *
  * Tudo lê tokens de `pdfLayoutTheme.ts` e usa os blocos de `PDFLayoutBlocks.tsx`.
  */
-import { Page, View, Text, StyleSheet } from '@react-pdf/renderer';
+import { textoArcanoNoPdf } from '../shared/pdfTextoArcano';
+import { Link, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
 import type { ContextualRadarAxis } from '../../../../shared/interactive-engine/motor-radar';
 import { resolveRadarContext } from '../../../../shared/interactive-engine/radar-context';
 import type { TipoCompatibilidade } from '../../../../backend/numerology/harmonization';
@@ -29,6 +30,7 @@ import {
 } from '../../../../backend/numerology/interpretations';
 import { PDFPageHeader } from '../shared/PDFPageHeader';
 import { PDFFooter } from '../shared/PDFFooter';
+import { agruparTriangulosComplementares, DIMENSAO_TITULO, DIMENSOES_COMPLEMENTARES } from '../shared/pdfTriangulosIguais';
 import { PDFSectionAnchor } from '../shared/PDFSectionAnchor';
 import { PDFDoubleStar, type DoubleStarNumbers } from '../shared/PDFDoubleStar';
 import { PDFMapaVibracional } from '../shared/PDFMapaVibracional';
@@ -116,7 +118,7 @@ function compatRank(c: TipoCompatibilidade): number {
   return c === 'favoravel' ? 2 : c === 'neutro' ? 1 : 0;
 }
 
-type SignalKind = 'melhorou' | 'igual' | 'atencao';
+type SignalKind = 'melhorou' | 'igual' | 'mudou' | 'atencao';
 
 interface ComparisonRow {
   item: string;
@@ -144,6 +146,10 @@ function buildComparisonRows(props: NomeSocialSharedLayoutProps): ComparisonRow[
     tendenciasSocial,
     debitosNasc,
     debitosSocial,
+    licoesNasc,
+    licoesSocial,
+    licoesNovas,
+    licoesEliminadas,
   } = props;
 
   const faixaNasc = faixaNotaPapel(scoreNasc);
@@ -158,16 +164,16 @@ function buildComparisonRows(props: NomeSocialSharedLayoutProps): ComparisonRow[
         ? 'A nota caiu em relação ao nome de nascimento.'
         : 'Mesma pontuação geral em relação ao nascimento.';
 
-  const bNasc = bloqueiosNasc.length;
-  const bSocial = bloqueiosSocial.length;
+  const bNasc = bloqueiosNasc.filter((b) => b.triangulos.includes('vida')).length;
+  const bSocial = bloqueiosSocial.filter((b) => b.triangulos.includes('vida')).length;
   const bloqSinal: SignalKind = bSocial < bNasc ? 'melhorou' : bSocial > bNasc ? 'atencao' : 'igual';
   const bloqSentido =
     bSocial === 0 && bNasc > 0
-      ? 'Nenhuma sequência repetida no Triângulo da Vida nem nas leituras complementares.'
+      ? 'Nenhuma sequência repetida no Triângulo da Vida.'
       : bSocial < bNasc
         ? `Reduziu de ${bNasc} para ${bSocial} ${pl(bSocial, 'sequência repetida', 'sequências repetidas')}.`
         : bSocial === 0
-          ? 'Segue sem sequências repetidas no Triângulo da Vida nem nas leituras complementares.'
+          ? 'Segue sem sequências repetidas no Triângulo da Vida.'
           : `${bSocial} ${pl(bSocial, 'sequência repetida ainda ativa', 'sequências repetidas ainda ativas')}.`;
 
   const cRankNasc = compatRank(compatNasc);
@@ -182,11 +188,7 @@ function buildComparisonRows(props: NomeSocialSharedLayoutProps): ComparisonRow[
         : 'Expressão e Destino em Tensão Vibracional.';
 
   const expChanged = cincoNumNasc.expressao !== cincoNumSocial.expressao;
-  const expSinal: SignalKind = expChanged
-    ? cRankSocial >= cRankNasc
-      ? 'melhorou'
-      : 'atencao'
-    : 'igual';
+  const expSinal: SignalKind = expChanged ? 'mudou' : 'igual';
   const expKw = cincoNumSocial.expressao ? NUMERO_PALAVRAS_CHAVE[cincoNumSocial.expressao] : '';
 
   const motKw = cincoNumSocial.motivacao ? NUMERO_PALAVRAS_CHAVE[cincoNumSocial.motivacao] : '';
@@ -232,7 +234,7 @@ function buildComparisonRows(props: NomeSocialSharedLayoutProps): ComparisonRow[
       sentido: scoreSentido,
     },
     {
-      item: 'Bloqueios',
+      item: 'Bloqueios na Vida',
       antes: String(bNasc),
       depois: String(bSocial),
       sinal: bloqSinal,
@@ -258,21 +260,21 @@ function buildComparisonRows(props: NomeSocialSharedLayoutProps): ComparisonRow[
       item: 'Motivação',
       antes: String(cincoNumNasc.motivacao ?? '—'),
       depois: String(cincoNumSocial.motivacao ?? '—'),
-      sinal: 'igual',
+      sinal: cincoNumNasc.motivacao === cincoNumSocial.motivacao ? 'igual' : 'mudou',
       sentido: motKw ? `Impulso interno voltado a ${motKw.toLowerCase()}.` : 'Sem alteração relevante.',
     },
     {
       item: 'Impressão',
       antes: String(cincoNumNasc.impressao ?? '—'),
       depois: String(cincoNumSocial.impressao ?? '—'),
-      sinal: 'igual',
+      sinal: cincoNumNasc.impressao === cincoNumSocial.impressao ? 'igual' : 'mudou',
       sentido: impKw ? `Primeira impressão ligada a ${impKw.toLowerCase()}.` : 'Sem alteração relevante.',
     },
     {
       item: 'Arcano regente',
       antes: arcNasc != null ? String(arcNasc) : '—',
       depois: arcSocial != null ? String(arcSocial) : '—',
-      sinal: 'igual',
+      sinal: arcChanged ? 'mudou' : 'igual',
       sentido: arcSocialObj
         ? arcChanged
           ? `${arcSocialObj.nome} passa a reger o Triângulo da Vida.`
@@ -285,6 +287,14 @@ function buildComparisonRows(props: NomeSocialSharedLayoutProps): ComparisonRow[
       depois: String(tSocial),
       sinal: tendSinal,
       sentido: tendSentido,
+    },
+    {
+      item: 'Lições kármicas',
+      antes: licoesNasc.map((l) => l.numero).join(', ') || 'Nenhuma',
+      depois: licoesSocial.map((l) => l.numero).join(', ') || 'Nenhuma',
+      sinal: licoesNovas.length ? 'atencao' : licoesEliminadas.length ? 'melhorou' : 'igual',
+      sentido: licoesNovas.length ? `Novas: ${licoesNovas.map((l) => l.numero).join(', ')}.`
+        : licoesEliminadas.length ? 'O nome passou a ter letras correspondentes às lições removidas.' : 'São as mesmas lições.',
     },
     {
       item: 'Débitos kármicos',
@@ -406,21 +416,21 @@ export function PDFResumoNomeSocial(props: NomeSocialSharedLayoutProps) {
         </Card>
 
         <Card theme={theme} style={{ flex: 1 }}>
-          <Nota theme={theme}>BLOQUEIOS</Nota>
+          <Nota theme={theme}>BLOQUEIOS NA VIDA</Nota>
           <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 4, marginBottom: 2 }}>
-            <Text style={{ fontFamily: theme.fonteTitulo, fontSize: 21, color: bloqueiosNasc.length > 0 ? COR_FIXA.bloqueioTexto : theme.tinta }}>{bloqueiosNasc.length}</Text>
+            <Text style={{ fontFamily: theme.fonteTitulo, fontSize: 21, color: bloqueiosVidaNasc > 0 ? COR_FIXA.bloqueioTexto : theme.tinta }}>{bloqueiosVidaNasc}</Text>
             <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: theme.apagado, marginHorizontal: 5 }}>para</Text>
             <Text
               style={{
                 fontFamily: theme.fonteTitulo,
                 fontSize: 21,
-                color: bloqueiosSocial.length > 0 ? COR_FIXA.bloqueioTexto : theme.tinta,
+                color: bloqueiosVidaSocial > 0 ? COR_FIXA.bloqueioTexto : theme.tinta,
               }}
             >
-              {bloqueiosSocial.length}
+              {bloqueiosVidaSocial}
             </Text>
           </View>
-          <Nota theme={theme}>Vida e complementares</Nota>
+          <Nota theme={theme}>Triângulo da Vida</Nota>
         </Card>
 
         <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ flex: 1 }}>
@@ -520,13 +530,16 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
   const rows = buildComparisonRows(props);
   const improvedRows = rows.filter((r) => r.sinal === 'melhorou');
   const equalRows = rows.filter((r) => r.sinal === 'igual');
+  const changedRows = rows.filter((r) => r.sinal === 'mudou');
+  const tendenciasQueSeguem = tendenciasSocial.filter((t) => !tendenciasNovas.some((nova) => nova.numero === t.numero));
+  const licoesQueSeguem = licoesSocial.filter((l) => !licoesNovas.some((nova) => nova.numero === l.numero));
   const attentionRows = rows.filter((r) => r.sinal === 'atencao');
 
   const faixaNasc = faixaNotaPapel(scoreNasc);
   const faixaSocial = faixaNotaPapel(scoreSocial);
 
   const bloqNovos = props.bloqueiosSocial.filter(
-    (bs) => !props.bloqueiosNasc.some((bn) => bn.codigo === bs.codigo),
+    (bs) => bs.triangulos.includes('vida') && !props.bloqueiosNasc.some((bn) => bn.triangulos.includes('vida') && bn.codigo === bs.codigo),
   );
   const debitosNovos = debitosSocial.filter(
     (ds) => !debitosNasc.some((dn) => dn.numero === ds.numero),
@@ -534,7 +547,7 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
 
   const saiuItens: string[] = [
     ...(bloqueiosEliminados.length > 0
-      ? [`Bloqueios removidos: ${bloqueiosEliminados.map((b) => b.codigo).join(', ')}.`]
+      ? [`Bloqueios removidos na Vida: ${bloqueiosEliminados.map((b) => b.codigo).join(', ')}.`]
       : []),
     ...(tendenciasEliminadas.length > 0
       ? [`Tendências ocultas removidas: ${tendenciasEliminadas.map((t) => t.numero).join(', ')}.`]
@@ -549,7 +562,7 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
 
   const entrouItens: string[] = [
     ...(bloqNovos.length > 0
-      ? [`Bloqueios novos: ${bloqNovos.map((b) => b.codigo).join(', ')}.`]
+      ? [`Bloqueios novos na Vida: ${bloqNovos.map((b) => b.codigo).join(', ')}.`]
       : []),
     ...(debitosNovos.length > 0
       ? [`Débito kármico novo: ${debitosNovos.map((d) => d.numero).join(', ')}.`]
@@ -563,17 +576,18 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
   ];
 
   const continuaItens: string[] = [
+    ...(props.compatSocial === 'desfavoravel' && props.compatNasc === 'desfavoravel' ? ['A Tensão Vibracional entre Expressão e Destino continua.'] : []),
     ...(debitosFixos.length > 0
       ? [`${pl(debitosFixos.length, 'Débito da data', 'Débitos da data')}: ${debitosFixos.map((d) => d.numero).join(', ')} (${pl(debitosFixos.length, 'imutável', 'imutáveis')}).`]
       : []),
-    ...(licoesSocial.length > 0
-      ? [`Lições que seguem: ${licoesSocial.map((l) => l.numero).join(', ')}.`]
+    ...(licoesQueSeguem.length > 0
+      ? [`Lições que seguem: ${licoesQueSeguem.map((l) => l.numero).join(', ')}.`]
       : []),
-    ...(tendenciasSocial.length > 0
-      ? [`Tendências que seguem: ${tendenciasSocial.map((t) => t.numero).join(', ')}.`]
+    ...(tendenciasQueSeguem.length > 0
+      ? [`Tendências que seguem: ${tendenciasQueSeguem.map((t) => t.numero).join(', ')}.`]
       : []),
     ...(bloqueiosRestantes.length > 0
-      ? [`Bloqueios ainda presentes: ${bloqueiosRestantes.map((b) => b.codigo).join(', ')}.`]
+      ? [`Bloqueios ainda presentes na Vida: ${bloqueiosRestantes.map((b) => b.codigo).join(', ')}.`]
       : []),
   ];
 
@@ -626,7 +640,7 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
 
           <Card theme={theme} fundo={COR_FIXA.bloqueioFundo} style={{ flex: 1 }}>
             <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 7.5, color: COR_FIXA.bloqueioTexto, letterSpacing: 0.9, textTransform: 'uppercase', marginBottom: 3 }}>
-              Pede atenção · {attentionRows.length}
+              Piorou · {attentionRows.length}
             </Text>
             <Text style={{ fontFamily: theme.fonteTexto, fontSize: 8.5, color: COR_FIXA.bloqueioTexto, lineHeight: 1.4 }}>
               {attentionRows.length > 0
@@ -635,6 +649,10 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
             </Text>
           </Card>
         </View>
+
+        {changedRows.length > 0 && (
+          <Nota theme={theme}>Mudou: {changedRows.map((r) => r.item).join(', ')}. Mudança de leitura, sem sinal de melhora ou piora.</Nota>
+        )}
 
         <Card theme={theme} alt style={{ marginBottom: 12 }}>
           <H4 theme={theme}>O que o nome não muda</H4>
@@ -649,7 +667,7 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
 
         {/* DEV-359: estrela sozinha na linha (fontes legíveis) e mapa vibracional logo abaixo. */}
         <View style={{ marginBottom: 12 }}>
-          <View style={{ alignItems: 'center', marginBottom: 10, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12 }}>
+          <View wrap={false} style={{ alignItems: 'center', marginBottom: 10, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12 }}>
             <PDFSectionAnchor id="pdf-harmonizacao-estrela" bookmark={{ title: 'Estrela comparativa', fit: true }} />
             <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>
               <H3 theme={theme}>Estrela comparativa</H3>
@@ -728,7 +746,7 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
                   ? COR_FIXA.bloqueioTexto
                   : COR_FIXA.igualTexto;
             const chipLabel =
-              r.sinal === 'melhorou' ? 'Melhorou' : r.sinal === 'atencao' ? 'Pede atenção' : 'Igual';
+              r.sinal === 'melhorou' ? 'Melhorou' : r.sinal === 'atencao' ? 'Piorou' : r.sinal === 'mudou' ? 'Mudou' : 'Igual';
 
             return (
               <Card key={r.item} theme={theme} style={{ paddingVertical: 7, paddingHorizontal: 10 }}>
@@ -800,9 +818,13 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
           </Card>
         </View>
 
-        <Nota theme={theme}>
-          O texto completo de cada item está na Parte 1, uma vez só. Aqui fica apenas o que mudou.
-        </Nota>
+        {licoesNovas.map((licao) => (
+          <Card key={licao.numero} theme={theme} alt style={{ marginTop: 8 }}>
+            <H4 theme={theme}>{licao.titulo}</H4>
+            <P theme={theme} size={9}>{licao.descricao}</P>
+            <Nota theme={theme}>{licao.comoTrabalhar}</Nota>
+          </Card>
+        ))}
 
         <PDFFooter />
       </Page>
@@ -823,12 +845,21 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
           O Triângulo da Vida da assinatura harmonizada usa os valores das letras desse nome. A primeira linha mostra esses valores, e cada linha seguinte soma os números vizinhos até chegar ao arcano regente, na ponta. Compare as sequências repetidas com as da Essência para identificar quais bloqueios da assinatura original permanecem ou deixam de aparecer.
         </P>
       </View>
+      {bloqueiosVidaSocial.length > 0 && (
+        <Card theme={theme} alt style={{ marginBottom: 8 }}>
+          <H4 theme={theme}>E se eu quiser usar este nome?</H4>
+          <P theme={theme} size={9}>
+            Você pode usar o nome. O bloqueio é um ponto de atenção na leitura, sem impedir o uso.
+            Quando disponíveis, as sugestões mostram variações sem bloqueio para comparar.
+          </P>
+        </Card>
+      )}
       {triangulosSocial.vida && (
         <TrianguloPiramideInline data={triangulosSocial.vida} label="" cellSize={fullWidthTriCell} letras={letrasNome} />
       )}
 
       {arcanoNomeNovo != null && (
-        <Card theme={theme} fundo={COR_FIXA.arcanoFundo} wrap style={{ padding: 9, marginBottom: 8 }}>
+        <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ padding: 9, marginBottom: 8 }}>
           <H3 theme={theme} color={COR_FIXA.arcanoTexto}>Arcano regente do nome novo</H3>
           <H4 theme={theme} color={COR_FIXA.arcanoTexto}>{formatArcanoShort(arcanoNomeNovo)}</H4>
           <Nota theme={theme}>
@@ -836,13 +867,10 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
               ? 'O arcano regente do Triângulo da Vida permanece igual ao do nome de nascimento.'
               : `No nome de nascimento: ${formatArcanoShort(arcanoNascimento ?? null)}.`}
           </Nota>
-          <P theme={theme} size={9}>{getArcano(arcanoNomeNovo).descricao}</P>
+          <P theme={theme} size={9}>{textoArcanoNoPdf(getArcano(arcanoNomeNovo).descricao)}</P>
+          <Nota theme={theme}>As páginas anteriores comparam as lições, tendências e débitos dos dois nomes.</Nota>
         </Card>
       )}
-
-      <Nota theme={theme} >
-        As páginas anteriores comparam as lições, tendências e débitos dos dois nomes.
-      </Nota>
 
       <PDFFooter />
     </Page>
@@ -997,15 +1025,8 @@ export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
 
 // ── 4. ANEXOS: TRIÂNGULOS POR NOME E DIMENSÃO ───────────────────────────
 
-const DIMENSOES_COMPLEMENTARES = ['pessoal', 'social', 'destino'] as const;
-
-const DIMENSAO_TITULO = {
-  pessoal: 'Triângulo Pessoal',
-  social: 'Triângulo Social',
-  destino: 'Triângulo do Destino',
-};
-
 export function PDFAnexoTriangulos({
+  dataNascimento,
   nomeNascimento,
   nomeParaExibir,
   triangulosNasc,
@@ -1013,19 +1034,18 @@ export function PDFAnexoTriangulos({
   letrasNomeBatismo,
   letrasNome,
   theme = LAYOUT_THEME_PADRAO,
-}: Pick<NomeSocialSharedLayoutProps, 'nomeNascimento' | 'nomeParaExibir' | 'triangulosNasc' | 'triangulosSocial' | 'letrasNomeBatismo' | 'letrasNome' | 'theme'>) {
+}: Pick<NomeSocialSharedLayoutProps, 'nomeNascimento' | 'nomeParaExibir' | 'triangulosNasc' | 'triangulosSocial' | 'letrasNomeBatismo' | 'letrasNome' | 'theme'> & { dataNascimento: string }) {
   const contextos = [
     { id: 'essencia', titulo: 'Essência', nome: nomeNascimento, triangulos: triangulosNasc, letras: letrasNomeBatismo },
     { id: 'harmonizado', titulo: 'Harmonização', nome: nomeParaExibir, triangulos: triangulosSocial, letras: letrasNome },
   ];
 
   return contextos.flatMap(({ id, titulo, nome, triangulos, letras }, contextoIndex) =>
-    DIMENSOES_COMPLEMENTARES.map((dimensao, dimensaoIndex) => {
-      const data = triangulos[dimensao];
-      const heading = DIMENSAO_TITULO[dimensao];
+    agruparTriangulosComplementares(triangulos, dataNascimento).map(({ primeira, dimensoes, titulo: heading, coincideVida, coincidencia }, dimensaoIndex) => {
+      const data = triangulos[primeira];
       const cellSize = Math.min(11, Math.max(5, Math.floor(430 / (data.linhas[0]?.length ?? 1)) - 1));
       return (
-        <Page key={`${id}-${dimensao}`} size="A4" style={[pageStyles.page, { backgroundColor: theme.paginaFundo, fontFamily: theme.fonteTexto, color: theme.tintaSuave }]}>
+        <Page key={`${id}-${primeira}`} size="A4" style={[pageStyles.page, { backgroundColor: theme.paginaFundo, fontFamily: theme.fonteTexto, color: theme.tintaSuave }]}>
           {contextoIndex === 0 && dimensaoIndex === 0 &&
             <PDFSectionAnchor id="pdf-anexos" bookmark={{ title: 'Anexos', fit: true }} />
           }
@@ -1040,7 +1060,9 @@ export function PDFAnexoTriangulos({
           )}
           <H2 theme={theme}>{titulo}</H2>
           <Nota theme={theme}>{contextoIndex === 0 ? 'Nome de nascimento' : 'Nome harmonizado'} · {nome}</Nota>
-          <PDFSectionAnchor id={`pdf-${id}-triangulo-${dimensao}`} bookmark={{ title: `${heading} · ${titulo}`, fit: true }} />
+          {dimensoes.map((dimensao) => (
+            <PDFSectionAnchor key={dimensao} id={`pdf-${id}-triangulo-${dimensao}`} bookmark={{ title: `${DIMENSAO_TITULO[dimensao]} · ${titulo}`, fit: true }} />
+          ))}
           <H3 theme={theme}>{heading}</H3>
 
           <Card theme={theme} style={{ marginBottom: 8 }}>
@@ -1048,18 +1070,26 @@ export function PDFAnexoTriangulos({
               {data.sequenciasNegativas.length ? `Bloqueios: ${data.sequenciasNegativas.join(' · ')}` : 'Sem bloqueios'}
             </Text>
           </Card>
-          <P theme={theme} size={9}>{LEITURA.trianguloPdf[dimensao]}</P>
+          {dimensoes.map((dimensao) => <P key={dimensao} theme={theme} size={9}>{LEITURA.trianguloPdf[dimensao]}</P>)}
+          {coincidencia && <P theme={theme} size={9}>{coincidencia}</P>}
 
-          <Card theme={theme} wrap style={{ padding: 10, alignItems: 'center' }}>
-            <TrianguloPiramideInline data={data} label="" cellSize={cellSize} letras={letras} />
-          </Card>
-
-          {data.arcanoRegente != null && (
-            <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ marginTop: 8 }}>
-              <H4 theme={theme} color={COR_FIXA.arcanoTexto}>Arcano regente</H4>
-              <H4 theme={theme} color={COR_FIXA.arcanoTexto}>{formatArcanoShort(data.arcanoRegente)}</H4>
-              <P theme={theme} size={9}>{getArcano(data.arcanoRegente).descricao}</P>
-            </Card>
+          {coincideVida ? (
+            <Link src={`#pdf-${id}-triangulo-vida`} style={{ color: theme.destaqueTexto, fontSize: 9 }}>
+              Consulte o diagrama e o arcano no Triângulo da Vida.
+            </Link>
+          ) : (
+            <>
+              <Card theme={theme} wrap style={{ padding: 10, alignItems: 'center' }}>
+                <TrianguloPiramideInline data={data} label="" cellSize={cellSize} letras={letras} />
+              </Card>
+              {data.arcanoRegente != null && (
+                <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ marginTop: 8 }}>
+                  <H4 theme={theme} color={COR_FIXA.arcanoTexto}>Arcano regente</H4>
+                  <H4 theme={theme} color={COR_FIXA.arcanoTexto}>{formatArcanoShort(data.arcanoRegente)}</H4>
+                  <P theme={theme} size={9}>{textoArcanoNoPdf(getArcano(data.arcanoRegente).descricao)}</P>
+                </Card>
+              )}
+            </>
           )}
           <PDFFooter />
         </Page>
@@ -1163,7 +1193,7 @@ export function PDFAnexoCiclosDoNome({
         <H3 theme={theme}>{isVida ? 'Triângulo da Vida' : DIMENSAO_TITULO[dimensao]}</H3>
         <P theme={theme} size={9}>
           {isVida
-            ? 'Cada par de valores vizinhos da primeira linha do Triângulo da Vida forma um arcano de passagem. Esses arcanos se sucedem como fases. A duração depende do tamanho do nome, e as idades indicadas são aproximadas.'
+            ? 'Cada par de valores vizinhos da primeira linha do Triângulo da Vida forma um arcano de passagem. Esses arcanos se sucedem como fases. O cálculo divide 90 anos pelo número de pares. As idades indicadas são aproximadas.'
             : 'Os arcanos de passagem abaixo seguem a ordem dos pares de valores da primeira linha desse triângulo. A fase de agora é destacada quando o mapa dispõe da data de nascimento.'}
         </P>
 

@@ -58,7 +58,7 @@ function inspectPdf(buf: Buffer): { text: string } {
   }
   assert.equal(pageText.length, Number(pagesMatch?.[1]), 'nenhuma página sem texto');
   assert.match(pageText.at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
-  assert.ok(pageText.slice(2, -1).some(page => /Triângulo Pessoal/i.test(page)));
+  assert.ok(pageText.slice(2, -1).some(page => /Triângulos? Pessoal/i.test(page)));
   assert.ok(pageText.slice(2, -1).some(page => /Fases do crescimento/i.test(page)));
   return { text: run.stdout };
 }
@@ -143,10 +143,13 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assertCleanBabyText(text);
     assert.equal(escolhidoReal.grupo, 'menina');
     assert.ok(text.includes(escolhidoReal.nomeCompleto));
+    assert.match(text.replace(/\s+/g, ' '), /compreensão universal e compaixão \(9\)/);
     assert.match(text, /Mariana/);
     assert.match(text, /Rafael/);
     assert.match(text, /Dias possíveis do parto/i);
-    assert.match(text, /Tem bloqueio:/);
+    assert.match(text, /Laura Silva\s+Bloqueio na Vida: 444/);
+    assert.doesNotMatch(text, /Bloqueio na Vida:.*(?:111|777)/);
+    assert.match(text.replace(/\s+/g, ' '), /15\/06\/2027 e os 14 dias de cada lado. Cada célula usa dia, mês e ano/);
     assert.match(text, /Para guardar/);
     // DEV-359: calendário com dias reais, convivência à parte da estrela, arcano e arquétipo.
     assert.match(text, /Junho 2027/);
@@ -308,11 +311,20 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     const corrido = text.replace(/\s+/g, ' ');
     assertCleanBabyText(corrido);
     assert.match(corrido, /Do registrado ao harmonizado/i);
+    assert.match(corrido, /é um ponto de atenção, e não uma sentença sobre a criança/i);
+    assert.doesNotMatch(corrido, /conversem com o cartório ou com um advogado/i);
+    assert.match(corrido, /Triângulos Social e da Vida/i);
+    assert.match(corrido, /Triângulos Pessoal e do Destino/i);
+    assert.match(corrido, /Sequência 444/);
+    assert.match(corrido, /Lição \d.*?pontos/i);
+    assert.match(corrido, /Bloqueios na Vida 444 Nenhum/);
+    assert.match(corrido, /Nome de registro.*?Nota de referência: 54 de 100/i);
+    assert.doesNotMatch(corrido, /Janela de Datas|Os dias possíveis do parto/i);
     assert.match(corrido, /Triângulo da Vida do nome harmonizado.*?Os valores das letras do nome harmonizado.*?Arcano regente do nome harmonizado/i);
     const secoes = text.split('').map((page) => page.replace(/\s+/g, ' '));
     const anexo = secoes.findIndex((page) => /Leitura complementar, não muda a nota/i.test(page));
     const registradoNoAnexo = secoes.findIndex((page) => /Cada letra vira um número e os pares são somados/i.test(page));
-    assert.ok(anexo >= 0 && registradoNoAnexo > anexo);
+    assert.ok(anexo >= 0 && registradoNoAnexo >= anexo);
     assert.match(corrido, /Como usar/);
     assert.match(corrido, /como está no registro/);
     assert.match(corrido, /As cores de Lucas/i);

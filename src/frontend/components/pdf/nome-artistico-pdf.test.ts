@@ -6,6 +6,9 @@ import { writeFileSync, mkdtempSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
+import { gerarNomesArtisticos } from '../../../backend/numerology/products/nome-artistico';
+import { avaliarNome } from '../../../backend/numerology/score';
+import { calcularExpressao } from '../../../backend/numerology/numbers';
 import { NomeArtisticoPDF } from './NomeArtisticoPDF.tsx';
 import { assertPdfOfflineHarnessReady } from './shared/pdfOfflinePrerequisites.ts';
 
@@ -151,11 +154,12 @@ describe('DEV-329 · NomeArtisticoPDF', () => {
     assert.equal((text.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
     assert.match(text, /A afinidade orienta a ordem das sugestões/i);
     assert.match(text.split('\f').filter(page => page.trim()).at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
-    assert.match(text, /Triângulo Pessoal/);
+    assert.match(text, /Triângulos? Pessoal/);
     assert.match(text, /Fases da carreira/);
     const corrido = text.replace(/\s+/g, ' ');
     assert.match(corrido, /no Triângulo da Vida.*?reúne as letras do nome artístico.*?L U N A V A L E.*?O Mago · Vontade e Iniciativa/i);
 
+    assert.doesNotMatch(text, /\bo homem\b|cantor ou cantora/i);
     const lower = text.toLowerCase();
 
     for (const forbidden of FORBIDDEN_SNIPPETS) {
@@ -179,4 +183,41 @@ describe('DEV-329 · NomeArtisticoPDF', () => {
     assert.match(text, /INPI/);
     assert.match(text, /nome civil/i);
   });
+});
+
+it('revalida opções artísticas por nome e descarta uma opção legada que não passa no motor', async () => {
+  assertPdfOfflineHarnessReady();
+  const data = '14/02/1990';
+  const nomeNascimento = 'Tália do Vale Inventado';
+  const perfil = { motivo: 'artistico', tipoNomeArtistico: 'ambos', areaArtistica: 'cantor', generoPersona: 'feminino' };
+  const opcoes = gerarNomesArtisticos({ nomeNascimento, dataNascimento: data, perfil });
+  assert.equal(opcoes.proximos.length, 3);
+  assert.equal(opcoes.novos.length, 3);
+  const parte4 = (text: string) => text.split('\f').find((page) => /Próximos e totalmente novos|Próximos do seu nome/.test(page)) ?? '';
+  const render = async (escolhido: string, proximos: unknown[], novos: unknown[]) => pdfToText(await renderToBuffer(
+    React.createElement(NomeArtisticoPDF, {
+      analysis: {
+        nome_completo: nomeNascimento, data_nascimento: '1990-02-14', product_type: 'nome_social',
+        nome_harmonizado: escolhido, created_at: '2026-12-07T12:00:00Z',
+        frequencias_numeros: { perfilChat: perfil, nomesArtisticos: { escolhido, proximos, novos } },
+      } as any,
+      magneticNames: [],
+    }) as any,
+  ));
+
+  const real = opcoes.novos[0]!;
+  const item = (s: typeof real) => ({ nome: s.nomeCompleto, nota: s.score, expressao: s.expressao, afinidade: s.afinidade });
+  const realPdf = parte4(await render(real.nomeCompleto, opcoes.proximos.map(item), opcoes.novos.map(item)));
+  assert.doesNotMatch(realPdf, /\bo homem\b|cantor ou cantora/i);
+  for (const candidato of [...opcoes.novos, ...opcoes.proximos]) {
+    assert.ok(realPdf.includes(candidato.nomeCompleto));
+  }
+
+  // Caso negativo intencional: o payload antigo não é considerado uma resposta válida do motor.
+  const escolhido = 'Tália Luar';
+  const antigo = parte4(await render(escolhido, opcoes.proximos.map(item), [
+    { nome: escolhido, nota: 90, expressao: 3, afinidade: 1 }, { nome: 'Aurora Lis', nota: 87, expressao: 6 },
+  ])).replace(/\s+/g, ' ');
+  assert.match(antigo, new RegExp(`Tália Luar.*?${avaliarNome(escolhido, data).score_v3}.*?Expressão ${calcularExpressao(escolhido)}`));
+  assert.doesNotMatch(antigo, /Aurora Lis|90 ·|Expressão 3 · maior afinidade/);
 });

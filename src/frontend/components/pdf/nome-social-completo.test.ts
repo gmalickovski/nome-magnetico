@@ -5,6 +5,7 @@ import { getArquetipo } from '../../../backend/numerology/archetypes';
 import { calcularCincoNumeros } from '../../../backend/numerology/numbers';
 import { getArcano } from '../../../backend/numerology/arcanos';
 import { calcularTodosTriangulos, type Triangulo } from '../../../backend/numerology/triangle';
+import { textoArcanoNoPdf } from './shared/pdfTextoArcano';
 import { NomeSocialPDF } from './NomeSocialPDF';
 import { extrairEncerramento } from './layout/PDFEncerramentoNomeSocial';
 import { formatAnalysisText } from '../../../utils/textFormatter';
@@ -27,11 +28,12 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
     nome_harmonizado: escolhido,
     product_type: 'nome_social',
     status: 'complete',
+    score_version: 'v3',
     frequencias_numeros: {
       ranking: {
         nomeNascimento: nascimento, dataNascimento: data,
-        melhorNome: { nomeCompleto: 'Amélia Aurora' },
-        nomesCandidatos: [{ nomeCompleto: escolhido, origemSugerida: 'usuario' }, { nomeCompleto: 'Amélia Aurora', origemSugerida: 'ia' }],
+        melhorNome: { nomeCompleto: 'Amélia Sol' },
+        nomesCandidatos: [{ nomeCompleto: escolhido, origemSugerida: 'usuario' }, { nomeCompleto: 'Amélia Sol', origemSugerida: 'ia' }, { nomeCompleto: 'Amélia Lua', origemSugerida: 'usuario' }],
       },
     },
     analise_texto: [
@@ -51,7 +53,8 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
   assert.equal(doc.status, 0, doc.stderr);
   const normalize = (text: string) => text.replace(/\s+/g, ' ').trim();
   const compact = (text: string) => text.toLowerCase().replace(/\s+/g, '');
-  const pages = doc.stdout.trimEnd().split('\f').map(normalize);
+  const paginasBrutas = doc.stdout.trimEnd().split('\f');
+  const pages = paginasBrutas.map(normalize);
   const bbox = spawnSync('pdftotext', ['-bbox', '-', '-'], { input: pdf, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   assert.equal(bbox.status, 0, bbox.stderr);
   for (const [, width, height, content] of bbox.stdout.matchAll(/<page width="([^"]+)" height="([^"]+)">([\s\S]*?)<\/page>/g)) {
@@ -93,6 +96,8 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
     previous = page;
   }
 
+  assert.doesNotMatch(pages.join(' '), /Vida e complementares|\bo homem\b|O arcado do Carro/i);
+  assert.match(pages[anchors['pdf-ranking'] - 1], /A nota é uma referência. As opções são válidas/);
   const principal = pages.slice(anchors['pdf-ranking'] - 1, anchors['pdf-anexos'] - 1).join(' ');
   assert.doesNotMatch(principal, /Triângulo (?:Pessoal|Social|do Destino) · regente/i);
   assert.ok(anchors['pdf-essencia-arquetipo'] < anchors['pdf-essencia-triangulo-vida']);
@@ -116,7 +121,7 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
     if (exigeStatus || triangulo.sequenciasNegativas.length > 0) {
       assert.match(leitura.slice(0, intro), /bloqueios/);
     }
-    assert.ok(leitura.slice(arcano).includes(compact(getArcano(triangulo.arcanoRegente!).descricao)));
+    assert.ok(leitura.slice(arcano).includes(compact(textoArcanoNoPdf(getArcano(triangulo.arcanoRegente!).descricao))));
   };
   verificarLeitura(trecho('pdf-essencia-triangulo-vida', 'pdf-essencia-karma'), 'mostra os padrões da assinatura original', triNascimento.vida, false);
   verificarLeitura(trecho('pdf-harmonizado-triangulo-vida', 'pdf-nome-harmonizado'), 'usa os valores das letras desse nome', triHarmonizado.vida);
@@ -171,14 +176,14 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
   const todos = [triNascimento, triHarmonizado].flatMap((triangulos) => Object.values(triangulos));
   const esperados = [...new Set(todos.flatMap((tri) => [tri.arcanoRegente, ...tri.arcanosDePassagem, tri.arcanoAtual?.numero])
     .filter((n): n is number => n != null))].sort((a, b) => a - b);
-  const glossario = compact(trecho('pdf-arcanos', 'pdf-calculo-nome'));
-  const itens = [...glossario.matchAll(/arcano(\d+)·/g)];
-  assert.deepEqual(itens.map((item) => Number(item[1])), esperados);
+  const glossario = paginasBrutas.slice(anchors['pdf-arcanos'] - 1, anchors['pdf-calculo-nome'] - 1).join('\n');
+  const itens = [...glossario.matchAll(/^[ \t]*A[ \t]*R[ \t]*C[ \t]*A[ \t]*N[ \t]*O[ \t]+(\d(?:[ \t]*\d)?)(?=[ \t·]|$)/gm)];
+  assert.deepEqual(itens.map((item) => Number(item[1].replace(/\s/g, ''))), esperados);
   for (const [index, n] of esperados.entries()) {
-    const item = glossario.slice(itens[index].index, itens[index + 1]?.index);
+    const item = compact(glossario.slice(itens[index].index, itens[index + 1]?.index));
     const arcano = getArcano(n);
-    assert.ok(item.includes(compact(arcano.descricao)), `descrição integral do arcano ${n}`);
-    assert.ok(item.includes(compact(arcano.desafio)), `última linha do arcano ${n}`);
+    assert.ok(item.includes(compact(textoArcanoNoPdf(arcano.descricao))), `descrição integral do arcano ${n}`);
+    assert.ok(item.includes(compact(textoArcanoNoPdf(arcano.desafio))), `última linha do arcano ${n}`);
   }
 });
 
