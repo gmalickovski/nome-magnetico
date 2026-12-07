@@ -72,3 +72,5 @@ Compara o banco TESTE com o código (com o `.env` do cofre TESTE). Depois que os
 ```powershell
 npx tsx --env-file=.env scripts/textos-sync.mts --verificar
 ```
+
+No editor **Textos**, abra a ficha publicada, escolha **Despublicar** e confirme. O painel e os novos PDFs passam a usar a reserva do código. Para voltar, restaure uma versão do histórico como rascunho, revise e publique.

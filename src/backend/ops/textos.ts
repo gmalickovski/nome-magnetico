@@ -40,6 +40,7 @@ const editorial = z.object({
 
 export const acaoTextoSchema = z.discriminatedUnion('acao', [
   z.object({ acao: z.literal('salvar'), ...trava, conteudo: editorial }).strict(),
+  z.object({ acao: z.literal('despublicar'), ...trava }).strict(),
   z.object({ acao: z.literal('publicar'), ...trava }).strict(),
   z.object({ acao: z.literal('restaurar'), ...trava, versao: z.number().int().positive() }).strict(),
 ]);
@@ -116,6 +117,9 @@ export async function editarTextoOps(
   if (acao.acao === 'salvar') {
     validarConteudo(ficha, acao.conteudo, false);
     alteracao = { rascunho: acao.conteudo };
+  } else if (acao.acao === 'despublicar') {
+    if (!ficha.publicado) throw new TextosOpsError('O texto já está fora de publicação.', 409);
+    alteracao = { publicado: false };
   } else if (acao.acao === 'restaurar') {
     const { data, error } = await banco.from(historico).select('conteudo')
       .eq('texto_id', id).eq('versao', acao.versao).maybeSingle();
@@ -137,6 +141,6 @@ export async function editarTextoOps(
     .eq('id', id).eq('updated_at', acao.atualizadoEm).select(campos).maybeSingle();
   if (error) throw new TextosOpsError('Não foi possível salvar a alteração.', 503);
   if (!data) throw new TextosOpsError('Outra edição foi salva. Reabra o texto e tente novamente.', 409);
-  if (acao.acao === 'publicar') invalidar();
+  if (acao.acao === 'publicar' || acao.acao === 'despublicar') invalidar();
   return data as unknown as Ficha;
 }

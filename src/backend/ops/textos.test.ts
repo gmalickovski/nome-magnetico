@@ -122,3 +122,28 @@ test('DEV-362: /textos é staff; APIs rejeitam host público, sessão ausente e 
   assert.equal((await PATCH(contexto('admin.localhost', 'PATCH', undefined, 'text/plain'))).status, 415);
   assert.equal((await PATCH(contexto('admin.localhost', 'PATCH'))).status, 401);
 });
+
+test('despublicar preserva conteúdo, rascunho e histórico e permite republicar', async () => {
+  const m = memoria();
+  const antes = structuredClone(m.historico);
+  const draft = await m.executar({ acao: 'salvar', atualizadoEm: stamp, conteudo: novo });
+  const fora = await m.executar({ acao: 'despublicar', atualizadoEm: draft.updated_at });
+  assert.equal(fora.publicado, false);
+  assert.equal(fora.versao, 1);
+  assert.equal(fora.texto, original.texto);
+  assert.deepEqual(fora.rascunho, novo);
+  assert.deepEqual(m.historico, antes);
+  await assert.rejects(m.executar({ acao: 'despublicar', atualizadoEm: fora.updated_at }), { status: 409 });
+  assert.equal(m.invalidacoes(), 1);
+  const publicada = await m.executar({ acao: 'publicar', atualizadoEm: fora.updated_at });
+  assert.equal(publicada.publicado, true);
+  assert.equal(publicada.texto, novo.texto);
+});
+
+test('despublicação concorrente não retira o texto nem invalida o cache', async () => {
+  const m = memoria();
+  m.corrida();
+  await assert.rejects(m.executar({ acao: 'despublicar', atualizadoEm: stamp }), { status: 409 });
+  assert.equal(m.ficha.publicado, true);
+  assert.equal(m.invalidacoes(), 0);
+});

@@ -35,6 +35,7 @@ export function TextosManager() {
   const [previa, setPrevia] = useState(false);
   const [confirmar, setConfirmar] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [despublicar, setDespublicar] = useState(false);
   const [restaurar, setRestaurar] = useState<number | null>(null);
   const tituloEditor = useRef<HTMLHeadingElement>(null);
   const ficha = detalhe?.ficha;
@@ -73,7 +74,7 @@ export function TextosManager() {
     setOcupado(false);
   }
 
-  async function executar(acao: 'salvar' | 'publicar' | 'restaurar', versao?: number) {
+  async function executar(acao: 'salvar' | 'publicar' | 'despublicar' | 'restaurar', versao?: number) {
     if (ocupado || !ficha || !form) return;
     let args: Record<string, unknown> = { acao, atualizadoEm: ficha.updated_at };
     setErro('');
@@ -87,6 +88,9 @@ export function TextosManager() {
         setErro('Os blocos precisam ser um objeto JSON válido.');
         return;
       }
+    } else if (acao === 'despublicar') {
+      if (alterado || !despublicar || !ficha.publicado) return;
+      setDespublicar(false);
     } else if (acao === 'restaurar') {
       if (alterado) return;
       args.versao = versao;
@@ -102,7 +106,10 @@ export function TextosManager() {
     } else {
       setDetalhe({ ficha: res.data.ficha, versoes: detalhe?.versoes ?? [] });
       setForm(formDa(res.data.ficha));
-      setStatus(acao === 'publicar' ? 'Texto publicado.' : 'Rascunho salvo. O texto publicado não mudou.');
+      const mensagens = { publicar: 'Texto publicado.', despublicar: 'Texto despublicado.',
+        salvar: 'Rascunho salvo. O texto publicado não mudou.', restaurar: 'Versão restaurada como rascunho.' };
+      setStatus(mensagens[acao]);
+      if (acao === 'despublicar') setRefresh((n) => n + 1);
       setPrevia(acao === 'restaurar');
       if (acao === 'publicar') {
         const novo = await opsFetch<Detalhe>(rota);
@@ -161,7 +168,7 @@ export function TextosManager() {
       {ocupado && <p role="status">Aguarde…</p>}
       {ficha && form && <section id="editor-textos-numerologia" className="space-y-4 rounded-xl bg-white/5 p-4" aria-label="Editor do texto">
         <h2 ref={tituloEditor} tabIndex={-1} className="text-lg font-semibold">{categories[ficha.categoria]} {ficha.chave} · {publics[ficha.publico]}</h2>
-        <p>{ficha.publicado ? 'Versão publicada: ' + ficha.versao : 'Ainda não publicado'}{ficha.rascunho ? ' · Com rascunho' : ''}</p>
+        <p>{ficha.publicado ? 'Versão publicada: ' + ficha.versao : 'Fora de publicação'}{ficha.rascunho ? ' · Com rascunho' : ''}</p>
         <fieldset disabled={ocupado} className="space-y-3">
           <label className="block space-y-1">Título<input className={fieldClass} value={form.titulo} maxLength={300}
             onChange={(e) => editar('titulo', e.target.value)} /></label>
@@ -177,6 +184,8 @@ export function TextosManager() {
           <div className="flex flex-wrap gap-2">
             <button type="button" className={primaryButtonClass} onClick={() => void executar('salvar')}>Salvar rascunho</button>
             <button type="button" className={ghostButtonClass} aria-expanded={previa} onClick={() => setPrevia((v) => !v)}>{previa ? 'Fechar prévia' : 'Ver prévia'}</button>
+            {ficha.publicado && <button type="button" className={ghostButtonClass} disabled={alterado}
+              onClick={() => setDespublicar(true)}>Despublicar</button>}
             {alterado && <button type="button" className={ghostButtonClass} onClick={() => { setForm(formDa(ficha)); setConfirmar(false); }}>Descartar alterações locais</button>}
             {!alterado && ficha.rascunho && !confirmar && <button type="button" className={ghostButtonClass} onClick={() => { setConfirmar(true); setPrevia(true); }}>Revisar para publicar</button>}
           </div>
@@ -209,6 +218,10 @@ export function TextosManager() {
           </ul>
         </details>
       </section>}
+      <OpsConfirmDialog open={despublicar} title={'Despublicar ' + (ficha?.chave ?? '') + '?'}
+        effect="O painel e os novos PDFs voltam ao texto de reserva. O histórico e o rascunho salvo continuam disponíveis."
+        confirmLabel="Confirmar despublicação" tone="danger" busy={ocupado}
+        onConfirm={() => void executar('despublicar')} onCancel={() => setDespublicar(false)} />
       <OpsConfirmDialog
         open={restaurar !== null}
         title={restaurar === null ? '' : 'Restaurar v' + restaurar + ' como rascunho?'}
