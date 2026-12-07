@@ -1,23 +1,46 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro';
----
+import { opsGate } from '../../backend/security/opsGate';
+import { loadDashboard } from '../../backend/ops/dashboard';
+import { OPS_NAV } from '../../frontend/ops/nav';
 
+const gate = await opsGate(Astro.request, Astro.locals, 'dashboard');
+if (gate instanceof Response) return gate;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const data = await loadDashboard(Astro.url.searchParams.get('dias'));
+const count = new Intl.NumberFormat('pt-BR');
+const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const cards = [
+  ['Vendas pagas', data.sales, 'Assinaturas pagas, excluídos trials e reembolsos.'],
+  ['Receita', data.revenueCents, 'Total das vendas pagas em reais.'],
+  ['Análises grátis', data.freeAnalyses, 'Análises concluídas no período.'],
+  ['Novos cadastros', data.registrations, 'Perfis criados no período.'],
+  ['Uso de IA', data.aiCalls, 'Chamadas registradas no período.'],
+  ['Assinaturas ativas agora', data.activeSubscriptions, 'Acessos já iniciados, vigentes e sem reembolso.'],
+  ['Chamados abertos agora', null, 'O total oficial do Zoho Desk ainda não está integrado.'],
+] as const;
+---
 <AdminLayout title="Dashboard">
-  <section class="rounded-2xl bg-[#1c1b1a] px-8 py-12 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
-    <p class="font-cinzel text-2xl text-[#e5e2e1]">Painel em construção</p>
-    <p class="mt-4 max-w-xl text-sm leading-relaxed text-[#76746a]">
-      Usuários e assinaturas já estão disponíveis. Os indicadores entram depois.
-    </p>
-    <div class="mt-8 flex flex-wrap gap-3">
-      <a href="/analise" class="inline-flex rounded-full bg-[#f2ca50] px-6 py-2.5 text-sm font-medium text-[#131313] transition-colors duration-700 hover:bg-[#d4af37]">
-        Área do Analista
-      </a>
-      <a href="/users" class="inline-flex rounded-full bg-white/5 px-6 py-2.5 text-sm text-[#e5e2e1] transition-colors duration-700 hover:bg-white/10">
-        Abrir usuários
-      </a>
-      <a href="/subscriptions" class="inline-flex rounded-full bg-white/5 px-6 py-2.5 text-sm text-[#e5e2e1] transition-colors duration-700 hover:bg-white/10">
-        Abrir assinaturas
-      </a>
-    </div>
+  <section class="space-y-5">
+    <header>
+      <h1 class="font-cinzel text-2xl text-[#e5e2e1]">Indicadores</h1>
+      <p class="mt-2 text-sm text-[#bcb9af]">Período em dias corridos, no horário de São Paulo.</p>
+    </header>
+    <nav aria-label="Período dos indicadores" class="flex flex-wrap gap-2">
+      {[1, 7, 30].map(days => <a href={`?dias=${days}`} aria-current={data.days === days ? 'page' : undefined}
+        class:list={['inline-flex min-h-11 items-center rounded-full px-5 text-sm', data.days === days ? 'bg-[#f2ca50] text-[#131313]' : 'bg-white/5 text-[#e5e2e1]']}>
+        {days === 1 ? 'Hoje' : `${days} dias`}</a>)}
+    </nav>
+    <dl class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {cards.map(([label,value,description]) => <div class="min-w-0 rounded-2xl bg-[#1c1b1a] p-5">
+        <dt class="text-sm text-[#d2cec4]">{label}</dt>
+        <dd class="mt-2 text-2xl font-semibold text-[#e5e2e1]">{value === null ? 'Indisponível' :
+          label === 'Receita' ? currency.format(value / 100) : count.format(value)}</dd>
+        <dd class="mt-2 text-sm text-[#bcb9af]">{description}</dd>
+      </div>)}
+    </dl>
+    <nav aria-label="Atalhos operacionais" class="flex flex-wrap gap-2">
+      {OPS_NAV.map(item => <a href={item.href} class="inline-flex min-h-11 items-center rounded-full bg-white/5 px-4 text-sm text-[#e5e2e1]">{item.label}</a>)}
+    </nav>
   </section>
 </AdminLayout>
