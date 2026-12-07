@@ -1,11 +1,30 @@
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGratuitoTocEntries, buildPaidTocEntries } from './pdfTocCatalog.ts';
+import { buildArtisticoTocEntries, buildBebeChatTocEntries, buildGratuitoTocEntries, buildPaidTocEntries, CALCULO_NOME_ID } from './pdfTocCatalog.ts';
 
 const ENTRIES_PER_PAGE = 22;
 
 describe('pdfTocCatalog', () => {
+  it('encerra o sumário de cada variante com a seção de cálculo', () => {
+    for (const entries of [
+      buildGratuitoTocEntries(), buildGratuitoTocEntries({ hasPotencialCta: false }),
+      buildPaidTocEntries(true), buildArtisticoTocEntries(),
+      buildBebeChatTocEntries({ dataPrevista: true }), buildBebeChatTocEntries({ harmonizado: true }),
+    ]) {
+      assert.equal(entries.at(-1)?.id, CALCULO_NOME_ID);
+    }
+  });
+
+  it('reserva anexos e leituras complementares aos três relatórios pagos', () => {
+    const gratuito = buildGratuitoTocEntries();
+    assert.ok(!gratuito.some(({ id }) => id.includes('anexos')));
+    for (const entries of [buildPaidTocEntries(true), buildArtisticoTocEntries(), buildBebeChatTocEntries()]) {
+      assert.ok(entries.some(({ id }) => id === 'pdf-anexos'));
+      assert.ok(entries.some(({ id }) => id === 'pdf-anexos-ciclos'));
+    }
+  });
+
   it('multipágina quando entradas sintéticas excedem 22', () => {
     const entries = Array.from({ length: 25 }, (_, i) => ({
       id: `pdf-test-${i}`,

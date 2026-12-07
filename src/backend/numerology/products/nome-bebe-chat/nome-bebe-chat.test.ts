@@ -12,6 +12,7 @@ import {
   MAX_HARMONIZACOES_REGISTRADO,
 } from './index.ts';
 import { avaliarCandidatoLivre, candidatoOfertavel } from '../shared/avaliar-candidato.ts';
+import { calcularExpressao } from '../../numbers.ts';
 
 /** DEV-326 · motor do caminho do bebê. Sem rede e sem IA. */
 
@@ -56,10 +57,13 @@ describe('DEV-326 · banco de nomes', () => {
     assert.equal(aderenciaEstilo({ estilos: ['classico'] }, []), 0);
   });
 
-  it('não há nomes de duas palavras', () => {
-    for (const sexo of ['menina', 'menino', 'indefinido'] as const) {
-      assert.ok(poolPorSexo(sexo).every((p) => !p.nome.includes(' ')), `${sexo}: nome com espaço`);
-    }
+  it('DEV-349: catálogo ampliado com compostos e estilos', () => {
+    const pool = poolPorSexo('indefinido');
+    assert.ok(new Set(pool.map((p) => p.nome)).size >= 300);
+    assert.ok(pool.every((p) => p.estilos.length > 0));
+    assert.ok(pool.some((p) => p.nome === 'Maria Clara' && p.grupo === 'menina'));
+    assert.ok(pool.some((p) => p.nome === 'João Pedro' && p.grupo === 'menino'));
+    assert.ok(pool.some((p) => p.nome === 'Ana Luísa' && p.grupo === 'menina'));
   });
 });
 
@@ -205,6 +209,76 @@ describe('DEV-326 · motor completo', () => {
     const a = gerarNomesBebe(base);
     const b = gerarNomesBebe(base);
     assert.deepEqual(a.sugestoes.map((s) => s.nomeCompleto), b.sugestoes.map((s) => s.nomeCompleto));
+  });
+});
+
+describe('DEV-349 · compostos, ordenação e sobrenomes', () => {
+  it('calcula o prenome composto inteiro com os sobrenomes e preserva a exclusão', () => {
+    const entrada = {
+      ...base,
+      modoData: 'exata' as const,
+      sobrenomes: ['Clara', 'de Souza'],
+      nomesPais: ['Maria Clara'],
+    };
+    const [manual] = gerarNomesBebe(entrada).seusNomes;
+    assert.equal(manual!.primeiroNome, 'Maria Clara');
+    assert.match(manual!.nomeCompleto, /^Maria Clara (Clara de Souza|de Souza Clara)$/);
+    assert.equal(manual!.expressao, calcularExpressao(manual!.nomeCompleto));
+    assert.equal(gerarNomesBebe({ ...entrada, excluir: [manual!.nomeCompleto] }).seusNomes.length, 0);
+
+    const resultado = gerarNomesBebe({ ...base, data: '10/10/2026' });
+    const composto = resultado.sugestoes.find((s) => s.primeiroNome === 'Ana Laura');
+    assert.ok(composto);
+    assert.equal(composto.expressao, calcularExpressao(composto.nomeCompleto));
+    assert.equal(composto.temBloqueio, false);
+  });
+
+  it('preserva a última vaga e ordena por nome em empate na data exata', () => {
+    const entrada = { ...base, modoData: 'exata' as const };
+    const meninasAlves = gerarNomesBebe({ ...entrada, sobrenomes: ['Alves'] })
+      .sugestoes.filter((nome) => nome.grupo === 'menina');
+    assert.equal(meninasAlves.at(-1)?.nomeCompleto, 'Marta Alves');
+
+    const neutrosVale = gerarNomesBebe({ ...entrada, sobrenomes: ['Vale'] })
+      .sugestoes.filter((nome) => nome.grupo === 'neutro');
+    assert.deepEqual(neutrosVale.map((nome) => [nome.nomeCompleto, nome.score]), [
+      ['Alex Vale', 86],
+      ['Dani Vale', 86],
+    ]);
+  });
+
+  it('usa a média da janela para desempatar a nota central antes da ordem alfabética', () => {
+    const entrada = { ...base, sobrenomes: ['Vale'], data: '19/09/2027', sexo: 'indefinido' as const };
+    const datas = gerarJanelaDatas(entrada.data)!.datas;
+    const mediaNaJanela = (nome: string) => datas.reduce(
+      (soma, data) => soma + avaliarCandidatoLivre(nome, data).score,
+      0,
+    ) / datas.length;
+    const { sugestoes } = gerarNomesBebe(entrada);
+    let encontrouEmpateComMediasDiferentes = false;
+    for (const grupo of ['menina', 'menino', 'neutro'] as const) {
+      const nomes = sugestoes.filter((item) => item.grupo === grupo);
+      for (let i = 1; i < nomes.length; i++) {
+        const a = nomes[i - 1]!;
+        const b = nomes[i]!;
+        assert.ok(a.score >= b.score);
+        if (a.score !== b.score) continue;
+        const delta = mediaNaJanela(a.nomeCompleto) - mediaNaJanela(b.nomeCompleto);
+        assert.ok(delta >= 0);
+        if (delta > 0) encontrouEmpateComMediasDiferentes = true;
+        else assert.ok(a.primeiroNome.localeCompare(b.primeiroNome, 'pt-BR') <= 0);
+      }
+    }
+    assert.ok(encontrouEmpateComMediasDiferentes, 'a fixture exercita a média como desempate');
+  });
+
+  it('avisa sobre a troca de ordem no cartão apenas quando os sobrenomes mudaram de posição', () => {
+    const saida = gerarNomesBebe({ ...base, sexo: 'indefinido' });
+    assert.ok(saida.sugestoes.some((s) => s.nomeCompleto.endsWith(' Santos Silva')));
+    assert.ok(saida.sugestoes.some((s) => s.nomeCompleto.endsWith(' Silva Santos')));
+    for (const nome of saida.sugestoes) {
+      assert.equal(nome.explicacao.includes('A ordem dos sobrenomes mudou'), nome.nomeCompleto.endsWith(' Santos Silva'));
+    }
   });
 });
 

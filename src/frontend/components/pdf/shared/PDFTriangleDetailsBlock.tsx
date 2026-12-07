@@ -1,3 +1,5 @@
+import { textoArcanoNoPdf } from './pdfTextoArcano';
+import type { ReactNode } from 'react';
 import { View, Text, StyleSheet } from '@react-pdf/renderer';
 import { PDF_TYPOGRAPHY } from './PDFTheme';
 import { TITLE_FONT } from './PDFFonts';
@@ -46,6 +48,7 @@ export interface PDFTriangleDetailsBlockProps {
   compact?: boolean;
   /** Layout base DEV-322: bloqueios e arcano regente no estilo novo. */
   layoutTheme?: PdfLayoutTheme;
+  introducao?: ReactNode;
 }
 
 /**
@@ -64,6 +67,7 @@ export function PDFTriangleDetailsBlock({
   bloqueiosFootnote,
   compact = false,
   layoutTheme,
+  introducao,
 }: PDFTriangleDetailsBlockProps) {
   const filteredBloqueios = allBloqueios.filter((b: any) =>
     b.triangulos?.includes(triangulo),
@@ -73,6 +77,17 @@ export function PDFTriangleDetailsBlock({
 
   return (
     <>
+      {layoutTheme && introducao && (
+        <>
+          {filteredBloqueios.length > 0 && (
+            <>
+              <H3 theme={layoutTheme} color={COR_FIXA.bloqueioTexto}>{bloqueiosTitle}</H3>
+              <BloqueiosLayout theme={layoutTheme} bloqueios={filteredBloqueios} />
+            </>
+          )}
+          <View style={{ marginVertical: 8 }}>{introducao}</View>
+        </>
+      )}
       <TrianguloPiramideInline
         data={data}
         label={pyramidLabel}
@@ -82,7 +97,7 @@ export function PDFTriangleDetailsBlock({
 
       {layoutTheme ? (
         <View style={{ marginTop: 12, gap: 6 }}>
-          {filteredBloqueios.length > 0 ? (
+          {!introducao && filteredBloqueios.length > 0 ? (
             <>
               <H3 theme={layoutTheme} color={COR_FIXA.bloqueioTexto}>{bloqueiosTitle}</H3>
               <BloqueiosLayout theme={layoutTheme} bloqueios={filteredBloqueios} />
@@ -92,7 +107,7 @@ export function PDFTriangleDetailsBlock({
             <Card theme={layoutTheme} fundo={COR_FIXA.arcanoFundo}>
               <H3 theme={layoutTheme} color={COR_FIXA.arcanoTexto}>{arcanosTitle}</H3>
               <H4 theme={layoutTheme} color="#2E1B6B">{`${data.arcanoRegente} · ${arc.nome}`}</H4>
-              <P theme={layoutTheme} size={9}>{arc.descricao}</P>
+              <P theme={layoutTheme} size={9}>{textoArcanoNoPdf(arc.descricao)}</P>
               <Nota theme={layoutTheme}>É o número da ponta do triângulo, marcado em roxo.</Nota>
             </Card>
           ) : null}
@@ -120,10 +135,10 @@ export function PDFTriangleDetailsBlock({
         <PDFArcanosBlock
           title={arcanosTitle}
           titleColor="#7C3AED"
-          arcanoRegente={arc}
+          arcanoRegente={arc && { ...arc, descricao: textoArcanoNoPdf(arc.descricao), desafio: textoArcanoNoPdf(arc.desafio) }}
           arcanosDePassagem={compact ? undefined : data.arcanosDePassagem}
           arcanoAtual={compact ? undefined : data.arcanoAtual}
-          arcanoAtualDescricao={!compact && arcAtual ? arcAtual.descricao : undefined}
+          arcanoAtualDescricao={!compact && arcAtual ? textoArcanoNoPdf(arcAtual.descricao) : undefined}
         />
       )}
     </>
