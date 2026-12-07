@@ -8,6 +8,7 @@ import { resolveRadarContext as extractSocialContext } from '../../shared/intera
 import type { Analysis } from '../db/analyses';
 import { avaliarNome } from './score';
 import { getScoreVersion } from './score-version';
+import { notaV3Atual } from './score-atual';
 import { avaliarCompatibilidade } from './harmonization';
 import { buildClientBirthNamePanel } from './birth-name-panel';
 import { buildChatReadingSummary } from './chat-reading-summary';
@@ -105,6 +106,15 @@ function resolveScoreForAnalysis(
 
   const isV3 = a.score_version === 'v3';
   const version = getScoreVersion();
+
+  // DEV-421: a nota salva pode ser de um motor antigo (66 salvo × 64 no chat). Exibe a nota
+  // de hoje para o nome exibido. O bebê fica de fora: a nota dele usa a data do bebê.
+  if (version === 'v3' && !perfilBebeSalvo(freqData)) {
+    const dataPt = toScoreDate((rankingSocial?.dataNascimento as string | undefined) ?? a.data_nascimento ?? null);
+    const salvo = isV3 ? (a.score_v3 ?? a.score) : a.score_v3;
+    const atual = notaV3Atual(nomeExibido || a.nome_completo, dataPt, salvo);
+    if (atual != null) return atual;
+  }
 
   if (isV3 && a.score_v3 != null) {
     return a.score_v3;

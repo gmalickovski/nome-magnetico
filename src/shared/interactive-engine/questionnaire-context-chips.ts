@@ -29,6 +29,26 @@ const ONDE_LABELS: Record<string, string> = {
   arte_criativo: 'Arte ou trabalho criativo',
 };
 
+/** Chaves de uso do motor (questionnaire-map) em texto de gente, para o "Seu contexto". */
+const ONDE_MOTOR_LABELS: Record<string, string> = {
+  identidade_registro: 'Documentos e registros oficiais',
+  presenca_digital: 'Redes sociais e presença digital',
+  rotina_trabalho: 'Trabalho, contratos e propostas',
+  marca_autoria: 'Marca pessoal e projetos autorais',
+};
+
+/**
+ * DEV-421: rótulo legível de uma chave de "onde vai usar" (do questionário ou do motor).
+ * Chave desconhecida com cara de identificador (snake_case) volta null para não aparecer crua.
+ */
+export function ondeAssinaLabel(id: string): string | null {
+  const key = id.trim();
+  if (!key) return null;
+  const label = ONDE_LABELS[key] ?? ONDE_MOTOR_LABELS[key];
+  if (label) return label;
+  return /^[a-z0-9]+(_[a-z0-9]+)+$/.test(key) ? null : key;
+}
+
 const ESTILO_PRESENCA_LABELS: Record<string, string> = {
   firme_confiavel: 'Firme e confiável',
   leve_acolhimento: 'Leveza e acolhimento',

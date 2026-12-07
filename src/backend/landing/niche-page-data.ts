@@ -50,13 +50,13 @@ export async function loadNichePageSsrData(
     image: `${siteOrigin}/landing/pdf/${copy.id}-1.webp`,
     url: `${siteOrigin}${copy.route}`,
     brand: { '@type': 'Brand', name: 'Nome Magnético' },
-    offers: {
+    ...(schemaOfferPrice ? { offers: {
       '@type': 'Offer',
-      price: (socialPrice.cents / 100).toFixed(2),
+      price: schemaOfferPrice,
       priceCurrency: 'BRL',
       availability: 'https://schema.org/InStock',
-      url: `${siteOrigin}/comprar?produto=nome_social`,
-    },
+      url: `${siteOrigin}/precos?checkout=nome_social#oferta`,
+    } } : {}),
   };
 
   const schemaFaq = {

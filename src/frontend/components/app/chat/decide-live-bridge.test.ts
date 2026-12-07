@@ -11,6 +11,7 @@ import {
   mapDecideLiveResponse,
   mapRegenerateApiToCandidates,
 } from './decide-live-bridge.js';
+import { buildBabyNamesBody } from './baby-suggestions-client.js';
 import { getPreviousFlowStep, rewindCollectStateToStep } from './chat-dock-step-back.js';
 import {
   CHAT_SESSION_STORAGE_VERSION,
@@ -325,5 +326,23 @@ describe('DEV-303 · sessão salva antes dos passos novos', () => {
     assert.equal(carregada!.collectState.areaFocoOutro, null);
     assert.equal(carregada!.collectState.areaFoco, 'carreira_negocios');
     clearChatSession(usuario);
+  });
+});
+
+describe('DEV-349 · payload de sugestões do bebê', () => {
+  it('mantém candidatos e sobrenomes, sem trafegar nomes completos dos responsáveis', () => {
+    const estado = {
+      ...INITIAL_COLLECT_STATE,
+      bebeMae: 'Maria Gomes',
+      bebePai: 'Carlos Silva',
+      bebeSobrenomes: ['Gomes', 'Silva'],
+      bebeNomesPais: ['Ana Clara'],
+    };
+    const body = JSON.parse(JSON.stringify(buildBabyNamesBody(estado, ['Ana Clara Gomes Silva'])));
+    assert.equal(Object.hasOwn(body, 'nome_mae'), false);
+    assert.equal(Object.hasOwn(body, 'nome_pai'), false);
+    assert.deepEqual(body.nomes_pais, ['Ana Clara']);
+    assert.deepEqual(body.sobrenomes, ['Gomes', 'Silva']);
+    assert.deepEqual(body.excluir, ['Ana Clara Gomes Silva']);
   });
 });
