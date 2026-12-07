@@ -2,6 +2,10 @@ import { supabase } from '../db/supabase';
 import { marked } from 'marked';
 import type { FaqItemProps } from '../../frontend/components/landing/FAQSection';
 import { memoize } from '../cache/memo';
+import { OFFER_FAQ_SLUG, withCurrentOfferFaq } from '../../frontend/lib/public-checkout';
+
+const ABOUT_FAQ_SLUG = 'o-que-e-nome-magnetico';
+const ABOUT_FAQ_MARKDOWN = 'O **Nome Magnético** usa a numerologia cabalística para interpretar simbolicamente o seu nome e a sua data de nascimento. O **Triângulo da Vida** é a leitura principal: as sequências repetidas são chamadas de bloqueios dentro do método. No PDF completo, os triângulos Pessoal, Social e Destino aparecem como leituras complementares.\n\nA análise é uma ferramenta de autoconhecimento, não uma avaliação científica nem uma previsão.';
 
 const FAQ_TTL_MS = 10 * 60 * 1000; // 10 minutos em memória (DEV-212)
 const FAQ_ERROR_TTL_MS = 30 * 1000; // 30 segundos em caso de falha/timeout (HOTFIX)
@@ -28,7 +32,7 @@ export async function getSupabaseFaqs(opts: GetFaqsOptions = {}): Promise<FaqIte
       try {
         let query = supabase
           .from('faq_items')
-          .select('id, question, answer_markdown, order_index')
+          .select('id, slug, question, answer_markdown, order_index')
           .eq('is_active', true)
           .order('order_index', { ascending: true })
           .abortSignal(AbortSignal.timeout(2000));
@@ -44,14 +48,23 @@ export async function getSupabaseFaqs(opts: GetFaqsOptions = {}): Promise<FaqIte
         }
         if (!data?.length) return [];
 
-        return data
-          .filter(item => !RETIRED_PRODUCT_PATTERN.test(`${item.question ?? ''} ${item.answer_markdown ?? ''}`))
+        const items = data
+          .map(item => ({
+            ...item,
+            // Substituições de apresentação por slug, sem alterar o conteúdo salvo.
+            answer_markdown: item.slug === ABOUT_FAQ_SLUG ? ABOUT_FAQ_MARKDOWN : item.answer_markdown,
+          }))
+          .filter(item => item.slug === OFFER_FAQ_SLUG || !RETIRED_PRODUCT_PATTERN.test(`${item.question ?? ''} ${item.answer_markdown ?? ''}`))
           .map(item => ({
             id: item.id,
+            slug: item.slug,
             question: item.question,
             answer: '',
-            answer_html: marked.parse(item.answer_markdown ?? '') as string,
+            answer_html: item.slug === OFFER_FAQ_SLUG ? '' : marked.parse(item.answer_markdown ?? '') as string,
           }));
+        // A home e a página de FAQ completam o preço a partir da cotação que já carregam.
+        // As demais superfícies mostram a resposta sem valor, com link para a oferta vigente.
+        return withCurrentOfferFaq(items, undefined);
       } catch (err) {
         console.warn('[faqs] timeout/erro na leitura de FAQs — usando fallback vazio:', err);
         return [];
