@@ -6,6 +6,8 @@ import { calcularCincoNumeros } from '../../../backend/numerology/numbers';
 import { getArcano } from '../../../backend/numerology/arcanos';
 import { calcularTodosTriangulos, type Triangulo } from '../../../backend/numerology/triangle';
 import { NomeSocialPDF } from './NomeSocialPDF';
+import { extrairEncerramento } from './layout/PDFEncerramentoNomeSocial';
+import { formatAnalysisText } from '../../../utils/textFormatter';
 import type { ProductPDFProps } from './shared/PDFTypes';
 import { inspectNamedDestinations } from './shared/pdfDestinationInspect';
 import { PDF_TOC_ANCHOR_IDS, renderProductPdfBuffer } from './shared/pdfDynamicRender';
@@ -32,7 +34,14 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
         nomesCandidatos: [{ nomeCompleto: escolhido, origemSugerida: 'usuario' }, { nomeCompleto: 'Amélia Aurora', origemSugerida: 'ia' }],
       },
     },
-    analise_texto: ['## Conclusão', ...paragrafos, fim].join('\n\n'),
+    analise_texto: [
+      '## 2. CONCLUSÃO',
+      'Escolher sua assinatura é uma forma de expressar uma intenção e pode começar pelas situações mais familiares.',
+      '### Na prática',
+      '- Leia a assinatura em voz alta.\n- Experimente a assinatura *com calma*.',
+      ...paragrafos,
+      fim,
+    ].join('\n\n'),
   };
 
   const pdf = await renderProductPdfBuffer(NomeSocialPDF, {
@@ -87,7 +96,13 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
   const principal = pages.slice(anchors['pdf-ranking'] - 1, anchors['pdf-anexos'] - 1).join(' ');
   assert.doesNotMatch(principal, /Triângulo (?:Pessoal|Social|do Destino) · regente/i);
   assert.ok(anchors['pdf-essencia-arquetipo'] < anchors['pdf-essencia-triangulo-vida']);
-  assert.ok(pages[anchors['pdf-guia'] - 2]?.includes(fim));
+  const conclusao = pages.slice(anchors['pdf-conclusao'] - 1, anchors['pdf-guia'] - 1);
+  const leitura = conclusao.join(' ');
+  assert.ok(conclusao.length >= 2, 'a conclusão longa continua em outra folha');
+  assert.equal((leitura.match(/O Encerramento do Seu Mapa/g) ?? []).length, 1);
+  assert.doesNotMatch(leitura, /2\.\s*CONCLUSÃO/i);
+  assert.match(leitura, /Escolher sua assinatura.*Na prática.*• Leia a assinatura em voz alta.*• Experimente a assinatura com calma/);
+  assert.ok(conclusao.at(-1)?.includes(fim));
   const triNascimento = calcularTodosTriangulos(nascimento, data);
   const triHarmonizado = calcularTodosTriangulos(escolhido, data);
   const trecho = (inicio: string, fim: string) => pages.slice(anchors[inicio] - 1, anchors[fim] - 1).join(' ');
@@ -146,8 +161,11 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
   assert.equal(trecho('pdf-nome-harmonizado', 'pdf-conclusao').includes('Arquétipo mantido'), arquétipoSocial.numero === arquétipoNasc.numero);
   assert.match(pages.at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
   assert.ok(pages.length >= anchors['pdf-calculo-nome']);
-  for (let i = 1; i <= paragrafos.length; i++) {
-    assert.ok(principal.includes(`Observação ${i}.`), `parágrafo ${i} ausente`);
+  let paragrafoAnterior = 0;
+  for (const paragrafo of paragrafos) {
+    const posicao = leitura.indexOf(paragrafo);
+    assert.ok(posicao > paragrafoAnterior, `parágrafo ausente ou fora de ordem: ${paragrafo}`);
+    paragrafoAnterior = posicao;
   }
 
   const todos = [triNascimento, triHarmonizado].flatMap((triangulos) => Object.values(triangulos));
@@ -162,4 +180,14 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
     assert.ok(item.includes(compact(arcano.descricao)), `descrição integral do arcano ${n}`);
     assert.ok(item.includes(compact(arcano.desafio)), `última linha do arcano ${n}`);
   }
+});
+
+it('remove somente o cabeçalho genérico e preserva o subtítulo escrito na conclusão', () => {
+  const corpo = 'A assinatura pode ser introduzida no cotidiano e observada em situações diferentes.';
+  assert.equal(extrairEncerramento(formatAnalysisText(`2. CONCLUSÃO\n\n${corpo}`)), corpo);
+  assert.equal(
+    extrairEncerramento(formatAnalysisText(`## 🌸 9. Conclusão — O Nome como Instrumento de Identidade\n\n${corpo}`)),
+    `### O Nome como Instrumento de Identidade\n\n${corpo}`,
+  );
+  assert.equal(extrairEncerramento('## Conclusão\n\n'), null);
 });

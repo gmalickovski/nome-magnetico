@@ -22,7 +22,7 @@ import { PDFCover } from './shared/PDFCover';
 import { PDFComoLerNomeSocial } from './shared/PDFComoLerNomeSocial';
 import { PDFPageHeader } from './shared/PDFPageHeader';
 import { PDFFooter } from './shared/PDFFooter';
-import { RenderMarkdownChunks } from './shared/PDFMarkdownRenderer';
+import { extrairEncerramento, PDFEncerramentoNomeSocial } from './layout/PDFEncerramentoNomeSocial';
 import { ArquetipoLayout, DebitosLayout, LicoesLayout, TendenciasLayout } from './layout/KarmaLayoutBlocks';
 import { PDFTriangleDetailsBlock } from './shared/PDFTriangleDetailsBlock';
 import { type DoubleStarNumbers } from './shared/PDFDoubleStar';
@@ -88,60 +88,12 @@ const styles = StyleSheet.create({
     color: layoutTheme.tintaSuave,
   },
   section: { marginBottom: 12 },
-  sectionTitle: {
-    fontFamily: TITLE_FONT,
-    fontSize: 13,
-    color: layoutTheme.tinta,
-    letterSpacing: 0.5,
-    marginBottom: 6,
-  },
-  subSectionTitle: {
-    fontFamily: BODY_FONT_BOLD,
-    fontSize: 9,
-    color: layoutTheme.destaqueTexto,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: 4,
-  },
-  subHeading: {
-    fontFamily: BODY_FONT_BOLD,
-    fontSize: 10,
-    color: layoutTheme.tinta,
-    marginBottom: 4,
-  },
-  hugeTitle: {
-    fontFamily: TITLE_FONT,
-    fontSize: 20,
-    color: layoutTheme.destaqueTexto,
-    letterSpacing: 0.6,
-    marginBottom: 8,
-  },
-  bodyText: {
-    fontFamily: BODY_FONT,
-    fontSize: 9.5,
-    color: layoutTheme.tintaSuave,
-    lineHeight: 1.55,
-    marginBottom: 6,
-  },
-  cardBodyText: {
-    fontFamily: BODY_FONT,
-    fontSize: 9,
-    color: layoutTheme.tintaSuave,
-    lineHeight: 1.5,
-  },
   assinaturaLinha: {
     height: 0.8,
     backgroundColor: '#E2DCCD',
     marginBottom: 26,
   },
 });
-
-/** Extrai estritamente o bloco de Conclusão Final do texto */
-function extractConclusao(text: string): string | null {
-  const match = text.match(/##[^\n]*(?:\d+\.\s*conclus|\d+\.\s*o nome como|conclus[aã]o)/i);
-  if (!match || match.index === undefined) return null;
-  return text.slice(match.index).trim();
-}
 
 function extractSelectedSocialName(text?: string | null): string | null {
   if (!text) return null;
@@ -302,8 +254,8 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
   const analiseFormatado = analysis.analise_texto
     ? formatAnalysisText(analysis.analise_texto)
     : null;
-  const conclusaoTexto = analiseFormatado ? extractConclusao(analiseFormatado) : null;
-  const hasConclusao = Boolean(conclusaoTexto && conclusaoTexto.length > 50);
+  const conclusaoTexto = analiseFormatado ? extrairEncerramento(analiseFormatado) : null;
+  const hasConclusao = conclusaoTexto !== null;
 
   const arquetipoNasc = getArquetipo(cincoNumNasc.expressao ?? 1);
   const arquetipoSocial = getArquetipo(cincoNumSocial.expressao ?? 1);
@@ -661,17 +613,12 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
       {/* 8. PARTE 3 · SEU NOME NOVO (ENXUTO) + CONCLUSÃO OPCIONAL */}
       <PDFParte3NomeNovo {...sharedLayoutProps} />
 
-      {hasConclusao && conclusaoTexto && (
+      {conclusaoTexto && (
         <Page size="A4" style={styles.page}>
           <PDFPageHeader subtitle={`${nomeParaExibir} — Conclusão`} />
           <PDFSectionAnchor id="pdf-conclusao" bookmark={{ title: 'Conclusão', fit: true }} />
 
-          <SeloParte theme={layoutTheme}>Conclusão</SeloParte>
-          <H1 theme={layoutTheme}>O Encerramento do Seu Mapa</H1>
-
-          <View style={styles.section}>
-            <RenderMarkdownChunks text={conclusaoTexto} styles={styles} GOLD={layoutTheme.destaqueTexto} />
-          </View>
+          <PDFEncerramentoNomeSocial texto={conclusaoTexto} />
 
           <PDFFooter />
         </Page>
