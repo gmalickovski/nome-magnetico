@@ -81,7 +81,7 @@ function writeStored(utm: FirstTouchUtm): void {
 
 /** Grava a primeira passagem com UTM. Se já houver first-touch, devolve o valor salvo. */
 export function captureFirstTouchUtm(search?: string): FirstTouchUtm {
-  if (typeof window === 'undefined') return { ...EMPTY_UTM };
+  if (typeof window === 'undefined' || readLocalStorage('nm-cookie-consent') !== 'all') return { ...EMPTY_UTM };
   const existing = readStored();
   if (existing) return existing;
 

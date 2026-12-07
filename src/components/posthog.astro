@@ -5,7 +5,7 @@
 const posthogKey = (process.env.PUBLIC_POSTHOG_KEY ?? '').trim();
 const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://us.i.posthog.com';
 ---
-<!-- PostHog: só depois do consentimento de cookies, igual ao GA4. -->
+<!-- Contadores anônimos em memória. SDK completo somente após o aceite. -->
 <script is:inline define:vars={{ posthogKey, posthogHost }}>
   var NM_UTM_KEYS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
   var NM_UTM_STORAGE_KEY = 'nm-utm-first-touch';
@@ -96,7 +96,12 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
   }
 
   function nmSanitizePostHogEvent(event) {
-    if (event && (event.event === '$identify' || event.event?.startsWith('survey ')) && nmStorageGet('nm-cookie-consent') !== 'all') return null;
+    if (nmStorageGet('nm-cookie-consent') !== 'all') return null;
+    if (event?.event === '$pageview' && nmCountedUrl) {
+      var skipDuplicate = location.href === nmCountedUrl;
+      nmCountedUrl = undefined;
+      if (skipDuplicate) return null;
+    }
     if (!event || !event.properties) return event;
     var props = event.properties;
     if (event.event === '$pageview') props.nm_pagina_anterior = nmPreviousPage(props);
@@ -133,17 +138,56 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
   }
 
   window.nmIdentifyPostHog = function (userId, email) {
-    if (!userId) return;
+    if (!userId || nmStorageGet('nm-cookie-consent') !== 'all') return;
     window.__nm_pending_identify = { userId: String(userId), email: email ? String(email) : '' };
     nmFlushIdentify();
   };
+
+  // Antes do aceite, somente contadores. Nenhum SDK, perfil, dado do DOM ou URL livre.
+  var nmAnonymousPageId;
+  var nmCountedUrl;
+  var nmAnonymousClient = { capture: nmCaptureAnonymous };
+  function nmPublicPath(path) {
+    var known = ['/', '/precos', '/comprar', '/nome-social', '/nome-artistico', '/nome-bebe',
+      '/analise-gratuita', '/como-funciona-o-score', '/app', '/app/analise/nome-social', '/blog',
+      '/app/resultado/:id', '(direto)', '(externo)'];
+    var normalized = nmNormalizeResultadoPath(path);
+    return known.includes(normalized) ? normalized : '(outra)';
+  }
+
+  function nmCaptureAnonymous(name, data) {
+    if (!posthogKey || nmStorageGet('nm-cookie-consent') === 'all' || nmStorageGet('nm-user-role') === 'admin') return;
+    if (!['$pageview', 'cta_click', 'scroll_depth', 'resultado_view'].includes(name)) return;
+    if (!nmAnonymousPageId) nmAnonymousPageId = crypto.randomUUID();
+    var props = {
+      $pathname: nmPublicPath(location.pathname),
+      $process_person_profile: false,
+      $geoip_disable: true,
+    };
+    if (name === '$pageview') props.nm_pagina_anterior = nmPublicPath(nmPreviousPage({}));
+    if (name === 'scroll_depth' && [25, 50, 75, 100].includes(data?.percent)) props.percent = data.percent;
+    void fetch(posthogHost.replace(/\/$/, '') + '/i/v0/e/', {
+      method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
+      headers: { 'Content-Type': 'application/json' }, keepalive: true,
+      body: JSON.stringify({ api_key: posthogKey, event: name, distinct_id: nmAnonymousPageId, properties: props }),
+    }).catch(function () {});
+  }
 
   function loadPostHog() {
     try {
       if (!posthogKey) return;
       var hasFullConsent = nmStorageGet('nm-cookie-consent') === 'all';
 
-      if (!hasFullConsent) return;
+      if (!hasFullConsent) {
+        if (window.posthog === nmAnonymousClient) return;
+        window.posthog = nmAnonymousClient;
+        nmCaptureAnonymous('$pageview');
+        window.dispatchEvent(new Event('nm-posthog-ready'));
+        return;
+      }
+      if (window.posthog === nmAnonymousClient) window.posthog = undefined;
+      if (nmAnonymousPageId) nmCountedUrl = location.href;
+      nmAnonymousPageId = undefined;
       if (window.__nm_posthog_ready) {
         if (hasFullConsent && window.posthog) {
           try {
@@ -164,6 +208,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
       posthog.init(posthogKey, {
         api_host: posthogHost || 'https://us.i.posthog.com',
         defaults: '2026-05-30',
+        request_batching: false,
         persistence: hasFullConsent ? 'localStorage+cookie' : 'memory',
         disable_session_recording: !hasFullConsent,
         disable_surveys: !hasFullConsent,
@@ -184,7 +229,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
     }
   }
 
-  nmPersistUtmFirstTouch();
+  if (nmStorageGet('nm-cookie-consent') === 'all') nmPersistUtmFirstTouch();
   loadPostHog();
   window.addEventListener('consentGranted', function () {
     nmPersistUtmFirstTouch();
@@ -192,14 +237,18 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
   });
   function nmStopPostHogPersistence() {
     if (nmStorageGet('nm-cookie-consent') === 'all') return;
+    if (!window.__nm_posthog_ready || window.posthog === nmAnonymousClient) return;
+    window.__nm_pending_identify = undefined;
     window.posthog?.stopSessionRecording?.();
-    window.posthog?.set_config?.({ persistence: 'memory', disable_session_recording: true, disable_surveys: true });
+    window.posthog?.set_config?.({ disable_persistence: true, persistence: 'memory', disable_session_recording: true, disable_surveys: true });
+    // Descarta também extensões, callbacks e identidade que já estavam na memória do SDK.
+    window.location.reload();
   }
   window.addEventListener('nm-cookie-preferences-changed', nmStopPostHogPersistence);
   window.addEventListener('storage', function (event) {
     if (event.key === 'nm-cookie-consent') {
-      nmStopPostHogPersistence();
-      loadPostHog();
+      if (nmStorageGet('nm-cookie-consent') === 'all') loadPostHog();
+      else nmStopPostHogPersistence();
     }
   });
 </script>
