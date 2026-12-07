@@ -1,6 +1,16 @@
 # DEV-431 · Inventário de recuperação do suporte legado
 
-**Passo 4 parcial, 7 de dezembro de 2026.** O conector do n8n informou que os três fluxos estavam ativos. Cada JSON deriva da versão publicada identificada por `activeVersionId`. A contagem de conexões considera separadamente cada destino de uma saída.
+## Recuperação rápida em caso de perda comprovada de entrada
+
+Em 07/12/2026, os três workflows da tabela foram despublicados e o gatilho de leitura do Gmail foi removido. O legado está inativo. Durante as 24 horas de vigia, conferir a continuidade das entradas no Zoho e as contagens de confirmações TKT e de páginas novas no Notion. Diante de uma divergência, reconciliar a entrada pelo identificador da mensagem e pelo protocolo existente antes de considerar qualquer replay.
+
+Se a reconciliação comprovar perda de entrada e o responsável autorizar o rollback, identificar o canal afetado e conferir se outro caminho já processa a mesma mensagem. Para o n8n, usar o histórico nativo do workflow correspondente e a versão exata da tabela abaixo. Conferir o ID e os efeitos antes de republicar apenas o fluxo necessário. Preservar os chamados e o histórico de processamento.
+
+Se a perda for na entrada de e-mail, conferir no projeto **Suporte NomeMag** se já existe um acionador equivalente. Somente se estiver ausente e for necessário recuperar essa entrada, recriar uma única vez o acionador confirmado: função `checkNewSupportEmails`, implantação **Teste**, baseado no tempo, a cada cinco minutos, com notificação de falha diária. Preservar a implantação Web App e o acionador de origem desconhecida. Conferir que a recuperação produziu uma única entrada antes de reconciliar as demais.
+
+### Versões nativas anteriores à despublicação
+
+O inventário parcial de 07/12/2026 registrou os seguintes `activeVersionId` enquanto os workflows estavam publicados. A contagem de conexões considera cada destino de uma saída.
 
 | Fluxo | Versão publicada | Nós | Conexões | SHA-256 do JSON saneado |
 |---|---|---:|---:|---|
@@ -10,21 +20,14 @@
 
 ## O que pode ser recuperado
 
-Os arquivos contêm a topologia no formato JSON de workflow do n8n, tipos e versões dos nós, posições, portas e parâmetros estáticos selecionados. Todos os nós da cópia estão desabilitados. Os nomes foram substituídos por identificadores locais. O saneamento removeu código, expressões, destinos, credenciais, identificadores de webhook, cabeçalhos, notas, dados fixados e exemplos de entrada. Estes arquivos permitem reconstruir e comparar a topologia. A recuperação operacional exige também a lógica e os vínculos da versão publicada, conservados em um backup privado. O histórico da instância é a referência enquanto estiver disponível.
+Os arquivos contêm a topologia no formato JSON de workflow do n8n, tipos e versões dos nós, posições, portas e parâmetros estáticos selecionados. Todos os nós da cópia estão desabilitados. Os nomes foram substituídos por identificadores locais. O saneamento removeu código, expressões, destinos, credenciais, identificadores de webhook, cabeçalhos, notas, dados fixados e exemplos de entrada. Estes arquivos permitem reconstruir e comparar a topologia. O histórico nativo guarda a lógica e os vínculos da versão publicada.
 
-A validação local leu os três JSON, verificou campos permitidos, nomes únicos, destinos, portas, índices, marcação de fluxo inativo e hashes. A compatibilidade foi conferida na estrutura de importação. Não houve importação em instância nem execução para verificar comportamento.
+## Plano B se um workflow ou seu histórico estiver indisponível
 
-## Pendências para completar o backup
+Conferir o SHA-256 da cópia saneada e importá-la apenas em uma instância de ensaio isolada, como fluxo inativo, com todos os nós desabilitados. Comparar nós, portas e conexões com a tabela. O pacote recupera a topologia. Código, expressões, destinos e vínculos de credenciais foram removidos; a recuperação da lógica completa depende de uma fonte integral verificada. A validação deste inventário foi estrutural e local.
 
-- **n8n integral.** Falta um destino privado com acesso verificado para os responsáveis pelos três fluxos. O responsável deve confirmar os leitores, guardar cada versão publicada nesse destino, registrar seu hash lá e testar a leitura com a identidade de recuperação.
-- **Apps Script.** O SOP identifica a integração que chama `/api/internal/support/ingest`. A busca por projetos Apps Script no Drive conectado da Studio MLK não retornou um projeto e o repositório não contém arquivo de fonte do Apps Script. O proprietário da caixa de suporte deve identificar o projeto exato e fornecer acesso de leitura ou exportá-lo diretamente ao destino privado. Conferir o endpoint no código fonte e inventariar os gatilhos por leitura. Preservar também o manifesto e separar valores privados das propriedades. Revisar cada arquivo antes de propor qualquer cópia saneada.
-- **Notion Tickets.** A busca restrita a títulos localizou “Tickets”. A correspondência com a base operacional, os leitores efetivos e um destino privado de público igual ou mais restrito ainda precisam ser confirmados pelo responsável. Ele pode usar a exportação nativa em CSV ou Markdown, conferir hash, quantidade agregada e possibilidade de leitura dentro desse destino. Nenhum chamado foi aberto para montar este pacote.
+O pacote não inclui o código do Apps Script nem uma exportação de Notion Tickets. O projeto original do script permanece intacto e o Notion conserva o histórico. Guilherme dispensou novas exportações.
 
-## Roteiro de restauração para uso autorizado
+## Aceite dos canais Zoho
 
-1. Confirmar com o responsável a versão e o público do repositório privado. Conferir os hashes antes de recuperar os arquivos. Verificar os pré-requisitos de corte da DEV-431 e obter autorização separada para qualquer alteração.
-2. Em uma instância isolada compatível, importar a cópia como novo fluxo inativo e manter os gatilhos desligados. Comparar nós, conexões e saídas com a tabela. Recuperar lógica e configurações a partir da versão integral verificada. Associar credenciais de teste pelo cofre e conferir os destinos antes de qualquer ensaio.
-3. Para o Apps Script, restaurar os arquivos verificados em um projeto isolado, mantendo gatilhos desligados. Para Tickets, ler a exportação em espaço privado de ensaio com as mesmas restrições de acesso. Conferir estrutura e totais sem publicar conteúdo.
-4. Registrar o resultado da revisão. Ativação, edição dos fluxos em serviço e mudanças de encaminhamento têm decisão própria no procedimento de corte.
-
-O passo 5 continua condicionado ao teste real com CAPTCHA, à publicação autorizada do PR do widget, à troca validada do encaminhamento, ao backup completo e ao OK do Guilherme.
+O #255 fica fora da v1.55.0, com publicação separada. Conferir o widget da fila padrão nas rotas pública e autenticada. Para o e-mail, confirmar o encaminhamento da caixa de suporte e, no teste autorizado, enviar uma mensagem com assunto exclusivo de uma caixa controlada. Verificar que chegou um único chamado na fila padrão Studio MLK. Responder pelo Zoho, conferir a entrega na caixa de teste e responder pela mesma conversa de e-mail. No Zoho, confirmar que a resposta entrou no mesmo ID de chamado e que nenhum segundo chamado foi aberto. Registrar o resultado na DEV-431 e manter a vigia e a reconciliação.
