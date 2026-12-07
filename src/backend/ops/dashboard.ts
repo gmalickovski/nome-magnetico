@@ -31,15 +31,20 @@ async function readSales(start: string, end: string) {
 export async function loadDashboard(period: string | null, now = new Date()) {
   const { days, start, end } = dashboardWindow(period, now);
   const options = { count: 'exact', head: true } as const;
-  const [sales, freeAnalyses, registrations, activeSubscriptions, aiCalls] = await Promise.all([
+  const [sales, freeAnalyses, registrations, activeSubscriptions, paidActiveSubscriptions, aiCalls] = await Promise.all([
     readSales(start, end),
     readCount(supabase.from('free_analyses_leads').select('id', options)
       .eq('status', 'complete').gte('completed_at', start).lte('completed_at', end)),
     readCount(supabase.from('profiles').select('id', options).gte('created_at', start).lte('created_at', end)),
     readCount(supabase.from('subscriptions').select('id', options)
       .is('refunded_at', null).lte('starts_at', end).gt('ends_at', end)),
+    readCount(supabase.from('subscriptions').select('id', options)
+      .is('refunded_at', null).lte('starts_at', end).gt('ends_at', end).gt('amount_paid', 0)
+      // Provedor e sessão podem faltar nas compras legadas com valor pago registrado.
+      .or('payment_provider.is.null,payment_provider.neq.test')
+      .or('stripe_session_id.is.null,stripe_session_id.not.like.trial\\_*')),
     readCount(supabase.from('ai_usage').select('id', options).gte('created_at', start).lte('created_at', end)),
   ]);
   return { days, sales: sales?.sales ?? null, revenueCents: sales?.revenue_cents ?? null,
-    freeAnalyses, registrations, activeSubscriptions, aiCalls };
+    freeAnalyses, registrations, activeSubscriptions, paidActiveSubscriptions, aiCalls };
 }
