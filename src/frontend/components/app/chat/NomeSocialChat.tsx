@@ -85,6 +85,7 @@ import { podePedirGerarMais } from '../../../../shared/nome-social/gerar-mais-li
 import {
   NOTICE_CRIANDO_NOMES_ARTISTICOS,
   artisticNamesNotice,
+  artisticoNascimentoDoPainel,
   buildArtisticNamesBody,
   isRamoArtisticoCollect,
   mapArtisticNamesToCandidates,
@@ -93,6 +94,7 @@ import {
 import { ChatAdaptivePills } from './ChatAdaptivePills.js';
 import { BabyDataForm } from './BabyDataForm.js';
 import { BabyParentsForm } from './BabyParentsForm.js';
+import { ChatBabyMapIntro } from './ChatBabyMapPanel.js';
 import {
   NOTICE_CALCULANDO_NOMES_BEBE,
   babyNamesNotice,
@@ -2174,8 +2176,7 @@ function NomeSocialChatInner({
     caminhoInicialAtivo && isSubscriber && !birthConfirmed && !answers.onboarding_caminho;
   // DEV-359: no bebê o painel nunca compara com o nome de nascimento de quem usa o chat; o nome
   // escolhido aparece no próprio painel do bebê.
-  // DEV-359: no nome artístico a referência é o perfil, não o nome civil: o painel do nome de
-  // nascimento sai e entra o painel do perfil artístico.
+  // O painel geral cede lugar aos cartões de cada caminho.
   const ramoArtistico = isRamoArtisticoCollect(collectState);
   const ocultaPainelDoUsuario = aguardandoCaminho || isRamoBebeCollect(collectState) || ramoArtistico;
   // DEV-362: textos do banco para os painéis calculados no navegador. O pedido leva só o público.
@@ -2191,10 +2192,11 @@ function NomeSocialChatInner({
         : null,
     [ramoArtistico, activeSuggestion, confirmedDate, collectState, versaoTextos],
   );
+  const nascimentoArtistico = ramoArtistico && birthConfirmed ? artisticoNascimentoDoPainel(basePanel) : null;
   const artisticPanel =
-    mapaArtistico && (mapaArtistico.etapas > 0 || leituraArtistica) ? (
+    mapaArtistico && (nascimentoArtistico || mapaArtistico.etapas > 0 || leituraArtistica) ? (
       <FluxoErrorBoundary fluxo="nomes_artistico" caminho="artistico" ilha="ChatArtisticPanel" compacto>
-        <ChatArtisticPanel mapa={mapaArtistico} selecionado={leituraArtistica} />
+        <ChatArtisticPanel mapa={mapaArtistico} nascimento={nascimentoArtistico} selecionado={leituraArtistica} />
       </FluxoErrorBoundary>
     ) : null;
   // DEV-359: no caminho do bebê o painel mostra o mapa do bebê conforme a entrevista avança.
@@ -2203,6 +2205,7 @@ function NomeSocialChatInner({
     [collectState, versaoTextos],
   );
   const babyMapPanel = mapaBebe && mapaBebe.etapas > 0 ? mapaBebe : null;
+  const extraReadingPanel = mapaBebe?.etapas === 0 ? <ChatBabyMapIntro /> : artisticPanel;
   const babySelected = React.useMemo(() => {
     if (!isRamoBebeCollect(collectState)) return null;
     const registradoSemEscolha = collectState.bebeSituacao === 'nasceu_registrado' && !activeSuggestion;
@@ -2251,7 +2254,7 @@ function NomeSocialChatInner({
     (showRadarPanel ? 1 : 0) +
     (showReadingSummaryPanel && (activeReadingSummary || activeReadingLoading) ? 1 : 0) +
     (babyMapPanel ? 1 : 0) +
-    (artisticPanel ? 1 : 0);
+    (extraReadingPanel ? 1 : 0);
 
   const hasSuggestionsMessage = messages.some((m) => m.type === 'suggestions');
   const freePaywallActive = !paidAccessActive && chatPhase === 'free_paywall';
@@ -2264,9 +2267,13 @@ function NomeSocialChatInner({
 
   const { omitRestartFromDockLayout, restartExitActive } = useDockRestartForSummary(drawerOpen);
 
+  const showReadingAction = birthConfirmed && (ocultaPainelDoUsuario
+    ? Boolean(babyMapPanel || extraReadingPanel)
+    : Boolean(basePanel));
+
   const chatDockInput = {
     birthConfirmed,
-    canShowSummary: birthConfirmed && (Boolean(basePanel) || Boolean(babyMapPanel) || Boolean(artisticPanel)),
+    canShowSummary: showReadingAction,
     profileCollectionComplete,
     hasSuggestionsMessage,
     canRestart: true,
@@ -2282,7 +2289,6 @@ function NomeSocialChatInner({
   const chatDockScreen = resolveChatDockScreen(chatDockInput);
 
   const chatDockLayout = chatDockScreen ? buildChatDockLayout(chatDockScreen, chatDockInput) : null;
-  const showReadingAction = birthConfirmed && (Boolean(basePanel) || Boolean(babyMapPanel) || Boolean(artisticPanel));
 
   useEffect(() => {
     return () => {
@@ -2618,7 +2624,7 @@ function NomeSocialChatInner({
         showReadingSummary={showReadingSummaryPanel}
         babyMap={babyMapPanel}
         babySelected={babySelected}
-        extraPanel={artisticPanel}
+        extraPanel={extraReadingPanel}
       />
       {freePaywallActive && (
         <ChatPaywallSidebarCta
@@ -3097,7 +3103,7 @@ function NomeSocialChatInner({
         showReadingSummary={showReadingSummaryPanel}
         babyMap={babyMapPanel}
         babySelected={babySelected}
-        extraPanel={artisticPanel}
+        extraPanel={extraReadingPanel}
         headerFromCard={sheetHeaderFromCard}
         scrollToHarmonizedOnEnter={scrollHarmonizedOnEnter}
         onContentScrollMax={(pct) => {
