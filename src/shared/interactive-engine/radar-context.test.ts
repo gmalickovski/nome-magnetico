@@ -29,3 +29,18 @@ it('DEV-299 reutiliza snapshot só para os mesmos nomes e versão, rejeitando va
   const corrupted = { ...data, radarSnapshot: { ...data.radarSnapshot, birth: birth.map(a => ({ ...a, valuePercent: NaN })) } };
   assert.equal(readContextualRadarSnapshot(corrupted, 'Ana Vale', 'Aná Vale'), null);
 });
+
+it('DEV-421: Seu contexto mostra rótulos, nunca a chave crua, e o radar mantém as chaves', () => {
+  const ctx = resolveRadarContext({
+    assinaturaAtual: 'Gui',
+    ondeAssinaRaw: ['presenca_digital', 'identidade_registro', 'redes_sociais', 'chave_desconhecida'],
+  });
+  assert.deepEqual(ctx.ondeAssinaRaw, ['presenca_digital', 'identidade_registro', 'redes_sociais', 'chave_desconhecida']);
+  assert.deepEqual(ctx.contextChips, [
+    'Gui',
+    'Redes sociais e presença digital',
+    'Documentos e registros oficiais',
+    'Redes sociais',
+  ]);
+  assert.ok(ctx.contextChips.every((c) => !/_/.test(c)));
+});
