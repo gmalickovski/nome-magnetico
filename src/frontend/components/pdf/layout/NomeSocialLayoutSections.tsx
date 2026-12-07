@@ -5,7 +5,7 @@
  *  - PDFResumoNomeSocial (resumo de 1 página após o Sumário)
  *  - PDFParte2OQueMuda (O veredito + Estrela/Teia + Antes e depois + Saiu/Entrou/Continua)
  *  - PDFParte3NomeNovo (só o que mudou + Arquétipo + Triângulo da Vida novo + Arcanos que mudaram)
- *  - PDFAnexoTrianguloDimensao (uma página por dimensão: Pessoal, Social e Destino, nascimento e nome novo um embaixo do outro)
+ *  - PDFAnexoTrianguloDimensao (uma página por nome e dimensão complementar)
  *  - PDFAnexoCiclosDoNome (Ciclos do nome com os arcanos de trânsito, período aproximado)
  *
  * Tudo lê tokens de `pdfLayoutTheme.ts` e usa os blocos de `PDFLayoutBlocks.tsx`.
@@ -653,7 +653,11 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
         </View>
 
 
-        <View break style={{ marginBottom: 12 }}>
+        <PDFFooter />
+      </Page>
+
+      <Page size="A4" style={[pageStyles.page, { backgroundColor: theme.paginaFundo, fontFamily: theme.fonteTexto, color: theme.tintaSuave }]}>
+        <PDFPageHeader subtitle={`${nomeParaExibir} — Parte 2`} />
           <Card theme={theme} style={{ alignItems: 'center' }}>
             <PDFSectionAnchor id="pdf-harmonizacao-mapa" bookmark={{ title: 'Mapa Vibracional', fit: true }} />
             <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>
@@ -670,7 +674,6 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
               compactWebOnly
             />
           </Card>
-        </View>
 
         <PDFFooter />
       </Page>
@@ -855,16 +858,13 @@ export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
 
   const bloqueiosVidaSocial = bloqueiosSocial.filter((b) => b.triangulos.includes('vida'));
 
-  const arcanosMudaram: Array<{ onde: string; antes: number | null; depois: number | null }> = [
-    { onde: 'Triângulo da Vida · regente', antes: triangulosNasc.vida?.arcanoRegente ?? null, depois: triangulosSocial.vida?.arcanoRegente ?? null },
-    { onde: 'Triângulo Pessoal · regente', antes: triangulosNasc.pessoal?.arcanoRegente ?? null, depois: triangulosSocial.pessoal?.arcanoRegente ?? null },
-    { onde: 'Triângulo Social · regente', antes: triangulosNasc.social?.arcanoRegente ?? null, depois: triangulosSocial.social?.arcanoRegente ?? null },
-    { onde: 'Triângulo do Destino · regente', antes: triangulosNasc.destino?.arcanoRegente ?? null, depois: triangulosSocial.destino?.arcanoRegente ?? null },
-  ].filter((a) => a.antes !== a.depois);
+  const arcanoNascimento = triangulosNasc.vida?.arcanoRegente;
+  const arcanoNomeNovo = triangulosSocial.vida?.arcanoRegente;
 
   const arquetipoMudou = arquetipoSocial.numero !== arquetipoNasc.numero;
 
   return (
+    <>
     <Page size="A4" style={[pageStyles.page, { backgroundColor: theme.paginaFundo, fontFamily: theme.fonteTexto, color: theme.tintaSuave }]}>
       <PDFSectionAnchor id="pdf-nome-harmonizado" bookmark={{ title: 'Parte 3 · Seu nome novo', fit: true }} />
       <PDFPageHeader subtitle={`${nomeParaExibir} — Parte 3`} />
@@ -951,64 +951,40 @@ export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
           </View>
       </View>
 
-      <View style={{ flexDirection: 'column', gap: 10, alignItems: 'stretch' }}>
-        <Card theme={theme} style={{ alignItems: 'center' }}>
-          <PDFSectionAnchor id="pdf-harmonizado-triangulo-vida" bookmark={{ title: 'Triângulo da Vida do nome novo', fit: true }} />
-          <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>
-            <H3 theme={theme}>Triângulo da Vida do nome novo</H3>
-          </View>
-          {triangulosSocial.vida && (
-            <TrianguloPiramideInline
-              data={triangulosSocial.vida}
-              label=""
-              cellSize={fullWidthTriCell}
-              letras={letrasNome}
-            />
-          )}
-          <Text
-            style={{
-              fontFamily: theme.fonteTextoBold,
-              fontSize: 8.5,
-              color: bloqueiosVidaSocial.length > 0 ? COR_FIXA.bloqueioTexto : '#047857',
-              marginTop: 4,
-            }}
-          >
-            {bloqueiosVidaSocial.length > 0
-              ? `Bloqueios: ${bloqueiosVidaSocial.map((b) => b.codigo).join(' · ')}`
-              : 'Sem bloqueios no Triângulo da Vida'}
-          </Text>
-        </Card>
-
-        <View style={{ gap: 6 }}>
-          <H3 theme={theme}>Arcanos que mudaram</H3>
-          {arcanosMudaram.length > 0 ? (
-            arcanosMudaram.map((a) => (
-              <Card key={a.onde} theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ padding: 9 }}>
-                <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 7, color: COR_FIXA.arcanoTexto, letterSpacing: 0.8, textTransform: 'uppercase', marginBottom: 2 }}>
-                  {a.onde}
-                </Text>
-                <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10, color: '#2E1B6B', marginBottom: 1 }}>
-                  {formatArcanoShort(a.depois)}
-                </Text>
-                <Text style={{ fontFamily: theme.fonteTexto, fontSize: 9, color: COR_FIXA.arcanoTexto, marginBottom: 4 }}>
-                  era {formatArcanoShort(a.antes)}
-                </Text>
-                {a.depois != null ? (
-                  <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>
-                    {getArcano(a.depois).descricao}
-                  </Text>
-                ) : null}
-              </Card>
-            ))
-          ) : (
-            <Card theme={theme} alt style={{ padding: 10 }}>
-              <P theme={theme} size={8.5}>
-                Os arcanos regentes do Triângulo da Vida e das leituras complementares permanecem iguais aos do nome de nascimento.
-              </P>
-            </Card>
-          )}
-        </View>
+      <PDFFooter />
+    </Page>
+    <Page size="A4" style={[pageStyles.page, { backgroundColor: theme.paginaFundo, fontFamily: theme.fonteTexto, color: theme.tintaSuave }]}>
+      <PDFPageHeader subtitle={`${nomeParaExibir} — Parte 3`} />
+      <PDFSectionAnchor id="pdf-harmonizado-triangulo-vida" bookmark={{ title: 'Triângulo da Vida do nome novo', fit: true }} />
+      <H2 theme={theme}>Triângulo da Vida do nome novo</H2>
+      <Card theme={theme} style={{ marginBottom: 8 }}>
+        <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 8.5, color: bloqueiosVidaSocial.length ? COR_FIXA.bloqueioTexto : '#047857' }}>
+          {bloqueiosVidaSocial.length
+            ? `Bloqueios: ${bloqueiosVidaSocial.map((b) => b.codigo).join(' · ')}`
+            : 'Sem bloqueios no Triângulo da Vida'}
+        </Text>
+      </Card>
+      <View style={{ marginBottom: 8 }}>
+        <P theme={theme} size={9}>
+          O Triângulo da Vida soma os valores das letras vizinhas linha a linha. Ele mostra as sequências repetidas que pesam na nota. A ponta indica o arcano regente.
+        </P>
       </View>
+      {triangulosSocial.vida && (
+        <TrianguloPiramideInline data={triangulosSocial.vida} label="" cellSize={fullWidthTriCell} letras={letrasNome} />
+      )}
+
+      {arcanoNomeNovo != null && (
+        <Card theme={theme} fundo={COR_FIXA.arcanoFundo} wrap style={{ padding: 9, marginBottom: 8 }}>
+          <H3 theme={theme} color={COR_FIXA.arcanoTexto}>Arcano regente do nome novo</H3>
+          <H4 theme={theme} color={COR_FIXA.arcanoTexto}>{formatArcanoShort(arcanoNomeNovo)}</H4>
+          <Nota theme={theme}>
+            {arcanoNascimento === arcanoNomeNovo
+              ? 'O arcano regente do Triângulo da Vida permanece igual ao do nome de nascimento.'
+              : `No nome de nascimento: ${formatArcanoShort(arcanoNascimento ?? null)}.`}
+          </Nota>
+          <P theme={theme} size={9}>{getArcano(arcanoNomeNovo).descricao}</P>
+        </Card>
+      )}
 
       <Nota theme={theme} >
         Lições, tendências e débitos que mudaram estão comparados na Parte 2.
@@ -1016,14 +992,16 @@ export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
 
       <PDFFooter />
     </Page>
+    </>
   );
 }
 
-// ── 4. ANEXOS: TRIÂNGULOS POR DIMENSÃO LADO A LADO ───────────────────────────
+// ── 4. ANEXOS: TRIÂNGULOS POR NOME E DIMENSÃO ───────────────────────────
 
 interface AnexoDimensaoProps {
   dimensao: 'pessoal' | 'social' | 'destino';
   ordem: 1 | 2 | 3;
+  abreAnexos?: boolean;
   nomeNascimento: string;
   nomeParaExibir: string;
   triNasc: Triangulo;
@@ -1042,6 +1020,7 @@ const DIMENSAO_TITULO: Record<'pessoal' | 'social' | 'destino', string> = {
 export function PDFAnexoTrianguloDimensao({
   dimensao,
   ordem,
+  abreAnexos = false,
   nomeNascimento,
   nomeParaExibir,
   triNasc,
@@ -1052,13 +1031,13 @@ export function PDFAnexoTrianguloDimensao({
 }: AnexoDimensaoProps) {
   const meta = {
     titulo: DIMENSAO_TITULO[dimensao],
-    descricao: `${LEITURA.trianguloPdf[dimensao]} Em cima o nome de nascimento, embaixo o nome novo.`,
+    descricao: `${LEITURA.trianguloPdf[dimensao]} Primeiro o nome de nascimento, depois o nome novo.`,
   };
   const nascLen = triNasc.linhas[0]?.length ?? 1;
   const harmLen = triSocial.linhas[0]?.length ?? 1;
   // DEV-359: um triângulo por linha, na largura inteira (nunca lado a lado).
-  const halfCellNasc = Math.min(11, Math.max(5, Math.floor(430 / nascLen) - 1));
-  const halfCellHarm = Math.min(11, Math.max(5, Math.floor(430 / harmLen) - 1));
+  const cellNasc = Math.min(11, Math.max(5, Math.floor(430 / nascLen) - 1));
+  const cellHarm = Math.min(11, Math.max(5, Math.floor(430 / harmLen) - 1));
 
   const lados: Array<{
     titulo: string;
@@ -1067,86 +1046,88 @@ export function PDFAnexoTrianguloDimensao({
     letras: string[];
     cellSize: number;
   }> = [
-    { titulo: 'Nascimento', nome: nomeNascimento, data: triNasc, letras: letrasNasc, cellSize: halfCellNasc },
-    { titulo: 'Nome novo', nome: nomeParaExibir, data: triSocial, letras: letrasSocial, cellSize: halfCellHarm },
+    { titulo: 'Nascimento', nome: nomeNascimento, data: triNasc, letras: letrasNasc, cellSize: cellNasc },
+    { titulo: 'Nome novo', nome: nomeParaExibir, data: triSocial, letras: letrasSocial, cellSize: cellHarm },
   ];
 
-  return (
-    <Page size="A4" style={[pageStyles.page, { backgroundColor: theme.paginaFundo, fontFamily: theme.fonteTexto, color: theme.tintaSuave }]}>
-      {ordem === 1 && <PDFSectionAnchor id="pdf-anexos" bookmark={{ title: 'Anexos', fit: true }} />}
-      {ordem === 1 && <PDFSectionAnchor id="pdf-anexos-triangulos" bookmark={{ title: 'Triângulos complementares', fit: true }} />}
-      <PDFSectionAnchor id={`pdf-essencia-triangulo-${dimensao}`} bookmark={{ title: `${meta.titulo} (Nascimento)`, fit: true }} />
-      <PDFSectionAnchor id={`pdf-harmonizado-triangulo-${dimensao}`} bookmark={{ title: `${meta.titulo} (Nome novo)`, fit: true }} />
-
+  return lados.map((lado, index) => (
+    <Page key={lado.titulo} size="A4" style={[pageStyles.page, { backgroundColor: theme.paginaFundo, fontFamily: theme.fonteTexto, color: theme.tintaSuave }]}>
+      {abreAnexos && index === 0 && <PDFSectionAnchor id="pdf-anexos" bookmark={{ title: 'Anexos', fit: true }} />}
+      {ordem === 1 && index === 0 && <PDFSectionAnchor id="pdf-anexos-triangulos" bookmark={{ title: 'Triângulos complementares', fit: true }} />}
+      <PDFSectionAnchor
+        id={`pdf-${index === 0 ? 'essencia' : 'harmonizado'}-triangulo-${dimensao}`}
+        bookmark={{ title: `${meta.titulo} (${lado.titulo})`, fit: true }}
+      />
       <PDFPageHeader subtitle={`${nomeParaExibir} — Anexos`} />
 
       <SeloParte theme={theme}>Anexos · Leitura complementar</SeloParte>
       <View style={{ marginBottom: 10 }}>
-        <H3 theme={theme}>{ordem} de 3 · uma página por dimensão</H3>
+        <H3 theme={theme}>{ordem} de 3 · {lado.titulo}</H3>
         <H2 theme={theme}>{meta.titulo}</H2>
+        <Card theme={theme} style={{ marginBottom: 8 }}>
+          <Text
+            style={{
+              fontFamily: theme.fonteTextoBold,
+              fontSize: 8.5,
+              color: lado.data.sequenciasNegativas.length > 0 ? COR_FIXA.bloqueioTexto : '#047857',
+            }}
+          >
+            {lado.data.sequenciasNegativas.length > 0
+              ? `Bloqueios: ${lado.data.sequenciasNegativas.join(' · ')}`
+              : 'Sem bloqueios'}
+          </Text>
+        </Card>
         <P theme={theme} size={9}>{meta.descricao}</P>
       </View>
+      <Card theme={theme} wrap style={{ padding: 10, alignItems: 'center' }}>
+        <View style={{ alignSelf: 'stretch', marginBottom: 6 }}>
+          <H4 theme={theme}>{lado.titulo}</H4>
+          <Nota theme={theme}>{lado.nome}</Nota>
+        </View>
 
-      <View style={{ flexDirection: 'column', gap: 10, marginBottom: 12, alignItems: 'stretch' }}>
-        {lados.map((lado) => (
-          <Card key={lado.titulo} theme={theme} style={{ padding: 10, alignItems: 'center' }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', width: '100%', marginBottom: 6 }}>
-              <H4 theme={theme}>{lado.titulo}</H4>
-              <Nota theme={theme}>{lado.nome}</Nota>
-            </View>
+        <TrianguloPiramideInline
+          data={lado.data}
+          label=""
+          cellSize={lado.cellSize}
+          letras={lado.letras}
+        />
 
-            <TrianguloPiramideInline
-              data={lado.data}
-              label=""
-              cellSize={lado.cellSize}
-              letras={lado.letras}
-            />
-
-            <View style={{ width: '100%', marginTop: 6, gap: 6 }}>
-              <Text
-                style={{
-                  fontFamily: theme.fonteTextoBold,
-                  fontSize: 8.5,
-                  color: lado.data.sequenciasNegativas.length > 0 ? COR_FIXA.bloqueioTexto : '#047857',
-                }}
-              >
-                {lado.data.sequenciasNegativas.length > 0
-                  ? `Bloqueios: ${lado.data.sequenciasNegativas.join(' · ')}`
-                  : 'Sem bloqueios'}
+        <View style={{ width: '100%', marginTop: 6, gap: 6 }}>
+          <View style={{ backgroundColor: COR_FIXA.arcanoFundo, borderRadius: 10, padding: 8 }}>
+            <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 7, color: COR_FIXA.arcanoTexto, letterSpacing: 0.8, textTransform: 'uppercase' }}>
+              Arcano regente
+            </Text>
+            <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10.5, color: '#2E1B6B', marginTop: 2 }}>
+              {formatArcanoShort(lado.data.arcanoRegente)}
+            </Text>
+            {index === 1 && triNasc.arcanoRegente !== triSocial.arcanoRegente && (
+              <Nota theme={theme}>No nome de nascimento: {formatArcanoShort(triNasc.arcanoRegente)}</Nota>
+            )}
+            {lado.data.arcanoRegente != null ? (
+              <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5, marginTop: 3 }}>
+                {getArcano(lado.data.arcanoRegente).descricao}
               </Text>
-
-              <View style={{ backgroundColor: COR_FIXA.arcanoFundo, borderRadius: 10, padding: 8 }}>
-                <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 7, color: COR_FIXA.arcanoTexto, letterSpacing: 0.8, textTransform: 'uppercase' }}>
-                  Arcano regente
-                </Text>
-                <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10.5, color: '#2E1B6B', marginTop: 2 }}>
-                  {formatArcanoShort(lado.data.arcanoRegente)}
-                </Text>
-                {lado.data.arcanoRegente != null ? (
-                  <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5, marginTop: 3 }}>
-                    {getArcano(lado.data.arcanoRegente).descricao}
-                  </Text>
-                ) : null}
-              </View>
-            </View>
-          </Card>
-        ))}
-      </View>
-
-      <Card theme={theme} alt style={{ marginTop: 'auto' }}>
-        <H4 theme={theme}>{ordem < 3 ? 'Nas próximas páginas' : 'Leitura complementar'}</H4>
-        <P theme={theme} size={8.5}>
-          {ordem === 1
-            ? 'Na sequência: Triângulo Social (letra + mês) e Triângulo do Destino (letra + dia e mês), no mesmo formato. Os arcanos de trânsito ficam na página Ciclos do nome.'
-            : ordem === 2
-              ? 'Na próxima página: Triângulo do Destino (letra + dia e mês), e em seguida Ciclos do nome com os arcanos de trânsito.'
-              : 'Os triângulos Pessoal, Social e do Destino são leituras complementares e não alteram a nota do nome.'}
-        </P>
+            ) : null}
+          </View>
+        </View>
       </Card>
+
+      {index === 1 && (
+        <Card theme={theme} alt style={{ marginTop: 10 }}>
+          <H4 theme={theme}>{ordem < 3 ? 'Nas próximas páginas' : 'Leitura complementar'}</H4>
+          <P theme={theme} size={8.5}>
+            {ordem === 1
+              ? 'Na sequência: Triângulo Social (letra + mês) e Triângulo do Destino (letra + dia e mês), no mesmo formato. Os arcanos de trânsito ficam na página Ciclos do nome.'
+              : ordem === 2
+                ? 'Na próxima página: Triângulo do Destino (letra + dia e mês), e em seguida Ciclos do nome com os arcanos de trânsito.'
+                : 'Os triângulos Pessoal, Social e do Destino são leituras complementares e não alteram a nota do nome.'}
+          </P>
+        </Card>
+      )}
 
       <PDFFooter />
     </Page>
-  );
+  ));
 }
 
 // ── 5. ANEXOS: CICLOS DO NOME (ARCANOS DE TRÂNSITO) ──────────────────────────

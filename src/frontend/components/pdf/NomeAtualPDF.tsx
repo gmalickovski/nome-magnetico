@@ -516,6 +516,7 @@ export function NomeAtualPDF({
       <PDFMapaMostrouGratuito {...gratuitoProps} />
 
       <PDFComoCalculamosNome
+        triangleAnchor="pdf-essencia-triangulo-vida"
         theme={layoutTheme}
         nome={nomeNascimento}
         numeros={cincoNumNasc}

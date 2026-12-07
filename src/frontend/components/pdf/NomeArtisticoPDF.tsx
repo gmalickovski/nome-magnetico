@@ -601,16 +601,26 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
           </View>
         </View>
 
+        <PDFFooter />
+      </Page>
+
+      <Page size="A4" style={pagePaperStyle}>
+        <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Parte 2`} />
         {trianguloVidaArt && (
-          <Card theme={theme} style={{ alignItems: 'center', marginBottom: 10 }}>
+          <Card theme={theme} wrap style={{ alignItems: 'center', marginBottom: 10 }}>
             <PDFSectionAnchor id="pdf-artistico-triangulo" bookmark={{ title: 'Triângulo da Vida do nome', fit: true }} />
             <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>
               <H3 theme={theme}>Triângulo da Vida de {nomeArtistico}</H3>
             </View>
-            <TrianguloPiramideInline data={trianguloVidaArt} label="" cellSize={cellArt} letras={letrasArt} />
             <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10, color: bloqueiosVidaArt.length > 0 ? COR_FIXA.bloqueioTexto : '#047857', marginTop: 6 }}>
               {bloqueiosVidaArt.length > 0 ? `Sequência ${bloqueiosVidaArt.join(', ')} no Triângulo da Vida` : 'Sem sequência repetida no Triângulo da Vida'}
             </Text>
+            <View style={{ alignSelf: 'stretch', marginVertical: 8 }}>
+              <P theme={theme} size={9}>
+                O Triângulo da Vida reúne as letras do nome artístico. A soma dos números vizinhos mostra sequências que pedem atenção, e a ponta indica o arcano regente.
+              </P>
+            </View>
+            <TrianguloPiramideInline data={trianguloVidaArt} label="" cellSize={cellArt} letras={letrasArt} />
           </Card>
         )}
 
@@ -799,6 +809,16 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <PDFFooter />
       </Page>
 
+      <PDFComoCalculamosNome
+        triangleAnchor="pdf-artistico-triangulo"
+        theme={theme}
+        nome={nomeArtistico}
+        numeros={cincoArt}
+        triangulo={trianguloVidaArt}
+        nota={scoreArt}
+        descontos={avaliacaoArt.descontos}
+        referencia={`A Expressão ${expArtChave} tem ${rotuloAfinidadeDetalhe(pesoAfinidadeArt)} com ${areaRotulo}. A afinidade orienta a ordem das sugestões.`}
+      />
       {/* ANEXOS (DEV-359) · triângulos complementares e fases da carreira */}
       <PDFAnexosNome
         nome={nomeArtistico}
@@ -809,15 +829,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         nomeCabecalho={nomeArtistico}
         rodape={<PDFFooter />}
       />
-      <PDFComoCalculamosNome
-        theme={theme}
-        nome={nomeArtistico}
-        numeros={cincoArt}
-        triangulo={trianguloVidaArt}
-        nota={scoreArt}
-        descontos={avaliacaoArt.descontos}
-        referencia={`A Expressão ${expArtChave} tem ${rotuloAfinidadeDetalhe(pesoAfinidadeArt)} com ${areaRotulo}. A afinidade orienta a ordem das sugestões.`}
-      />
+
     </Document>
   );
 }

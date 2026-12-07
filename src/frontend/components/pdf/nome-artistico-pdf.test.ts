@@ -150,6 +150,10 @@ describe('DEV-329 · NomeArtisticoPDF', () => {
     const text = pdfToText(buf);
     assert.equal((text.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
     assert.match(text, /A afinidade orienta a ordem das sugestões/i);
+    assert.match(text, /Consulte o Triângulo da Vida do nome em análise/);
+    const corrido = text.replace(/\s+/g, ' ');
+    assert.match(corrido, /no Triângulo da Vida.*?reúne as letras do nome artístico.*?L U N A V A L E.*?O Mago · Vontade e Iniciativa/i);
+
     const lower = text.toLowerCase();
 
     for (const forbidden of FORBIDDEN_SNIPPETS) {
