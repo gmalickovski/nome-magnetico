@@ -107,3 +107,14 @@ Respostas de estilo ("como você quer ser percebido"), foco e subfoco viram núm
 A tabela de conversão de `src/backend/numerology/core.ts` (letras 1 a 8, X e Ç = 6, agudo +2, til +3, circunflexo +7, anel +7, grave x2, trema x2, apóstrofo +2 na letra anterior) coincide com a "Tabela de Números Cabalísticos" do Curso de Numerologia Cabalística (cursodenumerologiacabalistica.com). Conferido em 25/11/2026 contra `tabela-de-numeros-cabalisticos.pdf` (projeto vibraweb, `Docs Numerologia/`). Os PDFs do curso em `docs/PDF/` (fora do git) tratam de triângulos, arcanos, débitos, lições e tendências; não trazem a tabela de letras.
 
 A página pública `/como-funciona-o-score` não nomeia o curso; decisão de citar fica com o responsável pelo conteúdo.
+
+## Nota exibida nas telas salvas (DEV-421, 07/12/2026)
+
+O dashboard (`/app`, bloco em destaque) e "Minhas análises" mostram a nota v3 **de hoje** para o nome exibido, calculada por `notaV3Atual` (`src/backend/numerology/score-atual.ts`). A coluna `analyses.score_v3` foi gravada no dia da análise e pode ter vindo de um motor anterior. Era por isso que o dashboard mostrava 66 e o chat 64 para o mesmo nome.
+
+- A nota salva só entra como reserva, quando falta nome ou data ou o cálculo falha.
+- O bebê fica de fora: a nota dele usa a data do bebê e segue o caminho próprio.
+- Com `SCORE_VERSION=v1` nada muda.
+- Os PDFs ainda usam a nota gravada (fica para depois do DEV-346).
+
+O "Seu contexto" de "Minhas análises" mostra o texto de cada chave de uso (`ondeAssinaLabel` em `questionnaire-context-chips.ts`). O radar continua lendo as chaves cruas.
