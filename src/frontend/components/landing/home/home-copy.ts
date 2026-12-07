@@ -23,7 +23,7 @@ export const HOME_COPY = {
       {
         id: 'hero-social',
         theme: 'social' as const,
-        label: 'Conhecer a análise de Nome Social', // [TEXTO]
+        label: 'Harmonizar meu nome', // [TEXTO]
         href: HOME_PATH_URLS.social,
         ctaId: 'home_hero_nome_social',
         variant: 'primary' as const,

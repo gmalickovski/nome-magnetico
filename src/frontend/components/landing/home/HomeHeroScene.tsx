@@ -189,9 +189,8 @@ export function HomeHeroScene({
       data-mockup-reduced-motion={timeline.reducedMotion ? 'true' : 'false'}
       className={`relative w-full min-w-0 [&_.nm-score-eyebrow]:whitespace-normal ${className}`}
     >
-      <button type="button" onClick={() => setSkipAnimation(!skipAnimation)}
-        aria-pressed={skipAnimation}
-        className="mb-2 rounded-full px-4 py-2 text-sm text-chat-ink bg-chat-drawer focus-visible:outline focus-visible:outline-chat-orb motion-reduce:hidden">
+      <button type="button" onClick={() => setSkipAnimation(true)}
+        className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:z-10 focus-visible:rounded-full focus-visible:bg-chat-drawer focus-visible:px-4 focus-visible:py-2 focus-visible:text-chat-ink focus-visible:outline focus-visible:outline-chat-orb motion-reduce:hidden">
         Mostrar resultado da animação
       </button>
       <DeviceFrame

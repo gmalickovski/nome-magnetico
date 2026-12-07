@@ -185,6 +185,12 @@ export function SuggestionPicker({
         {cabecalho('system-names-title', 'Sugestões do sistema', sistema.length, sistemaAberto, () => setSistemaAberto((v) => !v), 'system-names-list', 'text-gold')}
         {sistemaAberto && (
           <div id="system-names-list" className="w-full min-w-0 flex flex-col gap-3 sm:gap-3.5">
+            {sistema.some((s) => s.principal || s.maiorNota) && (
+              <p className="text-sm leading-relaxed text-chat-muted">
+                <strong className="text-chat-ink">Principal</strong> é a maior nota entre os nomes que seguem suas escolhas no chat.{' '}
+                <strong className="text-chat-ink">Maior nota</strong> é a mais alta entre todas as sugestões, mesmo com acento, corte ou fora das suas preferências. Um nome pode receber os dois selos.
+              </p>
+            )}
             {temSecoesBebe(sistema) ? (
               // DEV-326: caminho do bebê, seções por grupo (nomes dos pais, menina, menino, neutros).
               (() => {
