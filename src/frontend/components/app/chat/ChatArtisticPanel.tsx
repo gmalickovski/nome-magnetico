@@ -42,7 +42,7 @@ function NomeEscolhido({ leitura, personagem }: { leitura: LeituraNomeArtistico;
         <p className={`text-xs ${SINTONIA[leitura.sintonia].cor}`}>{SINTONIA[leitura.sintonia].rotulo}</p>
       </ReadingTopicCard>
 
-      <ReadingTopicCard eyebrow={`Para a sua área · Expressão ${leitura.afinidade.expressao}`} title={leitura.afinidade.nivel}>
+      <ReadingTopicCard eyebrow={`Referência do método para a área · Expressão ${leitura.afinidade.expressao}`} title={leitura.afinidade.nivel}>
         <p className="nm-card-text text-gray-300">{leitura.afinidade.texto}</p>
       </ReadingTopicCard>
 
