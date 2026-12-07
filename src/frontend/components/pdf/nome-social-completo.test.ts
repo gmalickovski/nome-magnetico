@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { it } from 'node:test';
+import { getArquetipo } from '../../../backend/numerology/archetypes';
+import { calcularCincoNumeros } from '../../../backend/numerology/numbers';
 import { getArcano } from '../../../backend/numerology/arcanos';
-import { calcularTodosTriangulos } from '../../../backend/numerology/triangle';
+import { calcularTodosTriangulos, type Triangulo } from '../../../backend/numerology/triangle';
 import { NomeSocialPDF } from './NomeSocialPDF';
 import type { ProductPDFProps } from './shared/PDFTypes';
 import { inspectNamedDestinations } from './shared/pdfDestinationInspect';
 import { PDF_TOC_ANCHOR_IDS, renderProductPdfBuffer } from './shared/pdfDynamicRender';
 
-it('preserva o Social completo, pagina a conclusão e leva os triângulos de referência aos anexos', async () => {
+it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e todo o conjunto de arcanos do mapa', async () => {
   const nascimento = 'Amélia D’Ávila Monteverde';
   const escolhido = 'Amélia Ávila Aurora Monteverde';
   const data = '14/02/1990';
@@ -24,9 +26,9 @@ it('preserva o Social completo, pagina a conclusão e leva os triângulos de ref
     product_type: 'nome_social',
     status: 'complete',
     frequencias_numeros: {
-      selectedNomeSocial: escolhido,
       ranking: {
         nomeNascimento: nascimento, dataNascimento: data,
+        melhorNome: { nomeCompleto: 'Amélia Aurora' },
         nomesCandidatos: [{ nomeCompleto: escolhido, origemSugerida: 'usuario' }, { nomeCompleto: 'Amélia Aurora', origemSugerida: 'ia' }],
       },
     },
@@ -54,22 +56,24 @@ it('preserva o Social completo, pagina a conclusão e leva os triângulos de ref
   const content = [
     ['pdf-ranking', 'Opções avaliadas'],
     ['pdf-essencia', 'Parte 1'],
+    ['pdf-essencia-triangulo-vida', 'Triângulo da Vida do nome de nascimento'],
+    ['pdf-essencia-karma', 'O Peso do Passado'],
     ['pdf-harmonizacao', 'Parte 2'],
     ['pdf-harmonizacao-mapa', 'Mapa Vibracional'],
-    ['pdf-nome-harmonizado', 'Parte 3'],
     ['pdf-harmonizado-triangulo-vida', 'Triângulo da Vida do nome novo'],
+    ['pdf-nome-harmonizado', 'Parte 3'],
     ['pdf-conclusao', 'O Encerramento do Seu Mapa'],
     ['pdf-guia', 'Parte 4'],
     ['pdf-treino', 'Folha de treino de assinatura'],
-    ['pdf-anexos', 'Nascimento'],
-    ['pdf-essencia-triangulo-pessoal', 'Triângulo Pessoal'],
-    ['pdf-harmonizado-triangulo-pessoal', 'Triângulo Pessoal'],
+    ['pdf-anexos', 'Leitura complementar'],
     ['pdf-essencia-triangulo-social', 'Triângulo Social'],
-    ['pdf-harmonizado-triangulo-social', 'Triângulo Social'],
     ['pdf-essencia-triangulo-destino', 'Triângulo do Destino'],
+    ['pdf-harmonizado-triangulo-pessoal', 'Triângulo Pessoal'],
+    ['pdf-harmonizado-triangulo-social', 'Triângulo Social'],
     ['pdf-harmonizado-triangulo-destino', 'Triângulo do Destino'],
     ['pdf-anexos-ciclos', 'Ciclos do nome'],
-    ['pdf-arcanos', 'Os Arcanos da Sua Análise'],
+    ['pdf-anexos-transicoes', 'Arcanos de Transição'],
+    ['pdf-arcanos', 'Todos os arcanos do mapa'],
     ['pdf-calculo-nome', 'Como chegamos a este nome'],
   ];
   let previous = 0;
@@ -81,21 +85,81 @@ it('preserva o Social completo, pagina a conclusão e leva os triângulos de ref
   }
 
   const principal = pages.slice(anchors['pdf-ranking'] - 1, anchors['pdf-anexos'] - 1).join(' ');
-  assert.doesNotMatch(principal, /O Triângulo da Vida \(Nascimento\)|Triângulo (?:Pessoal|Social|do Destino) · regente/i);
-  assert.equal(anchors['pdf-essencia-triangulo-vida'], anchors['pdf-anexos']);
+  assert.doesNotMatch(principal, /Triângulo (?:Pessoal|Social|do Destino) · regente/i);
+  assert.ok(anchors['pdf-essencia-arquetipo'] < anchors['pdf-essencia-triangulo-vida']);
   assert.ok(pages[anchors['pdf-guia'] - 2]?.includes(fim));
-  assert.match(compact(pages.slice(anchors['pdf-harmonizado-triangulo-vida'] - 1, anchors['pdf-conclusao'] - 1).join(' ')), /(?:bloqueios:|sembloqueios).*?somaosvalores.*?améliaávilaauroramonteverde\d+.*?arcanoregentedonomenovo/);
-  assert.match(compact(pages[anchors['pdf-harmonizado-triangulo-pessoal'] - 1]), /(?:sembloqueios|bloqueios:).*?nomedenascimento.*?améliaávilaauroramonteverde\d+.*?arcanoregente/);
+  const triNascimento = calcularTodosTriangulos(nascimento, data);
+  const triHarmonizado = calcularTodosTriangulos(escolhido, data);
+  const trecho = (inicio: string, fim: string) => pages.slice(anchors[inicio] - 1, anchors[fim] - 1).join(' ');
+  const desenho = (triangulo: Triangulo) => triangulo.linhas[0].join('');
+  const verificarLeitura = (texto: string, introducao: string, triangulo: Triangulo, exigeStatus = true) => {
+    const leitura = compact(texto);
+    const intro = leitura.indexOf(compact(introducao));
+    const diagrama = leitura.indexOf(desenho(triangulo), intro);
+    const arcano = leitura.indexOf('arcanoregente', diagrama);
+    assert.ok(intro >= 0 && diagrama > intro && arcano > diagrama, introducao);
+    if (exigeStatus || triangulo.sequenciasNegativas.length > 0) {
+      assert.match(leitura.slice(0, intro), /bloqueios/);
+    }
+    assert.ok(leitura.slice(arcano).includes(compact(getArcano(triangulo.arcanoRegente!).descricao)));
+  };
+  verificarLeitura(trecho('pdf-essencia-triangulo-vida', 'pdf-essencia-karma'), 'mostra os padrões da assinatura original', triNascimento.vida, false);
+  verificarLeitura(trecho('pdf-harmonizado-triangulo-vida', 'pdf-nome-harmonizado'), 'usa os valores das letras desse nome', triHarmonizado.vida);
+  assert.equal(anchors['pdf-anexos'], anchors['pdf-anexos-essencia']);
+  assert.equal(anchors['pdf-anexos-essencia'], anchors['pdf-essencia-triangulo-pessoal']);
+  assert.equal(anchors['pdf-anexos-harmonizado'], anchors['pdf-harmonizado-triangulo-pessoal']);
+
+  const anexos = [
+    ['essencia', 'Essência', nascimento, triNascimento],
+    ['harmonizado', 'Harmonização', escolhido, triHarmonizado],
+  ] as const;
+  const leituras = anexos.flatMap(([prefix, contexto, nome, triangulos]) =>
+    (['pessoal', 'social', 'destino'] as const).map((dimensao) => ({
+      id: `pdf-${prefix}-triangulo-${dimensao}`, contexto, nome, triangulo: triangulos[dimensao],
+    })),
+  );
+  const introducoes = ['Vida íntima', 'Influências externas', 'Resultados e realização de longo prazo'];
+  for (const [i, { id, contexto, nome, triangulo }] of leituras.entries()) {
+    const leitura = trecho(id, leituras[i + 1]?.id ?? 'pdf-anexos-ciclos');
+    assert.ok(leitura.includes(contexto) && compact(leitura).includes(compact(nome)), id);
+    verificarLeitura(leitura, introducoes[i % introducoes.length], triangulo);
+  }
+
+  const ciclos = trecho('pdf-anexos-ciclos', 'pdf-anexos-transicoes');
+  const transicoes = trecho('pdf-anexos-transicoes', 'pdf-arcanos');
+  const cards = (texto: string) => (compact(texto).match(/fasedeagora\(períodoaproximado\)/g) ?? []).length;
+  assert.equal(cards(ciclos), 2);
+  assert.equal(cards(transicoes), 6);
+  for (const triangulos of [triNascimento, triHarmonizado]) {
+    for (const [dimensao, tri] of Object.entries(triangulos)) {
+      const texto = dimensao === 'vida' ? ciclos : transicoes;
+      const atual = tri.arcanoAtual!;
+      assert.ok(compact(texto).includes(compact(`Arcano ${atual.numero} · ${getArcano(atual.numero!).nome}`)));
+    }
+  }
+  const expressaoNasc = calcularCincoNumeros(nascimento, data).expressao;
+  const expressaoSocial = calcularCincoNumeros(escolhido, data).expressao;
+  const arquétipoNasc = getArquetipo(expressaoNasc ?? 1);
+  const arquétipoSocial = getArquetipo(expressaoSocial ?? 1);
+  assert.ok(compact(trecho('pdf-essencia', 'pdf-essencia-triangulo-vida')).includes(compact(arquétipoNasc.nome)));
+  assert.ok(compact(trecho('pdf-nome-harmonizado', 'pdf-conclusao')).includes(compact(arquétipoSocial.nome)));
+  assert.equal(trecho('pdf-nome-harmonizado', 'pdf-conclusao').includes('Arquétipo mantido'), arquétipoSocial.numero === arquétipoNasc.numero);
   assert.match(pages.at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
   assert.ok(pages.length >= anchors['pdf-calculo-nome']);
   for (let i = 1; i <= paragrafos.length; i++) {
     assert.ok(principal.includes(`Observação ${i}.`), `parágrafo ${i} ausente`);
   }
 
-  const todos = [nascimento, escolhido].flatMap((nome) => Object.values(calcularTodosTriangulos(nome, data)));
-  const ultimo = Math.max(...todos.flatMap((tri) => [tri.arcanoRegente ?? 0, ...(tri.arcanosDePassagem ?? []), tri.arcanoAtual?.numero ?? 0]));
-  const arcano = getArcano(ultimo);
-  assert.ok(pages.slice(anchors['pdf-arcanos'] - 1).some((page) =>
-    compact(page).includes(compact(`Arcano ${ultimo} · ${arcano.nome}`)) && compact(page).includes(compact(arcano.palavraChave)),
-  ), 'o último arcano e a sua palavra-chave permanecem na consulta');
+  const todos = [triNascimento, triHarmonizado].flatMap((triangulos) => Object.values(triangulos));
+  const esperados = [...new Set(todos.flatMap((tri) => [tri.arcanoRegente, ...tri.arcanosDePassagem, tri.arcanoAtual?.numero])
+    .filter((n): n is number => n != null))].sort((a, b) => a - b);
+  const glossario = compact(trecho('pdf-arcanos', 'pdf-calculo-nome'));
+  const itens = [...glossario.matchAll(/arcano(\d+)·/g)];
+  assert.deepEqual(itens.map((item) => Number(item[1])), esperados);
+  for (const [index, n] of esperados.entries()) {
+    const item = glossario.slice(itens[index].index, itens[index + 1]?.index);
+    const arcano = getArcano(n);
+    assert.ok(item.includes(compact(arcano.descricao)), `descrição integral do arcano ${n}`);
+    assert.ok(item.includes(compact(arcano.desafio)), `última linha do arcano ${n}`);
+  }
 });

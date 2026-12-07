@@ -7,11 +7,11 @@
  *   3. Resumo de 1 página (PDFResumoNomeSocial)
  *   4. Como ler este relatório (PDFComoLerNomeSocial)
  *   5. Opções avaliadas (quando há candidatos do chat)
- *   6. Parte 1 · Você hoje (Essência atual)
- *   7. Parte 2 · O que muda para você (PDFParte2OQueMuda)
+ *   6. Parte 1 · Essência — Você hoje (Essência atual)
+ *   7. Parte 2 · Harmonização — O que muda para você (PDFParte2OQueMuda)
  *   8. Parte 3 · Seu nome novo (PDFParte3NomeNovo + Conclusão opcional)
  *   9. Parte 4 · Como usar (Guia + Como chegamos às sugestões + Folha de treino)
- *  10. Anexos (Nascimento e leituras complementares + Ciclos do nome + Consulta rápida dos arcanos)
+ *  10. Anexos (Leituras complementares + Ciclos do nome + Arcanos de Transição + Arcanos do mapa)
  */
 import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { Document, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
@@ -61,7 +61,7 @@ import {
 import { Card, Chip, H1, H2, H3, H4, Nota, P, SeloParte } from './layout/PDFLayoutBlocks';
 import {
   PDFAnexoCiclosDoNome,
-  PDFAnexoTrianguloDimensao,
+  PDFAnexoTriangulos,
   PDFParte2OQueMuda,
   PDFParte3NomeNovo,
   PDFResumoNomeSocial,
@@ -154,8 +154,9 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
   const freqData = analysis.frequencias_numeros as any;
   const selectedNomeSocial =
     freqData?.selectedNomeSocial ??
-    extractSelectedSocialName(analysis.analise_texto);
-  const nomeParaExibir = selectedNomeSocial ?? freqData?.ranking?.melhorNome?.nomeCompleto ?? analysis.nome_completo;
+    extractSelectedSocialName(analysis.analise_texto) ??
+    analysis.nome_harmonizado?.trim();
+  const nomeParaExibir = selectedNomeSocial || freqData?.ranking?.melhorNome?.nomeCompleto || analysis.nome_completo;
   const nomeNascimento = freqData?.ranking?.nomeNascimento ?? analysis.nome_completo;
   const dataNascimento = formatDate(
     freqData?.ranking?.dataNascimento ?? analysis.data_nascimento,
@@ -313,7 +314,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
 
   const allArcanoNums = new Set<number>();
   const addArcanoNum = (n: number | null | undefined) => {
-    if (n == null || n <= 0) return;
+    if (n == null) return;
     allArcanoNums.add(n);
   };
   [tVidaNasc, tPessoalNasc, tSocialNasc, tDestinoNasc].forEach((t) => {
@@ -495,10 +496,10 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
 
       {/* 6. PARTE 1 · VOCÊ HOJE (A ESSÊNCIA) */}
       <Page size="A4" style={styles.page}>
-        <PDFSectionAnchor id="pdf-essencia" bookmark={{ title: 'Parte 1 · Você hoje', fit: true }} />
-        <PDFPageHeader subtitle={`${nomeNascimento} — Parte 1 · Você hoje`} />
+        <PDFSectionAnchor id="pdf-essencia" bookmark={{ title: 'Parte 1 · Essência — Você hoje', fit: true }} />
+        <PDFPageHeader subtitle={`${nomeNascimento} — Parte 1 · Essência — Você hoje`} />
 
-        <SeloParte theme={layoutTheme}>Parte 1 · Você hoje</SeloParte>
+        <SeloParte theme={layoutTheme}>Parte 1 · Essência — Você hoje</SeloParte>
         <View style={{ marginBottom: 12 }}>
           <H1 theme={layoutTheme}>{nomeNascimento}</H1>
           <Nota theme={layoutTheme}>Nome de nascimento · {dataNascimento}</Nota>
@@ -590,6 +591,40 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
           bookmarkTitle="Arquétipo Vibracional (Nascimento)"
           titulo="O arquétipo do seu nome de nascimento"
         />
+
+        <PDFFooter />
+      </Page>
+
+      {tVidaNasc && (
+        <Page size="A4" style={styles.page}>
+          <PDFPageHeader subtitle={`${nomeNascimento} — Essência`} />
+          <SeloParte theme={layoutTheme}>Parte 1 · Essência</SeloParte>
+          <PDFSectionAnchor id="pdf-essencia-triangulo-vida" bookmark={{ title: 'Triângulo da Vida (Nascimento)', fit: true }} />
+          <H2 theme={layoutTheme}>Triângulo da Vida do nome de nascimento</H2>
+          <PDFTriangleDetailsBlock
+            compact
+            layoutTheme={layoutTheme}
+            data={tVidaNasc}
+            triangulo="vida"
+            pyramidLabel="TRIÂNGULO DA VIDA"
+            cellSize={triCellSizeNasc}
+            letras={letrasNomeBatismo}
+            bloqueiosTitle="Bloqueios do Triângulo da Vida"
+            arcanosTitle="Arcano Regente do Triângulo da Vida"
+            allBloqueios={bloqueiosNasc}
+            introducao={(
+              <P theme={layoutTheme} size={9}>
+                O Triângulo da Vida do nome de nascimento mostra os padrões da assinatura original. A primeira linha traz os valores das letras. Somamos os números vizinhos linha a linha até chegar ao arcano regente, destacado na ponta. As sequências repetidas são os bloqueios considerados na nota e servem de ponto de partida para comparar os dois nomes.
+              </P>
+            )}
+          />
+          <PDFFooter />
+        </Page>
+      )}
+
+      <Page size="A4" style={styles.page}>
+        <PDFPageHeader subtitle={`${nomeNascimento} — Essência`} />
+        <SeloParte theme={layoutTheme}>Parte 1 · Essência</SeloParte>
 
         <View style={{ marginTop: 14 }}>
           <PDFSectionAnchor id="pdf-essencia-karma" bookmark={{ title: 'O Peso do Passado', fit: true }} />
@@ -706,107 +741,47 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
         <PDFFooter />
       </Page>
 
-      {tVidaNasc && (
-        <Page size="A4" style={styles.page}>
-          <PDFSectionAnchor id="pdf-anexos" bookmark={{ title: 'Anexos', fit: true }} />
-          <PDFPageHeader subtitle={`${nomeParaExibir} — Anexos`} />
-          <SeloParte theme={layoutTheme}>Anexos · Leitura complementar</SeloParte>
-          <PDFSectionAnchor id="pdf-essencia-triangulo-vida" bookmark={{ title: 'Triângulo da Vida (Nascimento)', fit: true }} />
-          <H2 theme={layoutTheme}>O Triângulo da Vida (Nascimento)</H2>
-          <PDFTriangleDetailsBlock
-            compact
-            layoutTheme={layoutTheme}
-            data={tVidaNasc}
-            triangulo="vida"
-            pyramidLabel="TRIÂNGULO DA VIDA"
-            cellSize={triCellSizeNasc}
-            letras={letrasNomeBatismo}
-            bloqueiosTitle="Bloqueios do Triângulo da Vida"
-            arcanosTitle="Arcano Regente do Triângulo da Vida"
-            allBloqueios={bloqueiosNasc}
-            introducao={(
-              <P theme={layoutTheme} size={9}>
-                Calculado a partir do valor de cada letra do nome de nascimento, concentra as sequências repetidas que pesam na nota. Os ciclos de trânsito ficam em Ciclos do nome.
-              </P>
-            )}
-          />
-          <PDFFooter />
-        </Page>
-      )}
-
       {/* 10. ANEXOS */}
-      {tPessoalNasc && triangulosSocial.pessoal && (
-        <PDFAnexoTrianguloDimensao
-          dimensao="pessoal"
-          ordem={1}
-          abreAnexos={!tVidaNasc}
-          nomeNascimento={nomeNascimento}
-          nomeParaExibir={nomeParaExibir}
-          triNasc={tPessoalNasc}
-          triSocial={triangulosSocial.pessoal}
-          letrasNasc={letrasNomeBatismo}
-          letrasSocial={letrasNome}
-          theme={layoutTheme}
-        />
-      )}
-
-      {tSocialNasc && triangulosSocial.social && (
-        <PDFAnexoTrianguloDimensao
-          dimensao="social"
-          ordem={2}
-          nomeNascimento={nomeNascimento}
-          nomeParaExibir={nomeParaExibir}
-          triNasc={tSocialNasc}
-          triSocial={triangulosSocial.social}
-          letrasNasc={letrasNomeBatismo}
-          letrasSocial={letrasNome}
-          theme={layoutTheme}
-        />
-      )}
-
-      {tDestinoNasc && triangulosSocial.destino && (
-        <PDFAnexoTrianguloDimensao
-          dimensao="destino"
-          ordem={3}
-          nomeNascimento={nomeNascimento}
-          nomeParaExibir={nomeParaExibir}
-          triNasc={tDestinoNasc}
-          triSocial={triangulosSocial.destino}
-          letrasNasc={letrasNomeBatismo}
-          letrasSocial={letrasNome}
-          theme={layoutTheme}
-        />
-      )}
+      <PDFAnexoTriangulos
+        nomeNascimento={nomeNascimento}
+        nomeParaExibir={nomeParaExibir}
+        triangulosNasc={triangulosNasc}
+        triangulosSocial={triangulosSocial}
+        letrasNomeBatismo={letrasNomeBatismo}
+        letrasNome={letrasNome}
+        theme={layoutTheme}
+      />
 
       <PDFAnexoCiclosDoNome
         nomeNascimento={nomeNascimento}
         nomeParaExibir={nomeParaExibir}
+        triangulosNasc={triangulosNasc}
+        triangulosSocial={triangulosSocial}
         isDifferentName={isDifferentName}
-        triVidaNasc={tVidaNasc}
-        triVidaSocial={triangulosSocial.vida}
         theme={layoutTheme}
       />
 
       <Page size="A4" style={styles.page}>
-        <PDFSectionAnchor id="pdf-arcanos" bookmark={{ title: 'Os Arcanos da Sua Análise', fit: true }} />
-        <PDFPageHeader subtitle={`${nomeParaExibir} — Consulta rápida dos arcanos`} />
+        <PDFSectionAnchor id="pdf-arcanos" bookmark={{ title: 'Todos os arcanos do mapa', fit: true }} />
+        <PDFPageHeader subtitle={`${nomeParaExibir} — Arcanos do mapa`} />
 
-        <H3 theme={layoutTheme}>Anexos · Consulta rápida</H3>
-        <H2 theme={layoutTheme}>Os Arcanos da Sua Análise</H2>
+        <H3 theme={layoutTheme}>Anexos · Leitura dos arcanos</H3>
+        <H2 theme={layoutTheme}>Todos os arcanos do mapa</H2>
         <P theme={layoutTheme} size={9}>
-          Estes são os arcanos que aparecem nos seus triângulos, de ambos os nomes. A descrição completa de cada um fica no glossário online, em nomemagnetico.com.br/glossario.
+          Reunimos os arcanos regentes, de passagem e de trânsito dos triângulos dos dois nomes. Cada arcano aparece uma vez neste anexo, com seu significado e seu desafio.
         </P>
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
+        <View style={{ marginTop: 8 }}>
           {sortedArcanos.map((n) => {
             const arc = getArcano(n);
             return (
-              <View key={n} wrap={false} style={{ width: '50%', paddingRight: 10, marginBottom: 7 }}>
-                <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 9, color: COR_FIXA.arcanoTexto }}>
-                  Arcano {n} · {arc.nome}
-                </Text>
-                <Text style={{ fontSize: 8.5, color: layoutTheme.tintaSuave, lineHeight: 1.4 }}>{arc.palavraChave}</Text>
-              </View>
+              <Card key={n} theme={layoutTheme} style={{ marginBottom: 7 }}>
+                <H3 theme={layoutTheme} color={COR_FIXA.arcanoTexto}>{`Arcano ${n} · ${arc.nome}`}</H3>
+                {arc.numero !== n && <Nota theme={layoutTheme}>Leitura pelo arcano {arc.numero}</Nota>}
+                <H4 theme={layoutTheme}>{arc.palavraChave}</H4>
+                <P theme={layoutTheme} size={9}>{arc.descricao}</P>
+                {arc.desafio && <P theme={layoutTheme} size={8.5}>Desafio: {arc.desafio}</P>}
+              </Card>
             );
           })}
         </View>
