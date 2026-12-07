@@ -143,6 +143,7 @@ const ICONS: Record<string, React.FC<IconProps>> = {
   '/billing': IconBilling,
   '/promocoes': IconPromocoes,
   '/glossario': IconGlossario,
+  '/textos': IconGlossario,
   '/monitor': IconMonitor,
   '/faq': IconFaq,
   '/support': IconSuporte,

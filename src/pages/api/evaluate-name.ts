@@ -6,7 +6,7 @@ import { hasActiveSubscription } from '../../backend/db/subscriptions';
 import { getAnalysis } from '../../backend/db/analyses';
 import { buildClientBirthNamePanel } from '../../backend/numerology/birth-name-panel';
 import { getArquetipo } from '../../backend/numerology/archetypes';
-import { manualNameSessions, ManualNameSessionError } from '../../backend/numerology/manual-name-session';
+import { manualNameSessions, ManualNameSessionError, MANUAL_NAME_TOKEN_MAX_LENGTH } from '../../backend/numerology/manual-name-session';
 import { computeContextualRadarAxes, motorRadarToRecord } from '../../shared/interactive-engine/motor-radar';
 import { resolveRadarContext } from '../../shared/interactive-engine/radar-context';
 import { NOME_SOCIAL_MAX_MANUAIS, normalizarChaveNome, validarNomeManual } from '../../shared/nome-social/manual-name-limits';
@@ -20,7 +20,7 @@ const contextSchema = z.object({
   analysisId: z.string().uuid().optional(),
   sugestoesExistentes: z.array(z.string().min(2).max(150)).max(14),
 });
-const schema = z.discriminatedUnion('action', [contextSchema, z.object({ action: z.literal('evaluate'), sessionId: z.string().uuid(), nome: z.string().max(150), sugestoesExistentes: z.array(z.string().min(2).max(150)).max(14).optional() })]);
+const schema = z.discriminatedUnion('action', [contextSchema, z.object({ action: z.literal('evaluate'), sessionId: z.string().min(1).max(MANUAL_NAME_TOKEN_MAX_LENGTH), nome: z.string().max(150), sugestoesExistentes: z.array(z.string().min(2).max(150)).max(14).optional() })]);
 export function origemPermitida(origin: string, request: Request): boolean {
   let host: string;
   try {
@@ -67,13 +67,11 @@ export const POST: APIRoute = async ({ request, locals }) => {
         const date = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? `${rawDate.slice(8, 10)}/${rawDate.slice(5, 7)}/${rawDate.slice(0, 4)}` : rawDate;
         context = { ...context, nomeNascimento: freq?.ranking?.nomeNascimento ?? analysis.nome_completo, dataNascimento: date, areaFoco: savedContext.areaFoco, ondeAssinaRaw: savedContext.ondeAssinaRaw };
       }
-      const sessionId = manualNameSessions.start(user.id, body.chatKey, context, body.sugestoesExistentes);
-      return json({ sessionId, used: manualNameSessions.get(user.id, sessionId).results.size, maxManuais: NOME_SOCIAL_MAX_MANUAIS });
+      const sessionId = manualNameSessions.start(user.id, body.chatKey, context);
+      return json({ sessionId, used: 0, maxManuais: NOME_SOCIAL_MAX_MANUAIS });
     }
     const invalid = validarNomeManual(body.nome);
     if (invalid) return json({ error: invalid }, 400);
-    const session = manualNameSessions.get(user.id, body.sessionId);
-    body.sugestoesExistentes?.forEach(n => session.existing.add(normalizarChaveNome(n)));
     const result = manualNameSessions.evaluate(user.id, body.sessionId, body.nome, context => {
       const panel = buildClientBirthNamePanel(body.nome, context.dataNascimento);
       return {
@@ -84,14 +82,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
         panel: { ...panel, nome: body.nome, arquetipo: getArquetipo(panel.expressao) },
         radarAxes: motorRadarToRecord(computeContextualRadarAxes(body.nome, context.dataNascimento, context)),
       };
-    });
-    return json({ ...result, candidates: Array.from(session.results.values()), maxManuais: NOME_SOCIAL_MAX_MANUAIS });
+    }, body.sugestoesExistentes ?? []);
+    // DEV-421: o token muda a cada nome avaliado; o cliente guarda o `sessionId` devolvido.
+    return json({ ...result, candidates: result.candidate ? [result.candidate] : [], maxManuais: NOME_SOCIAL_MAX_MANUAIS });
   } catch (error) {
     if (error instanceof ManualNameSessionError) {
       if (error.code === 'limit') return json({ error: 'Você já avaliou 5 nomes manuais nesta sessão.', limiteManuais: true, maxManuais: NOME_SOCIAL_MAX_MANUAIS }, 429);
       if (error.code === 'expired') return json({ error: 'A sessão de avaliação expirou ou o servidor foi reiniciado. Seus resultados continuam no chat; reinicie a análise para avaliar novos nomes.', expired: true }, 410);
-      if (error.code === 'context') return json({ error: 'O contexto da sessão mudou. Reinicie a análise para usar outro contexto.' }, 409);
-      if (error.code === 'capacity') return json({ error: 'Avaliação indisponível agora. Tente novamente em alguns minutos.' }, 503);
       return json({ error: 'Nome inválido.' }, 400);
     }
     // Não registrar body, nome, nascimento ou o objeto de erro (pode conter PII).

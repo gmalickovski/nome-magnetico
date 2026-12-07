@@ -7,12 +7,14 @@
  *   3. Resumo de 1 página (PDFResumoNomeSocial)
  *   4. Como ler este relatório (PDFComoLerNomeSocial)
  *   5. Opções avaliadas (quando há candidatos do chat)
- *   6. Parte 1 · Você hoje (Essência atual)
- *   7. Parte 2 · O que muda para você (PDFParte2OQueMuda)
+ *   6. Parte 1 · Essência — Você hoje (Essência atual)
+ *   7. Parte 2 · Harmonização — O que muda para você (PDFParte2OQueMuda)
  *   8. Parte 3 · Seu nome novo (PDFParte3NomeNovo + Conclusão opcional)
  *   9. Parte 4 · Como usar (Guia + Como chegamos às sugestões + Folha de treino)
- *  10. Anexos (Pessoal, Social, Destino lado a lado + Ciclos do nome + Consulta rápida dos arcanos)
+ *  10. Anexos (Leituras complementares + Ciclos do nome + Arcanos de Transição + Arcanos do mapa)
  */
+import { textoArcanoNoPdf } from './shared/pdfTextoArcano';
+import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { Document, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
 import { THEMES } from './shared/PDFTheme';
 import { computeContextualRadarAxes } from '../../../shared/interactive-engine/motor-radar';
@@ -21,7 +23,7 @@ import { PDFCover } from './shared/PDFCover';
 import { PDFComoLerNomeSocial } from './shared/PDFComoLerNomeSocial';
 import { PDFPageHeader } from './shared/PDFPageHeader';
 import { PDFFooter } from './shared/PDFFooter';
-import { RenderMarkdownChunks } from './shared/PDFMarkdownRenderer';
+import { extrairEncerramento, PDFEncerramentoNomeSocial } from './layout/PDFEncerramentoNomeSocial';
 import { ArquetipoLayout, DebitosLayout, LicoesLayout, TendenciasLayout } from './layout/KarmaLayoutBlocks';
 import { PDFTriangleDetailsBlock } from './shared/PDFTriangleDetailsBlock';
 import { type DoubleStarNumbers } from './shared/PDFDoubleStar';
@@ -37,6 +39,7 @@ import type { ProductPDFProps } from './shared/PDFTypes';
 import { getArcano } from '../../../backend/numerology/arcanos';
 import { getArquetipo } from '../../../backend/numerology/archetypes';
 import { calcularTodosTriangulos, detectarBloqueios } from '../../../backend/numerology/triangle';
+import { calcularValor, extrairLetras } from '../../../backend/numerology/core';
 import { calcularCincoNumeros } from '../../../backend/numerology/numbers';
 import { detectarLicoesCarmicas, detectarTendenciasOcultas, calcularDebitosCarmicos, mapearFrequencias } from '../../../backend/numerology/karmic';
 import {
@@ -59,7 +62,7 @@ import {
 import { Card, Chip, H1, H2, H3, H4, Nota, P, SeloParte } from './layout/PDFLayoutBlocks';
 import {
   PDFAnexoCiclosDoNome,
-  PDFAnexoTrianguloDimensao,
+  PDFAnexoTriangulos,
   PDFParte2OQueMuda,
   PDFParte3NomeNovo,
   PDFResumoNomeSocial,
@@ -86,60 +89,12 @@ const styles = StyleSheet.create({
     color: layoutTheme.tintaSuave,
   },
   section: { marginBottom: 12 },
-  sectionTitle: {
-    fontFamily: TITLE_FONT,
-    fontSize: 13,
-    color: layoutTheme.tinta,
-    letterSpacing: 0.5,
-    marginBottom: 6,
-  },
-  subSectionTitle: {
-    fontFamily: BODY_FONT_BOLD,
-    fontSize: 9,
-    color: layoutTheme.destaqueTexto,
-    textTransform: 'uppercase',
-    letterSpacing: 0.8,
-    marginBottom: 4,
-  },
-  subHeading: {
-    fontFamily: BODY_FONT_BOLD,
-    fontSize: 10,
-    color: layoutTheme.tinta,
-    marginBottom: 4,
-  },
-  hugeTitle: {
-    fontFamily: TITLE_FONT,
-    fontSize: 20,
-    color: layoutTheme.destaqueTexto,
-    letterSpacing: 0.6,
-    marginBottom: 8,
-  },
-  bodyText: {
-    fontFamily: BODY_FONT,
-    fontSize: 9.5,
-    color: layoutTheme.tintaSuave,
-    lineHeight: 1.55,
-    marginBottom: 6,
-  },
-  cardBodyText: {
-    fontFamily: BODY_FONT,
-    fontSize: 9,
-    color: layoutTheme.tintaSuave,
-    lineHeight: 1.5,
-  },
   assinaturaLinha: {
     height: 0.8,
     backgroundColor: '#E2DCCD',
     marginBottom: 26,
   },
 });
-
-/** Extrai estritamente o bloco de Conclusão Final do texto */
-function extractConclusao(text: string): string | null {
-  const match = text.match(/##[^\n]*(?:\d+\.\s*conclus|\d+\.\s*o nome como|conclus[aã]o)/i);
-  if (!match || match.index === undefined) return null;
-  return text.slice(match.index).trim();
-}
 
 function extractSelectedSocialName(text?: string | null): string | null {
   if (!text) return null;
@@ -152,25 +107,17 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
   const freqData = analysis.frequencias_numeros as any;
   const selectedNomeSocial =
     freqData?.selectedNomeSocial ??
-    extractSelectedSocialName(analysis.analise_texto);
-  const nomeParaExibir = selectedNomeSocial ?? freqData?.ranking?.melhorNome?.nomeCompleto ?? analysis.nome_completo;
+    extractSelectedSocialName(analysis.analise_texto) ??
+    analysis.nome_harmonizado?.trim();
+  const nomeParaExibir = selectedNomeSocial || freqData?.ranking?.melhorNome?.nomeCompleto || analysis.nome_completo;
   const nomeNascimento = freqData?.ranking?.nomeNascimento ?? analysis.nome_completo;
   const dataNascimento = formatDate(
     freqData?.ranking?.dataNascimento ?? analysis.data_nascimento,
   );
   const dataGeracao = formatDate(analysis.completed_at ?? analysis.created_at);
 
-  const letrasNome = nomeParaExibir
-    .replace(/\s+/g, '')
-    .replace(/[^a-zA-ZÀ-ÖØ-öø-ÿ]/g, '')
-    .toUpperCase()
-    .split('');
-
-  const letrasNomeBatismo = nomeNascimento
-    .replace(/\s+/g, '')
-    .replace(/[^a-zA-ZÀ-ÖØ-öø-ÿ]/g, '')
-    .toUpperCase()
-    .split('');
+  const letrasNome = extrairLetras(nomeParaExibir.toUpperCase()).filter((letra) => calcularValor(letra) > 0);
+  const letrasNomeBatismo = extrairLetras(nomeNascimento.toUpperCase()).filter((letra) => calcularValor(letra) > 0);
 
   const rankingSomenteChat = freqData?.rankingSomenteChat === true;
   const nomesCandidatosRaw: any[] = freqData?.ranking?.nomesCandidatos ?? [];
@@ -229,9 +176,9 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
   const triCellSizeNasc = Math.min(18, Math.max(5, Math.floor(430 / nascBaseLen) - 1));
 
   const compatNasc = avaliarCompatibilidade(cincoNumNasc.expressao ?? 1, cincoNumNasc.destino ?? 1);
-  const scoreNasc = isV3
-    ? avaliarNome(nomeNascimento, dataNascimentoRaw).score_v3
-    : calcularScoreV1SemOcorrenciasExtras({
+  const avaliacaoNasc = isV3 ? avaliarNome(nomeNascimento, dataNascimentoRaw, { detalharDescontos: true }) : null;
+  const scoreNasc = avaliacaoNasc?.score_v3
+    ?? calcularScoreV1SemOcorrenciasExtras({
         bloqueios: bloqueiosNasc,
         licoesCarmicas: licoesNasc.length,
         tendenciasOcultas: tendenciasNasc.length,
@@ -283,9 +230,9 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
     : debitosNasc;
 
   const compatSocial = avaliarCompatibilidade(cincoNumSocial.expressao ?? 1, cincoNumSocial.destino ?? 1);
-  const scoreSocial = isV3
-    ? avaliarNome(nomeParaExibir, dataNascimentoRaw).score_v3
-    : (isDifferentName
+  const avaliacaoSocial = isV3 ? avaliarNome(nomeParaExibir, dataNascimentoRaw, { detalharDescontos: true }) : null;
+  const scoreSocial = avaliacaoSocial?.score_v3
+    ?? (isDifferentName
         ? calcularScoreV1SemOcorrenciasExtras({
             bloqueios: bloqueiosSocial,
             licoesCarmicas: licoesSocial.length,
@@ -302,14 +249,21 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
   const debitosAliviados = debitosNasc.filter((d) => !d.fixo && !debitosSocial.some((ds) => ds.numero === d.numero));
   const debitosFixos = debitosNasc.filter((d) => d.fixo);
 
-  const bloqueiosEliminados = bloqueiosNasc.filter((b) => !bloqueiosSocial.some((bs) => bs.codigo === b.codigo));
-  const bloqueiosRestantes = bloqueiosSocial;
+  const escolhidaTemBloqueioVida = triangulosSocial.vida.sequenciasNegativas.length > 0;
+  const opcoesExibidas = rankingSomenteChat ? nomesCandidatos : nomesCandidatos.slice(0, 10);
+  const opcoesComNotaMaior = opcoesExibidas.filter((opcao) => opcao.score > scoreSocial);
+  const alternativaComBloqueioNaVida = opcoesComNotaMaior.find((opcao) =>
+    opcao.bloqueios.some((bloqueio) => bloqueio.triangulos.includes('vida')),
+  );
+  const bloqueiosRestantes = bloqueiosSocial.filter((b) => b.triangulos.includes('vida'));
+  const bloqueiosEliminados = bloqueiosNasc.filter((b) => b.triangulos.includes('vida')
+    && !bloqueiosRestantes.some((bs) => bs.codigo === b.codigo));
 
   const analiseFormatado = analysis.analise_texto
     ? formatAnalysisText(analysis.analise_texto)
     : null;
-  const conclusaoTexto = analiseFormatado ? extractConclusao(analiseFormatado) : null;
-  const hasConclusao = Boolean(conclusaoTexto && conclusaoTexto.length > 50);
+  const conclusaoTexto = analiseFormatado ? extrairEncerramento(analiseFormatado) : null;
+  const hasConclusao = conclusaoTexto !== null;
 
   const arquetipoNasc = getArquetipo(cincoNumNasc.expressao ?? 1);
   const arquetipoSocial = getArquetipo(cincoNumSocial.expressao ?? 1);
@@ -320,7 +274,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
 
   const allArcanoNums = new Set<number>();
   const addArcanoNum = (n: number | null | undefined) => {
-    if (n == null || n <= 0) return;
+    if (n == null) return;
     allArcanoNums.add(n);
   };
   [tVidaNasc, tPessoalNasc, tSocialNasc, tDestinoNasc].forEach((t) => {
@@ -425,22 +379,37 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
             <H1 theme={layoutTheme}>Opções avaliadas</H1>
             <P theme={layoutTheme} size={9.5}>
               {rankingSomenteChat
-                ? 'Sugestões que você viu neste chat, na mesma ordem. A assinatura em análise neste relatório é a que você selecionou.'
+                ? 'Opções avaliadas neste chat, na mesma ordem. A assinatura em análise neste relatório é a que você selecionou.'
                 : 'Nomes calculados para comparação. A assinatura em análise neste relatório é a que você selecionou; outras opções aparecem como referência.'}
             </P>
+            <P theme={layoutTheme} size={8.5}>
+              A nota e os alertas são informações diferentes. Só as sequências do Triângulo da Vida descontam pontos.
+              Uma opção de nota maior pode ter sequências nas leituras complementares. A marca “Selecionada” indica a escolha registrada no chat.
+            </P>
 
+            {opcoesComNotaMaior.length > 0 && (
+              <Card theme={layoutTheme} alt style={{ marginTop: 8 }}>
+                <P theme={layoutTheme} size={9}>
+                  {!escolhidaTemBloqueioVida && alternativaComBloqueioNaVida
+                    ? `A maior nota nem sempre é a escolhida. ${alternativaComBloqueioNaVida.nomeCompleto} recebeu ${alternativaComBloqueioNaVida.score} e tem bloqueio no Triângulo da Vida. ${nomeParaExibir}, com nota ${scoreSocial}, não tem esse bloqueio. A escolha é sua.`
+                    : 'A nota é uma referência. As opções são válidas, e a assinatura deste relatório foi escolhida por você.'}
+                </P>
+              </Card>
+            )}
             <View style={{ gap: 7, marginTop: 6 }}>
-              {(rankingSomenteChat ? nomesCandidatos : nomesCandidatos.slice(0, 10)).map((c: any, i: number) => {
+              {opcoesExibidas.map((c, i: number) => {
                 const faixa = faixaNotaPapel(c.score);
                 const isAssinaturaSelecionada =
                   c.nomeCompleto.trim().toLowerCase() === nomeParaExibir.trim().toLowerCase();
+                const podeSerSugerido = !c.temBloqueio && c.compatibilidade !== 'desfavoravel';
+                const vida = c.bloqueios.filter((b) => b.triangulos.includes('vida'));
+                const complementares = c.bloqueios.filter((b) => b.triangulos.some((t) => t !== 'vida'));
                 const isRecomendadoMotor =
                   Boolean(melhorNomeMotor) &&
                   c.nomeCompleto.trim().toLowerCase() === melhorNomeMotor!.trim().toLowerCase() &&
                   !isAssinaturaSelecionada &&
                   c.score >= 85 &&
-                  !c.temBloqueio &&
-                  (c as { semSequenciaVida?: boolean }).semSequenciaVida !== false;
+                  podeSerSugerido;
                 const isIA = c.origemSugerida === 'ia';
 
                 return (
@@ -458,7 +427,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
                           <Chip theme={layoutTheme} fundo={COR_FIXA.igualFundo} cor={COR_FIXA.igualTexto}>Destaque</Chip>
                         )}
                         {isIA && !isAssinaturaSelecionada && (
-                          <Chip theme={layoutTheme} fundo={COR_FIXA.arcanoFundo} cor={COR_FIXA.arcanoTexto}>Sugestão</Chip>
+                          <Chip theme={layoutTheme} fundo={COR_FIXA.arcanoFundo} cor={COR_FIXA.arcanoTexto}>{podeSerSugerido ? 'Sugestão' : 'Avaliado'}</Chip>
                         )}
                       </View>
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -484,11 +453,10 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
                       {c.compatibilidade && (
                         <Nota theme={layoutTheme}>Compatibilidade: {rotuloCompatibilidade(c.compatibilidade)}</Nota>
                       )}
-                      <Text style={{ fontSize: 8, color: c.temBloqueio ? COR_FIXA.bloqueioTexto : layoutTheme.apagado }}>
-                        {c.temBloqueio
-                          ? `${c.bloqueios?.length ?? 1} ${(c.bloqueios?.length ?? 1) === 1 ? 'sequência repetida' : 'sequências repetidas'} nos triângulos`
-                          : 'Sem bloqueio no Triângulo da Vida'}
-                      </Text>
+                      <Nota theme={layoutTheme}>Vida: {vida.length ? vida.map((b) => b.codigo).join(', ') : 'sem bloqueio'}</Nota>
+                      {complementares.length > 0 && (
+                        <Nota theme={layoutTheme}>Leituras complementares: {complementares.map((b) => b.codigo).join(', ')}. Sem desconto na nota.</Nota>
+                      )}
                     </View>
                   </Card>
                 );
@@ -502,10 +470,10 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
 
       {/* 6. PARTE 1 · VOCÊ HOJE (A ESSÊNCIA) */}
       <Page size="A4" style={styles.page}>
-        <PDFSectionAnchor id="pdf-essencia" bookmark={{ title: 'Parte 1 · Você hoje', fit: true }} />
-        <PDFPageHeader subtitle={`${nomeNascimento} — Parte 1 · Você hoje`} />
+        <PDFSectionAnchor id="pdf-essencia" bookmark={{ title: 'Parte 1 · Essência — Você hoje', fit: true }} />
+        <PDFPageHeader subtitle={`${nomeNascimento} — Parte 1 · Essência — Você hoje`} />
 
-        <SeloParte theme={layoutTheme}>Parte 1 · Você hoje</SeloParte>
+        <SeloParte theme={layoutTheme}>Parte 1 · Essência — Você hoje</SeloParte>
         <View style={{ marginBottom: 12 }}>
           <H1 theme={layoutTheme}>{nomeNascimento}</H1>
           <Nota theme={layoutTheme}>Nome de nascimento · {dataNascimento}</Nota>
@@ -598,33 +566,45 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
           titulo="O arquétipo do seu nome de nascimento"
         />
 
-        {tVidaNasc && (
-          <View break>
-            <PDFSectionAnchor id="pdf-essencia-triangulo-vida" bookmark={{ title: 'Triângulo da Vida', fit: true }} />
-            <H2 theme={layoutTheme}>O Triângulo da Vida (Nascimento)</H2>
-            <P theme={layoutTheme} size={9}>
-              Calculado a partir do valor puro de cada letra do nome de nascimento, concentra as sequências repetidas que pesam na nota. Os triângulos Pessoal, Social e do Destino ficam nos Anexos, e os ciclos de trânsito ficam em Ciclos do nome.
-            </P>
-            <PDFTriangleDetailsBlock
-              compact
-              layoutTheme={layoutTheme}
-              data={tVidaNasc}
-              triangulo="vida"
-              pyramidLabel="TRIÂNGULO DA VIDA"
-              cellSize={triCellSizeNasc}
-              letras={letrasNomeBatismo}
-              bloqueiosTitle="Bloqueios do Triângulo da Vida"
-              arcanosTitle="Arcano Regente do Triângulo da Vida"
-              allBloqueios={bloqueiosNasc}
-            />
-          </View>
-        )}
+        <PDFFooter />
+      </Page>
+
+      {tVidaNasc && (
+        <Page size="A4" style={styles.page}>
+          <PDFPageHeader subtitle={`${nomeNascimento} — Essência`} />
+          <SeloParte theme={layoutTheme}>Parte 1 · Essência</SeloParte>
+          <PDFSectionAnchor id="pdf-essencia-triangulo-vida" bookmark={{ title: 'Triângulo da Vida (Nascimento)', fit: true }} />
+          <H2 theme={layoutTheme}>Triângulo da Vida do nome de nascimento</H2>
+          <PDFTriangleDetailsBlock
+            compact
+            layoutTheme={layoutTheme}
+            data={tVidaNasc}
+            triangulo="vida"
+            pyramidLabel="TRIÂNGULO DA VIDA"
+            cellSize={triCellSizeNasc}
+            letras={letrasNomeBatismo}
+            bloqueiosTitle="Bloqueios do Triângulo da Vida"
+            arcanosTitle="Arcano Regente do Triângulo da Vida"
+            allBloqueios={bloqueiosNasc}
+            introducao={(
+              <P theme={layoutTheme} size={9}>
+                O Triângulo da Vida do nome de nascimento mostra os padrões da assinatura original. A primeira linha traz os valores das letras. Somamos os números vizinhos linha a linha até chegar ao arcano regente, destacado na ponta. As sequências repetidas são os bloqueios considerados na nota e servem de ponto de partida para comparar os dois nomes.
+              </P>
+            )}
+          />
+          <PDFFooter />
+        </Page>
+      )}
+
+      <Page size="A4" style={styles.page}>
+        <PDFPageHeader subtitle={`${nomeNascimento} — Essência`} />
+        <SeloParte theme={layoutTheme}>Parte 1 · Essência</SeloParte>
 
         <View style={{ marginTop: 14 }}>
           <PDFSectionAnchor id="pdf-essencia-karma" bookmark={{ title: 'O Peso do Passado', fit: true }} />
           <H2 theme={layoutTheme}>O Peso do Passado: Débitos e Tendências</H2>
           <P theme={layoutTheme} size={9}>
-            Além dos bloqueios nos triângulos, o nome de nascimento mostra os Débitos Kármicos, as Lições Kármicas (números ausentes de 1 a 8) e as Tendências Ocultas (repetições em excesso).
+            Além dos bloqueios nos triângulos, o nome de nascimento mostra os Débitos Kármicos, as Lições Kármicas (números ausentes de 1 a 9) e as Tendências Ocultas (repetições em excesso).
           </P>
 
           <View style={styles.section}>
@@ -655,17 +635,12 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
       {/* 8. PARTE 3 · SEU NOME NOVO (ENXUTO) + CONCLUSÃO OPCIONAL */}
       <PDFParte3NomeNovo {...sharedLayoutProps} />
 
-      {hasConclusao && conclusaoTexto && (
+      {conclusaoTexto && (
         <Page size="A4" style={styles.page}>
           <PDFPageHeader subtitle={`${nomeParaExibir} — Conclusão`} />
           <PDFSectionAnchor id="pdf-conclusao" bookmark={{ title: 'Conclusão', fit: true }} />
 
-          <SeloParte theme={layoutTheme}>Conclusão</SeloParte>
-          <H1 theme={layoutTheme}>O Encerramento do Seu Mapa</H1>
-
-          <View style={styles.section}>
-            <RenderMarkdownChunks text={conclusaoTexto} styles={styles} GOLD={layoutTheme.destaqueTexto} />
-          </View>
+          <PDFEncerramentoNomeSocial texto={conclusaoTexto} />
 
           <PDFFooter />
         </Page>
@@ -736,83 +711,66 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
       </Page>
 
       {/* 10. ANEXOS */}
-      {tPessoalNasc && triangulosSocial.pessoal && (
-        <PDFAnexoTrianguloDimensao
-          dimensao="pessoal"
-          ordem={1}
-          nomeNascimento={nomeNascimento}
-          nomeParaExibir={nomeParaExibir}
-          triNasc={tPessoalNasc}
-          triSocial={triangulosSocial.pessoal}
-          letrasNasc={letrasNomeBatismo}
-          letrasSocial={letrasNome}
-          theme={layoutTheme}
-        />
-      )}
-
-      {tSocialNasc && triangulosSocial.social && (
-        <PDFAnexoTrianguloDimensao
-          dimensao="social"
-          ordem={2}
-          nomeNascimento={nomeNascimento}
-          nomeParaExibir={nomeParaExibir}
-          triNasc={tSocialNasc}
-          triSocial={triangulosSocial.social}
-          letrasNasc={letrasNomeBatismo}
-          letrasSocial={letrasNome}
-          theme={layoutTheme}
-        />
-      )}
-
-      {tDestinoNasc && triangulosSocial.destino && (
-        <PDFAnexoTrianguloDimensao
-          dimensao="destino"
-          ordem={3}
-          nomeNascimento={nomeNascimento}
-          nomeParaExibir={nomeParaExibir}
-          triNasc={tDestinoNasc}
-          triSocial={triangulosSocial.destino}
-          letrasNasc={letrasNomeBatismo}
-          letrasSocial={letrasNome}
-          theme={layoutTheme}
-        />
-      )}
+      <PDFAnexoTriangulos
+        dataNascimento={dataNascimentoRaw}
+        nomeNascimento={nomeNascimento}
+        nomeParaExibir={nomeParaExibir}
+        triangulosNasc={triangulosNasc}
+        triangulosSocial={triangulosSocial}
+        letrasNomeBatismo={letrasNomeBatismo}
+        letrasNome={letrasNome}
+        theme={layoutTheme}
+      />
 
       <PDFAnexoCiclosDoNome
         nomeNascimento={nomeNascimento}
         nomeParaExibir={nomeParaExibir}
+        triangulosNasc={triangulosNasc}
+        triangulosSocial={triangulosSocial}
         isDifferentName={isDifferentName}
-        triVidaNasc={tVidaNasc}
-        triVidaSocial={triangulosSocial.vida}
         theme={layoutTheme}
       />
 
       <Page size="A4" style={styles.page}>
-        <PDFSectionAnchor id="pdf-arcanos" bookmark={{ title: 'Os Arcanos da Sua Análise', fit: true }} />
-        <PDFPageHeader subtitle={`${nomeParaExibir} — Consulta rápida dos arcanos`} />
+        <PDFSectionAnchor id="pdf-arcanos" bookmark={{ title: 'Todos os arcanos do mapa', fit: true }} />
+        <PDFPageHeader subtitle={`${nomeParaExibir} — Arcanos do mapa`} />
 
-        <H3 theme={layoutTheme}>Anexos · Consulta rápida</H3>
-        <H2 theme={layoutTheme}>Os Arcanos da Sua Análise</H2>
+        <H3 theme={layoutTheme}>Anexos · Leitura dos arcanos</H3>
+        <H2 theme={layoutTheme}>Todos os arcanos do mapa</H2>
         <P theme={layoutTheme} size={9}>
-          Estes são os arcanos que aparecem nos seus triângulos, de ambos os nomes. A descrição completa de cada um fica no glossário online, em nomemagnetico.com.br/glossario.
+          Reunimos os arcanos regentes, de passagem e de trânsito dos triângulos dos dois nomes. Cada arcano aparece uma vez neste anexo, com seu significado e seu desafio.
         </P>
 
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
+        <View style={{ marginTop: 8 }}>
           {sortedArcanos.map((n) => {
             const arc = getArcano(n);
             return (
-              <View key={n} wrap={false} style={{ width: '50%', paddingRight: 10, marginBottom: 7 }}>
-                <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 9, color: COR_FIXA.arcanoTexto }}>
-                  Arcano {n} · {arc.nome}
-                </Text>
-                <Text style={{ fontSize: 8.5, color: layoutTheme.tintaSuave, lineHeight: 1.4 }}>{arc.palavraChave}</Text>
-              </View>
+              <Card key={n} theme={layoutTheme} style={{ marginBottom: 7 }}>
+                <H3 theme={layoutTheme} color={COR_FIXA.arcanoTexto}>{arc.nome === `Arcano ${n}` ? arc.nome : `Arcano ${n} · ${arc.nome}`}</H3>
+                {arc.numero !== n && <Nota theme={layoutTheme}>Leitura pelo arcano {arc.numero}</Nota>}
+                <H4 theme={layoutTheme}>{arc.palavraChave}</H4>
+                <P theme={layoutTheme} size={9}>{textoArcanoNoPdf(arc.descricao)}</P>
+                {arc.desafio && <P theme={layoutTheme} size={8.5}>Desafio: {textoArcanoNoPdf(arc.desafio)}</P>}
+              </Card>
             );
           })}
         </View>
 
         <PDFFooter />
       </Page>
+
+      <PDFComoCalculamosNome
+        triangleAnchor="pdf-harmonizado-triangulo-vida"
+        theme={layoutTheme}
+        nome={nomeParaExibir}
+        numeros={cincoNumSocial}
+        triangulo={triangulosSocial.vida}
+        nota={scoreSocial}
+        descontos={avaliacaoSocial?.descontos}
+        comparacao={isDifferentName ? {
+          rotulo: 'Nome de nascimento', nome: nomeNascimento, nota: scoreNasc, descontos: avaliacaoNasc?.descontos,
+        } : undefined}
+      />
     </Document>
   );
 }

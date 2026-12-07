@@ -62,6 +62,7 @@ export interface MagneticName {
 export interface AnalysisRecord {
   id: string;
   nome_completo: string;
+  nome_harmonizado?: string | null;
   data_nascimento: string;
   product_type: string;
   numero_expressao: number | null;

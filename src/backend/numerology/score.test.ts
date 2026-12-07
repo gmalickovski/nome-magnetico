@@ -134,3 +134,24 @@ describe('score v3 · bordas', () => {
     }
   });
 });
+
+it('detalha os códigos e pontos de tendências e lições sem alterar a nota ou o contrato padrão', () => {
+  const data = '08/09/2026';
+  for (const nome of ['Lucas Rocha Prado', 'Amélia Ávila Aurora Monteverde', 'Adriana Andrade de Alcântara']) {
+    const padrao = avaliarNome(nome, data);
+    const detalhada = avaliarNome(nome, data, { detalharDescontos: true });
+    assert.equal(detalhada.score_v3, padrao.score_v3);
+    assert.deepEqual(detalhada.descontos.map(({ itens, ...resto }) => resto), padrao.descontos);
+    for (const [categoria, fonte] of [
+      ['licoes_carmicas', detectarLicoesCarmicas],
+      ['tendencias_ocultas', detectarTendenciasOcultas],
+    ] as const) {
+      const linha = detalhada.descontos.find((desconto) => desconto.categoria === categoria);
+      if (!linha) continue;
+      assert.deepEqual(linha.itens?.map(({ codigo }) => codigo), fonte(nome).map(({ numero }) => String(numero)));
+      assert.ok(linha.itens!.reduce((total, { pontos }) => total + pontos, 0) >= linha.pontos);
+    }
+    const aplicado = detalhada.descontos.reduce((total, { codigo, pontos }) => total + (codigo === 'TETO' ? -pontos : pontos), 0);
+    assert.equal(detalhada.score_v3, Math.max(5, 100 - aplicado));
+  }
+});

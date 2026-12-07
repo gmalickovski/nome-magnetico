@@ -17,6 +17,9 @@
  *
  * Caminhos: próximo, totalmente novo, os dois, nome testado por você (pode ter bloqueio) e personagem.
  */
+import { rotuloTecnicaProxima } from '../../../shared/tecnica-nome-artistico';
+import { textoArcanoNoPdf } from './shared/pdfTextoArcano';
+import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { Document, Page, View, Text, Svg, Circle } from '@react-pdf/renderer';
 import { PDFPageHeader } from './shared/PDFPageHeader';
 import { PDFFooter } from './shared/PDFFooter';
@@ -29,6 +32,9 @@ import type { ProductPDFProps } from './shared/PDFTypes';
 import { calcularCincoNumeros } from '../../../backend/numerology/numbers';
 import { calcularTodosTriangulos, detectarBloqueios } from '../../../backend/numerology/triangle';
 import { avaliarNome } from '../../../backend/numerology/score';
+import {
+  avaliarCandidatoLivre, candidatoOfertavel, NOTA_MINIMA_NOME_LIVRE, NOTA_MINIMA_NOME_NOVO,
+} from '../../../backend/numerology/products/shared/avaliar-candidato';
 import { reduzirNumero } from '../../../backend/numerology/core';
 import {
   AFINIDADE_EXPRESSAO_POR_AREA,
@@ -173,8 +179,11 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
   const areaRotulo =
     areaId === 'outra'
       ? perfilChat.areaArtisticaOutro?.trim() || 'Artista'
-      : labelAreaArtistica(areaId) ?? 'Artista';
-  const areaLower = areaRotulo.toLowerCase();
+      : areaId === 'cantor' ? 'Canto' : labelAreaArtistica(areaId) ?? 'Artista';
+  const bioCompleta = `${nomeArtistico} · ${areaRotulo}. Aqui compartilho meus projetos e trabalhos recentes.`;
+  const bio = bioCompleta.length <= 150 ? bioCompleta : nomeArtistico.slice(0, 150);
+  const areaLower = areaId === 'cantor' ? 'quem canta' : areaRotulo.toLowerCase();
+  const trabalhoNaArea = areaId === 'cantor' ? 'no seu trabalho musical' : `no seu trabalho como ${areaLower}`;
 
   const detalhesLista = (perfilChat.detalheArtistico ?? [])
     .map((id) => labelDetalheArtistico(perfilChat.areaArtistica, id))
@@ -190,7 +199,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
     : 'Livre';
 
   const cincoArt = calcularCincoNumeros(nomeArtistico, dataNascRaw);
-  const avaliacaoArt = avaliarNome(nomeArtistico, dataNascRaw);
+  const avaliacaoArt = avaliarNome(nomeArtistico, dataNascRaw, { detalharDescontos: true });
   const scoreArt = avaliacaoArt.score_v3;
   const faixaArt = faixaNotaPapel(scoreArt);
   const expArtChave = chaveExpressao(cincoArt.expressao);
@@ -199,14 +208,24 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
   const triangulosArt = calcularTodosTriangulos(nomeArtistico, dataNascRaw);
   const bloqueiosArt = detectarBloqueios(triangulosArt);
 
-  const proximosLista: NomeArtisticoItemPersistido[] = nomesSalvos?.proximos ?? [];
-  const novosLista: NomeArtisticoItemPersistido[] = nomesSalvos?.novos ?? [];
+  const reavaliarOpcoes = (lista: NomeArtisticoItemPersistido[], notaMinima: number, proximo: boolean) => lista.flatMap(({ nome, tecnica }) => {
+    const avaliacao = avaliarCandidatoLivre(nome, dataNascRaw);
+    const nota = avaliarNome(nome, dataNascRaw).score_v3;
+    return candidatoOfertavel({ ...avaliacao, score: nota }, notaMinima)
+      ? [{ nome, nota, tecnica: proximo ? rotuloTecnicaProxima(tecnica) : undefined, expressao: chaveExpressao(avaliacao.expressao) }]
+      : [];
+  });
+  const proximosExibicao = reavaliarOpcoes(nomesSalvos?.proximos ?? [], NOTA_MINIMA_NOME_LIVRE, true);
+  const novosExibicao = reavaliarOpcoes(nomesSalvos?.novos ?? [], NOTA_MINIMA_NOME_NOVO, false);
   const escolhidoNorm = normalizarNome(nomeArtistico);
 
-  const escolhidoEhNovo = novosLista.some((n) => normalizarNome(n.nome) === escolhidoNorm);
-  const escolhidoEhProximo = proximosLista.some((n) => normalizarNome(n.nome) === escolhidoNorm);
+  const escolhidoEhNovo = novosExibicao.some((n) => normalizarNome(n.nome) === escolhidoNorm);
+  const escolhidoEhProximo = proximosExibicao.some((n) => normalizarNome(n.nome) === escolhidoNorm);
   // Nome digitado e testado pela pessoa: não passou pelas travas das sugestões.
-  const escolhidoTestado = !escolhidoEhNovo && !escolhidoEhProximo && (proximosLista.length > 0 || novosLista.length > 0);
+  const escolhidoForaDasSugestoes = !escolhidoEhNovo && !escolhidoEhProximo;
+  const constavaNasOpcoes = [...(nomesSalvos?.proximos ?? []), ...(nomesSalvos?.novos ?? [])]
+    .some((opcao) => normalizarNome(opcao.nome) === escolhidoNorm);
+  const escolhidoTestado = escolhidoForaDasSugestoes && Boolean(nomesSalvos) && !constavaNasOpcoes;
   const tipoTitulo = escolhidoEhNovo
     ? 'Totalmente novo'
     : escolhidoEhProximo
@@ -224,18 +243,6 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
   const tipoPedido = perfilChat.tipoNomeArtistico ?? null;
   const ehPersonagem = areaId === 'personagem';
   const quem = ehPersonagem ? 'o personagem' : 'você';
-
-  const semOpcoesSalvas = proximosLista.length === 0 && novosLista.length === 0;
-  const fallbackItem: NomeArtisticoItemPersistido = {
-    nome: nomeArtistico,
-    nota: scoreArt,
-    expressao: expArtChave,
-    afinidade: pesoAfinidadeArt,
-    explicacao: explicarAfinidade(expArtChave, areaId, areaLower),
-    secao: escolhidoEhProximo ? 'proximo' : 'novo',
-  };
-  const novosExibicao = semOpcoesSalvas && fallbackItem.secao === 'novo' ? [fallbackItem] : novosLista;
-  const proximosExibicao = semOpcoesSalvas && fallbackItem.secao === 'proximo' ? [fallbackItem] : proximosLista;
 
   const niveisTabela = agrupamentoTabelaArea(areaId);
   const qualidadeExp = QUALIDADE_ARTISTICA_POR_EXPRESSAO[expArtChave] ?? 'presença e expressão no palco';
@@ -376,7 +383,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
           <H3 theme={theme}>Seu nome artístico em 1 página</H3>
           <H1 theme={theme}>{nomeArtistico}</H1>
           <P theme={theme} size={9.5}>
-            O nome escolhido para o palco, calculado com a sua data de nascimento e pensado para a sua área: {areaLower}, com imagem {imagemTexto.toLowerCase()}.
+            O nome escolhido para o palco, calculado com a sua data de nascimento e pensado para a sua área: {areaRotulo.toLowerCase()}, com imagem {imagemTexto.toLowerCase()}.
           </P>
         </View>
 
@@ -393,7 +400,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
 
           <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ flex: 1, padding: 14 }}>
             <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 7.5, color: COR_FIXA.arcanoTexto, letterSpacing: 0.9, textTransform: 'uppercase' }}>
-              AFINIDADE COM A ÁREA
+              AFINIDADE COM A ÁREA · REFERÊNCIA DO MÉTODO
             </Text>
             <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 13.5, color: '#2E1B6B', marginTop: 6, marginBottom: 3 }}>
               {rotuloAfinidadeCurto(pesoAfinidadeArt)}
@@ -419,14 +426,14 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
               1. {nomeArtistico} {bloqueiosArt.length === 0 ? 'não apresenta bloqueios nos triângulos' : 'tem bloqueio nos triângulos'} e {sintoniaDestino === 'desfavoravel' ? 'fica em Tensão Vibracional com' : 'combina com'} a sua data de nascimento.
             </P>
             <P theme={theme} size={9.5}>
-              2. {explicacaoArea || `Este nome favorece ${qualidadeExp} para o seu trabalho como ${areaLower}.`}
+              2. {explicacaoArea || `Este nome favorece ${qualidadeExp} ${trabalhoNaArea}.`}
             </P>
             <P theme={theme} size={9.5}>
               3. Nos contratos e documentos vale o nome civil, {nomeCivil}: o nome artístico convive com ele.
             </P>
-            {escolhidoTestado && bloqueiosArt.length > 0 ? (
+            {escolhidoForaDasSugestoes && bloqueiosArt.length > 0 ? (
               <P theme={theme} size={9.5}>
-                4. Este é um nome que você testou e ele tem bloqueio. As sugestões do sistema não têm: compare com elas na Parte 4.
+                4. O nome escolhido apresenta sequências repetidas. Ele é mostrado como nome avaliado na Parte 4.
               </P>
             ) : null}
           </View>
@@ -488,7 +495,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
               Expressão {expArtChave} · {qualidadeExp} · {rotuloAfinidadeDetalhe(pesoAfinidadeArt)}
             </Text>
             <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>
-              {explicacaoArea || `Este nome favorece ${qualidadeExp} no trabalho como ${areaLower}.`}
+              {explicacaoArea || `Este nome favorece ${qualidadeExp} ${trabalhoNaArea}.`}
             </Text>
           </Card>
 
@@ -507,7 +514,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
             </Card>
           </View>
           <Nota theme={theme}>
-            A afinidade só ordena: todo nome sugerido já passou pela regra de zero bloqueio e nota mínima.
+            A afinidade é uma referência do método para ordenar as opções: todo nome sugerido já passou pela regra de zero bloqueio e nota mínima.
           </Nota>
         </View>
 
@@ -559,8 +566,8 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         </View>
 
         <View style={{ height: 12 }} />
-        <PDFSectionAnchor id="pdf-artistico-arquetipo" bookmark={{ title: 'O arquétipo do nome', fit: true }} />
         <View break>
+          <PDFSectionAnchor id="pdf-artistico-arquetipo" bookmark={{ title: 'O arquétipo do nome', fit: true }} />
           <H2 theme={theme}>{ehPersonagem ? 'O arquétipo do personagem' : 'O arquétipo no palco'}</H2>
           <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ padding: 14, marginBottom: 8 }}>
             <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 9, color: COR_FIXA.arcanoTexto, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 2 }}>
@@ -600,16 +607,26 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
           </View>
         </View>
 
+        <PDFFooter />
+      </Page>
+
+      <Page size="A4" style={pagePaperStyle}>
+        <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Parte 2`} />
         {trianguloVidaArt && (
-          <Card theme={theme} style={{ alignItems: 'center', marginBottom: 10 }}>
+          <Card theme={theme} wrap style={{ alignItems: 'center', marginBottom: 10 }}>
             <PDFSectionAnchor id="pdf-artistico-triangulo" bookmark={{ title: 'Triângulo da Vida do nome', fit: true }} />
             <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>
               <H3 theme={theme}>Triângulo da Vida de {nomeArtistico}</H3>
             </View>
-            <TrianguloPiramideInline data={trianguloVidaArt} label="" cellSize={cellArt} letras={letrasArt} />
             <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10, color: bloqueiosVidaArt.length > 0 ? COR_FIXA.bloqueioTexto : '#047857', marginTop: 6 }}>
               {bloqueiosVidaArt.length > 0 ? `Sequência ${bloqueiosVidaArt.join(', ')} no Triângulo da Vida` : 'Sem sequência repetida no Triângulo da Vida'}
             </Text>
+            <View style={{ alignSelf: 'stretch', marginVertical: 8 }}>
+              <P theme={theme} size={9}>
+                O Triângulo da Vida reúne as letras do nome artístico. A soma dos números vizinhos mostra sequências que pedem atenção, e a ponta indica o arcano regente.
+              </P>
+            </View>
+            <TrianguloPiramideInline data={trianguloVidaArt} label="" cellSize={cellArt} letras={letrasArt} />
           </Card>
         )}
 
@@ -622,10 +639,10 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
               {trianguloVidaArt?.arcanoRegente} · {arcanoArt.nome} · {arcanoArt.palavraChave}
             </Text>
             <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>
-              {textoNoPalco('arcano', trianguloVidaArt?.arcanoRegente ?? 0, arcanoArt.descricao)}
+              {textoNoPalco('arcano', trianguloVidaArt?.arcanoRegente ?? 0, textoArcanoNoPdf(arcanoArt.descricao))}
             </Text>
             <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10, color: '#2E1B6B', marginTop: 6 }}>No palco, o desafio deste arcano</Text>
-            <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>{arcanoArt.desafio}</Text>
+            <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>{textoArcanoNoPdf(arcanoArt.desafio)}</Text>
           </Card>
         )}
 
@@ -684,21 +701,23 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
 
         <PDFSectionAnchor id="pdf-artistico-opcoes" bookmark={{ title: 'Parte 4 · As opções que você viu', fit: true }} />
         <SeloParte theme={theme}>Parte 4 · As opções que você viu</SeloParte>
-        <H1 theme={theme}>{mostrarProximos && mostrarNovos ? 'Próximos e totalmente novos' : mostrarProximos ? 'Próximos do seu nome' : 'Totalmente novos'}</H1>
+        <H1 theme={theme}>{mostrarProximos && mostrarNovos ? 'Próximos e totalmente novos' : mostrarProximos ? 'Próximos do seu nome' : mostrarNovos ? 'Totalmente novos' : 'Nome avaliado'}</H1>
         <View style={{ marginBottom: 10 }}>
           <P theme={theme} size={9.5}>
             {mostrarProximos && mostrarNovos
               ? 'Todas as sugestões são sem bloqueio. Os próximos partem do seu nome civil (nota mínima 70). Os novos são criados para o seu perfil e só entram com nota 80 ou mais.'
               : mostrarProximos
                 ? 'Todas as sugestões são sem bloqueio e partem do seu nome civil, com nota mínima 70.'
-                : 'Todas as sugestões são sem bloqueio, criadas para o seu perfil, com nota 80 ou mais.'}
+                : mostrarNovos
+                  ? 'Todas as sugestões são sem bloqueio, criadas para o seu perfil, com nota 80 ou mais.'
+                  : 'Este relatório traz a avaliação do nome escolhido.'}
           </P>
         </View>
 
-        {escolhidoTestado && (
+        {escolhidoForaDasSugestoes && (
           <Card theme={theme} alt style={{ padding: 10, marginBottom: 10 }}>
             <P theme={theme} size={9.5}>
-              {nomeArtistico} é um nome que você testou: nota {scoreArt}
+              {nomeArtistico} {escolhidoTestado ? 'é um nome que você testou' : 'aparece como nome avaliado'}: nota {scoreArt}
               {bloqueiosArt.length > 0 ? `, com bloqueio (${bloqueiosArt.map((b) => b.codigo).join(', ')})` : ', sem bloqueio'}.
             </P>
           </Card>
@@ -716,9 +735,8 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
                   const faixaItem = faixaNotaPapel(item.nota);
                   const ehEscolhido = normalizarNome(item.nome) === escolhidoNorm;
                   const expItem = chaveExpressao(item.expressao);
-                  const pesoItem = item.afinidade ?? afinidadeExpressaoArea(expItem, areaId);
-                  // DEV-362: monta com o texto publicado atual; a frase salva na análise é só reserva.
-                  const textoCard = explicarAfinidade(expItem, areaId, areaLower) || item.explicacao?.trim();
+                  const pesoItem = afinidadeExpressaoArea(expItem, areaId);
+                  const textoCard = explicarAfinidade(expItem, areaId, areaLower);
                   return (
                     <Card key={`${grupo.titulo}-${item.nome}`} theme={theme} style={{ padding: 10 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -733,6 +751,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
                               </Chip>
                             )}
                           </View>
+                          {item.tecnica && <P theme={theme} size={9}>Técnica: {item.tecnica}</P>}
                           {textoCard ? <P theme={theme} size={8.5}>{textoCard}</P> : null}
                         </View>
 
@@ -744,7 +763,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
 
                         <View style={{ width: 108 }}>
                           <Text style={{ fontFamily: theme.fonteTexto, fontSize: 8.5, color: COR_FIXA.arcanoTexto }}>
-                            Expressão {expItem} · {rotuloAfinidadeDetalhe(pesoItem)}
+                            Referência do método: Expressão {expItem} · {rotuloAfinidadeDetalhe(pesoItem)}
                           </Text>
                         </View>
                       </View>
@@ -798,15 +817,50 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <PDFFooter />
       </Page>
 
+      <Page size="A4" style={pagePaperStyle}>
+        <PDFPageHeader brand={theme.marca} subtitle="Parte 5 · No palco" />
+        <PDFSectionAnchor id="pdf-artistico-kit" bookmark={{ title: 'Kit de lançamento', fit: true }} />
+        <SeloParte theme={theme}>Parte 5 · No palco</SeloParte>
+        <H1 theme={theme}>Kit de lançamento</H1>
+        <H2 theme={theme}>Bio curta</H2>
+        <Card theme={theme} style={{ padding: 16, marginBottom: 18 }}>
+          <P theme={theme}>{bio}</P>
+        </Card>
+        <H2 theme={theme}>Assinatura de e-mail</H2>
+        <Card theme={theme} style={{ padding: 16, marginBottom: 18 }}>
+          <H3 theme={theme}>{nomeArtistico}</H3>
+          <P theme={theme}>{areaRotulo}</P>
+        </Card>
+        <H2 theme={theme}>Cartão para compartilhar</H2>
+        <View wrap={false} style={{ padding: 28, backgroundColor: '#20192D', borderRadius: 12 }}>
+          <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 10, color: '#D9C7AE', marginBottom: 12 }}>{areaRotulo}</Text>
+          <Text style={{ fontFamily: theme.fonteTitulo, fontSize: nomeArtistico.length > 40 ? 21 : 30, color: '#FFF4DC' }}>{nomeArtistico}</Text>
+        </View>
+        <PDFFooter />
+      </Page>
+
       {/* ANEXOS (DEV-359) · triângulos complementares e fases da carreira */}
       <PDFAnexosNome
         nome={nomeArtistico}
         triangulos={triangulosArt}
+        dataNascimento={dataNascRaw}
+        vidaAnchor="pdf-artistico-triangulo"
         contexto="artista"
         tema={{ fundoPagina: theme.paginaFundo, texto: theme.destaqueTexto, tinta: theme.tinta, corpo: theme.tintaSuave, apagado: theme.apagado, arcanoFundo: COR_FIXA.arcanoFundo, arcanoTexto: COR_FIXA.arcanoTexto, destaque: COR_FIXA.arcano }}
         pageStyle={pagePaperStyle}
         nomeCabecalho={nomeArtistico}
         rodape={<PDFFooter />}
+      />
+
+      <PDFComoCalculamosNome
+        triangleAnchor="pdf-artistico-triangulo"
+        theme={theme}
+        nome={nomeArtistico}
+        numeros={cincoArt}
+        triangulo={trianguloVidaArt}
+        nota={scoreArt}
+        descontos={avaliacaoArt.descontos}
+        referencia={`A Expressão ${expArtChave} tem ${rotuloAfinidadeDetalhe(pesoAfinidadeArt)} com a área de ${areaRotulo.toLowerCase()}. A afinidade orienta a ordem das sugestões como referência do método.`}
       />
     </Document>
   );

@@ -5,6 +5,7 @@
 import * as Sentry from '@sentry/astro';
 
 export type Fluxo =
+  | 'health'
   | 'checkout'
   | 'stripe_webhook'
   | 'resultado_gratis'
@@ -17,6 +18,7 @@ export type Fluxo =
   | 'nomes_bebe'
   | 'questionario'
   | 'pdf'
+  | 'pdf_sumario'
   | 'painel_analise'
   | 'ia'
   | 'conta'
