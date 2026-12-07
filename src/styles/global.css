@@ -136,6 +136,7 @@
   --blog-surface-h: rgba(255, 255, 255, 0.04);
   --blog-border: rgba(255, 255, 255, 0.08);
   --blog-border-h: rgba(212, 175, 55, 0.25);
+  --blog-text-secondary: theme('colors.brand.text-secondary');
   --blog-gold: #D4AF37;
   --blog-gold-dim: rgba(212, 175, 55, 0.4);
 }
@@ -161,6 +162,21 @@
 /* Container principal das páginas de blog */
 .blog-main {
   background-color: var(--blog-bg);
+}
+
+.blog-secondary-text,
+.blog-secondary-link {
+  color: var(--blog-text-secondary);
+}
+
+.blog-secondary-link:is(:hover, :focus-visible, :active),
+.blog-card-link-label {
+  color: var(--blog-gold);
+}
+
+.blog-secondary-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 /* Cards do blog */
