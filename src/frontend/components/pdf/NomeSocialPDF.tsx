@@ -13,6 +13,7 @@
  *   9. Parte 4 · Como usar (Guia + Como chegamos às sugestões + Folha de treino)
  *  10. Anexos (Pessoal, Social, Destino lado a lado + Ciclos do nome + Consulta rápida dos arcanos)
  */
+import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { Document, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
 import { THEMES } from './shared/PDFTheme';
 import { computeContextualRadarAxes } from '../../../shared/interactive-engine/motor-radar';
@@ -283,9 +284,9 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
     : debitosNasc;
 
   const compatSocial = avaliarCompatibilidade(cincoNumSocial.expressao ?? 1, cincoNumSocial.destino ?? 1);
-  const scoreSocial = isV3
-    ? avaliarNome(nomeParaExibir, dataNascimentoRaw).score_v3
-    : (isDifferentName
+  const avaliacaoSocial = isV3 ? avaliarNome(nomeParaExibir, dataNascimentoRaw) : null;
+  const scoreSocial = avaliacaoSocial?.score_v3
+    ?? (isDifferentName
         ? calcularScoreV1SemOcorrenciasExtras({
             bloqueios: bloqueiosSocial,
             licoesCarmicas: licoesSocial.length,
@@ -813,6 +814,14 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
 
         <PDFFooter />
       </Page>
+      <PDFComoCalculamosNome
+        theme={layoutTheme}
+        nome={nomeParaExibir}
+        numeros={cincoNumSocial}
+        triangulo={triangulosSocial.vida}
+        nota={scoreSocial}
+        descontos={avaliacaoSocial?.descontos}
+      />
     </Document>
   );
 }

@@ -19,6 +19,9 @@
  * emocional, cinco números e cores) lê o nome do registro, e a harmonização escolhida entra como parte
  * própria depois da Parte 3, na lógica do Nome Social (nome de nascimento x nome harmonizado).
  */
+import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
+import { avaliarNome } from '../../../backend/numerology/score';
+import { isScoreV3 } from '../../../backend/numerology/score-version';
 import { Document, Page, View, Text, Svg, Circle, Path, Link } from '@react-pdf/renderer';
 import { PDFSectionAnchor } from './shared/PDFSectionAnchor';
 import { PDFCalendarioDias } from './shared/PDFCalendarioDias';
@@ -72,7 +75,7 @@ import {
 import { avisoBebePorSituacao } from '../../../shared/interactive-engine/ramos/bebe';
 import type { NomesBebePersistidos, NomeBebeItemPersistido } from '../../../shared/chat-analysis-persist';
 import type { PerfilChatPersistido } from '../../../shared/interactive-engine/questionnaire-map';
-import { COR_FIXA, faixaNotaPapel } from './layout/pdfLayoutTheme';
+import { COR_FIXA, faixaNotaPapel, LAYOUT_THEME_PADRAO } from './layout/pdfLayoutTheme';
 
 type TomSexo = 'menina' | 'menino' | 'indefinido';
 
@@ -1479,6 +1482,31 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         nomeCabecalho={primeiro}
         rodape={<RodapePastel paleta={paleta} notaRodape="Leitura complementar, não muda a nota." />}
       />
+      <PDFComoCalculamosNome
+        header={<CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Cálculo do nome`} />}
+        sectionLabel={tagParte('Cálculo do nome')}
+        footer={<RodapePastel paleta={paleta} notaRodape="Tendências, nunca rótulos." />}
+        theme={{
+          ...LAYOUT_THEME_PADRAO,
+          paginaFundo: paleta.fundo,
+          tinta: TINTA_BEBE,
+          tintaSuave: CORPO_BEBE,
+          destaqueTexto: paleta.texto,
+          cardFundoAlt: paleta.suave,
+        }}
+        nome={nomeEscolhido}
+        numeros={av}
+        triangulo={trianguloVida}
+        nota={av.score}
+        descontos={isScoreV3() ? avaliarNome(nomeEscolhido, dataRaw).descontos : undefined}
+      >
+        {janelaDatas && (
+          <View wrap={false}>
+            <Text style={{ fontFamily: BODY_FONT_BOLD, marginTop: 8 }}>Janela de Datas · {diasBonsContados} de {diasTotaisContados} dias favoráveis</Text>
+            <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas.centro} corPrevista={paleta.texto} corTexto={TINTA_BEBE} />
+          </View>
+        )}
+      </PDFComoCalculamosNome>
     </Document>
   );
 }

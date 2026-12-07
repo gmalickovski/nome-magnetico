@@ -17,6 +17,7 @@
  *
  * Caminhos: próximo, totalmente novo, os dois, nome testado por você (pode ter bloqueio) e personagem.
  */
+import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { Document, Page, View, Text, Svg, Circle } from '@react-pdf/renderer';
 import { PDFPageHeader } from './shared/PDFPageHeader';
 import { PDFFooter } from './shared/PDFFooter';
@@ -807,6 +808,15 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         pageStyle={pagePaperStyle}
         nomeCabecalho={nomeArtistico}
         rodape={<PDFFooter />}
+      />
+      <PDFComoCalculamosNome
+        theme={theme}
+        nome={nomeArtistico}
+        numeros={cincoArt}
+        triangulo={trianguloVidaArt}
+        nota={scoreArt}
+        descontos={avaliacaoArt.descontos}
+        referencia={`A Expressão ${expArtChave} tem ${rotuloAfinidadeDetalhe(pesoAfinidadeArt)} com ${areaRotulo}. A afinidade orienta a ordem das sugestões.`}
       />
     </Document>
   );

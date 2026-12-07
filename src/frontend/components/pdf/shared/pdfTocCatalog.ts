@@ -1,5 +1,10 @@
 import type { PdfTocEntry } from './PDFTableOfContents.ts';
 
+export const CALCULO_NOME_ID = 'pdf-calculo-nome';
+export const CALCULO_NOME_TITLE = 'Como chegamos a este nome';
+
+const calculoNomeEntry: PdfTocEntry = { id: CALCULO_NOME_ID, title: CALCULO_NOME_TITLE, level: 0 };
+
 const essenciaSubassuntos: PdfTocEntry[] = [
   { id: 'pdf-essencia-destino', title: 'Destino (data de nascimento)', level: 1 },
   { id: 'pdf-essencia-expressao', title: 'Expressão', level: 2 },
@@ -44,6 +49,7 @@ export function buildGratuitoTocEntries(options: { hasPotencialCta?: boolean } =
     ...buildEssenciaTocEntries().map((e) => (e.id === 'pdf-essencia' ? { ...e, title: 'Parte 1 · Você hoje' } : e)),
     { id: 'pdf-mapa', title: 'O que este mapa mostrou', level: 0 },
     { id: 'pdf-score', title: 'Como chegamos à sua nota', level: 1 },
+    calculoNomeEntry,
     ...(hasPotencialCta ? [{ id: 'pdf-nome-social', title: 'Potencial da sua assinatura', level: 1 as const }] : []),
   ];
 }
@@ -89,6 +95,7 @@ export function buildPaidTocEntries(hasRanking: boolean, options: { hasConclusio
     entry('pdf-harmonizado-triangulo-destino', 'Triângulo do Destino (Nome novo)', 3),
     entry('pdf-anexos-ciclos', 'Ciclos do nome', 1),
     entry('pdf-arcanos', 'Os Arcanos da Sua Análise', 1),
+    calculoNomeEntry,
   ];
 }
 
@@ -126,6 +133,7 @@ export function buildArtisticoTocEntries(): PdfTocEntry[] {
     entry('pdf-artistico-assinatura', 'A assinatura artística', 1),
     entry('pdf-anexos', 'Anexos · triângulos complementares', 0),
     entry('pdf-anexos-ciclos', 'Fases da carreira', 1),
+    calculoNomeEntry,
   ];
 }
 
@@ -153,6 +161,7 @@ export function buildBebeChatTocEntries(
     entry('pdf-bebe-guardar', 'Para guardar', 0),
     entry('pdf-anexos', 'Anexos · triângulos complementares', 0),
     entry('pdf-anexos-ciclos', 'Fases do crescimento', 1),
+    calculoNomeEntry,
   ];
 }
 
