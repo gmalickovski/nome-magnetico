@@ -11,7 +11,7 @@
  *   7. Parte 2 · O que muda para você (PDFParte2OQueMuda)
  *   8. Parte 3 · Seu nome novo (PDFParte3NomeNovo + Conclusão opcional)
  *   9. Parte 4 · Como usar (Guia + Como chegamos às sugestões + Folha de treino)
- *  10. Anexos (Pessoal, Social, Destino lado a lado + Ciclos do nome + Consulta rápida dos arcanos)
+ *  10. Anexos (Nascimento e leituras complementares + Ciclos do nome + Consulta rápida dos arcanos)
  */
 import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { Document, Page, View, Text, StyleSheet } from '@react-pdf/renderer';
@@ -38,6 +38,7 @@ import type { ProductPDFProps } from './shared/PDFTypes';
 import { getArcano } from '../../../backend/numerology/arcanos';
 import { getArquetipo } from '../../../backend/numerology/archetypes';
 import { calcularTodosTriangulos, detectarBloqueios } from '../../../backend/numerology/triangle';
+import { calcularValor, extrairLetras } from '../../../backend/numerology/core';
 import { calcularCincoNumeros } from '../../../backend/numerology/numbers';
 import { detectarLicoesCarmicas, detectarTendenciasOcultas, calcularDebitosCarmicos, mapearFrequencias } from '../../../backend/numerology/karmic';
 import {
@@ -161,17 +162,8 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
   );
   const dataGeracao = formatDate(analysis.completed_at ?? analysis.created_at);
 
-  const letrasNome = nomeParaExibir
-    .replace(/\s+/g, '')
-    .replace(/[^a-zA-ZÀ-ÖØ-öø-ÿ]/g, '')
-    .toUpperCase()
-    .split('');
-
-  const letrasNomeBatismo = nomeNascimento
-    .replace(/\s+/g, '')
-    .replace(/[^a-zA-ZÀ-ÖØ-öø-ÿ]/g, '')
-    .toUpperCase()
-    .split('');
+  const letrasNome = extrairLetras(nomeParaExibir.toUpperCase()).filter((letra) => calcularValor(letra) > 0);
+  const letrasNomeBatismo = extrairLetras(nomeNascimento.toUpperCase()).filter((letra) => calcularValor(letra) > 0);
 
   const rankingSomenteChat = freqData?.rankingSomenteChat === true;
   const nomesCandidatosRaw: any[] = freqData?.ranking?.nomesCandidatos ?? [];
@@ -599,27 +591,6 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
           titulo="O arquétipo do seu nome de nascimento"
         />
 
-        {tVidaNasc && (
-          <View break>
-            <PDFSectionAnchor id="pdf-essencia-triangulo-vida" bookmark={{ title: 'Triângulo da Vida', fit: true }} />
-            <H2 theme={layoutTheme}>O Triângulo da Vida (Nascimento)</H2>
-            <P theme={layoutTheme} size={9}>
-              Calculado a partir do valor puro de cada letra do nome de nascimento, concentra as sequências repetidas que pesam na nota. Os triângulos Pessoal, Social e do Destino ficam nos Anexos, e os ciclos de trânsito ficam em Ciclos do nome.
-            </P>
-            <PDFTriangleDetailsBlock
-              compact
-              layoutTheme={layoutTheme}
-              data={tVidaNasc}
-              triangulo="vida"
-              pyramidLabel="TRIÂNGULO DA VIDA"
-              cellSize={triCellSizeNasc}
-              letras={letrasNomeBatismo}
-              bloqueiosTitle="Bloqueios do Triângulo da Vida"
-              arcanosTitle="Arcano Regente do Triângulo da Vida"
-              allBloqueios={bloqueiosNasc}
-            />
-          </View>
-        )}
 
         <View style={{ marginTop: 14 }}>
           <PDFSectionAnchor id="pdf-essencia-karma" bookmark={{ title: 'O Peso do Passado', fit: true }} />
@@ -736,11 +707,50 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
         <PDFFooter />
       </Page>
 
+      <PDFComoCalculamosNome
+        triangleAnchor="pdf-harmonizado-triangulo-vida"
+        theme={layoutTheme}
+        nome={nomeParaExibir}
+        numeros={cincoNumSocial}
+        triangulo={triangulosSocial.vida}
+        nota={scoreSocial}
+        descontos={avaliacaoSocial?.descontos}
+      />
+
+      {tVidaNasc && (
+        <Page size="A4" style={styles.page}>
+          <PDFSectionAnchor id="pdf-anexos" bookmark={{ title: 'Anexos', fit: true }} />
+          <PDFPageHeader subtitle={`${nomeParaExibir} — Anexos`} />
+          <SeloParte theme={layoutTheme}>Anexos · Leitura complementar</SeloParte>
+          <PDFSectionAnchor id="pdf-essencia-triangulo-vida" bookmark={{ title: 'Triângulo da Vida (Nascimento)', fit: true }} />
+          <H2 theme={layoutTheme}>O Triângulo da Vida (Nascimento)</H2>
+          <PDFTriangleDetailsBlock
+            compact
+            layoutTheme={layoutTheme}
+            data={tVidaNasc}
+            triangulo="vida"
+            pyramidLabel="TRIÂNGULO DA VIDA"
+            cellSize={triCellSizeNasc}
+            letras={letrasNomeBatismo}
+            bloqueiosTitle="Bloqueios do Triângulo da Vida"
+            arcanosTitle="Arcano Regente do Triângulo da Vida"
+            allBloqueios={bloqueiosNasc}
+            introducao={(
+              <P theme={layoutTheme} size={9}>
+                Calculado a partir do valor de cada letra do nome de nascimento, concentra as sequências repetidas que pesam na nota. Os ciclos de trânsito ficam em Ciclos do nome.
+              </P>
+            )}
+          />
+          <PDFFooter />
+        </Page>
+      )}
+
       {/* 10. ANEXOS */}
       {tPessoalNasc && triangulosSocial.pessoal && (
         <PDFAnexoTrianguloDimensao
           dimensao="pessoal"
           ordem={1}
+          abreAnexos={!tVidaNasc}
           nomeNascimento={nomeNascimento}
           nomeParaExibir={nomeParaExibir}
           triNasc={tPessoalNasc}
@@ -814,14 +824,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
 
         <PDFFooter />
       </Page>
-      <PDFComoCalculamosNome
-        theme={layoutTheme}
-        nome={nomeParaExibir}
-        numeros={cincoNumSocial}
-        triangulo={triangulosSocial.vida}
-        nota={scoreSocial}
-        descontos={avaliacaoSocial?.descontos}
-      />
+
     </Document>
   );
 }

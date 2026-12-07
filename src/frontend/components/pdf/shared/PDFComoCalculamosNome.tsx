@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Page, StyleSheet, Text, View } from '@react-pdf/renderer';
+import { Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer';
 import { calcularValor, extrairLetras } from '../../../../backend/numerology/core';
 import type { CincoNumeros } from '../../../../backend/numerology/numbers';
 import type { DescontoRegra } from '../../../../backend/numerology/score';
@@ -46,7 +46,7 @@ const styles = StyleSheet.create({
 });
 
 export function PDFComoCalculamosNome({
-  nome, numeros, triangulo, nota, descontos, referencia, children, header, sectionLabel, footer, theme = LAYOUT_THEME_PADRAO,
+  nome, numeros, triangulo, nota, descontos, triangleAnchor, referencia, children, header, sectionLabel, footer, theme = LAYOUT_THEME_PADRAO,
 }: {
   nome: string;
   numeros: CincoNumeros;
@@ -54,6 +54,7 @@ export function PDFComoCalculamosNome({
   nota: number | null;
   descontos?: readonly DescontoRegra[];
   referencia?: string;
+  triangleAnchor?: string;
   children?: ReactNode;
   theme?: PdfLayoutTheme;
   header?: ReactNode;
@@ -102,7 +103,7 @@ export function PDFComoCalculamosNome({
         <H1 theme={theme}>{CALCULO_NOME_TITLE}</H1>
         <View style={{ marginBottom: 8 }}><P theme={theme}>{nome}</P></View>
 
-        <Card theme={theme} style={styles.card}>
+        <Card theme={theme} style={styles.card} wrap>
           <H3 theme={theme} color={theme.destaqueTexto}>Letra por letra</H3>
           <Nota theme={theme}>Os valores incluem acentos e apóstrofos. Soma antes da redução: {soma}.</Nota>
           <View style={[styles.row, { marginTop: 4 }]}>
@@ -154,9 +155,14 @@ export function PDFComoCalculamosNome({
         </Card>
         {referencia && <Card theme={theme} style={styles.card}><H3 theme={theme} color={theme.destaqueTexto}>Referência do método</H3><P theme={theme} size={9}>{referencia}</P></Card>}
         {children && <Card theme={theme} style={styles.card}>{children}</Card>}
+        {triangleAnchor && (
+          <Link src={`#${triangleAnchor}`} style={{ color: theme.destaqueTexto }}>
+            Consulte o Triângulo da Vida do nome em análise.
+          </Link>
+        )}
         {footer}
       </Page>
-      {quantidadeLinhas > 0 && (
+      {!triangleAnchor && quantidadeLinhas > 0 && (
         <Page size={tamanhoFolhaTriangulo} style={pageStyle}>
           {pageHeader}
           <Card theme={theme} style={styles.card}>

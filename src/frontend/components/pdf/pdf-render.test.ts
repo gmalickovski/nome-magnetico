@@ -15,6 +15,7 @@ import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { PDFTriangleDetailsBlock } from './shared/PDFTriangleDetailsBlock.tsx';
 import './nome-artistico-pdf.test.ts';
 import './nome-bebe-chat-pdf.test.ts';
+import './nome-social-completo.test.ts';
 
 function assertCalculationPage(pdf: Buffer, name: string) {
   const result = spawnSync('pdftotext', ['-', '-'], { input: pdf, encoding: 'utf8' });

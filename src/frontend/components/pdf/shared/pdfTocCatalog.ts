@@ -68,7 +68,6 @@ export function buildPaidTocEntries(hasRanking: boolean, options: { hasConclusio
     entry('pdf-essencia-impressao', 'Impressão', 2),
     entry('pdf-essencia-missao', 'Missão', 2),
     entry('pdf-essencia-arquetipo', 'Arquétipo Vibracional (Nascimento)', 1),
-    entry('pdf-essencia-triangulo-vida', 'Triângulo da Vida (Nascimento)', 1),
     entry('pdf-essencia-karma', 'O Peso do Passado: Débitos e Tendências', 1),
     entry('pdf-essencia-debitos', 'Débitos kármicos', 2),
     entry('pdf-essencia-licoes', 'Lições kármicas', 2),
@@ -85,17 +84,18 @@ export function buildPaidTocEntries(hasRanking: boolean, options: { hasConclusio
     entry('pdf-guia', 'Parte 4 · Como usar', 0),
     entry('pdf-score', 'Como chegamos às sugestões', 1),
     entry('pdf-treino', 'Folha de treino de assinatura', 1),
+    calculoNomeEntry,
     entry('pdf-anexos', 'Anexos', 0),
+    entry('pdf-essencia-triangulo-vida', 'Triângulo da Vida (Nascimento)', 1),
     entry('pdf-anexos-triangulos', 'Triângulos complementares', 1),
-    entry('pdf-essencia-triangulo-pessoal', 'Triângulo Pessoal (Nascimento × Novo)', 2),
+    entry('pdf-essencia-triangulo-pessoal', 'Triângulo Pessoal (Nascimento)', 2),
     entry('pdf-harmonizado-triangulo-pessoal', 'Triângulo Pessoal (Nome novo)', 3),
-    entry('pdf-essencia-triangulo-social', 'Triângulo Social (Nascimento × Novo)', 2),
+    entry('pdf-essencia-triangulo-social', 'Triângulo Social (Nascimento)', 2),
     entry('pdf-harmonizado-triangulo-social', 'Triângulo Social (Nome novo)', 3),
-    entry('pdf-essencia-triangulo-destino', 'Triângulo do Destino (Nascimento × Novo)', 2),
+    entry('pdf-essencia-triangulo-destino', 'Triângulo do Destino (Nascimento)', 2),
     entry('pdf-harmonizado-triangulo-destino', 'Triângulo do Destino (Nome novo)', 3),
     entry('pdf-anexos-ciclos', 'Ciclos do nome', 1),
     entry('pdf-arcanos', 'Os Arcanos da Sua Análise', 1),
-    calculoNomeEntry,
   ];
 }
 
@@ -131,9 +131,9 @@ export function buildArtisticoTocEntries(): PdfTocEntry[] {
     entry('pdf-artistico-opcoes', 'Parte 4 · As opções que você viu', 0),
     entry('pdf-artistico-palco', 'Parte 5 · No palco', 0),
     entry('pdf-artistico-assinatura', 'A assinatura artística', 1),
+    calculoNomeEntry,
     entry('pdf-anexos', 'Anexos · triângulos complementares', 0),
     entry('pdf-anexos-ciclos', 'Fases da carreira', 1),
-    calculoNomeEntry,
   ];
 }
 
@@ -149,19 +149,20 @@ export function buildBebeChatTocEntries(
     entry('pdf-bebe-parte2', 'Parte 2 · O nome', 0),
     ...(options.dataPrevista ? [entry('pdf-bebe-dias', 'Os dias possíveis do parto', 1)] : []),
     entry('pdf-bebe-familia', 'A família e o nome', 1),
-    entry('pdf-bebe-triangulo', 'Triângulo da Vida do nome', 1),
+    ...(!options.harmonizado ? [entry('pdf-bebe-triangulo', 'Triângulo da Vida do nome', 1)] : []),
     entry('pdf-bebe-temperamento', 'Arcano e arquétipo: o lado emocional', 2),
     entry('pdf-bebe-arcano-numeros', 'O arcano e os números do bebê', 2),
     entry('pdf-bebe-parte3', 'Parte 3 · Entender o bebê', 0),
     ...(options.harmonizado
-      ? [entry('pdf-bebe-harmonizacao', 'Harmonização do nome', 0), entry('pdf-bebe-harmonizado', 'O nome harmonizado', 1)]
+      ? [entry('pdf-bebe-harmonizacao', 'Harmonização do nome', 0), entry('pdf-bebe-harmonizado', 'O nome harmonizado', 1), entry('pdf-bebe-triangulo', 'Triângulo da Vida do nome harmonizado', 2)]
       : []),
     entry('pdf-bebe-parte4', 'Parte 4 · Crescer juntos', 0),
     entry('pdf-bebe-cores', 'As cores do bebê', 1),
     entry('pdf-bebe-guardar', 'Para guardar', 0),
+    calculoNomeEntry,
     entry('pdf-anexos', 'Anexos · triângulos complementares', 0),
     entry('pdf-anexos-ciclos', 'Fases do crescimento', 1),
-    calculoNomeEntry,
+    ...(options.harmonizado ? [entry('pdf-bebe-triangulo-registrado', 'Triângulo da Vida do nome registrado', 1)] : []),
   ];
 }
 

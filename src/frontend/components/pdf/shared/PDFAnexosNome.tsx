@@ -150,12 +150,14 @@ export function PDFAnexosNome({
           <Page key={d.k} size="A4" style={pageStyle}>
             {ordem === 0 && <PDFSectionAnchor id="pdf-anexos" bookmark={{ title: 'Anexos', fit: true }} />}
             <Cabecalho titulo={d.titulo} rotulo={`Anexos · leitura complementar · ${ordem + 1} de 3`} tema={tema} nomeCabecalho={nomeCabecalho} />
-            {p((contexto === 'bebe' ? LEITURA.trianguloBebe : LEITURA.trianguloArtistico)[d.k]!)}
-            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, alignItems: 'center' }} wrap={false}>
-              <TrianguloPiramideInline data={tri} label="" cellSize={cell} letras={letras} />
-              <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: tri.sequenciasNegativas.length > 0 ? '#92400E' : '#047857', marginTop: 6 }}>
+            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10, marginBottom: 8 }} wrap={false}>
+              <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: tri.sequenciasNegativas.length > 0 ? '#92400E' : '#047857' }}>
                 {tri.sequenciasNegativas.length > 0 ? `Sequência ${tri.sequenciasNegativas.join(', ')}` : 'Sem sequência repetida'}
               </Text>
+            </View>
+            {p((contexto === 'bebe' ? LEITURA.trianguloBebe : LEITURA.trianguloArtistico)[d.k]!)}
+            <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, alignItems: 'center' }}>
+              <TrianguloPiramideInline data={tri} label="" cellSize={cell} letras={letras} />
             </View>
             {tri.arcanoRegente ? <CartaoArcano numero={tri.arcanoRegente} rotulo="Arcano regente deste triângulo" tema={tema} contexto={contexto} /> : null}
             {rodape}
