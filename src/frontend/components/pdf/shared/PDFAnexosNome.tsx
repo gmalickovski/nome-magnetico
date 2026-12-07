@@ -45,20 +45,24 @@ function raizDoArcano(n: number): number {
  * com adultos e não são mostrados. Para arcanos acima de 9, vale o tema do número que resume o arcano,
  * até existirem textos próprios por arcano.
  */
-function CartaoArcano({ numero, rotulo, tema, contexto }: { numero: number; rotulo: string; tema: TemaAnexos; contexto: 'bebe' | 'artista' }) {
-  const arc = getArcano(numero);
+function CartaoArcano({ numero, rotulo, tema, contexto, passagem = false }: {
+  numero: number; rotulo: string; tema: TemaAnexos; contexto: 'bebe' | 'artista'; passagem?: boolean;
+}) {
+  const numeroLido = contexto === 'bebe' && passagem ? raizDoArcano(numero) : numero;
+  const arc = getArcano(numeroLido);
   const bebe = contexto === 'bebe' ? ARCANO_BEBE[raizDoArcano(numero)] : undefined;
   const texto = { fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: tema.corpo } as const;
   return (
     <View style={{ backgroundColor: tema.arcanoFundo, borderRadius: 12, padding: 10, marginTop: 6 }} wrap={false}>
       <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 9, letterSpacing: 0.8, textTransform: 'uppercase', color: tema.arcanoTexto }}>{rotulo}</Text>
       <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 11, color: tema.tinta, marginTop: 2, marginBottom: 3 }}>
-        {numero} · {arc.nome}
+        {arc.nome !== 'Arcano ' + numeroLido ? numeroLido + ' · ' : ''}{arc.nome}
         {bebe ? ` · ${bebe.tema}` : ` · ${arc.palavraChave}`}
       </Text>
+      {passagem && contexto === 'bebe' && <Text style={texto}>Par de passagem: {numero}.</Text>}
       {bebe ? (
         <View style={{ gap: 3 }}>
-          {numero > 9 ? <Text style={texto}>Este arcano é lido pelo tema do número {raizDoArcano(numero)}.</Text> : null}
+          {numero > 9 && !passagem ? <Text style={texto}>Este arcano é lido pelo tema do número {raizDoArcano(numero)}.</Text> : null}
           <Text style={texto}>{textoArcanoBebe(bebe.ladoEmocional, 'bebê').replace(/No nome de bebê, /g, 'Nesta leitura, ')}</Text>
           <Text style={texto}>O que observar com carinho: {bebe.observar}</Text>
           <Text style={texto}>Como acolher: {bebe.comoAcolher}</Text>
@@ -113,6 +117,7 @@ function Ciclos({ triangulo, tema, contexto }: { triangulo: Triangulo; tema: Tem
           numero={n}
           tema={tema}
           contexto={contexto}
+          passagem
           rotulo={`${contexto === 'bebe' ? 'Fase' : i === atual ? 'Fase atual' : 'Próxima fase'} · dos ${Math.round(i * dur)} aos ${Math.round((i + 1) * dur)} anos, aproximadamente`}
         />
       ))}
@@ -175,8 +180,8 @@ export function PDFAnexosNome({
           />
           {p(
             contexto === 'bebe'
-              ? 'Cada par de letras vizinhas do nome forma um arcano. Eles se sucedem como fases da vida. Aqui estão as fases até o começo da vida adulta, para vocês acompanharem com carinho. As idades são aproximadas.'
-              : 'Cada par de letras vizinhas do nome forma um arcano. Eles se sucedem como fases. Em destaque, a fase em que você está agora e as próximas, com o tema de cada uma. As idades são aproximadas.',
+              ? 'Os pares são formados pelos valores vizinhos da primeira linha do Triângulo da Vida. A sequência divide 90 anos pelo total de pares. Os cartões detalham as primeiras fases, com idades aproximadas.'
+              : 'Os pares são formados pelos valores vizinhos da primeira linha do Triângulo da Vida. A sequência divide 90 anos pelo total de pares. A fase atual e as próximas aparecem com idades aproximadas.',
           )}
           <Ciclos triangulo={triangulos.vida} tema={tema} contexto={contexto} />
           {rodape}

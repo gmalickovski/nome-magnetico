@@ -227,7 +227,7 @@ export function PDFMapaVibracional({
         </Text>
         {birth.map((eixo, i) => (
           <Text key={eixo.key} style={{ fontFamily: BODY_FONT, fontSize: 9, color: '#2A2620', marginTop: 4 }}>
-            {eixo.label}: {eixo.valuePercent} → {selected[i].valuePercent}
+            {eixo.label}: de {eixo.valuePercent} para {selected[i].valuePercent}
           </Text>
         ))}
       </View>

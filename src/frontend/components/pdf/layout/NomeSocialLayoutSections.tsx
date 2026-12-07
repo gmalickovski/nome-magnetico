@@ -665,7 +665,7 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
 
         {/* DEV-359: estrela sozinha na linha (fontes legíveis) e mapa vibracional logo abaixo. */}
         <View style={{ marginBottom: 12 }}>
-          <View style={{ alignItems: 'center', marginBottom: 10, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12 }}>
+          <View wrap={false} style={{ alignItems: 'center', marginBottom: 10, backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12 }}>
             <PDFSectionAnchor id="pdf-harmonizacao-estrela" bookmark={{ title: 'Estrela comparativa', fit: true }} />
             <View style={{ alignSelf: 'flex-start', marginBottom: 4 }}>
               <H3 theme={theme}>Estrela comparativa</H3>
@@ -1180,7 +1180,7 @@ export function PDFAnexoCiclosDoNome({
         <H3 theme={theme}>{isVida ? 'Triângulo da Vida' : DIMENSAO_TITULO[dimensao]}</H3>
         <P theme={theme} size={9}>
           {isVida
-            ? 'Cada par de valores vizinhos da primeira linha do Triângulo da Vida forma um arcano de passagem. Esses arcanos se sucedem como fases. A duração depende do tamanho do nome, e as idades indicadas são aproximadas.'
+            ? 'Cada par de valores vizinhos da primeira linha do Triângulo da Vida forma um arcano de passagem. Esses arcanos se sucedem como fases. O cálculo divide 90 anos pelo número de pares. As idades indicadas são aproximadas.'
             : 'Os arcanos de passagem abaixo seguem a ordem dos pares de valores da primeira linha desse triângulo. A fase de agora é destacada quando o mapa dispõe da data de nascimento.'}
         </P>
 
