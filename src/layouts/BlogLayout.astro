@@ -106,20 +106,12 @@ const schemaBreadcrumb = isArticle && articleSlug ? {
   keywords={keywords}
   ogImageAlt={ogImageAlt}
   ogImage={ogImage}
+  blogTheme="light"
   ogType={isArticle ? 'article' : 'website'}
   articlePublishedTime={articlePublishedTime}
   articleModifiedTime={articleModifiedTime}
 >
   <Fragment slot="head">
-    <script is:inline>
-      (function(){
-        try {
-          var s = localStorage.getItem('blog-theme');
-          var sys = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-          document.documentElement.setAttribute('data-blog-theme', s || sys);
-        } catch(e) {}
-      })();
-    </script>
     <style>
       /* TOC lateral: scrollável via roda do mouse, sem scrollbar visível.
          Quando o ponteiro está sobre o índice → roda rola o índice.
