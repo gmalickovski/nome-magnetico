@@ -1,4 +1,5 @@
 ---
+import { categoryLabels as CATEGORIA_LABEL } from '../../shared/blog/categories';
 import BlogLayout from '../../layouts/BlogLayout.astro';
 import { BlogHeader } from '../../frontend/components/blog/BlogHeader';
 import { ShareButton } from '../../frontend/components/blog/ShareButton';
@@ -91,13 +92,7 @@ const PRODUTO_LABEL: Record<string, string> = {
   nome_social:  'Nome Social',
 };
 
-const CATEGORIA_LABEL: Record<string, string> = {
-  numerologia:    'Numerologia',
-  bloqueios:      'Bloqueios',
-  'nome-social':  'Nome Social',
-  desenvolvimento:'Desenvolvimento',
-  espiritualidade:'Espiritualidade',
-};
+
 
 const CATEGORY_COLOR: Record<string, string> = {
   numerologia:    'bg-[#D4AF37]/15 text-[#D4AF37]',
