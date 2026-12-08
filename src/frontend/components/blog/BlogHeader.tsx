@@ -1,19 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { writeLocalStorage } from '../../../utils/browser-storage';
 
-const CATEGORIES = [
-  { label: 'Todos os artigos', slug: '' },
-  { label: 'Numerologia', slug: 'numerologia' },
-  { label: 'Bloqueios Energéticos', slug: 'bloqueios' },
-  { label: 'Nome Social', slug: 'nome-social' },
-  { label: 'Espiritualidade', slug: 'espiritualidade' },
-];
+import { CATEGORIES } from '../../../shared/blog/categories';
 
 interface Props {
   activeCategory?: string;
+  counts?: Record<string, number>;
 }
 
-export function BlogHeader({ activeCategory = '' }: Props) {
+export function BlogHeader({ activeCategory = '', counts }: Props) {
   const [scrolled, setScrolled] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -65,8 +60,12 @@ export function BlogHeader({ activeCategory = '' }: Props) {
 
   // Dispara evento de busca para o filtro client-side da página
   useEffect(() => {
+    if (activeCategory && searchQuery.trim()) {
+      const timer = window.setTimeout(() => window.location.assign('/blog?q=' + encodeURIComponent(searchQuery)), 350);
+      return () => window.clearTimeout(timer);
+    }
     window.dispatchEvent(new CustomEvent('blog:search', { detail: searchQuery }));
-  }, [searchQuery]);
+  }, [searchQuery, activeCategory]);
 
   // Foca o input ao abrir busca mobile
   useEffect(() => {
@@ -75,6 +74,7 @@ export function BlogHeader({ activeCategory = '' }: Props) {
     }
   }, [searchOpen]);
 
+  const visibleCategories = CATEGORIES.filter(cat => !cat.slug || counts?.[cat.slug] !== 0);
   const activeCatLabel = CATEGORIES.find(c => c.slug === activeCategory)?.label;
 
   // Estilos de link de nav idênticos ao LandingHeader
@@ -166,7 +166,7 @@ export function BlogHeader({ activeCategory = '' }: Props) {
 
             {catOpen && (
               <div className="blog-dropdown absolute top-full right-0 mt-2 w-56 bg-[#1a1a1a] border border-[#D4AF37]/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] overflow-hidden py-1.5 z-50">
-                {CATEGORIES.map(cat => (
+                {visibleCategories.map(cat => (
                   <a
                     key={cat.slug}
                     href={cat.slug ? `/blog?categoria=${cat.slug}` : '/blog'}
@@ -177,7 +177,7 @@ export function BlogHeader({ activeCategory = '' }: Props) {
                     }`}
                     onClick={() => setCatOpen(false)}
                   >
-                    {cat.label}
+                    {cat.label}{typeof counts?.[cat.slug] === 'number' && ` (${counts[cat.slug]})`}
                     {activeCategory === cat.slug && (
                       <svg className="w-3.5 h-3.5 text-[#D4AF37]" fill="currentColor" viewBox="0 0 20 20">
                         <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
@@ -355,10 +355,10 @@ export function BlogHeader({ activeCategory = '' }: Props) {
           <div className="border-t border-white/6 pt-4">
             <p className="text-gray-700 text-[10px] font-medium uppercase tracking-widest mb-3">Categorias</p>
             <div className="grid grid-cols-2 gap-2">
-              {CATEGORIES.filter(c => c.slug !== '').map(cat => (
+              {visibleCategories.map(cat => (
                 <a
                   key={cat.slug}
-                  href={`/blog?categoria=${cat.slug}`}
+                  href={cat.slug ? `/blog?categoria=${cat.slug}` : '/blog'}
                   className={`text-xs font-medium px-3 py-2.5 rounded-xl text-center transition-all ${
                     activeCategory === cat.slug
                       ? 'bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/25'
@@ -366,7 +366,7 @@ export function BlogHeader({ activeCategory = '' }: Props) {
                   }`}
                   onClick={() => setMenuOpen(false)}
                 >
-                  {cat.label}
+                  {cat.label}{typeof counts?.[cat.slug] === 'number' && ` (${counts[cat.slug]})`}
                 </a>
               ))}
             </div>
