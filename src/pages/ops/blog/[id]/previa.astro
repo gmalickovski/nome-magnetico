@@ -1,0 +1,22 @@
+---
+import { randomBytes } from 'node:crypto';
+import { z } from 'zod';
+import { supabase } from '@/backend/db/supabase';
+import { opsGate } from '@/backend/security/opsGate';
+import BlogArticle from '../../../../components/blog/BlogArticle.astro';
+
+const gate = await opsGate(Astro.request, Astro.locals, 'blog');
+if (gate instanceof Response) return gate;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
+Astro.response.headers.set('Referrer-Policy', 'no-referrer');
+// Prévia somente de leitura. Bloqueia scripts, formulários e telemetria do layout público.
+const themeNonce = randomBytes(18).toString('base64');
+Astro.response.headers.set('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${themeNonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' https: data:; font-src 'self' https://fonts.gstatic.com data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
+const id = z.string().uuid().safeParse(Astro.params.id);
+if (!id.success) return new Response(null, {status: 404});
+const { data: post, error } = await supabase.from('blog_posts').select('*').eq('id', id.data).eq('is_published', false).maybeSingle();
+if (error) return new Response('Prévia indisponível.', {status: 503});
+if (!post) return new Response(null, {status: 404});
+---
+<BlogArticle {post} {themeNonce} preview />
