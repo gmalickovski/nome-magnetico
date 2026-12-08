@@ -280,6 +280,8 @@ describe('sobrenomes de registro confirmados', () => {
   }
   it('omite partículas na confirmação e valida palavras completas', () => {
     assert.deepEqual(registrationOptions('Maria da Silva Santos'), ['Silva', 'Santos']);
+    assert.equal(validRegistration('Ana Clara Souza', ['Ana']), false);
+    assert.equal(validRegistration('Maria da Silva', ['da']), false);
     assert.equal(validRegistration('Ana Sá', ['Sa']), true);
     assert.equal(validRegistration('Ana Clara Souza', ['Lima']), false);
   });

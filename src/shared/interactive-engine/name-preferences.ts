@@ -29,7 +29,7 @@ export function registrationOptions(source: string): string[] {
 }
 
 export function validRegistration(source: string, selected?: string[]): boolean {
-  const available = words(source);
+  const available = registrationOptions(source).flatMap(words);
   return !selected || selected.every(word => available.includes(words(word)[0]!));
 }
 
