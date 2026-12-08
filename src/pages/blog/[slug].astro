@@ -176,14 +176,14 @@ const wasUpdated = Boolean(
         <article class="min-w-0">
 
           {/* Breadcrumb */}
-          <nav class="blog-breadcrumb flex flex-wrap items-center gap-1 sm:gap-2 text-[10px] sm:text-xs text-gray-600 mb-5 sm:mb-6" aria-label="Navegação estrutural">
-            <a href="/" class="hover:text-[#D4AF37] transition-colors">Início</a>
+          <nav class="blog-breadcrumb flex flex-wrap items-center gap-1 sm:gap-2 text-[10px] sm:text-xs blog-secondary-text mb-5 sm:mb-6" aria-label="Navegação estrutural">
+            <a href="/" class="blog-secondary-link transition-colors">Início</a>
             <span aria-hidden="true">›</span>
-            <a href="/blog" class="hover:text-[#D4AF37] transition-colors">Blog</a>
+            <a href="/blog" class="blog-secondary-link transition-colors">Blog</a>
             {categorySlug && !RETIRED_CATEGORIES.includes(categorySlug) && (
               <>
                 <span aria-hidden="true">›</span>
-                <a href={`/blog?categoria=${categorySlug}`} class="hover:text-[#D4AF37] transition-colors">
+                <a href={`/blog?categoria=${categorySlug}`} class="blog-secondary-link transition-colors">
                   {CATEGORIA_LABEL[categorySlug] ?? categorySlug}
                 </a>
               </>
@@ -237,7 +237,7 @@ const wasUpdated = Boolean(
             )}
 
             {/* Metadados (sem botão de compartilhamento — movido para cima) */}
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-600">
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs blog-secondary-text">
               <span class="flex items-center gap-1.5">
                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -378,7 +378,7 @@ const wasUpdated = Boolean(
           {/* ── ARTIGOS RELACIONADOS ── */}
           {related && related.length > 0 && (
             <div class="mt-10 sm:mt-14">
-              <p class="text-gray-600 text-[10px] sm:text-xs font-medium uppercase tracking-widest mb-4 sm:mb-5">Continue lendo</p>
+              <p class="blog-secondary-text text-[10px] sm:text-xs font-medium uppercase tracking-widest mb-4 sm:mb-5">Continue lendo</p>
               <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {related.map(rel => (
                   <a
@@ -393,7 +393,7 @@ const wasUpdated = Boolean(
                     <h3 class="font-cinzel text-sm font-bold text-white leading-snug line-clamp-3 group-hover:text-[#D4AF37] transition-colors mb-3 flex-1">
                       {rel.title}
                     </h3>
-                    <div class="flex items-center justify-between text-gray-700 text-xs mt-auto pt-3 border-t border-white/5">
+                    <div class="flex items-center justify-between blog-secondary-text text-xs mt-auto pt-3 border-t border-white/5">
                       <span>{formatDateShort(rel.published_at)}</span>
                     </div>
                   </a>
@@ -404,7 +404,7 @@ const wasUpdated = Boolean(
 
           {/* Navegação final */}
           <div class="mt-10 sm:mt-12 pt-5 sm:pt-6 border-t border-white/8 flex items-center justify-between">
-            <a href="/blog" class="text-gray-600 hover:text-[#D4AF37] text-xs sm:text-sm transition-colors">
+            <a href="/blog" class="blog-secondary-link text-xs sm:text-sm transition-colors">
               Voltar para o Blog
             </a>
             <div class="flex items-center gap-3">
