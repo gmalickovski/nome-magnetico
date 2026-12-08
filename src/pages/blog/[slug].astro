@@ -1,4 +1,7 @@
 ---
+import { movedArticles } from '../../shared/blog/moved-articles';
+import { categoryLabels as CATEGORIA_LABEL } from '../../shared/blog/categories';
+import { coverAlt } from '../../shared/blog/cover-alt';
 import BlogLayout from '../../layouts/BlogLayout.astro';
 import { BlogHeader } from '../../frontend/components/blog/BlogHeader';
 import { ShareButton } from '../../frontend/components/blog/ShareButton';
@@ -20,15 +23,21 @@ const supabase = createClient(
 
 const { slug } = Astro.params;
 
-const { data: post } = await supabase
+const { data: post, error } = await supabase
   .from('blog_posts')
   .select('*')
   .eq('slug', slug)
   .eq('is_published', true)
-  .single();
+  .maybeSingle();
+
+if (error) {
+  return new Response('O blog está temporariamente indisponível.', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+}
 
 if (!post) {
-  return Astro.redirect('/blog', 302);
+  const destination = movedArticles.get(slug ?? '');
+  if (destination) return Astro.redirect('/blog/' + destination, 301);
+  return Astro.rewrite('/404');
 }
 
 // Parse markdown
@@ -91,15 +100,10 @@ const PRODUTO_LABEL: Record<string, string> = {
   nome_social:  'Nome Social',
 };
 
-const CATEGORIA_LABEL: Record<string, string> = {
-  numerologia:    'Numerologia',
-  bloqueios:      'Bloqueios',
-  'nome-social':  'Nome Social',
-  desenvolvimento:'Desenvolvimento',
-  espiritualidade:'Espiritualidade',
-};
+
 
 const CATEGORY_COLOR: Record<string, string> = {
+  nomes: 'bg-gold/15 text-[var(--blog-gold)]',
   numerologia:    'bg-[#D4AF37]/15 text-[#D4AF37]',
   bloqueios:      'bg-amber-500/15 text-amber-400',
   'nome-social':  'bg-[#D4AF37]/15 text-[#D4AF37]',
@@ -152,6 +156,7 @@ const wasUpdated = Boolean(
   title={post.title}
   description={post.description ?? `Leia sobre ${post.title} no blog de numerologia cabalística do Nome Magnético.`}
   keywords={seoKeywords || 'numerologia cabalística, nome magnético, bloqueios energéticos'}
+  ogImageAlt={post.cover_image_url ? coverAlt(post) : undefined}
   ogImage={post.cover_image_url ?? undefined}
   isArticle={true}
   articleSlug={post.slug}
@@ -190,7 +195,7 @@ const wasUpdated = Boolean(
             <div class="relative w-full overflow-hidden rounded-2xl mb-8" style="max-height:480px">
               <img
                 src={post.cover_image_url}
-                alt={`Imagem de capa: ${post.title}`}
+                alt={coverAlt(post)}
                 width={1080}
                 height={1080}
                 loading="eager"
