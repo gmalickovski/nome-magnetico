@@ -1,4 +1,5 @@
 ---
+import { movedArticles } from '../../shared/blog/moved-articles';
 import BlogLayout from '../../layouts/BlogLayout.astro';
 import { BlogHeader } from '../../frontend/components/blog/BlogHeader';
 import { ShareButton } from '../../frontend/components/blog/ShareButton';
@@ -32,6 +33,8 @@ if (error) {
 }
 
 if (!post) {
+  const destination = movedArticles.get(slug ?? '');
+  if (destination) return Astro.redirect('/blog/' + destination, 301);
   return Astro.rewrite('/404');
 }
 
