@@ -26,3 +26,20 @@ Use uma worktree limpa, Node 22+, Python com Playwright e Chromium. O serviço d
 3. Rode `python scripts/blog/teste-admin/smoke.py`. Se necessário, indique o executável do Chromium em `CHROMIUM_BIN`. O teste percorre o editor e a prévia em 390 e 1440 px, verifica acessos negados e consulta as URLs públicas. As quatro capturas ficam em `/tmp/dev394-*.png`. Encerre os dois servidores ao terminar.
 
 Para reverter o código, reverta o commit da DEV-394. Esta etapa usa o esquema existente.
+
+## Revisão editorial · segunda etapa empilhada sobre o PR #279
+
+Esta etapa está em rascunho para revisão técnica. A migration versionada foi preparada para bancos descartáveis. A lista de revisores nasce vazia. Uma implantação futura depende de autorização separada para o banco e da designação de contas humanas de staff. A interface não cadastra revisores.
+
+1. No editor, salve o rascunho e escolha **Enviar versão salva para revisão**. Um novo envio do mesmo conteúdo salvo reutiliza a revisão. Se a linha tiver mudado desde a leitura, reabra o rascunho antes de enviar.
+2. Na tela **Blog**, escolha **Ver fila de revisão**. Ela traz até 100 versões atuais aguardando aprovação, começando pela mais antiga. Um rascunho editado sai da fila até o envio da nova versão.
+3. Abra a versão, confira a prévia e os campos salvos. **Aprovar esta versão** só aparece para o revisor humano designado e com sessão de staff. A aprovação registra a conta e a data. O artigo continua privado.
+4. O histórico do editor conserva as versões anteriores, com autoria de envio e aprovação. A autoria editorial do artigo fica no conteúdo da versão. Uma alteração posterior exige novo envio e nova aprovação.
+
+A submissão compara o SHA-256 da linha completa lida pelo editor. Submissão e aprovação bloqueiam a linha do rascunho na transação. A aprovação compara a versão enviada, a última revisão e o conteúdo atual, inclusive capa e metadados. O histórico guarda snapshots e aprovações em tabelas separadas. Para conservar a trilha mesmo após remoção pelo CMS legado, o identificador de origem no histórico não tem exclusão em cascata.
+
+### Reproduzir a segunda etapa
+
+`npm test` inclui o teste da migration em PostgreSQL isolado com PGlite. Para o fluxo de navegador, siga a configuração de build e as portas da primeira etapa, trocando a fixture por `node scripts/blog/teste-revisoes/fixture.mjs` e o smoke por `python scripts/blog/teste-revisoes/smoke.py`. A fixture simula Auth e o transporte HTTP em loopback e executa as funções SQL reais em memória. O navegador usa sessões separadas para editor e revisor em 390 e 1440 px.
+
+**Rollback de aplicação:** voltar ao código do #279. Manter as tabelas privadas preserva a trilha. Para descartar uma fixture, encerre o processo. A remoção de histórico em banco persistente exigiria decisão e backup próprios.

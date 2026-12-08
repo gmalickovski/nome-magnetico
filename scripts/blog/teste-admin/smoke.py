@@ -104,6 +104,7 @@ with sync_playwright() as pw:
         for row in published:
             assert ctx.request.get(public + "/blog/" + row["slug"]).status == 200
         saved = ctx.request.get(api + "?id=" + path.split("/")[2]).json()["post"]
+        saved.pop("blog_review_token", None)
         assert (
             ctx.request.patch(api, data={**saved, "is_published": True}).status == 400
         )

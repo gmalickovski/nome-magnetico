@@ -19,7 +19,7 @@ const revision = z.object({
   updated_at: z.string().datetime({ offset: true }),
 });
 const update = fields.extend(revision.shape);
-const columns = 'id, slug, title, description, content_markdown, updated_at';
+const columns = 'id, slug, title, description, content_markdown, updated_at, blog_review_token';
 
 export const GET: APIRoute = async ({ request, locals, url }) => {
   const gate = await opsGate(request, locals, 'blog');
