@@ -105,6 +105,9 @@ export async function downloadAnalysisPdf({
   } else {
     const download = preparePdfDownload(blob, filename);
     download.start();
+    if (!forceFreePdf && productType !== 'analise_gratuita' && await blob.slice(0, 5).text() === '%PDF-') {
+      window.dispatchEvent(new Event('nm-paid-pdf-received'));
+    }
     // A browser may consume the Blob asynchronously, especially on mobile.
     window.setTimeout(download.dispose, 60_000);
   }

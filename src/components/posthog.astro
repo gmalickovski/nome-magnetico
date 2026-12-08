@@ -148,6 +148,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
             window.posthog.set_config?.({
               persistence: 'localStorage+cookie',
               disable_session_recording: false,
+              disable_surveys: false,
             });
             window.posthog.startSessionRecording?.();
             nmFlushIdentify();
@@ -163,6 +164,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
         defaults: '2026-05-30',
         persistence: hasFullConsent ? 'localStorage+cookie' : 'memory',
         disable_session_recording: !hasFullConsent,
+        disable_surveys: !hasFullConsent,
         session_recording: {
           maskAllInputs: true,
         },
@@ -189,7 +191,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
   function nmStopPostHogPersistence() {
     if (nmStorageGet('nm-cookie-consent') === 'all') return;
     window.posthog?.stopSessionRecording?.();
-    window.posthog?.set_config?.({ persistence: 'memory', disable_session_recording: true });
+    window.posthog?.set_config?.({ persistence: 'memory', disable_session_recording: true, disable_surveys: true });
   }
   window.addEventListener('nm-cookie-preferences-changed', nmStopPostHogPersistence);
   window.addEventListener('storage', function (event) {
