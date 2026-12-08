@@ -28,7 +28,8 @@ const query = supabase
 
 const { data: allPosts, error } = await query;
 if (error) return new Response('Blog indisponível', { status: 503 });
-const counts: Record<string, number> = { '': allPosts.length };
+const counts: Record<string, number> = Object.fromEntries(Object.keys(CATEGORIA_LABEL).map(slug => [slug, 0]));
+counts[''] = allPosts.length;
 for (const post of allPosts) counts[post.category] = (counts[post.category] ?? 0) + 1;
 const posts = allPosts.filter(p => !activeCategory || p.category === activeCategory);
 function byline(p: NonNullable<typeof allPosts>[number]) {
@@ -41,6 +42,7 @@ const PRODUTO_LABEL: Record<string, string> = {
 };
 
 const CATEGORY_COLOR: Record<string, string> = {
+  nomes: 'bg-gold/15 text-[var(--blog-gold)]',
   numerologia:    'bg-[#D4AF37]/15 text-[#D4AF37]',
   bloqueios:      'bg-amber-500/15 text-amber-400',
   'nome-social':  'bg-[#D4AF37]/15 text-[#D4AF37]',
@@ -371,7 +373,7 @@ const pageTitle = activeCategory
   <script define:vars={{ activeCategory }}>
     (function () {
       function storageGet(key) {
-        try { return localStorage.getItem(key); } catch (e) { return 'Geral'; }
+        try { return localStorage.getItem(key); } catch (e) { return null; }
       }
       function sendBlogView() {
         if (typeof window.gtag === 'function' &&
