@@ -62,6 +62,12 @@ export function ChatAdaptivePills({
       return;
     }
 
+    if (id === 'nada_manter' || id === 'nada_evitar') {
+      setOtherText('');
+      setSelectedOrder(prev => prev.includes(id) ? [] : [id]);
+      return;
+    }
+    if (id.endsWith('_outro') && selectedOrder.includes(id)) setOtherText('');
     setSelectedOrder((prev) => {
       if (prev.includes(id)) {
         onToggleTrack?.(id, false);
@@ -72,7 +78,7 @@ export function ChatAdaptivePills({
         return prev;
       }
       onToggleTrack?.(id, true);
-      return [...prev, id];
+      return [...prev.filter(value => value !== 'nada_manter' && value !== 'nada_evitar'), id];
     });
   };
 
@@ -158,6 +164,13 @@ export function ChatAdaptivePills({
         </div>
       </div>
 
+      {mode === 'multi' && allowOther && selectedOrder.some(id => id.endsWith('_outro')) && (
+        <label className="flex flex-col gap-2 text-sm text-chat-ink">
+          O que mais você quer considerar? (opcional)
+          <input type="text" value={otherText} maxLength={otherMaxLength} disabled={disabled}
+            onChange={e => setOtherText(e.target.value)} className="rounded-2xl bg-[#1C1C1C] border border-[#D4AF37]/40 px-4 py-3" />
+        </label>
+      )}
       {mode === 'multi' && (
         <Button
           type="button"

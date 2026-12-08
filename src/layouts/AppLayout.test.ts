@@ -192,7 +192,7 @@ describe('AppLayout.astro e unificação DEV-263 / DEV-282', () => {
     assert.match(chatSrc, /if \(msg\.id\.startsWith\('sug-choice-'\)\) return null;/);
     // DEV-317: sem balão pai; os containers de sugestões ficam soltos na largura total.
     assert.doesNotMatch(chatSrc, /eyebrow="OPÇÕES HARMONIZADAS"/);
-    assert.match(chatSrc, /<div key=\{msg\.id\} className="w-full my-2 animate-fade-in">\s*<SuggestionPicker/);
+    assert.match(chatSrc, /<div key=\{msg\.id\} className="w-full my-2 animate-fade-in">[^]*?<SuggestionPicker/);
   });
 
   it('painel lateral desktop usa título Painel de análise e bolinha dourada condicional na seleção', () => {

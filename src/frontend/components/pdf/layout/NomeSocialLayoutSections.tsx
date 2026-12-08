@@ -842,7 +842,7 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
       </Card>
       <View style={{ marginBottom: 8 }}>
         <P theme={theme} size={9}>
-          O Triângulo da Vida da assinatura harmonizada usa os valores das letras desse nome. A primeira linha mostra esses valores, e cada linha seguinte soma os números vizinhos até chegar ao arcano regente, na ponta. Compare as sequências repetidas com as da Essência para identificar quais bloqueios da assinatura original permanecem ou deixam de aparecer.
+          O Triângulo da Vida do nome harmonizado usa os valores das letras desse nome. A primeira linha mostra esses valores, e cada linha seguinte soma os números vizinhos até chegar ao arcano regente, na ponta. Compare as sequências repetidas com as da Essência para identificar quais bloqueios do nome original permanecem ou deixam de aparecer.
         </P>
       </View>
       {bloqueiosVidaSocial.length > 0 && (

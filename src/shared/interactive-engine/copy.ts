@@ -76,13 +76,13 @@ export const NOME_MAGNETICO_COPY = {
     eyebrow: 'SEU MAPA AO VIVO',
     titulo: 'A Marca da Sua Data e a Nota do Seu Nome',
     microcopyComBloqueios:
-      'Identificamos as sequências que travam a nota do seu nome de registro. Veja abaixo o que vem da sua data de nascimento e o que a sua nova assinatura pode liberar.',
+      'Identificamos as sequências que travam a nota do seu nome de registro. Veja abaixo o que vem da sua data de nascimento e o que o seu novo nome pode liberar.',
     microcopySemBloqueios:
-      'O seu nome já tem uma base limpa no Triângulo da Vida. Agora vamos alinhar a sua assinatura com o seu momento atual.',
+      'O seu nome já tem uma base limpa no Triângulo da Vida. Agora vamos alinhar o seu nome com o seu momento atual.',
   },
   perguntaExtraA: {
     eyebrow: 'SUA ASSINATURA DO SEU JEITO',
-    pergunta: 'Olhando para o seu nome completo, qual sobrenome você faz questão de manter na sua assinatura?',
+    pergunta: 'Olhando para o seu nome completo, qual sobrenome você faz questão de manter no seu nome?',
     apoio:
       'Toque nos sobrenomes que você mais gosta de usar. Se houver alguma sequência repetida nos outros, nosso cálculo já testa a retirada deles primeiro.',
     chipSemRestricao: 'Pode testar todas as combinações',
@@ -99,7 +99,7 @@ export const NOME_MAGNETICO_COPY = {
       {
         value: 'ajuste_sutil' as const,
         titulo: 'Meu nome atual com um acento discreto',
-        legenda: 'Mantém os sobrenomes que você já usa e limpa a nota na assinatura.',
+        legenda: 'Mantém os sobrenomes que você já usa e limpa a nota no nome.',
       },
       {
         value: 'curto_direto' as const,
@@ -109,7 +109,7 @@ export const NOME_MAGNETICO_COPY = {
     ],
   },
   perguntaAreaFoco: {
-    pergunta: 'Qual área da sua vida você mais quer movimentar agora com a sua nova assinatura?',
+    pergunta: 'Qual área da sua vida você mais quer movimentar agora com o seu novo nome?',
     placeholder:
       'Ex.: Quero fechar contratos melhores no meu trabalho, organizar minha vida financeira e transmitir mais segurança...',
     chips: [
@@ -120,7 +120,7 @@ export const NOME_MAGNETICO_COPY = {
     ],
   },
   perguntaOndeAssina: {
-    pergunta: 'E onde você pretende usar essa assinatura primeiro no seu dia a dia?',
+    pergunta: 'E onde você pretende usar esse nome primeiro no seu dia a dia?',
     chips: [
       { value: 'identidade_registro' as const, label: 'Documentos e Gov.br' },
       { value: 'presenca_digital' as const, label: 'Instagram, LinkedIn e WhatsApp' },
@@ -158,8 +158,8 @@ export const NOME_MAGNETICO_COPY = {
     botaoEscolherAtivo: 'Assinatura Escolhida Para o Meu Guia',
   },
   drawerRefinamento: {
-    gatilho: 'Quero ver outras sugestões de assinatura',
-    titulo: 'Quer testar outro estilo de assinatura?',
+    gatilho: 'Quero ver outras sugestões de nome',
+    titulo: 'Quer testar outro estilo de nome?',
     subtitulo:
       'Se você quiser manter outro sobrenome ou testar uma variação específica, diga abaixo o que prefere. Suas opções atuais continuam salvas para comparação.',
     chips: {
@@ -167,7 +167,7 @@ export const NOME_MAGNETICO_COPY = {
       preferirSemAcento: 'Ver opções sem acento adicional',
       preferirNomeCurto: 'Ver opções mais curtas',
       preferirNomeCompleto: 'Ver opções com meu nome mais completo',
-      testarVariacaoPropria: 'Testar uma ideia minha de assinatura',
+      testarVariacaoPropria: 'Testar uma ideia minha de nome',
     },
     labelCampoProprio: 'Ou digite como você gostaria de assinar para vermos a nota na hora:',
     placeholderCampoProprio: 'Ex.: Quero manter Ferreira sem acento, ou testar só Ana Lima...',
@@ -175,7 +175,7 @@ export const NOME_MAGNETICO_COPY = {
     feedbackPadrao:
       'Pronto! Calculamos novas opções respeitando a sua preferência e mantendo o Triângulo da Vida limpo.',
     feedbackSobrenomeComAcentoTemplate:
-      'O sobrenome {{sobrenome_escolhido}} carrega uma sequência repetida nas próprias letras. Por isso, aplicamos um acento sutil para manter esse sobrenome na sua assinatura com nota {{nota_nova}}.',
+      'O sobrenome {{sobrenome_escolhido}} carrega uma sequência repetida nas próprias letras. Por isso, aplicamos um acento sutil para manter esse sobrenome no seu nome com nota {{nota_nova}}.',
   },
 } as const;
 
@@ -240,13 +240,13 @@ export function buildInitialMomentReadingText(params: ReadingTemplateParams): st
 
   switch (areaFoco) {
     case 'prosperidade_financeira':
-      return `${nome}, o seu nome hoje tem nota ${notaHoje} e o seu Destino é ${destino}. Quando a assinatura conversa melhor com esse Destino, muita gente sente mais clareza para lidar com dinheiro e escolhas. Escolha a sugestão que mais combina com você e eu mostro o que ela muda.`;
+      return `${nome}, o seu nome hoje tem nota ${notaHoje} e o seu Destino é ${destino}. Quando o nome conversa melhor com esse Destino, muita gente sente mais clareza para lidar com dinheiro e escolhas. Escolha a sugestão que mais combina com você e eu mostro o que ela muda.`;
     case 'carreira_negocios':
       return `${nome}, o seu nome hoje tem nota ${notaHoje} e o seu Destino é ${destino}. Na carreira, a forma como você assina é a primeira impressão que fica. Escolha a sugestão que você usaria no trabalho e eu mostro o que ela muda.`;
     case 'relacionamentos_harmonia':
       return `${nome}, o seu nome hoje tem nota ${notaHoje} e o seu Destino é ${destino}. Um nome mais alinhado ao seu Destino traz uma energia de equilíbrio para a forma como você se apresenta. Escolha a sugestão que mais soa como você e eu mostro o que ela muda.`;
     case 'autoestima_expressao':
-      return `${nome}, o seu nome hoje tem nota ${notaHoje} e o seu Destino é ${destino}. A sua assinatura é o jeito como você se mostra ao mundo, e ela pode refletir melhor quem você é. Escolha a sugestão que você teria orgulho de assinar e eu mostro o que ela muda.`;
+      return `${nome}, o seu nome hoje tem nota ${notaHoje} e o seu Destino é ${destino}. O seu nome é o jeito como você se mostra ao mundo, e ele pode refletir melhor quem você é. Escolha a sugestão que você usaria no dia a dia e eu mostro o que ela muda.`;
   }
 }
 
@@ -277,7 +277,7 @@ export function buildRecomendacaoEstiloTexto(
   if (estiloPresenca === 'ajuste_sutil') {
     return `Priorizamos opções que mantêm os sobrenomes que você já usa com um acento discreto para ${canalLabel[ondeAssina]}.`;
   }
-  return `Priorizamos opções de assinatura curta e direta para facilitar sua presença em ${canalLabel[ondeAssina]}.`;
+  return `Priorizamos nomes curtos e diretos para facilitar sua presença em ${canalLabel[ondeAssina]}.`;
 }
 
 export interface BuildDiagramNodesParams {

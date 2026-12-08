@@ -350,8 +350,8 @@ export function HowItWorksSection() {
                     title="Quatro Passos Até a Sua Nova Assinatura"
                     description={
                       reduceMotion
-                        ? 'Da nota do seu nome às opções de assinatura, por regras fixas.'
-                        : 'Da nota do seu nome às opções de assinatura, com cálculo por regras fixas da numerologia cabalística.'
+                        ? 'Da nota do seu nome às opções de nome, por regras fixas.'
+                        : 'Da nota do seu nome às opções de nome, com cálculo por regras fixas da numerologia cabalística.'
                     }
                     className="text-center"
                     revealed={true}
@@ -460,8 +460,8 @@ export function HowItWorksSection() {
               title="Quatro Passos Até a Sua Nova Assinatura"
               description={
                 reduceMotion
-                  ? 'Da nota do seu nome às opções de assinatura, por regras fixas.'
-                  : 'Da nota do seu nome às opções de assinatura, com cálculo por regras fixas da numerologia cabalística.'
+                  ? 'Da nota do seu nome às opções de nome, por regras fixas.'
+                  : 'Da nota do seu nome às opções de nome, com cálculo por regras fixas da numerologia cabalística.'
               }
               className="text-center"
               revealed={true}

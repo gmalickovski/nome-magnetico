@@ -1,3 +1,4 @@
+import { preferenceQuestion } from '../../../../shared/interactive-engine/name-preferences';
 import { ChatArtisticPanel } from './ChatArtisticPanel.js';
 import { FluxoErrorBoundary } from '../FluxoErrorBoundary.js';
 import { httpError, reportFrontError, type CaminhoChat } from '../../../lib/report-front-error.js';
@@ -523,7 +524,14 @@ function NomeSocialChatInner({
       ? saved.messages
       : saved.messages.filter((m) => m.type !== 'suggestions');
 
-    setMessages(messages);
+    // Uma sessão pode ter sido interrompida com o cartão combinado ainda aberto.
+    const restoredMessages = messages.map(message => {
+      if (saved.currentStepId !== 'preferencias_assinatura' || message.stepId !== saved.currentStepId ||
+          !message.options?.some(option => option.id === 'tanto_faz' || option.id === 'sem_acento')) return message;
+      const spec = preferenceQuestion(true, saved.collectState.motivoHarmonizacao === 'artistico', saved.collectState.tipoNomeArtistico === 'diferente');
+      return { ...message, content: spec.prompt, options: spec.staticOptions, hypotheticalText: JSON.stringify(spec) };
+    });
+    setMessages(restoredMessages);
     setAnswers(saved.answers);
     setConfirmedName(saved.confirmedName);
     setConfirmedDate(saved.confirmedDate);
@@ -1383,7 +1391,7 @@ function NomeSocialChatInner({
       if (data.semOpcoesElegiveis) {
         setSuggestions([]);
         setRegenerateNotice(
-          `Com o que você pediu, nenhuma assinatura ficou sem bloqueios e com nota de ${data.scoreMinimoSugestao ?? 70} ou mais, acima da do seu nome de nascimento. Ajuste suas preferências para explorar outras combinações.`,
+          `Com o que você pediu, nenhum nome ficou sem bloqueios e com nota de ${data.scoreMinimoSugestao ?? 70} ou mais, acima da do seu nome de nascimento. Ajuste suas preferências para explorar outras combinações.`,
         );
       } else if (data.previewTop3 && data.previewTop3.length > 0) {
         setSuggestions(data.previewTop3);
@@ -1748,9 +1756,9 @@ function NomeSocialChatInner({
    * as respostas dela e das seguintes e reapresenta as opções, sem chamar a API de novo.
    * O "Recomeçar" da dock continua zerando tudo.
    */
-  const handleGoBack = () => {
+  const goBackTo = (target: PostBirthFlowStep | null) => {
     if (loading || isRegenerating || manualLock.current) return;
-    const target = previousStepFor(currentStepId);
+
     if (!target) return;
     const plan = planBackNavigation(messages, target);
     if (!plan) return;
@@ -1778,6 +1786,8 @@ function NomeSocialChatInner({
     }
     capturePostHogEvent('chat_step_back', { from: currentStepId, to: target });
   };
+
+  const handleGoBack = () => goBackTo(previousStepFor(currentStepId));
 
   /** DEV-326: resposta do formulário do bebê (data, sobrenomes, nomes dos pais). */
   const handleBabyData = (dados: DadosBebe) => {
@@ -2095,14 +2105,14 @@ function NomeSocialChatInner({
 
       if (data.semOpcoesElegiveis) {
         setRegenerateNotice(
-          `Não encontramos novas assinaturas sem bloqueios e com nota de ${data.scoreMinimoSugestao ?? 70} ou mais dentro das suas preferências atuais. Revise sobrenomes ou o quanto você topa mudar para ver outras combinações.`,
+          `Não encontramos novos nomes sem bloqueios e com nota de ${data.scoreMinimoSugestao ?? 70} ou mais dentro das suas preferências atuais. Revise sobrenomes ou o quanto você topa mudar para ver outras combinações.`,
         );
         return;
       }
 
       if (isRegeneratePoolExhausted(data, nomesExcluidos)) {
         setRegenerateNotice(
-          'Não encontramos outras assinaturas diferentes dentro dos filtros do seu questionário. Você pode revisar sobrenomes ou abertura para mudança, ou escolher uma das opções acima.'
+          'Não encontramos outros nomes diferentes dentro dos filtros do seu questionário. Você pode revisar sobrenomes ou abertura para mudança, ou escolher uma das opções acima.'
         );
         return;
       }
@@ -2791,6 +2801,13 @@ function NomeSocialChatInner({
                 if (!profileCollectionComplete) return null;
                 return (
                   <div key={msg.id} className="w-full my-2 animate-fade-in">
+                    {regenerateNotice && !isRegenerating && !isRamoBebeCollect(collectState) &&
+                      collectState.preferenciasNome?.evitar?.some(id => id !== 'nada_evitar') &&
+                      (!suggestions.length || regenerateNotice.startsWith('Não encontra')) && (
+                        <button type="button" className="text-gold underline" onClick={() => goBackTo('preferencias_evitar')}>
+                          Rever o que evitar
+                        </button>
+                      )}
                     <SuggestionPicker
                       scrollSistemaToken={scrollSistemaToken}
                       scrollCandidato={scrollCandidato}

@@ -213,7 +213,8 @@ it('revalida opções artísticas por nome e descarta uma opção legada que nã
   const kit = completo.split('\f').find(page => page.includes('Cartão para compartilhar'));
   assert.ok(kit?.includes(real.nomeCompleto));
   assert.match(kit!, /Bio curta/);
-  assert.match(kit!, /Assinatura de e-mail/);
+  assert.match(kit!, /Rodapé de e-mail/);
+  assert.doesNotMatch(completo, /\bassinaturas?\b/i);
   assert.doesNotMatch(realPdf, /\bo homem\b|cantor ou cantora/i);
   for (const candidato of [...opcoes.novos, ...opcoes.proximos]) {
     assert.ok(realPdf.includes(candidato.nomeCompleto));

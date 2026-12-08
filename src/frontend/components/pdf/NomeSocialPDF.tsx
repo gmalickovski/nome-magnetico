@@ -379,8 +379,8 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
             <H1 theme={layoutTheme}>Opções avaliadas</H1>
             <P theme={layoutTheme} size={9.5}>
               {rankingSomenteChat
-                ? 'Opções avaliadas neste chat, na mesma ordem. A assinatura em análise neste relatório é a que você selecionou.'
-                : 'Nomes calculados para comparação. A assinatura em análise neste relatório é a que você selecionou; outras opções aparecem como referência.'}
+                ? 'Opções avaliadas neste chat, na mesma ordem. O nome em análise neste relatório é o que você selecionou.'
+                : 'Nomes calculados para comparação. O nome em análise neste relatório é o que você selecionou; outras opções aparecem como referência.'}
             </P>
             <P theme={layoutTheme} size={8.5}>
               A nota e os alertas são informações diferentes. Só as sequências do Triângulo da Vida descontam pontos.
@@ -392,7 +392,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
                 <P theme={layoutTheme} size={9}>
                   {!escolhidaTemBloqueioVida && alternativaComBloqueioNaVida
                     ? `A maior nota nem sempre é a escolhida. ${alternativaComBloqueioNaVida.nomeCompleto} recebeu ${alternativaComBloqueioNaVida.score} e tem bloqueio no Triângulo da Vida. ${nomeParaExibir}, com nota ${scoreSocial}, não tem esse bloqueio. A escolha é sua.`
-                    : 'A nota é uma referência. As opções são válidas, e a assinatura deste relatório foi escolhida por você.'}
+                    : 'A nota é uma referência. As opções são válidas, e o nome deste relatório foi escolhido por você.'}
                 </P>
               </Card>
             )}
@@ -588,7 +588,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
             allBloqueios={bloqueiosNasc}
             introducao={(
               <P theme={layoutTheme} size={9}>
-                O Triângulo da Vida do nome de nascimento mostra os padrões da assinatura original. A primeira linha traz os valores das letras. Somamos os números vizinhos linha a linha até chegar ao arcano regente, destacado na ponta. As sequências repetidas são os bloqueios considerados na nota e servem de ponto de partida para comparar os dois nomes.
+                O Triângulo da Vida do nome de nascimento mostra os padrões do nome original. A primeira linha traz os valores das letras. Somamos os números vizinhos linha a linha até chegar ao arcano regente, destacado na ponta. As sequências repetidas são os bloqueios considerados na nota e servem de ponto de partida para comparar os dois nomes.
               </P>
             )}
           />

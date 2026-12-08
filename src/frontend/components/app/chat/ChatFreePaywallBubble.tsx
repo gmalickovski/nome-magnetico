@@ -21,7 +21,7 @@ export function ChatFreePaywallBubble({
     <div className="mt-4 flex flex-col gap-4">
       <p className="text-chat-ink leading-relaxed">
         Essa é a leitura do seu nome de nascimento. O próximo passo é conhecer você melhor e encontrar
-        as assinaturas que harmonizam com o seu mapa. Essa parte faz parte do Nome Social.
+        os nomes que harmonizam com o seu mapa. Essa parte faz parte do Nome Social.
       </p>
 
       <div className="flex flex-col gap-3">
@@ -30,7 +30,7 @@ export function ChatFreePaywallBubble({
           onClick={onPaidClick}
           className="w-full min-h-[48px] rounded-full bg-[#D4AF37] px-5 py-3 text-sm font-semibold text-[#111111] shadow-[0_12px_40px_rgba(0,0,0,0.45)] transition-opacity duration-150 hover:opacity-95 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4AF37] focus-visible:outline-offset-[3px] motion-reduce:transition-none"
         >
-          Quero encontrar minha assinatura
+          Quero encontrar meu novo nome
         </button>
         <p className="text-center text-[11px] text-chat-muted leading-snug">
           Análise completa + sugestões de nome + PDF{priceSuffix}

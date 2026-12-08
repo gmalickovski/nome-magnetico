@@ -77,7 +77,7 @@ const ABERTURA_FRASE: Record<string, string> = {
   o_que_fizer_sentido: 'mudar o que fizer sentido',
 };
 
-/** O que a nova assinatura precisa entregar, conforme o foco. */
+/** O que o novo nome precisa entregar, conforme o foco. */
 const ENTREGA_POR_AREA: Record<AreaFocoNomeMagnetico, string> = {
   prosperidade_financeira: 'abrir caminho para a prosperidade',
   carreira_negocios: 'fortalecer a sua carreira',
@@ -129,7 +129,7 @@ function linhasNomeSocial(input: ProfilePalpiteInput): string[] {
   else if (relacao) parts.push(`Hoje você ${relacao}.`);
 
   const onde = (input.ondeAssina ?? []).map((id) => ONDE_LABEL[id]).filter(Boolean);
-  if (onde.length > 0) parts.push(`A sua assinatura aparece principalmente em ${listaComposta(onde)}.`);
+  if (onde.length > 0) parts.push(`O seu nome aparece principalmente em ${listaComposta(onde)}.`);
 
   const outro = limparTextoLivre(input.areaFocoOutro);
   if (outro) {
@@ -145,19 +145,19 @@ function linhasNomeSocial(input: ProfilePalpiteInput): string[] {
   if (estilos.length > 0) parts.push(`Você quer que te percebam com ${listaComposta(estilos)}.`);
 
   const abertura = input.aberturaMudanca ? ABERTURA_FRASE[input.aberturaMudanca] : undefined;
-  if (abertura) parts.push(`Na assinatura, você topa ${abertura}.`);
+  if (abertura) parts.push(`No nome, você topa ${abertura}.`);
 
   const keep = input.sobrenomesObrigatorios?.filter(Boolean) ?? [];
   const drop = input.sobrenomesExcluidos?.filter(Boolean) ?? [];
-  if (keep.length > 0) parts.push(`Quer manter ${lista(keep)} na assinatura.`);
+  if (keep.length > 0) parts.push(`Quer manter ${lista(keep)} no nome.`);
   if (drop.length > 0) parts.push(`Prefere não usar ${lista(drop)}.`);
 
   const entrega = outro ? 'apoiar esse foco' : input.areaFoco ? ENTREGA_POR_AREA[input.areaFoco] : null;
   if (entrega) {
     parts.push(
       keep.length > 0 || apelido
-        ? `Então a nova assinatura precisa ${entrega} sem perder o jeito como as pessoas já te conhecem.`
-        : `Então a nova assinatura precisa ${entrega}.`,
+        ? `Então o novo nome precisa ${entrega} sem perder o jeito como as pessoas já te conhecem.`
+        : `Então o novo nome precisa ${entrega}.`,
     );
   }
   return parts;
@@ -223,7 +223,7 @@ export function buildPostChoiceMotorInsight(
   if (birth.bloqueiosCount > chosen.bloqueiosCount) {
     const diff = birth.bloqueiosCount - chosen.bloqueiosCount;
     sentences.push(
-      `Esta assinatura elimina ${diff} bloqueio${diff > 1 ? 's' : ''} que apareciam no nome de registro.`
+      `Este nome elimina ${diff} bloqueio${diff > 1 ? 's' : ''} que apareciam no nome de registro.`
     );
   } else if (
     sentences.length === 0 &&

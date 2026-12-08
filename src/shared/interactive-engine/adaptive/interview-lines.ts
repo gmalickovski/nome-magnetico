@@ -12,6 +12,7 @@ export const STEP_TO_INTERVIEW_LINE: Record<QuestionnaireStepId, InterviewLine> 
   subfoco: 'objetivos',
   abertura_mudanca: 'tolerancia_mudanca',
   // DEV-303
+  preferencias_evitar: 'tolerancia_mudanca',
   preferencias_assinatura: 'tolerancia_mudanca',
   prioridade_conflito: 'tolerancia_mudanca',
   // DEV-320 (fora do roteiro do mock adaptativo; mapeados só para completar o tipo)

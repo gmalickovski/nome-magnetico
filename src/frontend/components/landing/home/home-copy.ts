@@ -50,7 +50,7 @@ export const HOME_COPY = {
     trustLine:
       'Acesso imediato · Pagamento único por 30 dias · Garantia de 7 dias · Sem mudar o nome em cartório', // [TEXTO]
     heroSceneSummary:
-      'Prévia animada do atendimento escolhendo Harmonizar o meu nome, respondendo duas perguntas rápidas, revelando três assinaturas sem bloqueios e finalizando na Estrela Cabalística comparativa de 58 para 93.', // [TEXTO]
+      'Prévia animada do atendimento escolhendo Harmonizar o meu nome, respondendo duas perguntas rápidas, revelando três nomes sem bloqueios e finalizando na Estrela Cabalística comparativa de 58 para 93.', // [TEXTO]
   },
 
   // [TEXTO] Seção 2 — Para quem é
@@ -184,7 +184,7 @@ export const HOME_COPY = {
     eyebrow: 'O Que Você Leva', // [TEXTO]
     title: 'Um relatório em PDF feito para o seu caminho', // [TEXTO]
     description:
-      'O Nome Social traz o antes e depois da sua assinatura, o Artístico traz a leitura para o palco e o do Bebê é um manual afetivo para os pais. Veja as páginas mudando ao vivo.', // [TEXTO]
+      'O Nome Social traz o antes e depois do seu nome, o Artístico traz a leitura para o palco e o do Bebê é um manual afetivo para os pais. Veja as páginas mudando ao vivo.', // [TEXTO]
     tabs: [
       { id: 'social' as const, label: 'Nome Social' }, // [TEXTO]
       { id: 'artistico' as const, label: 'Nome Artístico' }, // [TEXTO]
@@ -197,7 +197,7 @@ export const HOME_COPY = {
     eyebrow: 'Comece de Graça', // [TEXTO]
     title: 'Descubra grátis a nota do seu nome e até onde ela pode chegar', // [TEXTO]
     description:
-      'Digite seu nome de nascimento e sua data. Você vê a nota na tela e recebe por e-mail um PDF gratuito com o Triângulo da Vida, os bloqueios encontrados, as suas lições kármicas e o potencial da sua assinatura. Sem cartão.', // [TEXTO]
+      'Digite seu nome de nascimento e sua data. Você vê a nota na tela e recebe por e-mail um PDF gratuito com o Triângulo da Vida, os bloqueios encontrados, as suas lições kármicas e o potencial do seu nome. Sem cartão.', // [TEXTO]
     sideEyebrow: 'O que chega no seu e-mail', // [TEXTO]
     sideTitle: 'Seu PDF gratuito, página por página', // [TEXTO]
     sideDescription:

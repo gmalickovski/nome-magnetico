@@ -1,3 +1,4 @@
+import { namePreferencesSchema } from '../../backend/numerology/name-preferences-schema';
 import { getArquetipo } from '../../backend/numerology/archetypes';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
@@ -63,6 +64,7 @@ const rankingChatSchema = z.object({
 
 const regenerateSchema = z
   .object({
+    preferenciasNome: namePreferencesSchema.optional(),
     analysisId: z.string().min(1).optional(),
     nomeNascimento: z.string().max(200).optional(),
     dataNascimento: z.string().max(30).optional(),
@@ -276,6 +278,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       rankingChatMerged.aceitaEncurtarOuApelido ||
       estiloEfetivo === 'curto_direto' ||
       motivoRefinamento === 'preferir_nome_curto',
+    preferenciasNome: parsed.data.preferenciasNome ?? parametrosAnteriores.preferenciasNome,
     ondeVaiUsar: rankingChatMerged.ondeVaiUsar,
     assinaturaAtual: rankingChatMerged.assinaturaAtual,
     sobrenomesObrigatorios: sobrenomesObrigEfetivos,
@@ -346,6 +349,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const novosParametrosUsuario = {
     ...parametrosAnteriores,
+    preferenciasNome: parsed.data.preferenciasNome ?? parametrosAnteriores.preferenciasNome,
     sobrenomesObrigatorios: sobrenomesObrigEfetivos,
     sobrenomesExcluidos: sobrenomesExclEfetivos,
     estiloPreferido: estiloEfetivo,

@@ -795,8 +795,8 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         </View>
 
         <View style={{ marginBottom: 14 }}>
-          <PDFSectionAnchor id="pdf-artistico-assinatura" bookmark={{ title: 'A assinatura artística', fit: true }} />
-          <H2 theme={theme}>A assinatura artística</H2>
+          <PDFSectionAnchor id="pdf-artistico-assinatura" bookmark={{ title: 'O nome artístico', fit: true }} />
+          <H2 theme={theme}>O nome artístico</H2>
           <Card theme={theme} style={{ padding: 14 }}>
             <Text style={{ fontFamily: theme.fonteTitulo, fontSize: 20, color: '#B8902B', opacity: 0.55, marginBottom: 12 }}>
               {nomeArtistico}
@@ -826,7 +826,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <Card theme={theme} style={{ padding: 16, marginBottom: 18 }}>
           <P theme={theme}>{bio}</P>
         </Card>
-        <H2 theme={theme}>Assinatura de e-mail</H2>
+        <H2 theme={theme}>Rodapé de e-mail</H2>
         <Card theme={theme} style={{ padding: 16, marginBottom: 18 }}>
           <H3 theme={theme}>{nomeArtistico}</H3>
           <P theme={theme}>{areaRotulo}</P>

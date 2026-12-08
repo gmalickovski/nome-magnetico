@@ -123,7 +123,7 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
     }
     assert.ok(leitura.slice(arcano).includes(compact(textoArcanoNoPdf(getArcano(triangulo.arcanoRegente!).descricao))));
   };
-  verificarLeitura(trecho('pdf-essencia-triangulo-vida', 'pdf-essencia-karma'), 'mostra os padrões da assinatura original', triNascimento.vida, false);
+  verificarLeitura(trecho('pdf-essencia-triangulo-vida', 'pdf-essencia-karma'), 'mostra os padrões do nome original', triNascimento.vida, false);
   verificarLeitura(trecho('pdf-harmonizado-triangulo-vida', 'pdf-nome-harmonizado'), 'usa os valores das letras desse nome', triHarmonizado.vida);
   assert.equal(anchors['pdf-anexos'], anchors['pdf-anexos-essencia']);
   assert.equal(anchors['pdf-anexos-essencia'], anchors['pdf-essencia-triangulo-pessoal']);

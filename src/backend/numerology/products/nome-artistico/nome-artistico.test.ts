@@ -77,6 +77,16 @@ describe('DEV-321 · afinidade número × área', () => {
 describe('DEV-321 · motor completo', () => {
   const perfil = { areaArtistica: 'cantor', generoPersona: 'feminino', imagemArtistica: ['popular'], tipoNomeArtistico: 'ambos' };
 
+  it('DEV-373 · manter afeta só os próximos em ambos', () => {
+    const entrada = { nomeNascimento: NASC, dataNascimento: DATA, perfil };
+    const base = gerarNomesArtisticos(entrada);
+    const escolhido = gerarNomesArtisticos({ ...entrada, perfil: { ...perfil,
+      manterPrimeiroNome: true, preferenciasNome: { manter: ['manter_primeiro_nome', 'familia'] },
+    } });
+    assert.deepEqual(escolhido.novos, base.novos);
+    assert.ok(base.novos.length > 0);
+  });
+
   it('"ambos" entrega até 3 próximos e até 3 novos, todos válidos', () => {
     const r = gerarNomesArtisticos({ nomeNascimento: NASC, dataNascimento: DATA, perfil });
     assert.ok(r.proximos.length > 0 && r.proximos.length <= 3);

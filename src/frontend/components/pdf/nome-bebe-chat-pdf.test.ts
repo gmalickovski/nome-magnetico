@@ -64,6 +64,7 @@ function inspectPdf(buf: Buffer): { text: string } {
 }
 
 function assertCleanBabyText(text: string): void {
+  assert.doesNotMatch(text, /\bassinaturas?\b/i);
   const lower = text.toLowerCase();
   for (const s of FORBIDDEN_BABY_SNIPPETS) {
     assert.equal(lower.includes(s), false, `Termo proibido encontrado no PDF do bebê: "${s}"`);

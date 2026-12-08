@@ -49,6 +49,8 @@ function extrairSobrenomesLocal(nomeCompleto: string): string[] {
   return resultado;
 }
 
+import { preferenceQuestion } from './name-preferences';
+
 export type QuestionnaireStepId =
   | 'motivo_harmonizacao'
   | 'bebe_pais'
@@ -71,6 +73,7 @@ export type QuestionnaireStepId =
   | 'subfoco'
   | 'abertura_mudanca'
   | 'preferencias_assinatura'
+  | 'preferencias_evitar'
   | 'prioridade_conflito'
   | 'outros_usos';
 
@@ -100,6 +103,7 @@ export const QUESTIONNAIRE_STEP_ORDER: QuestionnaireStepId[] = [
   'abertura_mudanca',
   // DEV-303: pulados quando já inferidos.
   'preferencias_assinatura',
+  'preferencias_evitar',
   'prioridade_conflito',
   'outros_usos',
 ];
@@ -136,6 +140,7 @@ const STEPS_FORA_DO_RAMO_ARTISTICO: readonly QuestionnaireStepId[] = [
 /** Passos novos da DEV-303, fora do roteiro do mock adaptativo da DEV-274. */
 export const DEV303_NEW_STEPS: readonly QuestionnaireStepId[] = [
   'preferencias_assinatura',
+  'preferencias_evitar',
   'prioridade_conflito',
 ];
 
@@ -196,12 +201,6 @@ const ABERTURA_OPTIONS: QuestionOption[] = [
   { id: 'acento_ou_letra', label: 'Um acento ou letra a mais' },
   { id: 'tirar_trocar_sobrenome', label: 'Tirar ou trocar um sobrenome' },
   { id: 'o_que_fizer_sentido', label: 'O que fizer sentido' },
-];
-
-const PREFERENCIAS_ASSINATURA_OPTIONS: QuestionOption[] = [
-  { id: 'manter_primeiro_nome', label: 'Manter meu primeiro nome' },
-  { id: 'sem_acento', label: 'Prefiro sem acento' },
-  { id: 'tanto_faz', label: 'Tanto faz' },
 ];
 
 const PRIORIDADE_CONFLITO_OPTIONS: QuestionOption[] = [
@@ -323,6 +322,8 @@ export function getQuestionSpec(
     areaFoco: AreaFocoNomeMagnetico | null;
     /** DEV-320 */
     areaArtistica?: string | null;
+    motivoHarmonizacao?: string | null;
+    tipoNomeArtistico?: string | null;
   }
 ): QuestionSpec {
   switch (stepId) {
@@ -420,7 +421,7 @@ export function getQuestionSpec(
     case 'sobrenomes_uso':
       return {
         id: stepId,
-        prompt: 'Quais sobrenomes você usa quando assina?',
+        prompt: 'Quais sobrenomes você usa no dia a dia?',
         mode: 'multi',
         minSelect: 1,
         captionMulti: 'Pode escolher mais de uma',
@@ -436,7 +437,7 @@ export function getQuestionSpec(
     case 'onde_assina':
       return {
         id: stepId,
-        prompt: 'Onde você mais usa a sua assinatura?',
+        prompt: 'Onde você mais usa o seu nome?',
         mode: 'multi',
         maxSelect: 3,
         captionMultiLimit: (n) => `Escolha até ${n}`,
@@ -474,20 +475,13 @@ export function getQuestionSpec(
     case 'abertura_mudanca':
       return {
         id: stepId,
-        prompt: 'Quanto você topa mudar na assinatura?',
+        prompt: 'Quanto você topa mudar no nome?',
         mode: 'single',
         staticOptions: ABERTURA_OPTIONS,
       };
     case 'preferencias_assinatura':
-      return {
-        id: stepId,
-        prompt: 'Tem algo que você quer manter ou evitar na assinatura?',
-        mode: 'multi',
-        minSelect: 1,
-        maxSelect: 2,
-        captionMultiLimit: (n) => `Escolha até ${n}`,
-        staticOptions: PREFERENCIAS_ASSINATURA_OPTIONS,
-      };
+    case 'preferencias_evitar':
+      return { id: stepId, ...preferenceQuestion(stepId === 'preferencias_assinatura', ctx.motivoHarmonizacao === 'artistico', ctx.tipoNomeArtistico === 'diferente') };
     case 'prioridade_conflito':
       return {
         id: stepId,
@@ -555,7 +549,7 @@ export function resolveBlockTransition(
     const nome = firstName(nomeCurto);
     return {
       id: 'after_nome_block',
-      text: `Perfeito, ${nome}. Agora quero entender onde a sua assinatura aparece.`,
+      text: `Perfeito, ${nome}. Agora quero entender onde o seu nome aparece.`,
     };
   }
 
@@ -572,7 +566,7 @@ export function resolveBlockTransition(
 }
 
 const TRANSITION_MARKERS: Record<BlockTransitionId, string> = {
-  after_nome_block: 'Agora quero entender onde a sua assinatura aparece.',
+  after_nome_block: 'Agora quero entender onde o seu nome aparece.',
   before_area_foco: 'Agora vamos ao que mais pede a sua atenção.',
   // DEV-372: não é mais exibida; o marcador reconhece a mensagem em sessões antigas.
   before_suggestions: 'que mais combinam',
