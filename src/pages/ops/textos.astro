@@ -1,0 +1,8 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { TextosManager } from '../../frontend/components/ops/TextosManager';
+---
+
+<AdminLayout title="Textos da numerologia" description="Rascunhos e versões publicadas das leituras do Nome Magnético.">
+  <TextosManager client:load />
+</AdminLayout>

@@ -255,11 +255,9 @@ export function PDFParte1Gratuito(p: GratuitoLayoutProps) {
         <View break>
           <PDFSectionAnchor id="pdf-essencia-triangulo-vida" bookmark={{ title: 'Triângulo da Vida', fit: true }} />
           <H2 theme={t}>O Triângulo da Vida (Nascimento)</H2>
-          <View style={{ marginBottom: 6 }}>
-            <P theme={t} size={9}>Cada letra vira um número e os vizinhos são somados, linha a linha, até sobrar um só. Três ou mais números iguais lado a lado formam um bloqueio, em vermelho. A ponta, em roxo, é o arcano regente.</P>
-          </View>
           <PDFTriangleDetailsBlock
             compact
+            introducao={<P theme={t} size={9}>Cada letra vira um número e os vizinhos são somados, linha a linha, até sobrar um só. Três ou mais números iguais lado a lado formam um bloqueio, em vermelho. A ponta, em roxo, é o arcano regente.</P>}
             layoutTheme={t}
             data={p.tVida}
             triangulo="vida"

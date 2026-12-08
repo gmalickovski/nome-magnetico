@@ -55,7 +55,7 @@ export function LandingFooter() {
         <div className="border-t border-white/5 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="text-center md:text-left">
             <p className="nm-caption">
-              &copy; {new Date().getFullYear()} Nome Magnético. Todos os direitos reservados.
+              &copy;{' '}{new Date().getFullYear()}{' '}Nome Magnético. Todos os direitos reservados.
             </p>
             <p className="nm-caption mt-1">
               Nome Magnético é um produto Studio MLK · CNPJ 63.865.049/0001-27

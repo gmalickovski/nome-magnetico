@@ -223,8 +223,13 @@ export function PDFMapaVibracional({
       <View wrap={false} style={{ alignItems: 'center' }}>
         {webSvg}
         <Text style={{ fontFamily: BODY_FONT, fontSize: 10, color: '#6E6658', textAlign: 'center', lineHeight: 1.4, marginTop: 2 }}>
-          Quanto mais aberta a teia, mais equilibrado o nome nesses cinco aspectos. Não muda a nota.
+          Linha pontilhada e quadrados: nascimento. Linha contínua e círculos: assinatura. Os índices vão de 0 a 100 e não alteram a nota.
         </Text>
+        {birth.map((eixo, i) => (
+          <Text key={eixo.key} style={{ fontFamily: BODY_FONT, fontSize: 9, color: '#2A2620', marginTop: 4 }}>
+            {eixo.label}: de {eixo.valuePercent} para {selected[i].valuePercent}
+          </Text>
+        ))}
       </View>
     );
   }

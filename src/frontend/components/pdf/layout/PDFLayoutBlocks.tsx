@@ -51,11 +51,11 @@ export function Nota({ children, theme }: { children: ReactNode } & T) {
 }
 
 /** Card do tema. `fundo` sobrescreve (ex.: card de bloqueio). */
-export function Card({ children, theme, alt, fundo, style }: { children: ReactNode; alt?: boolean; fundo?: string; style?: Record<string, unknown> } & T) {
+export function Card({ children, theme, alt, fundo, style, wrap = false }: { children: ReactNode; alt?: boolean; fundo?: string; style?: Record<string, unknown>; wrap?: boolean } & T) {
   const t = th(theme);
   const base = estiloCard(t, alt);
   return (
-    <View wrap={false} style={{ ...base, ...(fundo ? { backgroundColor: fundo } : {}), padding: 10, ...(style ?? {}) }}>
+    <View wrap={wrap} style={{ ...base, ...(fundo ? { backgroundColor: fundo } : {}), padding: 10, ...(style ?? {}) }}>
       {children}
     </View>
   );

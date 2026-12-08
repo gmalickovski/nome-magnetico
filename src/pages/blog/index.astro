@@ -1,4 +1,8 @@
 ---
+import { categoryLabels as CATEGORIA_LABEL } from '../../shared/blog/categories';
+import { resolveBlogAuthor } from '../../shared/blog-author';
+import { excerpt } from '../../shared/blog/excerpt';
+import { coverAlt } from '../../shared/blog/cover-alt';
 import BlogLayout from '../../layouts/BlogLayout.astro';
 import { BlogHeader } from '../../frontend/components/blog/BlogHeader';
 import { LandingFooter } from '../../frontend/components/landing/LandingFooter';
@@ -16,32 +20,30 @@ if (RETIRED_CATEGORIES.includes(activeCategory)) {
   return Astro.redirect('/blog', 301);
 }
 
-let query = supabase
+const query = supabase
   .from('blog_posts')
-  .select('id, slug, title, description, category, produto_relacionado, published_at, content_markdown, is_featured, cover_image_url')
+  .select('id, slug, title, description, category, produto_relacionado, published_at, content_markdown, is_featured, author, updated_at, cover_alt, cover_image_url')
   .eq('is_published', true)
   .order('is_featured', { ascending: false })
   .order('published_at', { ascending: false });
 
-if (activeCategory) {
-  query = query.eq('category', activeCategory);
+const { data: allPosts, error } = await query;
+if (error) return new Response('Blog indisponível', { status: 503 });
+const counts: Record<string, number> = Object.fromEntries(Object.keys(CATEGORIA_LABEL).map(slug => [slug, 0]));
+counts[''] = allPosts.length;
+for (const post of allPosts) counts[post.category] = (counts[post.category] ?? 0) + 1;
+const posts = allPosts.filter(p => !activeCategory || p.category === activeCategory);
+function byline(p: NonNullable<typeof allPosts>[number]) {
+  const updated = p.updated_at && Date.parse(p.updated_at) !== Date.parse(p.published_at);
+  return resolveBlogAuthor(p.author).name + ' · ' + (updated ? 'Atualizado em ' : '') + formatDate(updated ? p.updated_at : p.published_at);
 }
-
-const { data: posts } = await query;
-
-const CATEGORIA_LABEL: Record<string, string> = {
-  numerologia:    'Numerologia',
-  bloqueios:      'Bloqueios',
-  'nome-social':  'Nome Social',
-  desenvolvimento:'Desenvolvimento',
-  espiritualidade:'Espiritualidade',
-};
 
 const PRODUTO_LABEL: Record<string, string> = {
   nome_social: 'Nome Social',
 };
 
 const CATEGORY_COLOR: Record<string, string> = {
+  nomes: 'bg-gold/15 text-[var(--blog-gold)]',
   numerologia:    'bg-[#D4AF37]/15 text-[#D4AF37]',
   bloqueios:      'bg-amber-500/15 text-amber-400',
   'nome-social':  'bg-[#D4AF37]/15 text-[#D4AF37]',
@@ -54,7 +56,7 @@ type PostLike = { category?: string | null; produto_relacionado?: string | null 
 function categoryLabel(p: PostLike): string | null {
   if (p.category && !RETIRED_CATEGORIES.includes(p.category)) return CATEGORIA_LABEL[p.category] ?? p.category;
   if (p.produto_relacionado) return PRODUTO_LABEL[p.produto_relacionado] ?? null;
-  return null;
+  return 'Geral';
 }
 
 function categoryColor(p: PostLike): string {
@@ -85,15 +87,16 @@ const pageTitle = activeCategory
   keywords="blog numerologia cabalística, artigos numerologia, bloqueio energético nome, calcular número expressão, nome magnético"
   activeCategory={activeCategory}
 >
-  <BlogHeader client:load activeCategory={activeCategory} />
+  <BlogHeader client:load counts={counts} activeCategory={activeCategory} />
 
   <main class="blog-main min-h-screen pt-[72px] pb-16 md:pb-20">
 
+    {Astro.url.searchParams.get('q') && <p role="status" class="mx-auto max-w-6xl px-6">Buscando em todos os artigos</p>}
     {/* ── HERO ── */}
     <section class="max-w-[1440px] mx-auto px-6 md:px-10 lg:px-12 pt-5 pb-4 md:pt-6 md:pb-5">
       {activeCategory ? (
         <div>
-          <a href="/blog" class="inline-flex items-center gap-1.5 text-gray-600 hover:text-[#D4AF37] text-xs transition-colors mb-3">
+          <a href="/blog" class="inline-flex items-center gap-1.5 blog-secondary-link text-xs transition-colors mb-3">
             <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
             </svg>
@@ -115,10 +118,10 @@ const pageTitle = activeCategory
             para quem quer entender melhor a força simbólica do próprio nome.
           </p>
           <div class="mt-5 flex flex-wrap gap-2">
-            <a href="/blog/sobre" class="inline-flex items-center rounded-full bg-white/5 px-3 py-1.5 text-xs text-gray-300 hover:text-[#D4AF37] hover:bg-white/8 transition-colors">
+            <a href="/blog/sobre" class="blog-quick-link inline-flex items-center rounded-full bg-white/5 px-3 py-1.5 text-xs text-gray-300 hover:text-[#D4AF37] hover:bg-white/8 transition-colors">
               Sobre o blog
             </a>
-            <a href="/glossario" class="inline-flex items-center rounded-full bg-white/5 px-3 py-1.5 text-xs text-gray-300 hover:text-[#D4AF37] hover:bg-white/8 transition-colors">
+            <a href="/glossario" class="blog-quick-link inline-flex items-center rounded-full bg-white/5 px-3 py-1.5 text-xs text-gray-300 hover:text-[#D4AF37] hover:bg-white/8 transition-colors">
               Glossário
             </a>
             <a href="/analise-gratuita" class="inline-flex items-center rounded-full bg-[#D4AF37]/12 px-3 py-1.5 text-xs text-[#D4AF37] hover:bg-[#D4AF37]/18 transition-colors">
@@ -156,8 +159,8 @@ const pageTitle = activeCategory
                           {categoryLabel(featured)}
                         </span>
                       )}
-                      <span class="text-gray-700 text-[10px] ml-auto hidden sm:inline">
-                        {formatDate(featured.published_at)}{featured.content_markdown ? ` · ${readingTime(featured.content_markdown)} min` : ''}
+                      <span class="blog-secondary-text text-[10px] ml-auto hidden sm:inline">
+                        {byline(featured)}{featured.content_markdown ? ` · ${readingTime(featured.content_markdown)} min` : ''}
                       </span>
                     </div>
 
@@ -169,19 +172,19 @@ const pageTitle = activeCategory
                     </h2>
 
                     {/* Descrição */}
-                    {featured.description && (
+                    {(featured.description || featured.content_markdown) && (
                       <p class="text-gray-400 text-sm sm:text-base leading-relaxed line-clamp-2 sm:line-clamp-3 mb-4 md:mb-5 max-w-3xl">
-                        {featured.description}
+                        {featured.description?.trim() || excerpt(featured.content_markdown)}
                       </p>
                     )}
                   </div>
 
                   {/* Rodapé do card */}
                   <div class="flex items-center justify-between">
-                    <span class="text-gray-700 text-xs sm:hidden">
-                      {formatDate(featured.published_at)}{featured.content_markdown ? ` · ${readingTime(featured.content_markdown)} min` : ''}
+                    <span class="blog-secondary-text text-xs sm:hidden">
+                      {byline(featured)}{featured.content_markdown ? ` · ${readingTime(featured.content_markdown)} min` : ''}
                     </span>
-                    <span class="text-[#D4AF37]/60 group-hover:text-[#D4AF37] text-xs sm:text-sm font-medium transition-colors ml-auto">
+                    <span class="blog-card-link-label text-xs sm:text-sm font-medium transition-colors ml-auto">
                       Ler artigo completo
                     </span>
                   </div>
@@ -192,7 +195,7 @@ const pageTitle = activeCategory
                   <div class="hidden md:block relative overflow-hidden">
                     <img
                       src={featured.cover_image_url}
-                      alt={featured.title}
+                      alt={coverAlt(featured)}
                       width={560}
                       height={560}
                       loading="lazy"
@@ -207,7 +210,7 @@ const pageTitle = activeCategory
                   <div class="md:hidden w-full overflow-hidden" style="max-height:200px">
                     <img
                       src={featured.cover_image_url}
-                      alt={featured.title}
+                      alt={coverAlt(featured)}
                       width={800}
                       height={400}
                       loading="lazy"
@@ -225,7 +228,7 @@ const pageTitle = activeCategory
           {rest.length > 0 && (
             <div id="section-grid">
               <div id="grid-header" class="mb-5">
-                <p class="text-gray-600 text-[10px] font-medium uppercase tracking-widest">
+                <p class="blog-secondary-text text-[10px] font-medium uppercase tracking-widest">
                   {activeCategory ? 'Artigos' : 'Mais Recentes'}
                 </p>
               </div>
@@ -246,7 +249,7 @@ const pageTitle = activeCategory
                       <div class="w-full overflow-hidden" style="aspect-ratio:16/9">
                         <img
                           src={post.cover_image_url}
-                          alt={post.title}
+                          alt={coverAlt(post)}
                           width={600}
                           height={338}
                           loading="lazy"
@@ -265,7 +268,7 @@ const pageTitle = activeCategory
                         </span>
                       )}
                       {post.content_markdown && (
-                        <span class="text-gray-700 text-[10px] ml-auto">{readingTime(post.content_markdown)} min</span>
+                        <span class="blog-secondary-text text-[10px] ml-auto">{readingTime(post.content_markdown)} min</span>
                       )}
                     </div>
 
@@ -277,15 +280,15 @@ const pageTitle = activeCategory
                     </h2>
 
                     {/* Descrição */}
-                    {post.description && (
-                      <p class="text-gray-500 text-xs leading-relaxed line-clamp-2 mb-4">
-                        {post.description}
+                    {(post.description || post.content_markdown) && (
+                      <p class="blog-secondary-text text-xs leading-relaxed line-clamp-2 mb-4">
+                        {post.description?.trim() || excerpt(post.content_markdown)}
                       </p>
                     )}
 
                     {/* Data */}
                     <div class="flex items-center justify-between mt-auto pt-3 border-t border-white/5">
-                      <span class="text-gray-700 text-[10px]">{formatDate(post.published_at)}</span>
+                      <span class="blog-secondary-text text-[10px]">{byline(post)}</span>
                     </div>
                     </div>
                   </a>
@@ -362,6 +365,7 @@ const pageTitle = activeCategory
       if (noResults) noResults.style.display = visible === 0 ? 'block' : 'none';
     }
 
+    filterBlog(new URLSearchParams(window.location.search).get('q') ?? '');
     window.addEventListener('blog:search', (e: Event) => {
       filterBlog((e as CustomEvent<string>).detail);
     });

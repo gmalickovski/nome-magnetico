@@ -1,10 +1,11 @@
 import React from 'react';
 import ReadingTopicCard from './ReadingTopicCard.js';
+import type { NascimentoArtistico } from './artistic-suggestions-client.js';
 import type { LeituraNomeArtistico, MapaArtistico } from '../../../../shared/interactive-engine/ramos/artistico-mapa.js';
 
 /**
- * Painel lateral do nome artístico (DEV-359). Não compara com o nome civil: mostra o perfil
- * artístico conforme a entrevista avança e, ao escolher um nome, a leitura dele para o palco.
+ * Painel lateral do nome artístico. A nota de nascimento serve de referência no chat;
+ * a leitura do nome escolhido continua voltada ao palco.
  */
 
 const SINTONIA: Record<LeituraNomeArtistico['sintonia'], { rotulo: string; cor: string }> = {
@@ -41,7 +42,7 @@ function NomeEscolhido({ leitura, personagem }: { leitura: LeituraNomeArtistico;
         <p className={`text-xs ${SINTONIA[leitura.sintonia].cor}`}>{SINTONIA[leitura.sintonia].rotulo}</p>
       </ReadingTopicCard>
 
-      <ReadingTopicCard eyebrow={`Para a sua área · Expressão ${leitura.afinidade.expressao}`} title={leitura.afinidade.nivel}>
+      <ReadingTopicCard eyebrow={`Referência do método para a área · Expressão ${leitura.afinidade.expressao}`} title={leitura.afinidade.nivel}>
         <p className="nm-card-text text-gray-300">{leitura.afinidade.texto}</p>
       </ReadingTopicCard>
 
@@ -57,15 +58,51 @@ function NomeEscolhido({ leitura, personagem }: { leitura: LeituraNomeArtistico;
   );
 }
 
+function PontoDePartida({ nascimento, notaEscolhida }: {
+  nascimento: NascimentoArtistico;
+  notaEscolhida?: number;
+}) {
+  const diferenca = notaEscolhida === undefined ? null : notaEscolhida - nascimento.score;
+  return (
+    <ReadingTopicCard eyebrow="Seu nome de nascimento" title={nascimento.nome}>
+      {notaEscolhida === undefined ? (
+        <Linha rotulo="Nota" valor={nascimento.score} />
+      ) : (
+        <>
+          <dl className="grid grid-cols-2 gap-2 text-sm">
+            <div className="min-w-0 rounded-xl bg-[#141414] p-2.5">
+              <dt className="text-[#e5e2e1]/70">Nota de nascimento</dt>
+              <dd className="font-semibold tabular-nums text-[#f2ca50]">{nascimento.score}</dd>
+            </div>
+            <div className="min-w-0 rounded-xl bg-[#141414] p-2.5">
+              <dt className="text-[#e5e2e1]/70">Nota do nome escolhido</dt>
+              <dd className="font-semibold tabular-nums text-[#f2ca50]">{notaEscolhida}</dd>
+            </div>
+          </dl>
+          {diferenca !== null && (
+            <Linha rotulo="Diferença" valor={`${diferenca > 0 ? '+' : ''}${diferenca} ${Math.abs(diferenca) === 1 ? 'ponto' : 'pontos'}`} />
+          )}
+        </>
+      )}
+      <Linha rotulo="Expressão" valor={nascimento.expressao} />
+      <Linha rotulo="Destino" valor={nascimento.destino} />
+      <p className="nm-caption text-[#e5e2e1]/70">O Destino vem da data de nascimento e permanece o mesmo ao escolher um nome artístico.</p>
+    </ReadingTopicCard>
+  );
+}
+
 export function ChatArtisticPanel({
   mapa,
+  nascimento = null,
   selecionado = null,
 }: {
   mapa: MapaArtistico;
+  nascimento?: NascimentoArtistico | null;
   selecionado?: LeituraNomeArtistico | null;
 }) {
   return (
     <div className="flex flex-col gap-4" data-nm-artistic-map="true">
+      {nascimento && <PontoDePartida nascimento={nascimento} notaEscolhida={selecionado?.nota} />}
       {selecionado && <NomeEscolhido leitura={selecionado} personagem={mapa.personagem} />}
       {mapa.linhas.length > 0 && (
         <ReadingTopicCard
