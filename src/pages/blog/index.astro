@@ -362,6 +362,7 @@ const pageTitle = activeCategory
       if (noResults) noResults.style.display = visible === 0 ? 'block' : 'none';
     }
 
+    filterBlog(new URLSearchParams(window.location.search).get('q') ?? '');
     window.addEventListener('blog:search', (e: Event) => {
       filterBlog((e as CustomEvent<string>).detail);
     });
