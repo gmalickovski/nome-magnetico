@@ -8,7 +8,10 @@ public = "http://127.0.0.1:4394"
 
 
 def session(browser, token, width):
-    context = browser.new_context(viewport={"width": width, "height": 900})
+    context = browser.new_context(
+        viewport={"width": width, "height": 900}, color_scheme="dark"
+    )
+    context.add_init_script("localStorage.setItem('blog-theme','dark')")
     context.route(
         "**/*",
         lambda route: (
@@ -58,6 +61,17 @@ with sync_playwright() as pw:
         immutable = opened.value
         expect(immutable.get_by_role("heading", name="Primeira versão")).to_be_visible()
         approval = immutable.get_by_role("button", name="Aprovar esta versão")
+        expect(immutable.locator("html")).to_have_attribute("data-blog-theme", "light")
+        nonces = immutable.locator("script[nonce]").evaluate_all(
+            "(scripts) => scripts.map(s=>({nonce:s.nonce,approval:s.textContent.includes('approve-revision')}))"
+        )
+        policy = reviewer.request.get(admin + path1).headers["content-security-policy"]
+        assert (
+            len(nonces) == 1
+            and nonces[0]["nonce"]
+            and nonces[0]["approval"]
+            and "nonce-" in policy
+        )
         approval.click()
         expect(immutable.get_by_role("status")).to_have_text(
             "Aprovação registrada para esta versão."
@@ -82,6 +96,7 @@ with sync_playwright() as pw:
         submit.click()
         expect(page.get_by_role("link", name="Examinar versão 2")).to_be_visible()
         immutable.reload()
+        assert immutable.locator("script[nonce]").count() == 0
         expect(immutable.get_by_role("heading", name="Primeira versão")).to_be_visible()
         assert reviewer.request.post(api, data=payload).status == 409
         path2 = page.get_by_role("link", name="Examinar versão 2").get_attribute("href")

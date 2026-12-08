@@ -49,8 +49,13 @@ with sync_playwright() as pw:
         expect(page.get_by_role("status")).to_have_text("Rascunho salvo.")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.reload()
+        page.locator("astro-island:not([ssr])").filter(
+            has=page.get_by_label("Buscar por título")
+        ).wait_for()
         page.get_by_label("Buscar por título").fill(title)
-        page.get_by_role("button", name="Editar", exact=True).click()
+        page.get_by_role("listitem").filter(has_text=title).get_by_role(
+            "button", name="Editar", exact=True
+        ).click()
         expect(page.get_by_label("Título", exact=True)).to_have_value(title)
         page.get_by_label("Conteúdo em Markdown").fill(
             "# Título duplicado\n\n## Seção\n\nTexto revisado"
