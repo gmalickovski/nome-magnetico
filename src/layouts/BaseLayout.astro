@@ -168,7 +168,7 @@ const sentry = getSentryRuntimeConfig();
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
     <!-- Fontes com font-display=swap para não bloquear renderização -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;500&display=swap"
+      href={Astro.props.staticFonts ? "/fonts/blog-preview.css" : "https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;500&display=swap"}
       rel="stylesheet"
       media={Astro.props.staticFonts ? "all" : "print"}
       onload={Astro.props.staticFonts ? undefined : "this.media='all'"}

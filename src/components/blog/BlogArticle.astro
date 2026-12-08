@@ -73,8 +73,8 @@ while ((m = tocRegex.exec(contentHtml)) !== null) {
 }
 
 const blogGlossaryTerms = await listPublishedGlossaryTerms();
-contentHtml = linkGlossaryTermsInHtml(contentHtml, blogGlossaryTerms, {
-  baseHref: href('/glossario'),
+contentHtml = linkGlossaryTermsInHtml(contentHtml, preview ? blogGlossaryTerms.filter(term => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(term.slug)) : blogGlossaryTerms, {
+  baseHref: preview ? 'https://www.nomemagnetico.com.br/glossario' : '/glossario',
 });
 
 // Artigos relacionados (mesma categoria ou mesmo produto, excluindo o atual)
@@ -430,7 +430,9 @@ const wasUpdated = Boolean(
 
         {/* ── MOBILE TOC: botão flutuante + bottom sheet (só quando há TOC) ── */}
         {toc.length >= 3 && (
-          <MobileTOC client:load items={toc} />
+          preview ? <details class="lg:hidden my-4"><summary>Índice do artigo</summary>
+            <nav aria-label="Índice do artigo">{toc.map(item => <a class="block py-2 underline" href={`#${item.id}`}>{item.text}</a>)}</nav>
+          </details> : <MobileTOC client:load items={toc} />
         )}
 
       </div>
