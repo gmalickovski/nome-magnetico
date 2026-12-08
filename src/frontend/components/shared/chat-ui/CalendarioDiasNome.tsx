@@ -14,6 +14,8 @@ export interface CalendarioDiasNomeProps {
   dataPrevista?: string;
   /** Versão menor, para os cards de sugestão. */
   compacto?: boolean;
+  /** Distribui os meses pela largura útil do card no desktop do app. */
+  fluidoNoDesktop?: boolean;
   className?: string;
 }
 
@@ -21,7 +23,7 @@ export interface CalendarioDiasNomeProps {
  * Dias possíveis do parto em formato de calendário, com os dias reais do mês (DEV-359).
  * Usado no card de sugestão do bebê, no painel de análise e nos mockups da landing.
  */
-export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, className = '' }: CalendarioDiasNomeProps) {
+export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, fluidoNoDesktop = false, className = '' }: CalendarioDiasNomeProps) {
   if (!dias.length) return null;
   const prevista = dataPrevista || dataCentralDaJanela(dias);
   const meses = montarCalendario(dias, prevista);
@@ -30,9 +32,9 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, class
 
   return (
     <div className={`w-full min-w-0 text-left ${className}`} data-nm-calendario-dias="true">
-      <div className={`grid gap-3 ${meses.length > 1 ? 'grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]' : ''}`}>
+      <div className={`grid gap-3 ${meses.length > 1 ? 'grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]' : ''} ${fluidoNoDesktop && meses.length > 1 ? 'lg:grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))]' : ''}`}>
         {meses.map((mes) => (
-          <div key={mes.rotulo} className="min-w-0 max-w-[16rem]">
+          <div key={mes.rotulo} className={`min-w-0 max-w-[16rem] ${fluidoNoDesktop ? 'lg:max-w-none' : ''}`}>
             <p className="mb-1 text-[11px] font-semibold text-[#e5e2e1]/80">{mes.rotulo}</p>
             <div className="grid grid-cols-7 gap-0.5" aria-hidden="true">
               {DIAS_SEMANA_CURTOS.map((d, i) => (

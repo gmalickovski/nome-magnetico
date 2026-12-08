@@ -136,7 +136,7 @@ function NomeSelecionadoBebe({ selecionado }: { selecionado: NomeBebeSelecionado
 
       {calendario && calendario.length > 0 && (
         <ReadingTopicCard eyebrow="Os dias possíveis do parto" subtitle="Como este nome fica em cada dia">
-          <CalendarioDiasNome dias={calendario} />
+          <CalendarioDiasNome fluidoNoDesktop dias={calendario} />
         </ReadingTopicCard>
       )}
 

@@ -129,7 +129,7 @@ export function SuggestionPicker({
         maiorNota={Boolean(sug.maiorNota)}
         origem={sug.origem === 'manual' ? 'manual' : 'gerado'}
         destaque={sug.secao && sug.destaque ? `Referência do método: ${sug.destaque}` : sug.destaque}
-        rodape={tecnica ? <p className="nm-card-text text-chat-ink">Técnica: {tecnica}</p> : sug.calendario?.length ? <CalendarioDiasNome dias={sug.calendario} compacto /> : undefined}
+        rodape={tecnica ? <p className="nm-card-text text-chat-ink">Técnica: {tecnica}</p> : sug.calendario?.length ? <CalendarioDiasNome fluidoNoDesktop dias={sug.calendario} compacto /> : undefined}
         stagger={stagger}
         delayIndex={index}
         onSelect={() => handleCardClick(sug.id)}
