@@ -86,6 +86,9 @@ export const PUT: APIRoute = async ({ request, params }) => {
   return new Response(JSON.stringify(data), { status: 200, headers: { 'Content-Type': 'application/json' } });
 };
 
+// PUT e PATCH compartilham o mesmo contrato parcial e a mesma autorização.
+export const PATCH: APIRoute = PUT;
+
 export const DELETE: APIRoute = async ({ request, params }) => {
   if (!checkAuth(request)) {
     return new Response(JSON.stringify({ error: 'Não autorizado' }), { status: 401 });
