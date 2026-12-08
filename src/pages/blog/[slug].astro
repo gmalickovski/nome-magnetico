@@ -1,6 +1,7 @@
 ---
 import { movedArticles } from '../../shared/blog/moved-articles';
 import { categoryLabels as CATEGORIA_LABEL } from '../../shared/blog/categories';
+import { coverAlt } from '../../shared/blog/cover-alt';
 import BlogLayout from '../../layouts/BlogLayout.astro';
 import { BlogHeader } from '../../frontend/components/blog/BlogHeader';
 import { ShareButton } from '../../frontend/components/blog/ShareButton';
@@ -155,6 +156,7 @@ const wasUpdated = Boolean(
   title={post.title}
   description={post.description ?? `Leia sobre ${post.title} no blog de numerologia cabalística do Nome Magnético.`}
   keywords={seoKeywords || 'numerologia cabalística, nome magnético, bloqueios energéticos'}
+  ogImageAlt={post.cover_image_url ? coverAlt(post) : undefined}
   ogImage={post.cover_image_url ?? undefined}
   isArticle={true}
   articleSlug={post.slug}
@@ -193,7 +195,7 @@ const wasUpdated = Boolean(
             <div class="relative w-full overflow-hidden rounded-2xl mb-8" style="max-height:480px">
               <img
                 src={post.cover_image_url}
-                alt={`Imagem de capa: ${post.title}`}
+                alt={coverAlt(post)}
                 width={1080}
                 height={1080}
                 loading="eager"

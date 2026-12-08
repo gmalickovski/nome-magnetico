@@ -12,6 +12,7 @@ export interface Props {
   description?: string;
   keywords?: string;
   ogImage?: string;
+  ogImageAlt?: string;
   // Article-specific
   isArticle?: boolean;
   articlePublishedTime?: string;
@@ -26,6 +27,7 @@ const {
   title,
   description,
   keywords,
+  ogImageAlt,
   ogImage = '/og-image.jpg',
   isArticle = false,
   articlePublishedTime,
@@ -102,6 +104,7 @@ const schemaBreadcrumb = isArticle && articleSlug ? {
   title={title}
   description={description}
   keywords={keywords}
+  ogImageAlt={ogImageAlt}
   ogImage={ogImage}
   ogType={isArticle ? 'article' : 'website'}
   articlePublishedTime={articlePublishedTime}

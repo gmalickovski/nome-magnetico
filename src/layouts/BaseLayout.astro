@@ -10,6 +10,7 @@ export interface Props {
   description?: string;
   keywords?: string;
   ogImage?: string;
+  ogImageAlt?: string;
   ogType?: string;
   noIndex?: boolean;
   noIndexFollow?: boolean;
@@ -23,6 +24,7 @@ const {
   title,
   description = 'Análise de numerologia cabalística: detecte os bloqueios energéticos no seu nome e descubra a variação que alinha Expressão ao Destino. Relatório completo com o Triângulo da Vida e leituras complementares.',
   keywords = 'numerologia cabalística, numerologia do nome, mapa numerológico, bloqueios energéticos nome, análise vibracional nome, nome magnético, significado do nome numerologia, nome sem bloqueios energéticos, como meu nome afeta minha vida, mudar nome numerologia',
+  ogImageAlt,
   ogImage = '/og-image.jpg',
   ogType = 'website',
   noIndex = false,
@@ -119,7 +121,7 @@ const sentry = getSentryRuntimeConfig();
     <meta property="og:image" content={ogImageAbsolute} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content={`${title} - Nome Magnético`} />
+    <meta property="og:image:alt" content={ogImageAlt ?? `${title} - Nome Magnético`} />
     <meta property="og:url" content={canonicalURL} />
     <meta property="og:type" content={ogType} />
     <meta property="og:locale" content="pt_BR" />
@@ -134,7 +136,7 @@ const sentry = getSentryRuntimeConfig();
     <meta name="twitter:title" content={`${title} | Nome Magnético`} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={ogImageAbsolute} />
-    <meta name="twitter:image:alt" content={`${title} - Nome Magnético`} />
+    <meta name="twitter:image:alt" content={ogImageAlt ?? `${title} - Nome Magnético`} />
 
     <!-- Favicon -->
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
