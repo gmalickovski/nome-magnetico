@@ -23,6 +23,14 @@ export function BlogHeader({ activeCategory = '' }: Props) {
   const catRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search).get('q');
+    if (query) {
+      setSearchOpen(true);
+      setSearchQuery(query);
+    }
+  }, []);
+
   // Carrega o tema inicial
   useEffect(() => {
     const currentTheme = document.documentElement.getAttribute('data-blog-theme') as 'dark' | 'light';
