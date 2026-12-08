@@ -1,4 +1,5 @@
 ---
+import { movedArticles } from '../../shared/blog/moved-articles';
 import { categoryLabels as CATEGORIA_LABEL } from '../../shared/blog/categories';
 import BlogLayout from '../../layouts/BlogLayout.astro';
 import { BlogHeader } from '../../frontend/components/blog/BlogHeader';
@@ -21,15 +22,21 @@ const supabase = createClient(
 
 const { slug } = Astro.params;
 
-const { data: post } = await supabase
+const { data: post, error } = await supabase
   .from('blog_posts')
   .select('*')
   .eq('slug', slug)
   .eq('is_published', true)
-  .single();
+  .maybeSingle();
+
+if (error) {
+  return new Response('O blog está temporariamente indisponível.', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+}
 
 if (!post) {
-  return Astro.redirect('/blog', 302);
+  const destination = movedArticles.get(slug ?? '');
+  if (destination) return Astro.redirect('/blog/' + destination, 301);
+  return Astro.rewrite('/404');
 }
 
 // Parse markdown
