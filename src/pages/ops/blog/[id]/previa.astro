@@ -35,7 +35,7 @@ const reviewer = revision && !approved
     <p>Confira o artigo e os campos salvos antes de aprovar esta versão.</p>
     <details class="my-3"><summary>Campos da versão enviada</summary><pre class="whitespace-pre-wrap break-all">{JSON.stringify(post,null,2)}</pre></details>
     {approved ? <p>Esta versão foi aprovada.</p> : reviewer?.data
-      ? <button id="approve-revision" type="button" data-post={id.data} data-revision={revision} class="min-h-11 rounded-lg bg-black px-4 py-2 text-white">Aprovar esta versão</button>
+      ? <button id="approve-revision" type="button" data-post={id.data} data-revision={revision} class="min-h-11 rounded-lg bg-[#f2ca50] px-4 py-2 font-semibold text-black">Aprovar esta versão</button>
       : <p>Aprovação disponível apenas para revisores designados.</p>}
     <p id="review-result" role="status"></p>
     <script is:inline nonce={themeNonce}>
