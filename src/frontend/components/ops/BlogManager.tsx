@@ -1,3 +1,4 @@
+import { BlogRevisions, BlogReviewQueue } from './BlogRevisions';
 import { useEffect, useState, type FormEvent } from 'react';
 
 type Summary = {
@@ -9,6 +10,7 @@ type Summary = {
 type Draft = {
   id?: string;
   updated_at?: string;
+  blog_review_token?: string;
   title: string;
   slug: string;
   description: string;
@@ -69,6 +71,7 @@ export function BlogManager() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...draft,
+          blog_review_token: undefined,
           description: draft.description ?? '',
         }),
       });
@@ -101,6 +104,7 @@ export function BlogManager() {
       >
         Novo rascunho
       </button>
+      <BlogReviewQueue />
       <p role="status">{message}</p>
       {draft && (
         <form onSubmit={save}>
@@ -178,6 +182,13 @@ export function BlogManager() {
             </div>
           </fieldset>
         </form>
+      )}
+      {draft?.id && draft.blog_review_token && !dirty && (
+        <BlogRevisions
+          key={draft.id + draft.blog_review_token}
+          post={draft.id}
+          expected={draft.blog_review_token}
+        />
       )}
       <div className="grid gap-3 sm:grid-cols-2">
         <label>

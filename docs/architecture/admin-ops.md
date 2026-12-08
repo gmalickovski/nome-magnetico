@@ -139,3 +139,5 @@ O que conferir nesta fatia:
 ## Fora desta fatia
 
 Banimento, billing, reembolso, blog, campanhas e DNS/TLS. O bloco Nginx está em `docs/devops/admin-host-nginx.md` para a Infra; `scripts/nginx.conf` ainda não inclui o host admin. Importação dos dados do HQ: `docs/devops/import-hq-promotions.md`.
+
+A segunda etapa da DEV-394 usa `/api/ops/blog/revisions` para fila, histórico, envio e aprovação. A API deriva o ator da sessão de staff. As funções SQL verificam o papel e a autorização editorial, gravam snapshots e aprovações e não publicam artigos. Veja o [fluxo e o teste descartável](../sops/blog-edicao.md).

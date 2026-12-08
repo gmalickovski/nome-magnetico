@@ -12,11 +12,50 @@ Astro.response.headers.set('X-Robots-Tag', 'noindex, nofollow');
 Astro.response.headers.set('Referrer-Policy', 'no-referrer');
 // Prévia somente de leitura. Bloqueia scripts, formulários e telemetria do layout público.
 const themeNonce = randomBytes(18).toString('base64');
-Astro.response.headers.set('Content-Security-Policy', `default-src 'none'; script-src 'nonce-${themeNonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' https: data:; font-src 'self' https://fonts.gstatic.com data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
+Astro.response.headers.set('Content-Security-Policy', `default-src 'none'; connect-src 'self'; script-src 'nonce-${themeNonce}'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' https: data:; font-src 'self' https://fonts.gstatic.com data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`);
 const id = z.string().uuid().safeParse(Astro.params.id);
 if (!id.success) return new Response(null, {status: 404});
-const { data: post, error } = await supabase.from('blog_posts').select('*').eq('id', id.data).eq('is_published', false).maybeSingle();
-if (error) return new Response('Prévia indisponível.', {status: 503});
-if (!post) return new Response(null, {status: 404});
+const revision = Astro.url.searchParams.get('revisao');
+if (revision !== null && !z.string().uuid().safeParse(revision).success) return new Response(null, {status:404});
+const result = revision
+  ? await supabase.from('blog_revisions').select('id, version, snapshot, blog_revision_approvals(approved_at)').eq('post_id', id.data).eq('id', revision).maybeSingle()
+  : await supabase.from('blog_posts').select('*').eq('id', id.data).eq('is_published', false).maybeSingle();
+if (result.error) return new Response('Prévia indisponível.', {status: 503});
+if (!result.data) return new Response(null, {status: 404});
+const record = result.data;
+const post = revision ? record.snapshot : record;
+const approved = revision && record.blog_revision_approvals?.approved_at;
+const reviewer = revision && !approved
+  ? await supabase.from('blog_reviewers').select('user_id').eq('user_id', gate.user.id).maybeSingle()
+  : null;
 ---
-<BlogArticle {post} {themeNonce} preview />
+<BlogArticle {post} {themeNonce} preview>
+  {revision && <section slot="review" class="mx-auto mb-6 max-w-3xl rounded-lg bg-white p-5 text-black">
+    <h2 class="font-bold">Revisão editorial · versão {record.version}</h2>
+    <p>Confira o artigo e os campos salvos antes de aprovar esta versão.</p>
+    <details class="my-3"><summary>Campos da versão enviada</summary><pre class="whitespace-pre-wrap break-all">{JSON.stringify(post,null,2)}</pre></details>
+    {approved ? <p>Esta versão foi aprovada.</p> : reviewer?.data
+      ? <button id="approve-revision" type="button" data-post={id.data} data-revision={revision} class="min-h-11 rounded-lg bg-black px-4 py-2 text-white">Aprovar esta versão</button>
+      : <p>Aprovação disponível apenas para revisores designados.</p>}
+    <p id="review-result" role="status"></p>
+    <script is:inline nonce={themeNonce}>
+      const button = document.getElementById('approve-revision');
+      button?.addEventListener('click', async () => {
+        button.disabled = true;
+        const status = document.getElementById('review-result');
+        try {
+          const response = await fetch('/api/ops/blog/revisions', {
+            method:'POST', headers:{'Content-Type':'application/json'},
+            body: JSON.stringify({action:'approve', post:button.dataset.post, revision:button.dataset.revision})
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error);
+          status.textContent = 'Aprovação registrada para esta versão.';
+        } catch (error) {
+          status.textContent = error.message || 'Falha ao registrar a aprovação.';
+          button.disabled = false;
+        }
+      });
+    </script>
+  </section>}
+</BlogArticle>

@@ -2,7 +2,7 @@ name: CI Nome Magnético
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, linear/dev-394-admin-blog]
   push:
     branches: [main]
 
