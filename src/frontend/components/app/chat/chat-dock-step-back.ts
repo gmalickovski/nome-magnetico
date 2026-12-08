@@ -1,3 +1,4 @@
+import { readPreferences } from '../../../../shared/interactive-engine/name-preferences';
 /**
  * Navegação “voltar” no fluxo do chat (questionário + palpite + sugestões).
  */
@@ -113,7 +114,7 @@ function clearStepFields(state: ChatCollectState, stepId: string): void {
       state.estiloPreferido = null;
       break;
     case 'preferencias_evitar':
-      state.preferenciasNome = { ...state.preferenciasNome, evitar: undefined, evitarTexto: undefined };
+      state.preferenciasNome = { ...readPreferences(state.preferenciasNome, state.preferenciasAssinatura), evitar: undefined, evitarTexto: undefined };
       state.preferenciasAssinatura = (state.preferenciasAssinatura ?? []).filter(id => id === 'manter_primeiro_nome');
       break;
     case 'preferencias_assinatura':

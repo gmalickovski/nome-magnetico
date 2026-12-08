@@ -1,4 +1,4 @@
-import { preferenceQuestion } from '../../../../shared/interactive-engine/name-preferences';
+import { preferenceQuestion, readPreferences } from '../../../../shared/interactive-engine/name-preferences';
 import { ChatArtisticPanel } from './ChatArtisticPanel.js';
 import { FluxoErrorBoundary } from '../FluxoErrorBoundary.js';
 import { httpError, reportFrontError, type CaminhoChat } from '../../../lib/report-front-error.js';
@@ -1760,7 +1760,17 @@ function NomeSocialChatInner({
     if (loading || isRegenerating || manualLock.current) return;
 
     if (!target) return;
-    const plan = planBackNavigation(messages, target);
+    let plan = planBackNavigation(messages, target);
+    // Respostas antigas podem trazer "sem acento" sem um cartão separado de evitar.
+    if (!plan && target === 'preferencias_evitar') {
+      const spec = preferenceQuestion(false, isRamoArtisticoCollect(collectState), false);
+      const original = planBackNavigation(messages, 'preferencias_assinatura');
+      if (original) {
+        const card: ChatMessage = { id: 'rever-preferencias-evitar', sender: 'assistant', type: 'questionnaire',
+          stepId: target, content: spec.prompt, options: spec.staticOptions, hypotheticalText: JSON.stringify(spec) };
+        plan = planBackNavigation([...original.kept, card], target);
+      }
+    }
     if (!plan) return;
     const { kept, removedAnswers, undoneStepIds: desfazidos } = plan;
     const cameFromSuggestions = currentStepId === 'fim_coleta' || currentStepId === 'conclusao';
@@ -2802,7 +2812,7 @@ function NomeSocialChatInner({
                 return (
                   <div key={msg.id} className="w-full my-2 animate-fade-in">
                     {regenerateNotice && !isRegenerating && !isRamoBebeCollect(collectState) &&
-                      collectState.preferenciasNome?.evitar?.some(id => id !== 'nada_evitar') &&
+                      readPreferences(collectState.preferenciasNome, collectState.preferenciasAssinatura).evitar?.some(id => id !== 'nada_evitar') &&
                       (!suggestions.length || regenerateNotice.startsWith('Não encontra')) && (
                         <button type="button" className="text-gold underline" onClick={() => goBackTo('preferencias_evitar')}>
                           Rever o que evitar

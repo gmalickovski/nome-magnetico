@@ -580,7 +580,9 @@ export function detectShownBlockTransitions(
 ): Set<BlockTransitionId> {
   const shown = new Set<BlockTransitionId>();
   for (const m of messages) {
-    const c = m.content ?? '';
+    // Histórico anterior à revisão de vocabulário: a transição já foi mostrada.
+    const c = (m.content ?? '')
+      .replace('onde a sua assinatura aparece', 'onde o seu nome aparece');
     for (const [id, marker] of Object.entries(TRANSITION_MARKERS) as Array<
       [BlockTransitionId, string]
     >) {
