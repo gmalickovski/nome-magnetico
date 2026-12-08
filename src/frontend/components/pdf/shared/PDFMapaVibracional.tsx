@@ -76,7 +76,7 @@ const AXIS_META: Record<MotorRadarKey, AxisEditorialMeta> = {
   sequencias: {
     subtitle: 'Circulação Livre no Triângulo da Vida',
     meaning:
-      'Indica o grau de livre circulação energética no Triângulo da Vida, o pilar que estrutura o score. Atinge 100% quando a assinatura é desenhada sem sequências repetidas negativas; cada bloqueio ativo nesse triângulo reduz o fluxo proporcionalmente.',
+      'Indica o grau de livre circulação energética no Triângulo da Vida, o pilar que estrutura o score. Atinge 100% quando o nome escolhido é escrito sem sequências repetidas negativas; cada bloqueio ativo nesse triângulo reduz o fluxo proporcionalmente.',
   },
 };
 
@@ -223,7 +223,7 @@ export function PDFMapaVibracional({
       <View wrap={false} style={{ alignItems: 'center' }}>
         {webSvg}
         <Text style={{ fontFamily: BODY_FONT, fontSize: 10, color: '#6E6658', textAlign: 'center', lineHeight: 1.4, marginTop: 2 }}>
-          Linha pontilhada e quadrados: nascimento. Linha contínua e círculos: assinatura. Os índices vão de 0 a 100 e não alteram a nota.
+          Linha pontilhada e quadrados: nascimento. Linha contínua e círculos: nome escolhido. Os índices vão de 0 a 100 e não alteram a nota.
         </Text>
         {birth.map((eixo, i) => (
           <Text key={eixo.key} style={{ fontFamily: BODY_FONT, fontSize: 9, color: '#2A2620', marginTop: 4 }}>
@@ -238,7 +238,7 @@ export function PDFMapaVibracional({
     <View>
       <Text style={styles.title}>Mapa Vibracional</Text>
       <Text style={styles.text}>
-        Comparação entre Nome de Nascimento e Assinatura Selecionada sob o mesmo contexto. Os cinco índices vão de 0 a 100 e indicam o alinhamento contextual de cada dimensão, medindo variações em pontos de índice.
+        Comparação entre nome de nascimento e nome escolhido sob o mesmo contexto. Os cinco índices vão de 0 a 100 e indicam o alinhamento contextual de cada dimensão, medindo variações em pontos de índice.
       </Text>
       {hasContext ? (
         <Text style={styles.text}>
@@ -254,10 +254,10 @@ export function PDFMapaVibracional({
         {webSvg}
 
         <Text style={[styles.commentNote, { fontSize: 10, marginBottom: 2 }]}>
-          Nascimento: linha pontilhada discreta e quadrados. Assinatura selecionada: linha contínua em destaque e círculos, sempre por cima.
+          Nascimento: linha pontilhada discreta e quadrados. Nome escolhido: linha contínua em destaque e círculos, sempre por cima.
         </Text>
         <Text style={[styles.commentNote, { fontSize: 10, marginBottom: 8 }]}>
-          Cores por faixa de score: nascimento {birthScore}/100 ({birthVisual.label}); assinatura {selectedScore}/100 ({selectedVisual.label}).
+          Cores por faixa de score: nascimento {birthScore}/100 ({birthVisual.label}); nome escolhido {selectedScore}/100 ({selectedVisual.label}).
         </Text>
 
         <View
@@ -268,7 +268,7 @@ export function PDFMapaVibracional({
         >
           <Text style={{ flex: 1 }}>Eixo</Text>
           <Text style={{ width: 72 }}>Nascimento</Text>
-          <Text style={{ width: 72 }}>Assinatura</Text>
+          <Text style={{ width: 72 }}>Nome escolhido</Text>
           <Text style={{ width: 65 }}>Diferença</Text>
         </View>
         {birth.map((a, i) => {
@@ -300,7 +300,7 @@ export function PDFMapaVibracional({
         <View wrap={false} style={{ marginBottom: 10 }}>
           <Text style={styles.subSectionTitle}>O Significado das 5 Pontas do Mapa</Text>
           <Text style={[styles.text, { marginBottom: 0 }]}>
-            Cada vértice do pentágono cruza os números cabalísticos do seu nome com o contexto escolhido, revelando onde a nova assinatura fortalece ou desbloqueia sua expressão prática.
+            Cada vértice do pentágono cruza os números cabalísticos do seu nome com o contexto escolhido, revelando onde o nome escolhido fortalece ou desbloqueia sua expressão prática.
           </Text>
         </View>
 

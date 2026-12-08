@@ -55,6 +55,7 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
   const compact = (text: string) => text.toLowerCase().replace(/\s+/g, '');
   const paginasBrutas = doc.stdout.trimEnd().split('\f');
   const pages = paginasBrutas.map(normalize);
+  assert.ok(pages.some(page => page.includes("Linha contínua e círculos: nome escolhido.")));
   const bbox = spawnSync('pdftotext', ['-bbox', '-', '-'], { input: pdf, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
   assert.equal(bbox.status, 0, bbox.stderr);
   for (const [, width, height, content] of bbox.stdout.matchAll(/<page width="([^"]+)" height="([^"]+)">([\s\S]*?)<\/page>/g)) {
