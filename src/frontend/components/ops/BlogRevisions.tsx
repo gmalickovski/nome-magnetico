@@ -24,8 +24,9 @@ export function BlogRevisions({
     async (signal?: AbortSignal) => {
       const res = await fetch(endpoint + '?post=' + post, { signal });
       if (!res.ok) throw new Error('Histórico indisponível.');
-      const result = await res.json();
+      const result: { revisions: Revision[] } = await res.json();
       if (!signal?.aborted) setHistory(result.revisions);
+      return result.revisions;
     },
     [post],
   );
@@ -52,8 +53,13 @@ export function BlogRevisions({
       });
       const result = await res.json();
       if (!res.ok) throw new Error(result.error);
-      await load();
-      setMessage('Versão salva enviada para revisão.');
+      const revisions = await load();
+      const submitted = revisions.find((r) => r.id === result.revision);
+      setMessage(
+        submitted?.blog_revision_approvals
+          ? 'Esta versão já foi aprovada.'
+          : 'Versão salva enviada para revisão.',
+      );
     } catch (e) {
       setMessage(e instanceof Error ? e.message : 'Falha ao enviar revisão.');
     } finally {

@@ -71,6 +71,12 @@ with sync_playwright() as pw:
         assert editor.request.post(api, data=payload).status == 403
         assert visitor.request.post(api, data=payload).status == 401
         assert visitor.request.get(admin + path1, max_redirects=0).status == 302
+        submit.click()
+        expect(
+            page.get_by_text("Esta versão já foi aprovada.", exact=True)
+        ).to_be_visible()
+        queue.get_by_role("button", name="Atualizar fila de revisão").click()
+        expect(queue.locator(f'a[href="{path1}"]')).to_have_count(0)
         content.fill("## Segunda versão\n\nTexto alterado.")
         page.get_by_role("button", name="Salvar rascunho").click()
         submit.click()
