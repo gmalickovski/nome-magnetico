@@ -236,7 +236,7 @@ describe('DEV-320 · transição antes das sugestões (removida na DEV-372)', ()
   });
 });
 
-import { acceptsName, cleanPreference, keptFeatures, readPreferences } from './name-preferences.ts';
+import { acceptsName, registrationOptions, validRegistration, cleanPreference, keptFeatures, readPreferences } from './name-preferences.ts';
 
 describe('DEV-373 · preferências independentes', () => {
   const source = 'Anna Prado Lima';
@@ -258,5 +258,29 @@ describe('DEV-373 · preferências independentes', () => {
     assert.equal(keptFeatures('Ana Prado Lima', source, { manter: ['apelido', 'iniciais'] }, 'apelido'), 2);
     assert.equal(cleanPreference('<b>Lua</b>'), 'Lua');
     assert.equal(cleanPreference('a'.repeat(90)).length, 80);
+  });
+});
+
+describe('sobrenomes de registro confirmados', () => {
+  const examples: [string, string[] | undefined, string[], string[]][] = [
+    ['Ana Clara Souza', ['Souza'], ['Ana Souza', 'Clara Souza'], ['Ana Clara']],
+    ['Maria Clara', [], ['Maria', 'Mária Clara'], []],
+    ['João Pedro', [], ['João', 'Pedro'], []],
+    ['Ana Luiza Souza', ['Souza'], ['Ana Souza', 'Luiza Souza'], ['Ana Luiza']],
+    ['Ana Rosa Souza', ['Rosa', 'Souza'], ['Ana Rosa Souza'], ['Ana Souza']],
+    ['Maria da Silva Santos', ['Silva', 'Santos'], ['Maria Silva Santos'], ['Maria Santos']],
+    ['Ana Clara Souza', undefined, [], ['Ana Souza']],
+  ];
+  for (const [source, sobrenomesRegistro, accepted, rejected] of examples) {
+    it(source + ' / ' + String(sobrenomesRegistro), () => {
+      const prefs = { evitar: ['tirar_sobrenome'], sobrenomesRegistro };
+      for (const name of accepted) assert.equal(acceptsName(name, source, prefs), true);
+      for (const name of rejected) assert.equal(acceptsName(name, source, prefs), false);
+    });
+  }
+  it('omite partículas na confirmação e valida palavras completas', () => {
+    assert.deepEqual(registrationOptions('Maria da Silva Santos'), ['Silva', 'Santos']);
+    assert.equal(validRegistration('Ana Sá', ['Sa']), true);
+    assert.equal(validRegistration('Ana Clara Souza', ['Lima']), false);
   });
 });

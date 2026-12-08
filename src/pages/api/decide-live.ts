@@ -1,3 +1,4 @@
+import { validRegistration } from '../../shared/interactive-engine/name-preferences';
 import { namePreferencesSchema } from '../../backend/numerology/name-preferences-schema';
 import { readPreferences } from '../../shared/interactive-engine/name-preferences';
 import { reportRouteError } from '../../sentry/fluxo';
@@ -129,7 +130,7 @@ const decideLiveSchema = z.object({
     )
     .max(6)
     .optional(),
-});
+}).refine(data => validRegistration(data.nome_completo, data.preferencias_nome?.sobrenomesRegistro), { path: ['preferencias_nome', 'sobrenomesRegistro'] });
 
 function normalizeDateToPtBr(raw: string): string | null {
   const trimmed = raw.trim();

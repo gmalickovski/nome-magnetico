@@ -11,6 +11,7 @@ export interface AdaptivePillOption {
 export interface ChatAdaptivePillsProps {
   mode: 'single' | 'multi';
   options: AdaptivePillOption[];
+  registrationWords?: string[];
   maxSelect?: number;
   minSelect?: number;
   allowOther?: boolean;
@@ -18,7 +19,7 @@ export interface ChatAdaptivePillsProps {
   caption?: string;
   disabled?: boolean;
   onSubmitSingle: (optionId: string, label: string, otherText?: string) => void;
-  onSubmitMulti: (ordered: AdaptivePillOption[], otherText?: string) => void;
+  onSubmitMulti: (ordered: AdaptivePillOption[], otherText?: string, registration?: string[]) => void;
   onToggleTrack?: (optionId: string, selected: boolean) => void;
   onLimitReached?: () => void;
   /** DEV-324: volta uma pergunta (círculo só com ícone, primeiro item da linha). */
@@ -31,6 +32,7 @@ export function ChatAdaptivePills({
   mode,
   options,
   maxSelect,
+  registrationWords,
   minSelect = 1,
   allowOther = false,
   otherMaxLength = 60,
@@ -46,6 +48,10 @@ export function ChatAdaptivePills({
   const [selectedOrder, setSelectedOrder] = useState<string[]>([]);
   const [otherActive, setOtherActive] = useState(false);
   const [otherText, setOtherText] = useState('');
+
+  const [excludedWords, setExcludedWords] = useState<string[]>([]);
+  const confirming = selectedOrder.includes('tirar_sobrenome') && registrationWords !== undefined;
+  const registration = registrationWords?.filter(word => !excludedWords.includes(word));
 
   const atLimit = mode === 'multi' && maxSelect != null && selectedOrder.length >= maxSelect;
 
@@ -171,19 +177,33 @@ export function ChatAdaptivePills({
             onChange={e => setOtherText(e.target.value)} className="rounded-2xl bg-[#1C1C1C] border border-[#D4AF37]/40 px-4 py-3" />
         </label>
       )}
+      {confirming && (
+        <fieldset>
+          <legend>Quais destas palavras são seus sobrenomes de registro?</legend>
+          {registrationWords.map(word => (
+            <label key={word} className="mr-3 inline-flex items-center gap-1">
+              <input type="checkbox" disabled={disabled} checked={!excludedWords.includes(word)}
+                onChange={e => setExcludedWords(e.target.checked ? excludedWords.filter(w => w !== word) : [...excludedWords, word])} />
+              {word}
+            </label>
+          ))}
+          {(registration?.length ?? 0) > 10 && <p>Selecione até 10 sobrenomes.</p>}
+        </fieldset>
+      )}
       {mode === 'multi' && (
         <Button
           type="button"
           variant="primary"
           size="md"
-          disabled={disabled || !canContinueMulti}
+          disabled={disabled || !canContinueMulti || (confirming && (registration?.length ?? 0) > 10)}
           className={`w-full !rounded-full transition-opacity ${
             canContinueMulti ? '' : '!opacity-30 !border-[#D4AF37]/30'
           }`}
           onClick={() =>
             onSubmitMulti(
               selectedOptions,
-              allowOther && otherText.trim() ? otherText.trim() : undefined
+              allowOther && otherText.trim() ? otherText.trim() : undefined,
+              confirming ? registration : undefined
             )
           }
         >

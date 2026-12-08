@@ -1,3 +1,4 @@
+import { validRegistration } from '../../shared/interactive-engine/name-preferences';
 import { namePreferencesSchema } from '../../backend/numerology/name-preferences-schema';
 import { getArquetipo } from '../../backend/numerology/archetypes';
 import type { APIRoute } from 'astro';
@@ -216,6 +217,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
     ? nomeNascimentoBody!.trim()
     : (rankingAnterior.nomeNascimento as string | undefined)?.trim() ||
       analysis!.nome_completo.trim();
+  if (!validRegistration(nomeNascimento, parsed.data.preferenciasNome?.sobrenomesRegistro)) {
+    return Response.json({ error: 'Sobrenome de registro inválido.' }, { status: 400 });
+  }
   const dataNascimento = chatOnly
     ? toPtBrDate(dataNascimentoBody!)
     : toPtBrDate(

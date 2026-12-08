@@ -1,3 +1,4 @@
+import { validRegistration } from '../../shared/interactive-engine/name-preferences';
 import { namePreferencesSchema } from '../../backend/numerology/name-preferences-schema';
 import { KEEP_OPTIONS, AVOID_OPTIONS, readPreferences } from '../../shared/interactive-engine/name-preferences';
 /**
@@ -51,7 +52,7 @@ const schema = z.object({
   sem_acento: z.boolean().optional(),
   /** Nomes já mostrados no chat (para "Gerar outras opções"). */
   excluir: z.array(z.string().max(150)).max(60).optional(),
-});
+}).refine(data => validRegistration(data.nome_completo, data.preferencias_nome?.sobrenomesRegistro), { path: ['preferencias_nome', 'sobrenomesRegistro'] });
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });

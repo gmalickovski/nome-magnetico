@@ -1,4 +1,4 @@
-import { preferenceQuestion, readPreferences } from '../../../../shared/interactive-engine/name-preferences';
+import { preferenceQuestion, readPreferences, registrationOptions } from '../../../../shared/interactive-engine/name-preferences';
 import { ChatArtisticPanel } from './ChatArtisticPanel.js';
 import { FluxoErrorBoundary } from '../FluxoErrorBoundary.js';
 import { httpError, reportFrontError, type CaminhoChat } from '../../../lib/report-front-error.js';
@@ -1715,7 +1715,8 @@ function NomeSocialChatInner({
   const handleQuestionnaireMulti = (
     stepId: string,
     ordered: Array<{ id: string; label: string }>,
-    otherText?: string
+    otherText?: string,
+    registration?: string[]
   ) => {
     if (loading) return;
     let nextCollect = applyQuestionnaireStep(
@@ -1724,6 +1725,9 @@ function NomeSocialChatInner({
       { optionIds: ordered.map((o) => o.id), labels: ordered.map((o) => o.label), otherText },
       sobrenomesDetectados
     );
+    if (stepId === 'preferencias_evitar') {
+      nextCollect.preferenciasNome = { ...nextCollect.preferenciasNome, sobrenomesRegistro: registration };
+    }
     if (stepId === 'onde_assina' && nomeArtisticoDraft.trim()) {
       nextCollect = { ...nextCollect, nomeArtistico: nomeArtisticoDraft.trim() };
     }
@@ -2968,8 +2972,9 @@ function NomeSocialChatInner({
                         onSubmitSingle={(id, label, other) =>
                           handleQuestionnaireSingle(msg.stepId!, id, label, other)
                         }
-                        onSubmitMulti={(ordered, other) =>
-                          handleQuestionnaireMulti(msg.stepId!, ordered, other)
+                        registrationWords={msg.stepId === 'preferencias_evitar' ? registrationOptions(confirmedName) : undefined}
+                        onSubmitMulti={(ordered, other, registration) =>
+                          handleQuestionnaireMulti(msg.stepId!, ordered, other, registration)
                         }
                         onToggleTrack={(option, selected) =>
                           capturePostHogEvent('chat_option_toggled', {

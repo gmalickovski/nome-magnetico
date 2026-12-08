@@ -4,6 +4,7 @@ export interface NamePreferences {
   evitar?: string[];
   manterTexto?: string;
   evitarTexto?: string;
+  sobrenomesRegistro?: string[];
 }
 
 export function cleanPreference(text = ''): string {
@@ -19,6 +20,18 @@ export function readPreferences(current?: NamePreferences, legacy?: string[]): N
 }
 
 const words = (text: string): string[] => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().match(/\p{L}+/gu) ?? [];
+
+const particles = new Set(['de', 'da', 'das', 'do', 'dos', 'e']);
+
+export function registrationOptions(source: string): string[] {
+  const tokens = source.normalize('NFC').match(/\p{L}+/gu) ?? [];
+  return [...new Set(tokens.slice(1).filter(token => !particles.has(words(token)[0]!)))];
+}
+
+export function validRegistration(source: string, selected?: string[]): boolean {
+  const available = words(source);
+  return !selected || selected.every(word => available.includes(words(word)[0]!));
+}
 
 /** Preferências positivas só distinguem opções já elegíveis. */
 export function keptFeatures(name: string, source: string, prefs?: NamePreferences, technique?: string, usage?: string): number {
@@ -42,7 +55,7 @@ export function acceptsName(name: string, source: string, prefs?: NamePreference
   const tokens = words(name);
   if (words(prefs.evitarTexto ?? '').some(word => word.length >= 3 && tokens.includes(word))) return false;
   const original = words(source);
-  if (avoid.includes('tirar_sobrenome') && original.slice(1).filter(word => !['de', 'da', 'das', 'do', 'dos', 'e'].includes(word)).some(word => !tokens.includes(word))) return false;
+  if (avoid.includes('tirar_sobrenome') && (prefs.sobrenomesRegistro ?? registrationOptions(source)).some(word => !tokens.includes(words(word)[0]!))) return false;
   if (avoid.includes('letra_dobrada')) {
     for (const token of tokens) {
       for (const pair of token.matchAll(/(\p{L})\1/gu)) {
