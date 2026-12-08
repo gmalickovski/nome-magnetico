@@ -1,6 +1,7 @@
 """Smoke da prévia com Chromium, fixture local e destinos públicos interceptados."""
 
 import os
+from pathlib import Path
 from uuid import uuid4
 from urllib.parse import urlparse
 from playwright.sync_api import expect, sync_playwright
@@ -31,6 +32,18 @@ with sync_playwright() as pw:
         refs = []
 
         def intercept(route):
+            # Exercita o onload público sem depender de Google Fonts na fixture.
+            if urlparse(
+                route.request.url
+            ).hostname == "fonts.googleapis.com" and route.request.frame.url.startswith(
+                public
+            ):
+                css = (
+                    Path("public/fonts/blog-preview.css")
+                    .read_text()
+                    .replace("./", public + "/fonts/")
+                )
+                return route.fulfill(content_type="text/css", body=css)
             if route.request.url.startswith(canonical + "/"):
                 refs.append(route.request.headers.get("referer"))
                 return route.fulfill(status=200, body="Destino público de fixture")
@@ -59,6 +72,13 @@ with sync_playwright() as pw:
         response = page.goto(public + "/blog/artigo-0")
         assert 'data-blog-theme="light"' in response.text()
         expect(page.locator("html")).to_have_attribute("data-blog-theme", "light")
+        assert page.evaluate("""async () => {
+            await document.fonts.ready;
+            const link = document.querySelector('link[href^="https://fonts.googleapis.com/css"]');
+            return link.media === 'all' && !!link.sheet &&
+              getComputedStyle(document.querySelector('article h1')).fontFamily.includes('Cinzel') &&
+              ['Cinzel','Inter'].every(name => [...document.fonts].some(f=>f.family===name && f.status==='loaded'));
+        }""")
         payload = {
             "slug": "tema-" + uuid4().hex,
             "title": "Tema da prévia",
