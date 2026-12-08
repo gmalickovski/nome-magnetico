@@ -1,4 +1,5 @@
 ---
+import { coverAlt } from '../../shared/blog/cover-alt';
 import BlogLayout from '../../layouts/BlogLayout.astro';
 import { BlogHeader } from '../../frontend/components/blog/BlogHeader';
 import { LandingFooter } from '../../frontend/components/landing/LandingFooter';
@@ -18,7 +19,7 @@ if (RETIRED_CATEGORIES.includes(activeCategory)) {
 
 let query = supabase
   .from('blog_posts')
-  .select('id, slug, title, description, category, produto_relacionado, published_at, content_markdown, is_featured, cover_image_url')
+  .select('id, slug, title, description, category, produto_relacionado, published_at, content_markdown, is_featured, cover_alt, cover_image_url')
   .eq('is_published', true)
   .order('is_featured', { ascending: false })
   .order('published_at', { ascending: false });
@@ -192,7 +193,7 @@ const pageTitle = activeCategory
                   <div class="hidden md:block relative overflow-hidden">
                     <img
                       src={featured.cover_image_url}
-                      alt={featured.title}
+                      alt={coverAlt(featured)}
                       width={560}
                       height={560}
                       loading="lazy"
@@ -207,7 +208,7 @@ const pageTitle = activeCategory
                   <div class="md:hidden w-full overflow-hidden" style="max-height:200px">
                     <img
                       src={featured.cover_image_url}
-                      alt={featured.title}
+                      alt={coverAlt(featured)}
                       width={800}
                       height={400}
                       loading="lazy"
@@ -246,7 +247,7 @@ const pageTitle = activeCategory
                       <div class="w-full overflow-hidden" style="aspect-ratio:16/9">
                         <img
                           src={post.cover_image_url}
-                          alt={post.title}
+                          alt={coverAlt(post)}
                           width={600}
                           height={338}
                           loading="lazy"

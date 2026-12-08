@@ -15,6 +15,7 @@ const updateSchema = z.object({
   content_markdown: z.string().optional(),
   produto_relacionado: z.enum(['nome_social', 'nome_bebe', 'nome_empresa']).nullable().optional(),
   author: z.string().optional(),
+  cover_alt: z.string().trim().max(200).nullable().optional(),
   cover_image_url: z.string().url().nullable().optional(),
   meta_title: z.string().nullable().optional(),
   meta_description: z.string().nullable().optional(),
