@@ -31,7 +31,7 @@ if (error) return new Response('Blog indisponível', { status: 503 });
 const counts: Record<string, number> = { '': allPosts.length };
 for (const post of allPosts) counts[post.category] = (counts[post.category] ?? 0) + 1;
 const posts = allPosts.filter(p => !activeCategory || p.category === activeCategory);
-function byline(p: typeof allPosts[number]) {
+function byline(p: NonNullable<typeof allPosts>[number]) {
   const updated = p.updated_at && Date.parse(p.updated_at) !== Date.parse(p.published_at);
   return resolveBlogAuthor(p.author).name + ' · ' + (updated ? 'Atualizado em ' : '') + formatDate(updated ? p.updated_at : p.published_at);
 }
