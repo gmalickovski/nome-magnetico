@@ -16,9 +16,9 @@ function PathExample() {
   return (
     <div className="nm-how-frame space-y-4">
       <p className="text-lg font-semibold text-chat-ink">{CHAT_SCRIPTS.social.exchanges[0].jevPrompt}</p>
-      <ul className="grid gap-2">
+      <ul className="list-disc space-y-1 pl-5">
         {examples.map(({ theme }) => (
-          <li key={theme} className="rounded-xl border border-white/10 bg-chat-bubble px-4 py-3 text-base text-chat-ink">
+          <li key={theme} className="text-base leading-relaxed text-chat-ink">
             {CHAT_SCRIPTS[theme].pathLabel}
           </li>
         ))}
