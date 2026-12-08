@@ -1,4 +1,5 @@
 ---
+import { articleHref } from '../../shared/blog/preview-href';
 import sanitizeHtml from 'sanitize-html';
 import { categoryLabels as CATEGORIA_LABEL } from '../../shared/blog/categories';
 import { coverAlt } from '../../shared/blog/cover-alt';
@@ -21,7 +22,8 @@ const supabase = createClient(
   import.meta.env.PUBLIC_SUPABASE_ANON_KEY
 );
 
-const { post, themeNonce, preview = false } = Astro.props;
+const { post, preview = false } = Astro.props;
+const href = (path: string) => articleHref(path, preview);
 
 // Parse markdown
 let contentHtml = await marked.parse(post.content_markdown ?? '', { gfm: true });
@@ -30,6 +32,14 @@ if (preview) {
   contentHtml = sanitizeHtml(contentHtml, {
     allowedTags: [...sanitizeHtml.defaults.allowedTags, 'img'],
     allowedAttributes: { a: ['href', 'title'], img: ['src', 'alt', 'title'] },
+    transformTags: {
+      a: (tagName, attribs) => {
+        const target = href(attribs.href ?? '');
+        if (target) attribs.href = target;
+        else delete attribs.href;
+        return { tagName, attribs };
+      },
+    },
     allowedSchemes: ['https', 'http', 'mailto'],
   });
 }
@@ -63,8 +73,8 @@ while ((m = tocRegex.exec(contentHtml)) !== null) {
 }
 
 const blogGlossaryTerms = await listPublishedGlossaryTerms();
-contentHtml = linkGlossaryTermsInHtml(contentHtml, blogGlossaryTerms, {
-  baseHref: '/glossario',
+contentHtml = linkGlossaryTermsInHtml(contentHtml, preview ? blogGlossaryTerms.filter(term => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(term.slug)) : blogGlossaryTerms, {
+  baseHref: preview ? 'https://www.nomemagnetico.com.br/glossario' : '/glossario',
 });
 
 // Artigos relacionados (mesma categoria ou mesmo produto, excluindo o atual)
@@ -145,7 +155,7 @@ const wasUpdated = Boolean(
 
 <BlogLayout
   noIndex={preview}
-  {themeNonce}
+  staticFonts={preview}
   title={post.title}
   description={post.description ?? `Leia sobre ${post.title} no blog de numerologia cabalística do Nome Magnético.`}
   keywords={seoKeywords || 'numerologia cabalística, nome magnético, bloqueios energéticos'}
@@ -157,7 +167,7 @@ const wasUpdated = Boolean(
   articleModifiedTime={post.updated_at ?? post.published_at ?? post.created_at}
   articleAuthor={author}
 >
-  <BlogHeader client:load activeCategory={categorySlug ?? ''} />
+  <BlogHeader {preview} client:load activeCategory={categorySlug ?? ''} />
 
   <main class="blog-main min-h-screen pt-[120px] sm:pt-[124px] lg:pt-[134px] pb-12 md:pb-20">
     <slot name="review" />
@@ -171,13 +181,13 @@ const wasUpdated = Boolean(
 
           {/* Breadcrumb */}
           <nav class="blog-breadcrumb flex flex-wrap items-center gap-1 sm:gap-2 text-[10px] sm:text-xs blog-secondary-text mb-5 sm:mb-6" aria-label="Navegação estrutural">
-            <a href="/" class="blog-secondary-link transition-colors">Início</a>
+            <a href={href('/')} class="blog-secondary-link transition-colors">Início</a>
             <span aria-hidden="true">›</span>
-            <a href="/blog" class="blog-secondary-link transition-colors">Blog</a>
+            <a href={href('/blog')} class="blog-secondary-link transition-colors">Blog</a>
             {categorySlug && !RETIRED_CATEGORIES.includes(categorySlug) && (
               <>
                 <span aria-hidden="true">›</span>
-                <a href={`/blog?categoria=${categorySlug}`} class="blog-secondary-link transition-colors">
+                <a href={href(`/blog?categoria=${categorySlug}`)} class="blog-secondary-link transition-colors">
                   {CATEGORIA_LABEL[categorySlug] ?? categorySlug}
                 </a>
               </>
@@ -273,7 +283,7 @@ const wasUpdated = Boolean(
                 <strong class="text-[#e5e2e1]">{author.name}</strong>, com revisão pela metodologia Nome Magnético:
                 cálculo do Triângulo da Vida, identificação de bloqueios e leitura simbólica aplicada ao nome.
               </p>
-              <a href="/blog/sobre" class="inline-flex mt-3 text-xs text-[#D4AF37] hover:text-[#f2ca50] transition-colors">
+              <a href={href('/blog/sobre')} class="inline-flex mt-3 text-xs text-[#D4AF37] hover:text-[#f2ca50] transition-colors">
                 Conheça o blog e a metodologia
               </a>
             </div>
@@ -353,13 +363,13 @@ const wasUpdated = Boolean(
                 </p>
                 <div class="flex flex-col sm:flex-row gap-3 justify-center">
                   <a
-                    href={PRODUTO_HREF[post.produto_relacionado]}
+                    href={href(PRODUTO_HREF[post.produto_relacionado])}
                     class="inline-block bg-[#D4AF37] text-[#1A1A1A] font-bold px-6 sm:px-8 py-3 sm:py-3.5 rounded-2xl hover:bg-[#f2ca50] transition-all duration-300 hover:scale-[1.02] active:scale-[0.99] shadow-lg shadow-[#D4AF37]/20 text-sm"
                   >
                     Ver Análise de {PRODUTO_LABEL[post.produto_relacionado]}
                   </a>
                   <a
-                    href="/analise-gratuita"
+                    href={href('/analise-gratuita')}
                     class="blog-cta-secondary inline-block border border-[#D4AF37]/40 text-[#D4AF37] font-medium px-6 sm:px-8 py-3 sm:py-3.5 rounded-2xl hover:bg-[#D4AF37]/10 transition-all duration-300 text-sm"
                   >
                     Teste Gratuito Primeiro
@@ -376,7 +386,7 @@ const wasUpdated = Boolean(
               <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {related.map(rel => (
                   <a
-                    href={`/blog/${rel.slug}`}
+                    href={href(`/blog/${rel.slug}`)}
                     class="blog-card group flex flex-col bg-white/3 border border-white/8 rounded-2xl p-5 hover:border-[#D4AF37]/25 hover:bg-white/4 transition-all duration-300"
                   >
                     {catLabel(rel) && (
@@ -398,7 +408,7 @@ const wasUpdated = Boolean(
 
           {/* Navegação final */}
           <div class="mt-10 sm:mt-12 pt-5 sm:pt-6 border-t border-white/8 flex items-center justify-between">
-            <a href="/blog" class="blog-secondary-link text-xs sm:text-sm transition-colors">
+            <a href={href('/blog')} class="blog-secondary-link text-xs sm:text-sm transition-colors">
               Voltar para o Blog
             </a>
             <div class="flex items-center gap-3">
@@ -421,7 +431,9 @@ const wasUpdated = Boolean(
 
         {/* ── MOBILE TOC: botão flutuante + bottom sheet (só quando há TOC) ── */}
         {toc.length >= 3 && (
-          <MobileTOC client:load items={toc} />
+          preview ? <details class="lg:hidden my-4"><summary>Índice do artigo</summary>
+            <nav aria-label="Índice do artigo">{toc.map(item => <a class="block py-2 underline" href={`#${item.id}`}>{item.text}</a>)}</nav>
+          </details> : <MobileTOC client:load items={toc} />
         )}
 
       </div>
@@ -429,7 +441,7 @@ const wasUpdated = Boolean(
   </main>
 
   <GlossaryTermOverlay client:load baseHref="/glossario" />
-  <LandingFooter client:visible />
+  <LandingFooter {preview} client:visible />
 </BlogLayout>
 
 <script is:inline>
