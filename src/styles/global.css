@@ -125,24 +125,11 @@
 }
 
 /* =============================================
-   BLOG — TEMA CLARO / ESCURO
+   BLOG — TEMA CLARO
    ============================================= */
 
-/* Variáveis do tema escuro (padrão) */
-:root,
-[data-blog-theme="dark"] {
-  --blog-bg: #111111;
-  --blog-surface: rgba(255, 255, 255, 0.03);
-  --blog-surface-h: rgba(255, 255, 255, 0.04);
-  --blog-border: rgba(255, 255, 255, 0.08);
-  --blog-border-h: rgba(212, 175, 55, 0.25);
-  --blog-text-secondary: theme('colors.brand.text-secondary');
-  --blog-gold: #D4AF37;
-  --blog-gold-dim: rgba(212, 175, 55, 0.4);
-}
-
-/* Variáveis do tema claro */
 [data-blog-theme="light"] {
+  color-scheme: light;
   --blog-bg: #faf9f7;
   --blog-surface: rgba(0, 0, 0, 0.025);
   --blog-surface-h: rgba(0, 0, 0, 0.04);

@@ -15,7 +15,7 @@ export interface Props {
   ogImageAlt?: string;
   // Article-specific
   noIndex?: boolean;
-  themeNonce?: string;
+  staticFonts?: boolean;
   isArticle?: boolean;
   articlePublishedTime?: string;
   articleModifiedTime?: string;
@@ -104,26 +104,18 @@ const schemaBreadcrumb = isArticle && articleSlug ? {
 
 <BaseLayout
   noIndex={Astro.props.noIndex}
-  staticFonts={Boolean(Astro.props.themeNonce)}
+  staticFonts={Astro.props.staticFonts}
   title={title}
   description={description}
   keywords={keywords}
   ogImageAlt={ogImageAlt}
   ogImage={ogImage}
+  blogTheme="light"
   ogType={isArticle ? 'article' : 'website'}
   articlePublishedTime={articlePublishedTime}
   articleModifiedTime={articleModifiedTime}
 >
   <Fragment slot="head">
-    <script is:inline nonce={Astro.props.themeNonce}>
-      (function(){
-        try {
-          var s = localStorage.getItem('blog-theme');
-          var sys = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-          document.documentElement.setAttribute('data-blog-theme', s || sys);
-        } catch(e) {}
-      })();
-    </script>
     <style>
       /* TOC lateral: scrollável via roda do mouse, sem scrollbar visível.
          Quando o ponteiro está sobre o índice → roda rola o índice.
