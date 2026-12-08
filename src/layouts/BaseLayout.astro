@@ -19,6 +19,7 @@ export interface Props {
   articleModifiedTime?: string;
   opsShell?: boolean;
   scrollBody?: boolean;
+  blogTheme?: 'light';
 }
 
 const {
@@ -34,6 +35,7 @@ const {
   articleModifiedTime,
   opsShell = false,
   scrollBody = false,
+  blogTheme,
 } = Astro.props;
 
 const siteOrigin = (Astro.site ?? new URL('https://www.nomemagnetico.com.br')).origin;
@@ -57,7 +59,7 @@ const sentry = getSentryRuntimeConfig();
 ---
 
 <!DOCTYPE html>
-<html lang="pt-BR" data-adsense-path={adSensePage ? Astro.url.pathname : undefined} data-paid-attribution={paidAttribution ? '1' : '0'} data-ga4-id={ga4MeasurementId}>
+<html lang="pt-BR" data-blog-theme={blogTheme} data-adsense-path={adSensePage ? Astro.url.pathname : undefined} data-paid-attribution={paidAttribution ? '1' : '0'} data-ga4-id={ga4MeasurementId}>
   <head>
     <meta charset="UTF-8" />
     {sentry && <meta name="nm-sentry-dsn" content={sentry.dsn} />}
@@ -166,7 +168,7 @@ const sentry = getSentryRuntimeConfig();
     <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
     <!-- Fontes com font-display=swap para não bloquear renderização -->
     <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;500&display=swap"
+      href={Astro.props.staticFonts ? "/fonts/blog-preview.css" : "https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;500&display=swap"}
       rel="stylesheet"
       media={Astro.props.staticFonts ? "all" : "print"}
       onload={Astro.props.staticFonts ? undefined : "this.media='all'"}
