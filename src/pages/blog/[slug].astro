@@ -20,15 +20,19 @@ const supabase = createClient(
 
 const { slug } = Astro.params;
 
-const { data: post } = await supabase
+const { data: post, error } = await supabase
   .from('blog_posts')
   .select('*')
   .eq('slug', slug)
   .eq('is_published', true)
-  .single();
+  .maybeSingle();
+
+if (error) {
+  return new Response('O blog está temporariamente indisponível.', { status: 503, headers: { 'Cache-Control': 'no-store' } });
+}
 
 if (!post) {
-  return Astro.redirect('/blog', 302);
+  return Astro.rewrite('/404');
 }
 
 // Parse markdown
