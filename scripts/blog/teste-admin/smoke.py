@@ -31,7 +31,11 @@ with sync_playwright() as pw:
         )
         page = ctx.new_page()
         page.set_default_timeout(12000)
-        page.goto(admin + "/blog")
+        page.goto(admin + "/")
+        page.get_by_role(
+            "button" if w == 390 else "link", name="Blog", exact=True
+        ).click()
+        expect(page).to_have_url(admin + "/blog")
         slug = "revisao-" + uuid4().hex
         title = "Rascunho " + slug
         page.get_by_role("button", name="Novo rascunho").click()
