@@ -197,7 +197,7 @@ export function captureViewOffer(): void {
   }
 }
 
-function hasAnalyticsConsent(): boolean {
+export function hasAnalyticsConsent(): boolean {
   return readLocalStorage('nm-cookie-consent') === 'all';
 }
 
