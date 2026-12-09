@@ -56,3 +56,33 @@ test('deploy confirmation drives both candidate entries; failed smoke and lookup
     }
   }
 });
+
+// Sanitized node contracts from the read-only workflow inspection. No n8n
+// credential, transport or destination is instantiated by this simulation.
+test('inactive workflow routes webhook and polling items to local sinks', async () => {
+  const project = 'nome-magnetico';
+  const issue = { id: '123', count: '1' };
+  const webhook = { resource: 'event_alert', body: { data: { event: { event_id: eventID, issue_id: issue.id } } } };
+  const alarm = { ok: true, acionar: true, fluxo: 'site-geral', critico: true };
+  for (const source of ['webhook', 'poll']) {
+    for (const scenario of ['confirmed', 'release mismatch', 'missing receipt', 'missing detail', 'real error', '503']) {
+      const deliveries = [];
+      const detail = structuredClone(event);
+      detail.release = { version: 'fixture' };
+      if (scenario === 'real error') detail.entries[0].data.values[0].value = 'Checkout failed';
+      if (scenario === '503') detail.contexts = { response: { status_code: 503 } };
+      const ledger = scenario === 'missing receipt' ? [] : [{ project, eventId: eventID,
+        release: scenario === 'release mismatch' ? 'another-release' : 'fixture' }];
+      const reads = {
+        listIssueEvents: async () => ({ ids: [eventID], complete: true }),
+        getEvent: async () => scenario === 'missing detail' ? null : detail,
+        getReceipts: async (scope, ids) => ledger.filter(row => row.project === scope && ids.includes(row.eventId)),
+      };
+      const item = await routeWorkflowItem({ source, project, alarm, webhook, issue }, reads);
+      if (item) deliveries.push(item);
+      assert.deepEqual(deliveries, scenario === 'confirmed' ? [] : [alarm], source + ': ' + scenario);
+    }
+  }
+});
+
+import { routeWorkflowItem } from './dev445-smoke.mjs';

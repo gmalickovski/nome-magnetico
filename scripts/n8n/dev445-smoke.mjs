@@ -66,3 +66,23 @@ export async function classifyCandidate(candidate, { getEvent, listIssueEvents, 
     return 'alert';
   }
 }
+
+// Insert after the existing authentication and "Acionar?" decision. alarm
+// is the classified node output; webhook/issue are the ORIGINAL input items,
+// because both normalizers discard fields required for correlation.
+export async function routeWorkflowItem({ source, project, alarm, webhook, issue }, reads) {
+  if (alarm?.ok !== true || alarm.acionar !== true) return null;
+  const raw = webhook?.body?.data?.event;
+  const candidate = { source, project, authenticated: true, issue, eventID: raw?.event_id };
+  if (source === 'webhook') {
+    if (webhook?.resource !== 'event_alert' || !/^\d+$/.test(raw?.issue_id)) return alarm;
+    // The event detail must also belong to the issue that triggered the alert.
+    const reader = reads;
+    const getEvent = async (scope, id) => {
+      const detail = await reader.getEvent(scope, id);
+      return detail?.groupID === String(raw.issue_id) ? detail : null;
+    };
+    reads = { ...reads, getEvent };
+  }
+  return await classifyCandidate(candidate, reads) === 'smoke' ? null : alarm;
+}
