@@ -1,5 +1,6 @@
 import type { AreaFocoNomeMagnetico } from './copy';
 import type { ContextualRadarAxis } from './motor-radar';
+import { ondeAssinaLabel } from './questionnaire-context-chips';
 
 export const CONTEXTUAL_RADAR_VERSION = 'contextual-v1';
 
@@ -27,7 +28,11 @@ export function resolveRadarContext(data: any, ranking: any = data?.ranking) {
   return {
     areaFoco,
     ondeAssinaRaw,
-    contextChips: [...(typeof assinatura === 'string' && assinatura.trim() ? [assinatura.trim()] : []), ...ondeAssinaRaw],
+    // DEV-421: o radar usa as chaves; o "Seu contexto" mostra o texto, sem repetir nem chave crua.
+    contextChips: [...new Set([
+      ...(typeof assinatura === 'string' && assinatura.trim() ? [assinatura.trim()] : []),
+      ...ondeAssinaRaw.map(ondeAssinaLabel).filter((x): x is string => Boolean(x)),
+    ])],
     hasContext: Boolean(areaFoco || ondeAssinaRaw.length),
   };
 }

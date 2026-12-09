@@ -105,6 +105,7 @@ export interface DescontoRegra {
   codigo: string;
   pontos: number;
   tetoCategoria: number;
+  itens?: { codigo: string; pontos: number }[];
   fonte?: string;
   detalhe?: string;
 }
@@ -250,13 +251,14 @@ function descontosDebitos(debitos: DebitoCarmicoInfo[]): {
 
 function descontosContagem(
   categoria: 'tendencias_ocultas' | 'licoes_carmicas',
-  quantidade: number,
+  codigos: number[],
+  detalhar: boolean,
 ): { pontos: number; linha: DescontoRegra | null } {
   const cfg =
     categoria === 'tendencias_ocultas'
       ? SCORE_CONFIG_V3.tendenciasOcultas
       : SCORE_CONFIG_V3.licoesCarmicas;
-  const bruto = quantidade * cfg.porItem;
+  const bruto = codigos.length * cfg.porItem;
   const { aplicados } = aplicarTetoCategoria(bruto, cfg.tetoCategoria);
   return {
     pontos: aplicados,
@@ -267,7 +269,8 @@ function descontosContagem(
             codigo: 'contagem',
             pontos: aplicados,
             tetoCategoria: cfg.tetoCategoria,
-            fonte: String(quantidade),
+            fonte: String(codigos.length),
+            ...(detalhar && { itens: codigos.map((codigo) => ({ codigo: String(codigo), pontos: cfg.porItem })) }),
           }
         : null,
   };
@@ -289,6 +292,7 @@ function coletarReflexos(todos: TodosTriangulos): ReflexoSequencia[] {
 function calcularScoreV3Interno(
   nomeCompleto: string,
   dataNascimento: string,
+  detalharDescontos = false,
 ): Omit<AvaliacaoScoreNome, 'potencial'> & { potencial?: number } {
   const todos = calcularTodosTriangulos(nomeCompleto, dataNascimento);
   const expressao = calcularExpressao(nomeCompleto);
@@ -310,10 +314,10 @@ function calcularScoreV3Interno(
   const deb = descontosDebitos(debitos);
   descontos.push(...deb.linhas.filter(l => l.codigo !== 'TETO' || l.pontos > 0));
 
-  const tend = descontosContagem('tendencias_ocultas', tendencias.length);
+  const tend = descontosContagem('tendencias_ocultas', tendencias.map(({ numero }) => numero), detalharDescontos);
   if (tend.linha) descontos.push(tend.linha);
 
-  const lic = descontosContagem('licoes_carmicas', licoes.length);
+  const lic = descontosContagem('licoes_carmicas', licoes.map(({ numero }) => numero), detalharDescontos);
   if (lic.linha) descontos.push(lic.linha);
 
   const totalDesconto =
@@ -360,9 +364,9 @@ export function calcularPotencialV3(nomeNascimento: string, dataNascimento: stri
 export function avaliarNome(
   nomeCompleto: string,
   dataNascimento: string,
-  opts?: { potencial?: number; calcularPotencial?: boolean },
+  opts?: { potencial?: number; calcularPotencial?: boolean; detalharDescontos?: boolean },
 ): AvaliacaoScoreNome {
-  const core = calcularScoreV3Interno(nomeCompleto.trim(), dataNascimento);
+  const core = calcularScoreV3Interno(nomeCompleto.trim(), dataNascimento, opts?.detalharDescontos);
   const potencial = opts?.potencial ?? (opts?.calcularPotencial ? calcularPotencialV3(nomeCompleto, dataNascimento) : core.score_v3);
   return {
     ...core,

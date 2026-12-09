@@ -125,29 +125,19 @@
 }
 
 /* =============================================
-   BLOG — TEMA CLARO / ESCURO
+   BLOG — TEMA CLARO
    ============================================= */
 
-/* Variáveis do tema escuro (padrão) */
-:root,
-[data-blog-theme="dark"] {
-  --blog-bg: #111111;
-  --blog-surface: rgba(255, 255, 255, 0.03);
-  --blog-surface-h: rgba(255, 255, 255, 0.04);
-  --blog-border: rgba(255, 255, 255, 0.08);
-  --blog-border-h: rgba(212, 175, 55, 0.25);
-  --blog-gold: #D4AF37;
-  --blog-gold-dim: rgba(212, 175, 55, 0.4);
-}
-
-/* Variáveis do tema claro */
 [data-blog-theme="light"] {
+  color-scheme: light;
   --blog-bg: #faf9f7;
   --blog-surface: rgba(0, 0, 0, 0.025);
   --blog-surface-h: rgba(0, 0, 0, 0.04);
   --blog-border: rgba(0, 0, 0, 0.08);
   --blog-border-h: rgba(146, 112, 10, 0.35);
-  --blog-gold: #92700a;
+  --blog-text-primary: #1c1917;
+  --blog-text-secondary: #57534e;
+  --blog-gold: #7a5908;
   --blog-gold-dim: rgba(146, 112, 10, 0.4);
 }
 
@@ -159,6 +149,21 @@
 /* Container principal das páginas de blog */
 .blog-main {
   background-color: var(--blog-bg);
+}
+
+.blog-secondary-text,
+.blog-secondary-link {
+  color: var(--blog-text-secondary);
+}
+
+.blog-secondary-link:is(:hover, :focus-visible, :active),
+.blog-card-link-label {
+  color: var(--blog-gold);
+}
+
+.blog-secondary-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 /* Cards do blog */
@@ -187,23 +192,23 @@
 
 /* "Próximo Passo" label */
 [data-blog-theme="light"] .blog-cta-label {
-  color: #92700a !important;
+  color: var(--blog-gold) !important;
 }
 
 /* Título do CTA */
 [data-blog-theme="light"] .blog-cta-title {
-  color: #1c1917 !important;
+  color: var(--blog-text-primary) !important;
 }
 
 /* Descrição do CTA */
 [data-blog-theme="light"] .blog-cta-desc {
-  color: #57534e !important;
+  color: var(--blog-text-secondary) !important;
 }
 
 /* Botão secundário "Teste Gratuito" no light mode */
 [data-blog-theme="light"] .blog-cta-secondary {
   border-color: rgba(146, 112, 10, 0.5) !important;
-  color: #92700a !important;
+  color: var(--blog-gold) !important;
 }
 [data-blog-theme="light"] .blog-cta-secondary:hover {
   background-color: rgba(146, 112, 10, 0.08) !important;
@@ -217,33 +222,41 @@
 [data-blog-theme="light"] .blog-header .text-\[\#e5e2e1\],
 [data-blog-theme="light"] .blog-main .text-\[\#e5e2e1\],
 [data-blog-theme="light"] .blog-main .text-white {
-  color: #1c1917 !important;
+  color: var(--blog-text-primary) !important;
 }
 
 [data-blog-theme="light"] .blog-header input {
-  color: #1c1917 !important;
+  color: var(--blog-text-primary) !important;
   background-color: rgba(0,0,0,0.03) !important;
   border-color: rgba(0,0,0,0.1) !important;
 }
 [data-blog-theme="light"] .blog-header input::placeholder {
-  color: #78716c !important;
+  color: var(--blog-text-secondary) !important;
 }
 
-[data-blog-theme="light"] .blog-main .text-gray-400 { color: #57534e !important; }
-[data-blog-theme="light"] .blog-main .text-gray-500 { color: #78716c !important; }
-[data-blog-theme="light"] .blog-main .text-gray-600 { color: #a8a29e !important; }
-[data-blog-theme="light"] .blog-main .text-gray-700 { color: #c2bfbb !important; }
+/* Os cinzas de superfícies escuras também aparecem em links, chips e metadados. */
+[data-blog-theme="light"] :is(.blog-main, .blog-header)
+  :is(.text-gray-300, .text-gray-400, .text-gray-500, .text-gray-600, .text-gray-700) {
+  color: var(--blog-text-secondary) !important;
+}
 
-[data-blog-theme="light"] .blog-header .text-gray-400,
-[data-blog-theme="light"] .blog-header .text-gray-500,
-[data-blog-theme="light"] .blog-header .text-gray-600 {
-  color: #57534e !important;
+[data-blog-theme="light"] .blog-main .blog-quick-link:is(:hover, :focus-visible, :active, [aria-current="page"]) {
+  color: var(--blog-text-primary) !important;
+}
+
+[data-blog-theme="light"] .blog-main .blog-quick-link:focus-visible {
+  outline: 2px solid var(--blog-text-primary);
+  outline-offset: 2px;
+}
+
+[data-blog-theme="light"] .blog-breadcrumb a:hover {
+  color: var(--blog-gold) !important;
 }
 
 /* Dourado adapta para light (contraste suficiente em fundo branco) */
 [data-blog-theme="light"] .blog-main .text-\[\#D4AF37\],
 [data-blog-theme="light"] .blog-header .text-\[\#D4AF37\] {
-  color: #92700a !important;
+  color: var(--blog-gold) !important;
 }
 
 /* EXCEÇÃO: texto dourado dentro de botão escuro/colorido — manter legível */
@@ -260,8 +273,9 @@
 }
 
 [data-blog-theme="light"] .blog-main .text-\[\#D4AF37\]\/60,
-[data-blog-theme="light"] .blog-main .text-\[\#D4AF37\]\/40 {
-  color: rgba(146, 112, 10, 0.8) !important;
+[data-blog-theme="light"] .blog-main .text-\[\#D4AF37\]\/40,
+[data-blog-theme="light"] .blog-header .text-\[\#D4AF37\]\/80 {
+  color: var(--blog-gold) !important;
 }
 
 /* Bordas e Backgrounds Brancos viram Pretos no Light Mode */
@@ -284,13 +298,13 @@
 
 /* Prose (artigo) — inverte cores mesmo com utility classes do Tailwind Typography configuradas fixas */
 [data-blog-theme="light"] .prose-invert :is(h1, h2, h3, h4, h5, h6, strong) {
-  color: #1c1917 !important;
+  color: var(--blog-text-primary) !important;
 }
 [data-blog-theme="light"] .prose-invert :is(p, li, em, blockquote, th, td) {
   color: #44403c !important;
 }
 [data-blog-theme="light"] .prose-invert a {
-  color: #92700a !important;
+  color: var(--blog-gold) !important;
 }
 /* Linhas divisórias das seções do artigo (hr gerado pelo Markdown) */
 [data-blog-theme="light"] .prose-invert hr {
@@ -299,11 +313,11 @@
 }
 
 [data-blog-theme="light"] .prose-invert blockquote {
-  border-left-color: #92700a !important;
+  border-left-color: var(--blog-gold) !important;
   background-color: rgba(0, 0, 0, 0.03) !important;
 }
 [data-blog-theme="light"] .prose-invert code {
-  color: #92700a !important;
+  color: var(--blog-gold) !important;
   background-color: rgba(0, 0, 0, 0.05) !important;
 }
 [data-blog-theme="light"] .prose-invert pre {
@@ -311,7 +325,7 @@
   border-color: rgba(0, 0, 0, 0.1) !important;
 }
 [data-blog-theme="light"] .prose-invert pre code {
-  color: #57534e !important;
+  color: var(--blog-text-secondary) !important;
   background-color: transparent !important;
 }
 
@@ -363,7 +377,7 @@
   border-bottom-color: rgba(0, 0, 0, 0.08) !important;
 }
 [data-blog-theme="light"] .blog-header span.text-\[\#e5e2e1\] {
-  color: #1c1917 !important;
+  color: var(--blog-text-primary) !important;
 }
 
 [data-blog-theme="light"] .blog-dropdown {
@@ -372,10 +386,10 @@
 }
 
 [data-blog-theme="light"] .blog-dropdown a {
-  color: #57534e;
+  color: var(--blog-text-secondary);
 }
 [data-blog-theme="light"] .blog-dropdown a:hover {
-  color: #1c1917;
+  color: var(--blog-text-primary);
   background-color: rgba(0, 0, 0, 0.03);
 }
 
@@ -393,20 +407,20 @@
 }
 
 [data-blog-theme="light"] .blog-mobile-toc p {
-  color: #78716c !important;
+  color: var(--blog-text-secondary) !important;
 }
 
 [data-blog-theme="light"] .blog-mobile-toc button {
-  color: #78716c !important;
+  color: var(--blog-text-secondary) !important;
 }
 
 [data-blog-theme="light"] .blog-mobile-toc a {
-  color: #57534e;
+  color: var(--blog-text-secondary);
   border-color: rgba(0, 0, 0, 0.08);
 }
 
 [data-blog-theme="light"] .blog-mobile-toc a:hover {
-  color: #1c1917;
+  color: var(--blog-text-primary);
   border-color: rgba(146, 112, 10, 0.28);
 }
 
@@ -416,18 +430,18 @@
 }
 [data-blog-theme="light"] .blog-footer p,
 [data-blog-theme="light"] .blog-footer a {
-  color: #57534e !important;
+  color: var(--blog-text-secondary) !important;
 }
 [data-blog-theme="light"] .blog-footer a:hover {
-  color: #92700a !important;
+  color: var(--blog-gold) !important;
 }
 [data-blog-theme="light"] .blog-footer h3,
 [data-blog-theme="light"] .blog-footer h4 {
-  color: #1c1917 !important;
+  color: var(--blog-text-primary) !important;
 }
 
 /* Tags de Categorias no Light Mode (Cores de Contraste Vibrantes) */
-[data-blog-theme="light"] .blog-main .text-amber-400 { color: #d97706 !important; }
+[data-blog-theme="light"] .blog-main .text-amber-400 { color: theme('colors.amber.800') !important; }
 [data-blog-theme="light"] .blog-main .bg-amber-500\/15 { background-color: rgba(217, 119, 6, 0.15) !important; }
 
 [data-blog-theme="light"] .blog-main .text-purple-300 { color: #7e22ce !important; }

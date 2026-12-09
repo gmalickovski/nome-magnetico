@@ -1,11 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { track, trackBeginCheckout } from '../../lib/analytics';
-import { withAuthUtm } from '../../lib/utm';
+import { hasCheckoutPrice, PUBLIC_OFFER_PATH } from '../../lib/public-checkout';
 import type { PriceInfo, ActivePromotion } from '../../../backend/payments/prices';
 import { Price, priceInfoToPriceProps } from '../ui/Price';
 import { CheckoutModal } from '../purchase/CheckoutModal';
 import { checkoutFailureMessage, isCheckoutEmailNotConfirmed, postCreateCheckoutWithPriceConfirm } from '../../lib/checkout-api';
-import { withLinkedCoupon } from '../../../shared/checkout-coupon-link';
 import { EmailConfirmationPrompt } from '../app/EmailConfirmationPrompt';
 import type { SellableProductType } from '../../../shared/product-labels';
 import {
@@ -24,10 +23,10 @@ type ProductType = SellableProductType;
 const PRICE_UNAVAILABLE: PriceInfo = { cents: 0, formatted: 'Indisponível', hasDiscount: false };
 
 const NOME_SOCIAL_DELIVERABLES = [
-  'um chat com três caminhos: nome social, nome artístico e nome do bebê',
+  'escolha um caminho no chat: Nome Social, Nome Artístico ou Nome do Bebê',
   '3 sugestões sem bloqueios, mais 6 quando quiser, cada uma com nota de 0 a 100',
-  'teste até 5 nomes seus, calculados sem interferência do sistema',
-  'arquétipo do nome, lições kármicas e leitura complementar dos triângulos Pessoal, Social e do Destino',
+  'teste até 5 nomes seus, com o mesmo cálculo aplicado a todos eles',
+  'leituras e orientações de acordo com o caminho escolhido',
   'PDF do seu caminho, com guia para começar a usar o nome',
 ] as const;
 
@@ -51,7 +50,7 @@ function displayPrice(
   if (promotion && applies && priceInfo.hasDiscount && priceInfo.discountedFormatted) {
     return priceInfo.discountedFormatted;
   }
-  return priceInfo.formatted;
+  return priceInfo.baseFormatted ?? priceInfo.formatted;
 }
 
 interface PricingSectionProps {
@@ -60,6 +59,8 @@ interface PricingSectionProps {
   hqPrices?: Record<string, PriceInfo>;
   promotion?: ActivePromotion | null;
   isLoggedIn?: boolean;
+  publicOfferHref?: string;
+  offerContext?: 'social' | 'artistico' | 'bebe';
 }
 
 export function PricingSection({
@@ -67,6 +68,8 @@ export function PricingSection({
   hqPrices,
   promotion,
   isLoggedIn = false,
+  publicOfferHref = `${PUBLIC_OFFER_PATH}#oferta`,
+  offerContext,
 }: PricingSectionProps) {
   const [checkoutProduct, setCheckoutProduct] = useState<ProductType | null>(null);
   const [emailNotConfirmed, setEmailNotConfirmed] = useState(false);
@@ -92,7 +95,7 @@ export function PricingSection({
     if (!isLoggedIn) return;
     const params = new URLSearchParams(window.location.search);
     const product = params.get('checkout') as ProductType | null;
-    if (product === 'nome_social') {
+    if (product === 'nome_social' && hasCheckoutPrice(resolvedPrices[product]?.cents)) {
       const priceInfo = resolvedPrices[product] ?? PRICE_UNAVAILABLE;
       track('checkout_start', {
         produto: product,
@@ -120,10 +123,13 @@ export function PricingSection({
 
   const planId: ProductType = 'nome_social';
   const priceInfo = resolvedPrices[planId] ?? PRICE_UNAVAILABLE;
-  const priceUnavailableOnHq = !resolvedPrices[planId]?.cents;
+  const priceUnavailableOnHq = !hasCheckoutPrice(resolvedPrices[planId]?.cents);
+  const offerTitle = offerContext === 'artistico' ? 'Análise Completa · Nome Artístico'
+    : offerContext === 'bebe' ? 'Análise Completa · Nome do Bebê'
+    : offerContext === 'social' ? 'Análise Completa · Nome Social' : 'Análise Completa Nome Magnético';
   const priceProps = priceInfoToPriceProps(planId, {
     formatted: displayPrice(priceInfo, promotion, planId),
-    discountedFormatted: priceInfo.discountedFormatted,
+    discountedFormatted: promotion && promotionAppliesToProduct(promotion, planId) && priceInfo.hasDiscount ? priceInfo.discountedFormatted : undefined,
     hasDiscount: Boolean(promotion && promotionAppliesToProduct(promotion, planId) && priceInfo.hasDiscount),
     validUntilLabel: priceInfo.validUntilLabel,
     baseFormatted: priceInfo.baseFormatted,
@@ -137,12 +143,7 @@ export function PricingSection({
       origem: 'pricing_section',
       authenticated: isLoggedIn,
     });
-    if (isLoggedIn) {
-      setCheckoutProduct(planId);
-    } else {
-      const returnUrl = withLinkedCoupon(`${window.location.pathname}?checkout=${planId}`, new URLSearchParams(window.location.search));
-      window.location.href = withAuthUtm(`/auth/cadastro?redirect=${encodeURIComponent(returnUrl)}`, window.location.href);
-    }
+    if (isLoggedIn && !priceUnavailableOnHq) setCheckoutProduct(planId);
   }
 
   async function handleTriggerCard(type: ProductType, couponCode: string | undefined, finalCents: number) {
@@ -264,21 +265,22 @@ export function PricingSection({
               {/* 1. Título: no topo no mobile (<1024px) | na direita no desktop widescreen (lg+) */}
               <div className="order-1 lg:order-none lg:col-span-7 lg:col-start-6 lg:row-start-1">
                 <h3 className="nm-h3 lg:text-2xl xl:text-[1.65rem]">
-                  Análise Completa Nome Social
+                  {offerTitle}
                 </h3>
               </div>
 
               {/* 2. Valor na esquerda no desktop widescreen (lg+) | abaixo do título no mobile (<1024px) */}
               <div className="order-2 lg:order-none lg:col-span-5 lg:col-start-1 lg:row-start-1 lg:row-span-3 flex flex-col items-center justify-center text-center lg:py-4 lg:px-4 h-full">
-                <Price {...priceProps} size="hero" className="text-center items-center" />
+                {priceUnavailableOnHq
+                  ? <p className="text-[#e5e2e1] text-sm">Preço temporariamente indisponível.</p>
+                  : <Price {...priceProps} size="hero" className="text-center items-center" />}
 
                 <div className="hidden lg:block mt-5 space-y-1.5">
                   <p className="text-[#e5e2e1] font-semibold text-sm leading-relaxed">
                     pagamento único, sem mensalidade.
                   </p>
                   <p className="text-gray-400 text-xs xl:text-sm leading-relaxed">
-                    Acesso na hora.{' '}
-                    <span className="whitespace-nowrap">Sete dias de garantia.</span>
+                    30 dias de acesso · Garantia de 7 dias
                   </p>
                 </div>
               </div>
@@ -306,27 +308,23 @@ export function PricingSection({
                   pagamento único, sem mensalidade.
                 </p>
                 <p className="text-gray-400 text-sm leading-relaxed">
-                  Acesso na hora.{' '}
-                  <span className="whitespace-nowrap">Sete dias de garantia.</span>
+                  30 dias de acesso · Garantia de 7 dias
                 </p>
               </div>
 
               {/* 5. Botão de Ação: embaixo no mobile (<1024px) e embaixo na coluna direita no desktop (lg+) */}
               <div className="order-5 lg:order-none lg:col-span-7 lg:col-start-6 lg:row-start-3 lg:mt-7">
-                <button
-                  type="button"
-                  onClick={handleBuy}
-                  data-cta-id="pricing_nome_social"
-                  data-cta-position="precos"
-                  disabled={priceUnavailableOnHq}
-                  className={`w-full ${landingTouchTargetClass} font-semibold px-8 py-3.5 rounded-full transition-all duration-300 text-base motion-reduce:transition-none ${
-                    priceUnavailableOnHq
-                      ? 'opacity-40 cursor-not-allowed bg-white/5 text-gray-500'
-                      : 'bg-[#D4AF37] text-[#1A1A1A] hover:bg-[#f2ca50] shadow-lg shadow-[#D4AF37]/25'
-                  }`}
-                >
-                  Ver Minhas Opções de Assinatura
-                </button>
+                {isLoggedIn && !priceUnavailableOnHq ? (
+                  <button type="button" onClick={handleBuy} data-cta-id="pricing_nome_social" data-cta-position="precos"
+                    className={`w-full ${landingTouchTargetClass} font-semibold px-8 py-3.5 rounded-full text-base bg-[#D4AF37] text-[#1A1A1A] hover:bg-[#f2ca50] shadow-lg shadow-[#D4AF37]/25`}>
+                    Continuar para o checkout
+                  </button>
+                ) : (
+                  <a href={publicOfferHref} data-cta-id="pricing_nome_social" data-cta-position="precos"
+                    className={`inline-flex items-center justify-center w-full ${landingTouchTargetClass} font-semibold px-8 py-3.5 rounded-full text-base bg-[#D4AF37] text-[#1A1A1A] hover:bg-[#f2ca50] shadow-lg shadow-[#D4AF37]/25`}>
+                    {priceUnavailableOnHq ? 'Consultar disponibilidade' : 'Ver preço e como começar'}
+                  </a>
+                )}
               </div>
             </div>
           </div>

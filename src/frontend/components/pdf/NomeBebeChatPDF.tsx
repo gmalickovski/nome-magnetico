@@ -19,6 +19,9 @@
  * emocional, cinco números e cores) lê o nome do registro, e a harmonização escolhida entra como parte
  * própria depois da Parte 3, na lógica do Nome Social (nome de nascimento x nome harmonizado).
  */
+import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
+import { avaliarNome } from '../../../backend/numerology/score';
+import { isScoreV3 } from '../../../backend/numerology/score-version';
 import { Document, Page, View, Text, Svg, Circle, Path, Link } from '@react-pdf/renderer';
 import { PDFSectionAnchor } from './shared/PDFSectionAnchor';
 import { PDFCalendarioDias } from './shared/PDFCalendarioDias';
@@ -26,6 +29,7 @@ import { PDFEstrelaNome as EstrelaBebe, PDFEstrelaLegenda } from './shared/PDFEs
 import { PDFCoresBebe } from './shared/PDFCoresBebe';
 import { PDFBebeComparativo } from './shared/PDFBebeComparativo';
 import { PDFBebeNomeHarmonizado } from './shared/PDFBebeNomeHarmonizado';
+import { agruparTriangulosComplementares } from './shared/pdfTriangulosIguais';
 import { PDFAnexosNome } from './shared/PDFAnexosNome';
 import { coresDoNome } from '../../../shared/nome-bebe/cores-nome';
 import {
@@ -72,7 +76,7 @@ import {
 import { avisoBebePorSituacao } from '../../../shared/interactive-engine/ramos/bebe';
 import type { NomesBebePersistidos, NomeBebeItemPersistido } from '../../../shared/chat-analysis-persist';
 import type { PerfilChatPersistido } from '../../../shared/interactive-engine/questionnaire-map';
-import { COR_FIXA, faixaNotaPapel } from './layout/pdfLayoutTheme';
+import { COR_FIXA, faixaNotaPapel, LAYOUT_THEME_PADRAO } from './layout/pdfLayoutTheme';
 
 type TomSexo = 'menina' | 'menino' | 'indefinido';
 
@@ -354,9 +358,8 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   const sequenciasVida = trianguloVida.sequenciasNegativas;
 
   // Lições kármicas como qualidades positivas para cultivar juntos.
-  const licoesLista = av.licoesCarmicas
-    .map((l) => QUALIDADE_LICAO_BEBE[l.numero])
-    .filter((x): x is string => Boolean(x));
+  const licoesLista = av.licoesCarmicas.map((l) => QUALIDADE_LICAO_BEBE[l.numero] ??
+    `${l.titulo.split(' — ').pop()?.toLocaleLowerCase('pt-BR')} (${l.numero})`);
 
   // Janela de 29 dias (SOMENTE quando data prevista).
   const seusSalvos = nomesSalvos?.seusNomes ?? [];
@@ -392,29 +395,18 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     const k = normalizar(item.nome);
     if (vistosTabela.has(k)) return;
     vistosTabela.add(k);
-    const avLinha =
-      item.bloqueios.length > 0 || item.nota > 0
-        ? item
-        : (() => {
-            const c = avaliarCandidatoLivre(item.nome, dataRaw);
-            return {
-              ...item,
-              nota: c.score,
-              bloqueios: c.bloqueios.map((b) => b.codigo),
-            };
-          })();
-    const diasText = isDataPrevista
-      ? item.diasBons != null && item.diasTotal != null
-        ? `Bom em ${item.diasBons} de ${item.diasTotal}`
-        : `${diasBonsContados} de ${diasTotaisContados}`
-      : avLinha.bloqueios.length > 0
-        ? 'Com atenção'
-        : 'Sem bloqueios';
+    const avLinha = avaliarCandidatoLivre(item.nome, dataRaw);
+    const vida = avLinha.bloqueios.filter((b) => b.triangulos.includes('vida')).map((b) => b.codigo);
+    const calendario = janelaDatas ? calendarioDoNome(item.nome, janelaDatas.datas,
+      sugestoesSalvas.includes(item) ? NOTA_MINIMA_NOME_NOVO : NOTA_MINIMA_NOME_LIVRE) : null;
+    const diasText = calendario
+      ? `Bom em ${calendario.filter((d) => d.status === 'bom').length} de ${calendario.length}`
+      : vida.length ? 'Com atenção' : 'Sem bloqueios na Vida';
     linhasTabela.push({
       nome: item.nome,
       origem: k === normalizar(nomeEscolhido) ? (registrado ? 'Registrado' : 'Escolhido') : origemPadrao,
-      nota: avLinha.nota,
-      bloqueios: avLinha.bloqueios,
+      nota: avLinha.score,
+      bloqueios: vida,
       diasTexto: diasText,
     });
   };
@@ -430,10 +422,10 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       nome: nomeEscolhido,
       origem: registrado ? 'Registrado' : 'Escolhido',
       nota: av.score,
-      bloqueios: av.bloqueios.map((b) => b.codigo),
+      bloqueios: sequenciasVida,
       diasTexto: isDataPrevista
         ? `Bom em ${diasBonsContados} de ${diasTotaisContados}`
-        : av.temBloqueio
+        : sequenciasVida.length > 0
           ? 'Com atenção'
           : 'Sem bloqueios',
     });
@@ -551,11 +543,65 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   const cores = coresDoNome(av.expressao);
   const sintoniaDoNome = avaliarCompatibilidade(av.expressao, av.destino);
   // Parte "Harmonização do nome": só existe no bebê registrado com uma forma escolhida.
+  const sugestaoComNotaMaior = !registrado && sequenciasVida.length === 0 && sugestoesSalvas.some((item) =>
+    linhasTabela.some((linha) => linha.nome === item.nome && linha.nota > av.score),
+  );
+
   const avHarmonizado = harmonizado ? avaliarCandidatoLivre(nomeSelecionado, dataRaw) : null;
   const trianguloHarmonizado = harmonizado ? calcularTrianguloVida(nomeSelecionado) : null;
   const letrasHarmonizado = harmonizado
     ? nomeSelecionado.replace(/\s+/g, '').replace(/[^a-zA-ZÀ-ÖØ-öø-ÿ]/g, '').toUpperCase().split('')
     : [];
+
+  const triangulosDoNomeEscolhido = calcularTodosTriangulos(nomeEscolhido, dataRaw);
+  const vidaRegistradaNoAnexoComOutroTriangulo = harmonizado
+    && agruparTriangulosComplementares(triangulosDoNomeEscolhido, dataRaw).some((grupo) => grupo.coincideVida);
+
+  const trianguloDoNomeEscolhido = (
+    <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, alignItems: 'center', marginBottom: 10 }} wrap={false}>
+      <PDFSectionAnchor
+        id={harmonizado ? 'pdf-bebe-triangulo-registrado' : 'pdf-bebe-triangulo'}
+        bookmark={{ title: harmonizado ? 'Triângulo da Vida do nome registrado' : 'Triângulo da Vida do nome', fit: true }}
+      />
+      <Text style={{ alignSelf: 'flex-start', fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 6 }}>
+        Triângulo da Vida de {primeiro}
+      </Text>
+      <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: sequenciasVida.length > 0 ? '#92400E' : '#047857', marginTop: 6 }}>
+        {sequenciasVida.length === 0
+          ? 'Sem sequência repetida no Triângulo da Vida'
+          : `Sequência ${sequenciasVida.join(', ')} no Triângulo da Vida`}
+      </Text>
+      <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE, textAlign: 'center', marginTop: 5, maxWidth: 440 }}>
+        Cada letra vira um número e os pares são somados linha a linha. O número que sobra na ponta é o arcano que rege o nome.
+      </Text>
+      {trianguloVida.linhas.length > 0 && (
+        <TrianguloPiramideInline data={trianguloVida} label="" cellSize={cellTri} letras={letrasNome} />
+      )}
+    </View>
+  );
+
+  const arcanoDoNomeEscolhido = arcanoRegente && arcanoLeitura && (
+    <View style={{ backgroundColor: paleta.suave2, borderRadius: 16, padding: 14, marginBottom: 10 }} wrap={false}>
+      <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 3 }}>
+        Arcano regente · a ponta do triângulo
+      </Text>
+      <Text style={{ fontFamily: TITLE_FONT, fontSize: 15, color: TINTA_BEBE, marginBottom: 5 }}>
+        {trianguloVida.arcanoRegente} · {arcanoRegente.nome}
+      </Text>
+      {[
+        { titulo: `No campo das emoções · ${arcanoLeitura.tema}`, texto: textoArcanoBebe(arcanoLeitura.ladoEmocional, primeiro) },
+        { titulo: 'O que observar com carinho', texto: arcanoLeitura.observar },
+        { titulo: 'Como acolher', texto: arcanoLeitura.comoAcolher },
+      ].map((item) => (
+        <View key={item.titulo} style={{ marginBottom: 6 }}>
+          <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: TINTA_BEBE, marginBottom: 2 }}>{item.titulo}</Text>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE }}>
+            {adaptGeneroTextoBebe(item.texto, sexo)}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
 
   return (
     <Document title={`Nome Magnético — ${nomeEscolhido}`} author="Nome Magnético">
@@ -818,42 +864,44 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           )}
         </View>
 
-        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 18, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center', marginBottom: 10 }} wrap={false}>
-          <PDFSectionAnchor id="pdf-bebe-estrela" bookmark={{ title: 'A estrela do nome', fit: true }} />
-          <Text style={{ alignSelf: 'flex-start', fontFamily: BODY_FONT_BOLD, fontSize: 9.5, letterSpacing: 1, textTransform: 'uppercase', color: paleta.texto, marginBottom: 4 }}>
-            A estrela do nome
-          </Text>
-          <EstrelaBebe
-            score={av.score}
-            destino={av.destino}
-            expressao={av.expressao}
-            motivacao={av.motivacao}
-            missao={av.missao}
-            impressao={av.impressao}
-            corRotulo={TINTA_BEBE}
-          />
-          <View style={{ backgroundColor: faixaEscolhido.fundo, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 5, marginTop: 12 }}>
-            <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10.5, color: faixaEscolhido.texto }}>
-              Nota {av.score} · {faixaEscolhido.rotulo} ·{' '}
-              {av.temBloqueio ? `${av.bloqueios.length} bloqueio(s)` : 'sem bloqueios'}
+        <View wrap={false}>
+          <View style={{ backgroundColor: '#FFFFFF', borderRadius: 18, paddingVertical: 12, paddingHorizontal: 16, alignItems: 'center', marginBottom: 10 }} wrap={false}>
+            <PDFSectionAnchor id="pdf-bebe-estrela" bookmark={{ title: 'A estrela do nome', fit: true }} />
+            <Text style={{ alignSelf: 'flex-start', fontFamily: BODY_FONT_BOLD, fontSize: 9.5, letterSpacing: 1, textTransform: 'uppercase', color: paleta.texto, marginBottom: 4 }}>
+              A estrela do nome
             </Text>
+            <EstrelaBebe
+              score={av.score}
+              destino={av.destino}
+              expressao={av.expressao}
+              motivacao={av.motivacao}
+              missao={av.missao}
+              impressao={av.impressao}
+              corRotulo={TINTA_BEBE}
+            />
+            <View style={{ backgroundColor: faixaEscolhido.fundo, borderRadius: 20, paddingHorizontal: 12, paddingVertical: 5, marginTop: 12 }}>
+              <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10.5, color: faixaEscolhido.texto }}>
+                Nota {av.score} · {faixaEscolhido.rotulo} ·{' '}
+                {sequenciasVida.length ? `Vida: ${sequenciasVida.join(', ')}` : 'sem bloqueio no Triângulo da Vida'}
+              </Text>
+            </View>
           </View>
-        </View>
-        <View style={{ marginBottom: 10 }}>
-          <PDFEstrelaLegenda
-            colunas={2}
-            cor={paleta.texto}
-            fundoNumero={paleta.suave}
-            tinta={TINTA_BEBE}
-            corpo={CORPO_BEBE}
-            pontas={[
-              { rotulo: 'Destino', numero: av.destino, texto: 'O caminho, vem da data' },
-              { rotulo: 'Expressão', numero: av.expressao, texto: 'O jeito de ser' },
-              { rotulo: 'Motivação', numero: av.motivacao, texto: 'O que move por dentro' },
-              { rotulo: 'Missão', numero: av.missao, texto: 'Os talentos' },
-              { rotulo: 'Impressão', numero: av.impressao, texto: 'A primeira impressão' },
-            ]}
-          />
+          <View style={{ marginBottom: 10 }}>
+            <PDFEstrelaLegenda
+              colunas={2}
+              cor={paleta.texto}
+              fundoNumero={paleta.suave}
+              tinta={TINTA_BEBE}
+              corpo={CORPO_BEBE}
+              pontas={[
+                { rotulo: 'Destino', numero: av.destino, texto: 'O caminho, vem da data' },
+                { rotulo: 'Expressão', numero: av.expressao, texto: 'O jeito de ser' },
+                { rotulo: 'Motivação', numero: av.motivacao, texto: 'O que move por dentro' },
+                { rotulo: 'Missão', numero: av.missao, texto: 'Os talentos' },
+                { rotulo: 'Impressão', numero: av.impressao, texto: 'A primeira impressão' },
+              ]}
+            />
+          </View>
         </View>
 
         {expressoesQueCombinam.length > 0 && (
@@ -943,7 +991,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
                     {linha.nome}
                   </Text>
                   <Text style={{ fontFamily: BODY_FONT, fontSize: 8.5, color: temBloqueio ? COR_FIXA.bloqueioTexto : '#6B5A55', marginTop: 1 }}>
-                    {temBloqueio ? `Tem bloqueio: ${linha.bloqueios.join(', ')}` : `${faixaL.rotulo} · sem bloqueio`}
+                    {temBloqueio ? `Bloqueio na Vida: ${linha.bloqueios.join(', ')}` : `${faixaL.rotulo} · sem bloqueio na Vida`}
                   </Text>
                 </View>
                 <Text style={{ width: 92, fontFamily: BODY_FONT, fontSize: 8.5, color: '#6B5A55' }}>
@@ -971,7 +1019,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               Os dias possíveis do parto
             </Text>
             <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.45, color: CORPO_BEBE, marginBottom: 8 }}>
-              Estes são os dias reais em que o bebê pode nascer, com a data prevista contornada. A cor mostra como o nome fica em cada dia: bom em {diasBonsContados} de {diasTotaisContados}. Depois do nascimento, recalculem com a data real.
+              A janela usa a data prevista de {janelaDatas?.centro} e os 14 dias de cada lado. Cada célula usa dia, mês e ano. Um dia favorável atende à nota mínima de {notaMinimaStrip}, sem bloqueio nos triângulos nem Tensão Vibracional. Para sugerir, o nome precisa atender aos critérios em pelo menos metade da janela. Esta tabela avalia o nome. Depois do nascimento, recalculem com a data real.
             </Text>
             <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas!.centro} corPrevista={paleta.texto} corTexto={TINTA_BEBE} />
           </View>
@@ -988,16 +1036,22 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           </View>
         )}
 
-        {registrado && av.temBloqueio && (
+        {sugestaoComNotaMaior && (
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.45, color: CORPO_BEBE, marginTop: 8 }}>
+            A nota é uma das referências. O nome escolhido está sem bloqueio no Triângulo da Vida. A decisão é da família.
+          </Text>
+        )}
+        {(linhasTabela.some((linha) => linha.bloqueios.length > 0) || (registrado && av.temBloqueio)) && (
           <View style={{ backgroundColor: '#FEF3C7', borderRadius: 16, padding: 14, marginTop: 10 }} wrap={false}>
             <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10.5, color: '#92400E', marginBottom: 3 }}>
               O que significa o aviso de bloqueio
             </Text>
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: '#78350F' }}>
-              Bloqueio é uma sequência repetida encontrada no cálculo do nome. Na leitura simbólica, é um ponto de atenção, e não uma sentença sobre a criança.
-              {harmonizado
-                ? ' Na parte "Harmonização do nome", vejam a forma escolhida, sem bloqueios.'
-                : ' Mudar um nome já registrado tem regras próprias: conversem com o cartório ou com um advogado de sua confiança.'}
+              As sequências do Triângulo da Vida são as únicas que descontam pontos na nota. Os Anexos mostram as leituras complementares do nome em análise.
+              {registrado && av.temBloqueio && ' Bloqueio é uma sequência repetida encontrada no cálculo do nome. Na leitura simbólica, é um ponto de atenção, e não uma sentença sobre a criança.'}
+              {registrado && av.temBloqueio && !harmonizado && ' Mudar um nome já registrado tem regras próprias: conversem com o cartório ou com um advogado de sua confiança.'}
+              {harmonizado && ' A parte “Harmonização do nome” compara o registro com a forma escolhida.'}
+              {(!registrado || sequenciasVida.length > 0) && ' Se quiserem usar um nome com bloqueio, vocês podem. O bloqueio é um ponto de atenção, sem proibir o uso. Quando disponíveis, as sugestões mostram variações sem bloqueio para comparar.'}
             </Text>
           </View>
         )}
@@ -1058,25 +1112,10 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Parte 2`} />
 
         {tagParte('Parte 2 · O Triângulo e o lado emocional')}
-        <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, alignItems: 'center', marginBottom: 10 }} wrap={false}>
-          <PDFSectionAnchor id="pdf-bebe-triangulo" bookmark={{ title: 'Triângulo da Vida do nome', fit: true }} />
-          <Text style={{ alignSelf: 'flex-start', fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 6 }}>
-            Triângulo da Vida de {primeiro}
-          </Text>
-          {trianguloVida.linhas.length > 0 && (
-            <TrianguloPiramideInline data={trianguloVida} label="" cellSize={cellTri} letras={letrasNome} />
-          )}
-          <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: sequenciasVida.length > 0 ? '#92400E' : '#047857', marginTop: 6 }}>
-            {sequenciasVida.length === 0
-              ? 'Sem sequência repetida no Triângulo da Vida'
-              : `Sequência ${sequenciasVida.join(', ')} no Triângulo da Vida`}
-          </Text>
-          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE, textAlign: 'center', marginTop: 5, maxWidth: 440 }}>
-            Cada letra vira um número e os pares são somados linha a linha. O número que sobra na ponta é o arcano que rege o nome.
-          </Text>
-        </View>
+        {!harmonizado && trianguloDoNomeEscolhido}
 
-        <View break style={{ marginBottom: 10 }}>
+        <View break={!harmonizado} style={{ marginBottom: 10 }}>
+          <PDFSectionAnchor id="pdf-bebe-temperamento" bookmark={{ title: 'Arcano e arquétipo', fit: true }} />
           <Text style={{ fontFamily: TITLE_FONT, fontSize: 22, letterSpacing: 0.8, color: paleta.texto, marginBottom: 6 }}>
             O lado emocional de {primeiro}
           </Text>
@@ -1085,29 +1124,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           </Text>
         </View>
 
-        {arcanoRegente && arcanoLeitura && (
-          <View style={{ backgroundColor: paleta.suave2, borderRadius: 16, padding: 14, marginBottom: 10 }} wrap={false}>
-            <PDFSectionAnchor id="pdf-bebe-temperamento" bookmark={{ title: 'Arcano e arquétipo', fit: true }} />
-            <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 3 }}>
-              Arcano regente · a ponta do triângulo
-            </Text>
-            <Text style={{ fontFamily: TITLE_FONT, fontSize: 15, color: TINTA_BEBE, marginBottom: 5 }}>
-              {trianguloVida.arcanoRegente} · {arcanoRegente.nome}
-            </Text>
-            {[
-              { titulo: `No campo das emoções · ${arcanoLeitura.tema}`, texto: textoArcanoBebe(arcanoLeitura.ladoEmocional, primeiro) },
-              { titulo: 'O que observar com carinho', texto: arcanoLeitura.observar },
-              { titulo: 'Como acolher', texto: arcanoLeitura.comoAcolher },
-            ].map((item) => (
-              <View key={item.titulo} style={{ marginBottom: 6 }}>
-                <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: TINTA_BEBE, marginBottom: 2 }}>{item.titulo}</Text>
-                <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE }}>
-                  {adaptGeneroTextoBebe(item.texto, sexo)}
-                </Text>
-              </View>
-            ))}
-          </View>
-        )}
+        {!harmonizado && arcanoDoNomeEscolhido}
 
         {arcanoRegente && arcanoLeitura && (
           <View break style={{ marginBottom: 12 }}>
@@ -1271,6 +1288,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 10 }}>
             De {nomeRegistrado} para {nomeSelecionado}
           </Text>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 8 }}>
+            Vocês não escolheram errado. O nome do registro continua sendo o nome da criança. A harmonização é uma forma opcional de usar o nome no dia a dia.
+          </Text>
           <PDFBebeComparativo
             registrado={av}
             harmonizado={avHarmonizado}
@@ -1289,8 +1309,17 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             {nomeSelecionado}
           </Text>
           <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, alignItems: 'center', marginBottom: 10 }} wrap={false}>
+            <PDFSectionAnchor id="pdf-bebe-triangulo" bookmark={{ title: 'Triângulo da Vida do nome harmonizado', fit: true }} />
             <Text style={{ alignSelf: 'flex-start', fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 6 }}>
               Triângulo da Vida do nome harmonizado
+            </Text>
+            <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: trianguloHarmonizado.sequenciasNegativas.length > 0 ? '#92400E' : '#047857', marginTop: 6 }}>
+              {trianguloHarmonizado.sequenciasNegativas.length === 0
+                ? 'Sem sequência repetida no Triângulo da Vida'
+                : `Sequência ${trianguloHarmonizado.sequenciasNegativas.join(', ')} no Triângulo da Vida`}
+            </Text>
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE, textAlign: 'center', marginTop: 5, maxWidth: 440 }}>
+              Os valores das letras do nome harmonizado são somados em pares. As sequências ajudam a ler o nome e a ponta indica o arcano regente.
             </Text>
             <TrianguloPiramideInline
               data={trianguloHarmonizado}
@@ -1298,11 +1327,6 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               cellSize={Math.min(15, Math.max(6, Math.floor(470 / Math.max(letrasHarmonizado.length, 1)) - 1))}
               letras={letrasHarmonizado}
             />
-            <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: trianguloHarmonizado.sequenciasNegativas.length > 0 ? '#92400E' : '#047857', marginTop: 6 }}>
-              {trianguloHarmonizado.sequenciasNegativas.length === 0
-                ? 'Sem sequência repetida no Triângulo da Vida'
-                : `Sequência ${trianguloHarmonizado.sequenciasNegativas.join(', ')} no Triângulo da Vida`}
-            </Text>
           </View>
           {trianguloHarmonizado.arcanoRegente ? (
             <View style={{ backgroundColor: paleta.suave2, borderRadius: 16, padding: 12, marginBottom: 10 }} wrap={false}>
@@ -1363,7 +1387,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           </Text>
           <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.5, color: CORPO_BEBE }}>
             {licoesLista.length > 0
-              ? `O nome não traz diretamente ${licoesLista.join(', ')}. Isso não é falta: são qualidades bonitas para a família estimular aos poucos no dia a dia.`
+              ? `Na leitura das letras do nome, aparecem ${licoesLista.join(', ')} como lições. Essa leitura é diferente dos números da estrela, que são resultados de somas.`
               : `Todos os números principais já aparecem no nome ${primeiro}: a família pode estimular essas forças em equilíbrio com leveza e presença.`}
           </Text>
         </View>
@@ -1472,13 +1496,57 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       {/* ANEXOS (DEV-359) · triângulos complementares e fases do crescimento */}
       <PDFAnexosNome
         nome={nomeEscolhido}
-        triangulos={calcularTodosTriangulos(nomeEscolhido, dataRaw)}
+        triangulos={triangulosDoNomeEscolhido}
+        dataNascimento={dataRaw}
+        vidaAnchor="pdf-bebe-triangulo"
+        vidaNoAnexo={vidaRegistradaNoAnexoComOutroTriangulo
+          ? <>{trianguloDoNomeEscolhido}{arcanoDoNomeEscolhido}</>
+          : undefined}
         contexto="bebe"
         tema={{ fundoPagina: paleta.fundo, texto: paleta.texto, tinta: TINTA_BEBE, corpo: CORPO_BEBE, apagado: paleta.apagado, arcanoFundo: paleta.suave2, arcanoTexto: paleta.texto, destaque: paleta.texto }}
         pageStyle={pageStyle}
         nomeCabecalho={primeiro}
         rodape={<RodapePastel paleta={paleta} notaRodape="Leitura complementar, não muda a nota." />}
       />
+      {harmonizado && !vidaRegistradaNoAnexoComOutroTriangulo && (
+        <Page size="A4" style={pageStyle}>
+          <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Anexos`} />
+          {tagParte('Anexos · Triângulo da Vida do nome registrado')}
+          {trianguloDoNomeEscolhido}
+          {arcanoDoNomeEscolhido}
+          <RodapePastel paleta={paleta} notaRodape="Leitura complementar." />
+        </Page>
+      )}
+      <PDFComoCalculamosNome
+        triangleAnchor="pdf-bebe-triangulo"
+        header={<CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Cálculo do nome`} />}
+        sectionLabel={tagParte('Cálculo do nome')}
+        footer={<RodapePastel paleta={paleta} notaRodape="Tendências, nunca rótulos." />}
+        theme={{
+          ...LAYOUT_THEME_PADRAO,
+          paginaFundo: paleta.fundo,
+          tinta: TINTA_BEBE,
+          tintaSuave: CORPO_BEBE,
+          destaqueTexto: paleta.texto,
+          cardFundoAlt: paleta.suave,
+        }}
+        nome={harmonizado ? nomeSelecionado : nomeEscolhido}
+        numeros={avHarmonizado ?? av}
+        triangulo={trianguloHarmonizado ?? trianguloVida}
+        nota={(avHarmonizado ?? av).score}
+        descontos={isScoreV3() ? avaliarNome(harmonizado ? nomeSelecionado : nomeEscolhido, dataRaw, { detalharDescontos: true }).descontos : undefined}
+        comparacao={harmonizado ? {
+          rotulo: 'Nome de registro', nome: nomeEscolhido, nota: av.score,
+          descontos: isScoreV3() ? avaliarNome(nomeEscolhido, dataRaw, { detalharDescontos: true }).descontos : undefined,
+        } : undefined}
+      >
+        {janelaDatas && (
+          <View wrap={false}>
+            <Text style={{ fontFamily: BODY_FONT_BOLD, marginTop: 8 }}>Janela de Datas · {diasBonsContados} de {diasTotaisContados} dias favoráveis</Text>
+            <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas.centro} corPrevista={paleta.texto} corTexto={TINTA_BEBE} />
+          </View>
+        )}
+      </PDFComoCalculamosNome>
     </Document>
   );
 }

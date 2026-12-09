@@ -11,6 +11,7 @@ import { HomeDeliverablesSection } from '../frontend/components/landing/home/Hom
 import { HomeFreeAnalysisSection } from '../frontend/components/landing/home/HomeFreeAnalysisSection';
 import { HOME_COPY } from '../frontend/components/landing/home/home-copy';
 import { SignatureUseCasesSection } from '../frontend/components/landing/SignatureUseCasesSection';
+import { publicCheckoutHref, withCurrentOfferFaq } from '../frontend/lib/public-checkout';
 import { PricingSection } from '../frontend/components/landing/PricingSection';
 import { FAQSection, type FaqItemProps } from '../frontend/components/landing/FAQSection';
 import { LandingFooter } from '../frontend/components/landing/LandingFooter';
@@ -18,7 +19,16 @@ import { getSupabaseFaqs } from '../backend/faqs/getSupabaseFaqs';
 import { applyPricingPageCache, loadPagePricing } from '../backend/pricing/astro-pricing';
 import type { PriceInfo, ActivePromotion } from '../backend/payments/prices';
 
-applyPricingPageCache(Astro);
+const user = Astro.locals.user;
+const hasCheckoutIntent = Astro.url.searchParams.get('checkout') === 'nome_social';
+const publicOfferHref = publicCheckoutHref(Astro.url.href);
+if (hasCheckoutIntent && !user) {
+  const response = Astro.redirect(publicOfferHref);
+  response.headers.set('Cache-Control', 'private, no-store');
+  return response;
+}
+if (user || Astro.url.search) Astro.response.headers.set('Cache-Control', 'private, no-store');
+else applyPricingPageCache(Astro);
 
 let faqItems: FaqItemProps[] = [];
 try {
@@ -37,7 +47,6 @@ try {
   console.warn('[index] Falha ao carregar preços/promoção — usando fallback:', err);
 }
 
-const user = Astro.locals.user;
 const nomeSocialPrice = hqPrices?.nome_social?.cents ?? 0;
 const schemaPrice = nomeSocialPrice > 0 ? (nomeSocialPrice / 100).toFixed(2) : undefined;
 const heroCopy = HOME_COPY.hero;
@@ -142,10 +151,10 @@ const heroCopy = HOME_COPY.hero;
     <SignatureUseCasesSection client:visible />
 
     {/* Seção 9 — Preços atuais */}
-    <PricingSection hqPrices={hqPrices} promotion={promotion} isLoggedIn={!!user} client:visible />
+    <PricingSection hqPrices={hqPrices} promotion={promotion} isLoggedIn={!!user} publicOfferHref={publicOfferHref} client:visible />
 
     {/* Seção 10 — FAQ atual */}
-    <FAQSection items={faqItems} client:visible />
+    <FAQSection items={withCurrentOfferFaq(faqItems, nomeSocialPrice)} client:visible />
   </main>
 
   <LandingFooter client:visible />

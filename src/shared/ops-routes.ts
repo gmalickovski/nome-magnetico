@@ -6,6 +6,7 @@ export const OPS_STAFF_ROUTES: Record<string, string> = {
   '/billing': '/ops/billing',
   '/promocoes': '/ops/promocoes',
   '/glossario': '/ops/glossario',
+  '/textos': '/ops/textos',
   '/monitor': '/ops/monitor',
   '/faq': '/ops/faq',
   '/support': '/ops/support',

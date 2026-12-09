@@ -6,6 +6,7 @@ const LABELS: Record<string, string> = {
   '/promocoes': 'Promoções',
   '/support': 'Suporte',
   '/glossario': 'Glossário',
+  '/textos': 'Textos da numerologia',
   '/analise': 'Área do Analista',
 };
 
@@ -21,6 +22,7 @@ export const OPS_NAV_READY_HREFS = [
   '/promocoes',
   '/support',
   '/glossario',
+  '/textos',
   '/analise',
 ] as const;
 

@@ -49,6 +49,7 @@ import {
   persistenciaScoreFields,
 } from '../../backend/numerology/score';
 import { getScoreVersion } from '../../backend/numerology/score-version';
+import { notaV3Atual } from '../../backend/numerology/score-atual';
 import { atualizarTextos, comTextosAtuais } from '../../backend/textos/textos-service';
 import { perfilBebeSalvo } from '../../shared/nome-bebe/analise-salva';
 
@@ -447,26 +448,24 @@ const featuredIsSocial = !!bestSocialAnalysis;
 let featuredIsV3 = featuredAnalysis?.score_version === 'v3';
 let featuredScoreRaw = featuredIsV3 ? (featuredAnalysis?.score_v3 ?? featuredAnalysis?.score) : featuredAnalysis?.score;
 let featuredVersion = featuredAnalysis?.score_version;
-if (getScoreVersion() === 'v3') {
-  if (featuredIsV3 && featuredAnalysis?.score_v3 != null) {
-    featuredScoreRaw = featuredAnalysis.score_v3;
-  } else if (featuredAnalysis?.nome_completo) {
-    const rawBirth = featuredAnalysis.data_nascimento || profileData?.birth_date;
-    if (rawBirth) {
-      const parts = String(rawBirth).split('-');
-      const dataPt = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : String(rawBirth);
-      const targetName = (featuredIsSocial && featuredAnalysis?.frequencias_numeros?.ranking?.melhorNome?.nomeCompleto)
-        ? featuredAnalysis.frequencias_numeros.ranking.melhorNome.nomeCompleto
-        : featuredAnalysis.nome_completo;
-      try {
-        const v3Eval = avaliarNome(targetName, dataPt);
-        featuredScoreRaw = v3Eval.score_v3;
-        featuredIsV3 = true;
-        featuredVersion = 'v3';
-      } catch (e) {
-        console.warn('[index.astro] Erro ao calcular score v3 dinâmico no featured:', e);
-      }
-    }
+if (getScoreVersion() === 'v3' && featuredAnalysis?.nome_completo) {
+  // DEV-421: sempre a nota de hoje para o nome exibido (a salva pode ser de um motor antigo:
+  // 66 no dashboard × 64 no chat). Mesmo nome do card da lista e do painel do chat.
+  const featuredFreq = featuredAnalysis?.frequencias_numeros as Record<string, any> | null;
+  const featuredRanking = featuredFreq?.ranking as Record<string, any> | undefined;
+  const rawBirth = featuredRanking?.dataNascimento || featuredAnalysis.data_nascimento || profileData?.birth_date;
+  const targetName = featuredIsSocial
+    ? (featuredFreq?.selectedNomeSocial
+      ?? (featuredAnalysis as any)?.nome_harmonizado
+      ?? featuredRanking?.melhorNome?.nomeCompleto
+      ?? featuredAnalysis.nome_completo)
+    : featuredAnalysis.nome_completo;
+  const salvo = featuredIsV3 ? (featuredAnalysis?.score_v3 ?? null) : null;
+  const atual = notaV3Atual(targetName, toPtBrBirthDate(rawBirth ? String(rawBirth) : null), salvo);
+  if (atual != null) {
+    featuredScoreRaw = atual;
+    featuredIsV3 = true;
+    featuredVersion = 'v3';
   }
 }
 
