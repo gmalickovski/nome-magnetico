@@ -81,5 +81,10 @@ it('mostra data prevista única e oculta os dois números dependentes de dia na 
   assert.ok(!unico.includes('depende do dia do nascimento'));
   const janela = render([perfil.bebeData, '16/03/2027']);
   assert.ok(janela.includes('Destino e Missão: depende do dia do nascimento.'));
-  for (const html of [unico, janela]) assert.ok(html.includes('data-nm-zoom-triangulo'));
+  const semData = renderToStaticMarkup(createElement(ChatBabyMapPanel, {
+    mapa: { ...montarMapaBebe({}), nomeParaTriangulo: leitura.nome },
+  }));
+  assert.ok(semData.includes(leitura.nome));
+  assert.ok(!semData.includes('harmony-star-svg'));
+  for (const html of [unico, janela, semData]) assert.ok(html.includes('data-nm-zoom-triangulo'));
 });

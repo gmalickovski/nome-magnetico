@@ -2201,10 +2201,12 @@ function NomeSocialChatInner({
     ) : null;
   // DEV-359: no caminho do bebê o painel mostra o mapa do bebê conforme a entrevista avança.
   const mapaBebe = React.useMemo(
-    () => (isRamoBebeCollect(collectState) ? montarMapaBebe(collectState) : null),
-    [collectState, versaoTextos],
+    () => isRamoBebeCollect(collectState)
+      ? { ...montarMapaBebe(collectState), nomeParaTriangulo: activeSuggestion?.nome }
+      : null,
+    [collectState, activeSuggestion?.nome, versaoTextos],
   );
-  const babyMapPanel = mapaBebe && mapaBebe.etapas > 0 ? mapaBebe : null;
+  const babyMapPanel = mapaBebe && (mapaBebe.etapas > 0 || mapaBebe.nomeParaTriangulo) ? mapaBebe : null;
   const extraReadingPanel = mapaBebe?.etapas === 0 ? <ChatBabyMapIntro /> : artisticPanel;
   const babySelected = React.useMemo(() => {
     if (!isRamoBebeCollect(collectState)) return null;

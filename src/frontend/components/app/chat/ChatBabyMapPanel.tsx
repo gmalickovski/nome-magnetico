@@ -237,10 +237,11 @@ export interface ChatBabyMapPanelProps {
 }
 
 export function ChatBabyMapPanel({ mapa, selecionado = null }: ChatBabyMapPanelProps) {
+  const nomeSemLeitura = mapa.nomeParaTriangulo || mapa.nomeRegistrado;
   return (
     <div className="flex flex-col gap-4" data-nm-baby-map="true">
       {selecionado && <NomeSelecionadoBebe key={selecionado.leitura.nome} selecionado={selecionado} mapa={mapa} />}
-      {!selecionado && mapa.nomeRegistrado && <ChatPathTriangle nome={mapa.nomeRegistrado} />}
+      {!selecionado && nomeSemLeitura && <ChatPathTriangle nome={nomeSemLeitura} />}
       {(mapa.situacaoRotulo || mapa.data || mapa.sexoRotulo || mapa.nomeRegistrado) && (
         <ReadingTopicCard eyebrow="Mapa do bebê" subtitle="Atualiza a cada resposta da conversa">
           <div className="flex flex-col gap-2.5">
