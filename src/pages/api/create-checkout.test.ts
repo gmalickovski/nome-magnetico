@@ -17,7 +17,9 @@ const notifyCalls: { event: string; payload: Record<string, unknown> }[] = [];
 const stripeSessionCalls: Record<string, unknown>[] = [];
 let allowStripeSession = false;
 let couponValidation: HqCouponValidation | null = null;
-let discountSource: 'none' | 'coupon' | 'promotion' = 'none';
+let promotionActive = false;
+let promotionFailure = false;
+let catalogAvailable = true;
 let availableReservation: string | null = null;
 const releasedReservations: string[] = [];
 
@@ -70,6 +72,20 @@ mock.module('../../backend/db/supabase', {
   namedExports: {
     supabase: {
       from(table: string) {
+        if (table === 'promotions') {
+          const query = {
+            select() { return query; }, eq() { return query; }, lte() { return query; },
+            gt() { return query; }, order() { return query; }, limit() { return query; },
+            abortSignal(signal: AbortSignal) { assert.ok(signal); return query; },
+            async maybeSingle() {
+              if (promotionFailure) throw new DOMException('Tempo esgotado', 'TimeoutError');
+              return { error: null, data: promotionActive ? { id: 'promo', name: 'Teste',
+                product_types: ['nome_social'], discount_type: 'percent', discount_value: 40,
+                ends_at: '2099-12-31T00:00:00Z' } : null };
+            },
+          };
+          return query;
+        }
         if (table === 'profiles') return profileFrom();
         if (table === 'analyses') return analysesFrom();
         if (table === 'chat_checkout_choices') return chatChoicesFrom();
@@ -104,7 +120,6 @@ mock.module('../../backend/notifications/notify', {
 
 mock.module('../../backend/payments/stripe', {
   namedExports: {
-    stripe: { promotionCodes: { list: async () => ({ data: [] }) } },
     createCheckoutSession: async (params: Record<string, unknown>) => {
       if (!allowStripeSession) {
         throw new Error('stripe should not run in these tests');
@@ -115,14 +130,12 @@ mock.module('../../backend/payments/stripe', {
   },
 });
 
-mock.module('../../backend/pricing/service', {
+mock.module('../../backend/pricing/product-prices-db', {
   namedExports: {
-    getEffectivePriceCore: async () => ({
-      final_cents: 9700,
-      base_cents: 9700,
-      min_cents: 0,
-      discountSource,
-    }),
+    fetchProductPriceMap: async () => new Map(catalogAvailable ? [['nome_social', {
+      product_type: 'nome_social', base_cents: 9700, min_cents: 2000, is_active: true, label: 'Teste',
+    }]] : []),
+    fallbackRow: () => assert.fail('Checkout não deve usar preço de reserva'),
   },
 });
 
@@ -141,12 +154,6 @@ mock.module('../../backend/payments/prices', {
   namedExports: {
     effectiveResultToPriceInfo: (effective: unknown) => effective,
     validateAccessCoupon: async () => couponValidation,
-  },
-});
-
-mock.module('../../backend/pricing/effective-price', {
-  namedExports: {
-    effectiveFinalBelowFloor: () => false,
   },
 });
 
@@ -210,12 +217,46 @@ describe('create-checkout · DEV-239', () => {
     ownedAnalysisId = null;
     allowStripeSession = false;
     couponValidation = null;
-    discountSource = 'none';
+    promotionActive = false;
+    promotionFailure = false;
+    catalogAvailable = true;
     availableReservation = null;
     releasedReservations.length = 0;
     testCheckoutCalls.length = 0;
     notifyCalls.length = 0;
     stripeSessionCalls.length = 0;
+  });
+
+  it('falha de promoção sem cupom cobra a tabela confirmada', async () => {
+    promotionFailure = true;
+    allowStripeSession = true;
+    assert.equal((await post({ product_type: 'nome_social' })).status, 200);
+    assert.equal(stripeSessionCalls[0].unitAmount, 9700);
+  });
+
+  it('falha de promoção com cupom bloqueia a sessão', async () => {
+    promotionFailure = true;
+    allowStripeSession = true;
+    couponValidation = { valid: true, discountPercent: 10 };
+    const res = await post({ product_type: 'nome_social', couponCode: 'TESTE' });
+    assert.equal(res.status, 503);
+    assert.match((await res.json()).error, /validar o cupom/);
+    assert.equal(stripeSessionCalls.length, 0);
+  });
+
+  it('renovação com código ignora o desconto e usa a tabela', async () => {
+    promotionFailure = true;
+    allowStripeSession = true;
+    assert.equal((await post({ product_type: 'nome_social', renewal: true, couponCode: 'TESTE' })).status, 200);
+    assert.equal(stripeSessionCalls[0].unitAmount, 9700);
+    assert.equal(stripeSessionCalls[0].couponCode, undefined);
+  });
+
+  it('catálogo de produto indisponível impede abrir sessão', async () => {
+    catalogAvailable = false;
+    allowStripeSession = true;
+    assert.equal((await post({ product_type: 'nome_social' })).status, 503);
+    assert.equal(stripeSessionCalls.length, 0);
   });
 
   it('comprador real com produto ativo retorna 409 already_active', async () => {
@@ -264,8 +305,7 @@ describe('create-checkout · DEV-239', () => {
   });
 
   it('DEV-268: somente o pedido que reservou o cupom abre uma sessão Stripe', async () => {
-    couponValidation = { valid: true, accessCodeId: 'code-1', code: 'CUPOM-TESTE' };
-    discountSource = 'coupon';
+    couponValidation = { valid: true, discountPercent: 10, accessCodeId: 'code-1', code: 'CUPOM-TESTE' };
     availableReservation = 'reservation-1';
     allowStripeSession = true;
     const body = { product_type: 'nome_social', couponCode: 'CUPOM-TESTE' };
@@ -279,8 +319,7 @@ describe('create-checkout · DEV-239', () => {
   });
 
   it('DEV-268: libera a reserva quando a abertura da sessão falha', async () => {
-    couponValidation = { valid: true, accessCodeId: 'code-1', code: 'CUPOM-TESTE' };
-    discountSource = 'coupon';
+    couponValidation = { valid: true, discountPercent: 10, accessCodeId: 'code-1', code: 'CUPOM-TESTE' };
     availableReservation = 'reservation-1';
 
     const res = await post({ product_type: 'nome_social', couponCode: 'CUPOM-TESTE' });
@@ -290,8 +329,8 @@ describe('create-checkout · DEV-239', () => {
   });
 
   it('DEV-268: não reserva o cupom quando a promoção vence', async () => {
-    couponValidation = { valid: true, accessCodeId: 'code-1', code: 'CUPOM-TESTE' };
-    discountSource = 'promotion';
+    couponValidation = { valid: true, discountPercent: 10, accessCodeId: 'code-1', code: 'CUPOM-TESTE' };
+    promotionActive = true;
     availableReservation = 'reservation-1';
     allowStripeSession = true;
 
