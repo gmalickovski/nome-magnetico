@@ -275,16 +275,9 @@ Tabela de referência para queries na extensão:
 
 ## Lead da análise grátis no PostHog (DEV-383)
 
-`analise_gratis_submit` sai **só do servidor**, em `POST /api/teste-bloqueio`, um evento por linha de `free_analyses_leads`. O payload é montado em `src/backend/analytics/free-analysis-submit.ts`.
+O formulário envia a preferência atual do banner em `analytics_consent`. Em `POST /api/teste-bloqueio`, a identidade do navegador só passa pelo preflight quando o aceite é explicitamente verdadeiro e o ID é um UUID válido. O lead continua sendo gravado com ou sem aceite. O submit no PostHog é exclusivo do servidor. Com aceite, preserva as UTMs recebidas, a origem `server_teste_bloqueio` e o UUID determinístico do lead para deduplicação.
 
-| Situação | `distinct_id` | O que vai |
-| --- | --- | --- |
-| Consentimento total (`nm-cookie-consent=all`) | o do SDK, enviado pelo navegador em `posthog_distinct_id` | todas as propriedades, `uuid` v5 de `analise_gratis_submit:<lead.id>` (dedupe), `analytics_consent: true`, `$process_person_profile: false` |
-| Sem consentimento | uuid aleatório a cada envio, sem relação com o lead | valores fixos de `product_type` e `source`; `analytics_consent: false`, `$process_person_profile: false`, `$geoip_disable: true`; horário reduzido ao meio-dia (São Paulo) do dia |
-
-A contagem sem consentimento omite identificadores de lead, propriedades individuais e UTMs, cujos valores podem ser únicos por pessoa. Use o evento apenas no total diário. A anonimização depende da possibilidade de associação direta ou indireta, inclusive por metadados disponíveis na ingestão. [LGPD, arts. 5º, XI, e 12](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm) · [Guia de cookies da ANPD](https://www.gov.br/anpd/pt-br/centrais-de-conteudo/materiais-educativos-e-publicacoes/guia_orientativo_cookies_e_protecao_de_dados_pessoais)
-
-O navegador não manda o evento ao PostHog quando a resposta traz `posthogSubmitQueued: true` (só ao GA4, que segue o consentimento). Entre 25/11 e a DEV-383 o servidor só enviava com consentimento, e cerca de 89% dos leads não apareciam no PostHog. Conferência: contar `analise_gratis_submit` por dia (`count()`) contra `free_analyses_leads` no fuso de São Paulo.
+Após o deploy autorizado, acompanhar por 2–3 dias completos em America/Sao_Paulo os eventos consentidos por UUID e sua atribuição. Em amostra previamente autorizada com aceite confirmado no envio, conferir o UUID esperado e um evento lógico por lead. A linha de lead não registra a preferência de analytics no instante do envio. Opt-in de marketing e atribuição de campanha não medem esse aceite. O total de leads no Supabase é uma métrica operacional separada; os dados persistidos não permitem calcular cobertura global dos elegíveis.
 
 ## Navegação, checkout e caminho do chat (DEV-345)
 
@@ -303,5 +296,3 @@ O navegador não manda o evento ao PostHog quando a resposta traz `posthogSubmit
 **Limite:** sem consentimento total o PostHog usa memória, e cada carregamento de página abre pessoa e sessão novas. Nesse grupo, `nm_pagina_anterior` mostra as transições agregadas, mas não a jornada de uma pessoa.
 
 Funil sugerido: `chat_caminho_escolhido` → `chat_completed` → `suggestion_selected` → `nm_paywall_cta_clicked` → `checkout_viewed` → `begin_checkout` → `purchase`, quebrado por `caminho`.
-
-Na contagem diária da DEV-383, o servidor usa dois UUIDv4 independentes (evento e distinct_id) e envia um lote sem sent_at. O SDK 5.56.1 acrescenta a hora atual ao envelope mesmo quando recebe o UUID explícito. A hora de chegada e outros metadados gerados pelo destino precisam de verificação em TESTE. [API de captura do PostHog](https://posthog.com/docs/api/capture)

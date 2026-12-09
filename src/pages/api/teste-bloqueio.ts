@@ -90,8 +90,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       marcaDaDataPresente: avaliacaoV3.marcaDaData.length > 0,
     });
 
-    // DEV-383: um evento por lead, com ou sem consentimento (sem ele, id anônimo do lead).
-    const posthogSubmitQueued = Boolean(getPostHogServer());
+    const posthogSubmitQueued = Boolean(posthog_distinct_id && getPostHogServer());
     if (posthogSubmitQueued) {
       void captureFreeAnalysisSubmit({
         leadId: lead.id,
@@ -113,7 +112,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       });
     }
 
-    const paidCampaign = await readPaidCampaignProperties(request);
+    const paidCampaign = posthog_distinct_id ? await readPaidCampaignProperties(request) : {};
     if (paidCampaign.paid_campaign_id && posthog_distinct_id) {
       void captureServerEvent({
         distinctId: posthog_distinct_id,
