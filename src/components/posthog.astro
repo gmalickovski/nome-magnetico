@@ -77,7 +77,6 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
   }
 
   // DEV-345: página anterior no próprio site, lida do navegador (nada é gravado no aparelho).
-  // Vale mesmo sem cookie de consentimento, quando cada página abre como uma sessão nova.
   function nmPreviousPage(props) {
     try {
       var previous = props.$prev_pageview_pathname;
@@ -96,6 +95,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
   }
 
   function nmSanitizePostHogEvent(event) {
+    if (!hasConsent()) return null;
     if (!event || !event.properties) return event;
     var props = event.properties;
     if (event.event === '$pageview') props.nm_pagina_anterior = nmPreviousPage(props);
@@ -132,72 +132,80 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
   }
 
   window.nmIdentifyPostHog = function (userId, email) {
-    if (!userId) return;
+    if (!hasConsent() || !userId) return;
     window.__nm_pending_identify = { userId: String(userId), email: email ? String(email) : '' };
     nmFlushIdentify();
   };
 
-  function loadPostHog() {
-    try {
-      if (!posthogKey) return;
-      var hasFullConsent = nmStorageGet('nm-cookie-consent') === 'all';
+  function hasConsent() {
+    return nmStorageGet('nm-cookie-consent') === 'all';
+  }
 
-      if (window.__nm_posthog_ready) {
-        if (hasFullConsent && window.posthog) {
-          try {
-            window.posthog.set_config?.({
-              persistence: 'localStorage+cookie',
-              disable_session_recording: false,
-            });
-            window.posthog.startSessionRecording?.();
-            nmFlushIdentify();
-          } catch (e) {}
-        }
+  if (!window.__nm_sync_posthog) {
+    var loading = false;
+    var initialized = false;
+
+    function syncPostHog() {
+      if (!hasConsent()) {
+        window.__nm_pending_identify = undefined;
+        if (!window.__nm_posthog_ready) return;
+        window.__nm_posthog_ready = false;
+        window.posthog.opt_out_capturing();
+        window.posthog.stopSessionRecording();
+        window.posthog.set_config({ disable_persistence: true, disable_session_recording: true });
+        // O SDK conserva o identificador da janela em sessionStorage mesmo após opt-out.
+        try {
+          var prefix = 'ph_' + posthogKey + '_';
+          sessionStorage.removeItem(prefix + 'window_id');
+          sessionStorage.removeItem(prefix + 'primary_window_exists');
+          sessionStorage.removeItem('nm-posthog-pending-identify');
+        } catch (e) {}
         return;
       }
+
+      nmPersistUtmFirstTouch();
+      if (!posthogKey || window.__nm_posthog_ready || loading) return;
+      if (!window.posthog?.init) {
+        loading = true;
+        var script = document.createElement('script');
+        script.src = posthogHost.replace('.i.posthog.com', '-assets.i.posthog.com') + '/static/array.js';
+        script.onload = function () {
+          loading = false;
+          if (window.posthog?.init) syncPostHog();
+        };
+        script.onerror = function () { loading = false; };
+        document.head.appendChild(script);
+        return;
+      }
+
+      if (!initialized) {
+        window.posthog.init(posthogKey, {
+          api_host: posthogHost,
+          defaults: '2026-05-30',
+          persistence: 'localStorage+cookie',
+          request_batching: false,
+          session_recording: { maskAllInputs: true },
+          before_send: nmSanitizePostHogEvent,
+        });
+        initialized = true;
+      } else {
+        window.posthog.set_config({ disable_persistence: false, disable_session_recording: false });
+      }
+      if (window.posthog.has_opted_out_capturing()) window.posthog.opt_in_capturing();
       window.__nm_posthog_ready = true;
-
-      !function(t,e){var o,n,p,r;e.__SV||(window.posthog && window.posthog.__loaded)||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}p||((p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",p.onerror=function(){p=null},(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r));var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],Object.defineProperty(u,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e}}),Object.defineProperty(u.people,"toString",{configurable:!0,enumerable:!0,writable:!0,value:function(){return u.toString(1)+".people (stub)"}}),o="init capture register register_once register_for_session unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group identify setPersonProperties setPersonPropertiesForFlags resetPersonPropertiesForFlags setGroupPropertiesForFlags resetGroupPropertiesForFlags resetGroups onFeatureFlags addFeatureFlagsHandler onSessionId getSurveys getActiveMatchingSurveys renderSurvey canRenderSurvey getNextSurveyStep startSessionRecording stopSessionRecording set_config".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
-      posthog.init(posthogKey, {
-        api_host: posthogHost || 'https://us.i.posthog.com',
-        defaults: '2026-05-30',
-        persistence: hasFullConsent ? 'localStorage+cookie' : 'memory',
-        disable_session_recording: !hasFullConsent,
-        session_recording: {
-          maskAllInputs: true,
-        },
-        before_send: nmSanitizePostHogEvent,
-      });
-      if (hasFullConsent && typeof posthog.startSessionRecording === 'function') {
-        posthog.startSessionRecording();
-      }
-      if (hasFullConsent) {
-        nmFlushIdentify();
-      }
+      window.posthog.startSessionRecording();
+      nmFlushIdentify();
       window.dispatchEvent(new Event('nm-posthog-ready'));
-    } catch (e) {
-      window.__nm_posthog_ready = false;
     }
+    window.__nm_sync_posthog = syncPostHog;
+    window.addEventListener('nm-cookie-preferences-changed', syncPostHog);
+    window.addEventListener('consentGranted', syncPostHog);
+    window.addEventListener('pageshow', syncPostHog);
+    window.addEventListener('storage', function (event) {
+      if (!event.key || event.key === 'nm-cookie-consent') syncPostHog();
+    });
   }
-
-  nmPersistUtmFirstTouch();
-  loadPostHog();
-  window.addEventListener('consentGranted', function () {
-    nmPersistUtmFirstTouch();
-    loadPostHog();
-  });
-  function nmStopPostHogPersistence() {
-    if (nmStorageGet('nm-cookie-consent') === 'all') return;
-    window.posthog?.stopSessionRecording?.();
-    window.posthog?.set_config?.({ persistence: 'memory', disable_session_recording: true });
-  }
-  window.addEventListener('nm-cookie-preferences-changed', nmStopPostHogPersistence);
-  window.addEventListener('storage', function (event) {
-    if (event.key === 'nm-cookie-consent') {
-      nmStopPostHogPersistence();
-      loadPostHog();
-    }
-  });
+  window.__nm_sync_posthog();
 </script>
 
 <script is:inline>
@@ -205,16 +213,16 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
     if (window.__nm_posthog_events) return;
     window.__nm_posthog_events = true;
 
-    function isAdmin() {
+    function captureDisabled() {
       try {
-        return nmStorageGet('nm-user-role') === 'admin';
+        return localStorage.getItem('nm-cookie-consent') !== 'all' || localStorage.getItem('nm-user-role') === 'admin';
       } catch (e) {
-        return false;
+        return true;
       }
     }
 
     function capture(event, properties) {
-      if (isAdmin()) return false;
+      if (captureDisabled()) return false;
       if (typeof window.posthog?.capture !== 'function') return false;
       window.posthog.capture(event, properties);
       return true;
