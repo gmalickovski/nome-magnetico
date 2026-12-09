@@ -450,7 +450,7 @@ export interface ProductHarmonyStarProps {
   variant?: HarmonyStarVariant;
   birthName?: string;
   birthScore?: number;
-  birthNums?: number[];
+  birthNums?: (number | '—')[];
   harmonizedName?: string;
   harmonizedScore?: number;
   harmonizedNums?: number[];
@@ -589,7 +589,7 @@ export function ProductHarmonyStar({
           className="harmony-star-svg w-full overflow-visible"
           viewBox={starViewBox}
           role="img"
-          aria-label="Estrela comparativa entre nome de nascimento e nome harmonizado"
+          aria-label={isBirthOnly ? `Estrela Cabalística de ${birthName}` : "Estrela comparativa entre nome de nascimento e nome harmonizado"}
         >
           <defs>
             <radialGradient id={`harmony-star-aura-${auraId}`} cx="50%" cy="50%" r="50%">

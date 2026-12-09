@@ -4,6 +4,7 @@
  */
 
 import { avaliarCandidatoLivre } from '../../../backend/numerology/products/shared/avaliar-candidato';
+import { avaliarNome } from '../../../backend/numerology/score';
 import { calcularTrianguloVida } from '../../../backend/numerology/triangle';
 import { getArcano } from '../../../backend/numerology/arcanos';
 import { getArquetipo } from '../../../backend/numerology/archetypes';
@@ -97,7 +98,7 @@ export function montarLeituraNomeArtistico(
     const area = rotuloArea(e) ?? 'artista';
     return {
       nome: limpo,
-      nota: a.score,
+      nota: avaliarNome(limpo, dataNascimento.trim()).score_v3,
       bloqueios: a.bloqueios.map((b) => b.codigo),
       numeros: [
         { rotulo: 'Destino', numero: a.destino },

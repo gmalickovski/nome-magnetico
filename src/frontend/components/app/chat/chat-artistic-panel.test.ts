@@ -32,10 +32,10 @@ it('compara a nota escolhida com a referência e preserva o painel de análises 
   const diferenca = selecionado.nota - nascimento.score;
   assert.match(html, /Nota de nascimento.*58.*Nota do nome escolhido/);
   assert.ok(html.includes(`${diferenca > 0 ? '+' : ''}${diferenca} pontos`));
-  assert.match(html, /Nome escolhido.*Tália Luar.*Seu perfil artístico/);
+  assert.match(html, /Nome escolhido.*Tália Luar.*Seu perfil artístico/s);
 
   const salvo = renderToStaticMarkup(createElement(ChatArtisticPanel, { mapa, selecionado }));
-  assert.match(salvo, /Nome escolhido.*Tália Luar.*Seu perfil artístico/);
+  assert.match(salvo, /Nome escolhido.*Tália Luar.*Seu perfil artístico/s);
   assert.doesNotMatch(salvo, /Seu nome de nascimento|Nota do nome escolhido/);
 });
 
@@ -54,4 +54,32 @@ it('explica os dados do painel inicial do bebê sem atribuir compatibilidade aos
   assert.match(html, /Expressão\s+e a Motivação/);
   assert.match(html, /quando vocês informarem a data, o Destino do bebê/);
   assert.doesNotMatch(html, /compatib|combinam|sintonia/i);
+});
+
+it('usa a nota do PDF artístico e mostra o triângulo do nome escolhido', async () => {
+  const { avaliarNome } = await import('../../../../backend/numerology/score');
+  const data = '14/02/1990';
+  const nome = 'Tália Luar';
+  const selecionado = montarLeituraNomeArtistico(nome, data, {})!;
+  assert.equal(selecionado.nota, avaliarNome(nome, data).score_v3);
+  const html = renderToStaticMarkup(createElement(ChatArtisticPanel, { mapa: montarMapaArtistico({}), selecionado, nascimento }));
+  assert.ok(html.includes('Estrela Cabalística de Tália Luar'));
+  assert.ok(html.includes('Triângulo da Vida</p><h3') && html.includes('data-nm-zoom-triangulo'));
+});
+
+it('mostra data prevista única e oculta os dois números dependentes de dia na janela', async () => {
+  const { montarMapaBebe, montarLeituraNomeBebe } = await import('../../../../shared/interactive-engine/ramos/bebe-mapa');
+  const { ChatBabyMapPanel } = await import('./ChatBabyMapPanel');
+  const perfil = { bebeSituacao: 'nao_nasceu', bebeDataTipo: 'prevista', bebeData: '15/03/2027' };
+  const mapa = montarMapaBebe(perfil);
+  const leitura = montarLeituraNomeBebe('Laura Prado', perfil)!;
+  const render = (datas: string[]) => renderToStaticMarkup(createElement(ChatBabyMapPanel, { mapa, selecionado: {
+    leitura, nota: 80, calendario: datas.map(data => ({ data, status: 'bom' })),
+  } }));
+  const unico = render([perfil.bebeData]);
+  assert.ok(unico.includes('data prevista') && unico.includes('Estrela Cabalística de Laura Prado'));
+  assert.ok(!unico.includes('depende do dia do nascimento'));
+  const janela = render([perfil.bebeData, '16/03/2027']);
+  assert.ok(janela.includes('Destino e Missão: depende do dia do nascimento.'));
+  for (const html of [unico, janela]) assert.ok(html.includes('data-nm-zoom-triangulo'));
 });
