@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { readLocalStorage } from '../../../utils/browser-storage';
 import { PAID_ADS_PREFERENCE } from '../../../shared/paid-attribution';
 import { saveCookiePreferences } from '../../lib/paid-attribution';
@@ -13,8 +13,10 @@ export function CookieBanner() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(false);
 
+  const opener = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    function open() {
+    function open(event?: Event) {
+      if (event && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
       setAnalytics(readLocalStorage(CONSENT_KEY) === 'all');
       setAds(readLocalStorage(PAID_ADS_PREFERENCE) === 'granted');
       setVisible(true);
@@ -24,12 +26,28 @@ export function CookieBanner() {
     return () => window.removeEventListener('nm-open-cookie-settings', open);
   }, []);
 
+  const banner = useRef<HTMLDivElement>(null);
+  const spacer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!visible || !banner.current || !spacer.current) return;
+    const element = banner.current;
+    const space = spacer.current;
+    if (opener.current) element.focus({ preventScroll: true });
+    const resize = () => { space.style.height = element.offsetHeight + 'px'; };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [visible]);
+
   async function accept(allowAnalytics: boolean, allowAds: boolean) {
     setPending(true);
     setError(false);
     try {
       await saveCookiePreferences(allowAnalytics, allowAds);
       setVisible(false);
+      opener.current?.focus({ preventScroll: true });
+      opener.current = null;
     } catch {
       setError(true);
     } finally {
@@ -40,63 +58,67 @@ export function CookieBanner() {
   if (!visible) return null;
 
   return (
-    <div
-      className="nm-cookie-banner fixed bottom-0 left-0 right-0 z-50 px-4 pb-4"
-      role="dialog"
-      aria-label="Aviso de cookies"
-    >
-      <div
-        className="max-w-4xl mx-auto rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4"
-        style={{
-          background: 'rgba(19, 19, 19, 0.96)',
-          backdropFilter: 'blur(24px)',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.6)',
-        }}
+    <>
+      <div ref={spacer} aria-hidden="true" />
+      <div ref={banner}
+        className="nm-cookie-banner fixed bottom-0 left-0 right-0 z-50 px-4 pb-4"
+        tabIndex={-1}
+        role="dialog"
+        aria-label="Aviso de cookies"
       >
-        <div className="flex-1 min-w-0">
-          <p className="text-[#e5e2e1] text-sm leading-relaxed">
-            Cookies essenciais mantêm o site funcionando. Você pode escolher se quer permitir analytics e medição de anúncios.{' '}
-            <a href="/privacidade" className="text-[#D4AF37] hover:text-[#f2ca50] underline underline-offset-2 transition-colors">
-              Política de Privacidade
-            </a>
-          </p>
-          <div className="mt-3 flex flex-wrap gap-4 text-[#e5e2e1] text-sm">
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={analytics} disabled={pending} onChange={(event) => {
-                setAnalytics(event.target.checked);
-                if (!event.target.checked) setAds(false);
-              }} />
-              Analytics
-            </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={ads} disabled={pending} onChange={(event) => {
-                setAds(event.target.checked);
-                if (event.target.checked) setAnalytics(true);
-              }} />
-              Medição de anúncios
-            </label>
+        <div
+          className="max-w-4xl mx-auto rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4"
+          style={{
+            background: 'rgba(19, 19, 19, 0.96)',
+            backdropFilter: 'blur(24px)',
+            boxShadow: '0 20px 50px rgba(0,0,0,0.6)',
+          }}
+        >
+          <div className="flex-1 min-w-0">
+            <p className="text-[#e5e2e1] text-sm leading-relaxed">
+              Cookies essenciais mantêm o site funcionando. Você pode escolher se quer permitir analytics e medição de anúncios.{' '}
+              <a href="/privacidade" className="text-[#D4AF37] hover:text-[#f2ca50] underline underline-offset-2 transition-colors">
+                Política de Privacidade
+              </a>
+            </p>
+            <div className="mt-3 flex flex-wrap gap-4 text-[#e5e2e1] text-sm">
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={analytics} disabled={pending} onChange={(event) => {
+                  setAnalytics(event.target.checked);
+                  if (!event.target.checked) setAds(false);
+                }} />
+                Analytics
+              </label>
+              <label className="flex items-center gap-2">
+                <input type="checkbox" checked={ads} disabled={pending} onChange={(event) => {
+                  setAds(event.target.checked);
+                  if (event.target.checked) setAnalytics(true);
+                }} />
+                Medição de anúncios
+              </label>
+            </div>
+            {error && <p className="mt-2 text-sm text-red-300" role="alert">Sua preferência ainda não foi salva. Tente novamente.</p>}
           </div>
-          {error && <p className="mt-2 text-sm text-red-300" role="alert">Sua preferência ainda não foi salva. Tente novamente.</p>}
-        </div>
-        <div className="flex gap-2 shrink-0">
-          <Button
-            variant="ghost"
-            size="sm"
-            disabled={pending}
-            onClick={() => void accept(false, false)}
-          >
-            Apenas essenciais
-          </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={pending}
-            onClick={() => void accept(analytics, ads)}
-          >
-            Salvar preferências
-          </Button>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={pending}
+              onClick={() => void accept(false, false)}
+            >
+              Apenas essenciais
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={pending}
+              onClick={() => void accept(analytics, ads)}
+            >
+              Salvar preferências
+            </Button>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
