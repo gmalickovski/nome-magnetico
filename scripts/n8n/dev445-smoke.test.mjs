@@ -16,6 +16,7 @@ for (const source of ['webhook', 'poll']) {
     for (const delta of [{ receipts: [] }, { project: 'another' }, { authenticated: false },
       { events: [{ ...event, release: '' }] }, { events: [{ ...event, tags: [] }] },
       { events: [{ ...event, title: 'HTTP 500' }] },
+      { events: [{ ...event, contexts: { response: { status_code: 500 } } }] },
       { events: [{ ...event, tags: [...event.tags, { key: 'http.status_code', value: '503' }] }] },
       { events: [event, { ...event, title: 'real error' }] }]) assert.equal(route(delta), 'alert');
   });

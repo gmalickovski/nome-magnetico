@@ -15,6 +15,9 @@ function confirmed(event, receipts) {
   }
   if (tags.get('smoke') !== 'server' || tags.has('fluxo') ||
       tags.get('environment') !== 'production' || event.title !== 'Error: ' + message) return false;
+  // Sentry can carry HTTP status in response context even without a status tag.
+  const response = event.contexts?.response;
+  if (response && !/^2\d\d$/.test(String(response.status_code))) return false;
   for (const [key, value] of tags) {
     if (/status/i.test(key) && !/^2\d\d$/.test(value)) return false;
   }
