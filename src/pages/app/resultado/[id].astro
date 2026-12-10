@@ -543,8 +543,7 @@ if (isSocialSummaryView && dataScoreSocial) {
               fired = true;
               window.posthog.capture('resultado_view', { analise_id: analiseId, score: score });
             }
-            send();
-            window.addEventListener('nm-posthog-ready', send);
+            window.nmWhenPostHogReady?.(send);
           })();
         </script>
 
