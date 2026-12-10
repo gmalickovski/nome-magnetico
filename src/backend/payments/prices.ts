@@ -58,7 +58,7 @@ export interface StripePrices {
 }
 
 const ACCESS_COLUMNS =
-  'id, code, kind, product_types, trial_days, discount_type, discount_value, expires_at, is_active, max_uses, stripe_coupon_id, stripe_promo_code_id, note, excluded_user_ids, new_customers_only';
+  'id, code, kind, coupon_type, starts_at, archived_at, bound_email, product_types, trial_days, discount_type, discount_value, expires_at, is_active, max_uses, stripe_coupon_id, stripe_promo_code_id, note, excluded_user_ids, new_customers_only';
 
 /** Preços + promoção ativa (fonte: product_prices + promotions). */
 export async function getPricesAndPromo(): Promise<HqPricesResponse> {

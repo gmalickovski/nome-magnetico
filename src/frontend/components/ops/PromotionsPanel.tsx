@@ -1,3 +1,4 @@
+import { DiscountPreview } from './DiscountPreview';
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { opsFetch } from '../../ops/opsFetch';
 import {
@@ -47,6 +48,9 @@ export function PromotionsPanel() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [archive,setArchive]=useState<{row:Promotion;mode:"archive"|"delete"}>();
+  const [priceChange,setPriceChange]=useState<string>();
+  const [editing, setEditing] = useState<Promotion | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
@@ -74,8 +78,22 @@ export function PromotionsPanel() {
     void load(1, '');
   }, [load]);
 
-  async function onCreate(event: React.FormEvent) {
-    event.preventDefault();
+  function openPromotion(row: Promotion, duplicate: boolean) {
+    const local = (iso:string) => {
+      const d = new Date(iso);
+      d.setMinutes(d.getMinutes()-d.getTimezoneOffset());
+      return d.toISOString().slice(0,16);
+    };
+    setEditing(duplicate ? null : row);
+    setForm({name:row.name,products:row.product_types,discountType:row.discount_type,
+      discountValue:String(row.discount_type === 'fixed' ? row.discount_value / 100 : row.discount_value),
+      startsAt:local(row.starts_at),endsAt:local(row.ends_at),bannerText:row.banner_text ?? ''});
+    setFormError('');
+    setFormOpen(true);
+  }
+
+  async function onCreate(event?: React.FormEvent, confirmed=false) {
+    event?.preventDefault();
     setFormError('');
     setNotice('');
 
@@ -93,10 +111,29 @@ export function PromotionsPanel() {
     }
     const startsAt = localInputToIso(form.startsAt);
 
+    if (editing?.state === 'active' && !confirmed) {
+      type Prices={preview:{label:string;final:number;base:number}[]};
+      const preview=(type:'percent'|'fixed',value:number,products:string[])=>opsFetch<Prices>('/api/ops/discount-preview',{
+        method:'POST',body:{kind:'promotion',discount_type:type,discount_value:value,product_types:products}
+      });
+      const [before,after]=await Promise.all([preview(editing.discount_type,editing.discount_value,editing.product_types),
+        preview(form.discountType,discountValue,form.products)]);
+      if (!before.ok || !after.ok) {setFormError('Falha ao comparar os preços.');return;}
+      const rows=new Map([...before.data.preview,...after.data.preview].map(row=>[row.label,row]));
+      const money=(cents:number)=>(cents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+      setPriceChange([...rows.values()].map(row=>{
+        const old=before.data.preview.find(p=>p.label===row.label)?.final ?? row.base;
+        const next=after.data.preview.find(p=>p.label===row.label)?.final ?? row.base;
+        return `${row.label}: ${money(old)} → ${money(next)}`;
+      }).join(' · '));
+      return;
+    }
+    setPriceChange(undefined);
     setSaving(true);
     const response = await opsFetch<{ promotion: Promotion }>('/api/ops/promotions', {
       method: 'POST',
       body: {
+        edit_id: editing?.id,
         name: form.name,
         product_types: form.products,
         discount_type: form.discountType,
@@ -114,7 +151,7 @@ export function PromotionsPanel() {
     }
     setForm(EMPTY_FORM);
     setFormOpen(false);
-    setNotice('Promoção criada.');
+    setNotice(editing ? 'Promoção atualizada.' : 'Promoção criada.');
     void load(1, state);
   }
 
@@ -202,11 +239,14 @@ export function PromotionsPanel() {
             <option value="scheduled">Agendadas</option>
             <option value="expired">Expiradas</option>
             <option value="inactive">Desativadas</option>
+            <option value="archived">Arquivadas</option>
           </select>
         </label>
         <button
           type="button"
           onClick={() => {
+            setEditing(null);
+            setForm(EMPTY_FORM);
             setFormError('');
             setFormOpen(true);
           }}
@@ -222,7 +262,7 @@ export function PromotionsPanel() {
           if (!saving) setFormOpen(false);
         }}
         closeDisabled={saving}
-        title="Nova promoção"
+        title={editing ? "Editar promoção" : "Nova promoção"}
         footer={
           <div className="flex flex-wrap justify-end gap-3">
             <button
@@ -239,7 +279,7 @@ export function PromotionsPanel() {
               disabled={saving}
               className={`${primaryButtonClass} min-h-11`}
             >
-              {saving ? 'Criando…' : 'Criar promoção'}
+              {saving ? 'Salvando…' : editing ? 'Salvar promoção' : 'Criar promoção'}
             </button>
           </div>
         }
@@ -317,6 +357,7 @@ export function PromotionsPanel() {
             />
           </label>
 
+          <DiscountPreview kind="promotion" type={form.discountType} value={form.discountValue} products={form.products}/>
           {formError && (
             <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert">
               {formError}
@@ -338,6 +379,11 @@ export function PromotionsPanel() {
         loadingText="Carregando promoções…"
         emptyText="Nenhuma promoção encontrada."
         rowActions={(row) => (
+          <div className="flex flex-wrap gap-2">
+          {row.state!=='archived' && <button type="button" className={ghostButtonClass} onClick={()=>setArchive({row,mode:"archive"})}>Arquivar</button>}
+          <button type="button" className={ghostButtonClass} onClick={()=>setArchive({row,mode:"delete"})}>Excluir</button>
+          <button disabled={row.state==='archived'} type="button" className={ghostButtonClass} onClick={()=>openPromotion(row,false)}>Editar</button>
+          <button type="button" className={ghostButtonClass} onClick={()=>openPromotion(row,true)}>Duplicar</button>
           <button
             type="button"
             disabled={busyId === row.id}
@@ -346,6 +392,7 @@ export function PromotionsPanel() {
           >
             {row.is_active ? 'Desativar' : 'Reativar'}
           </button>
+          </div>
         )}
         renderCard={(row) => (
           <div className="space-y-2">
@@ -377,6 +424,15 @@ export function PromotionsPanel() {
         onPage={(next) => void load(next, state)}
       />
 
+      <OpsConfirmDialog open={Boolean(archive)} title={archive?.mode==="delete"?"Excluir promoção?":"Arquivar promoção?"} effect="Se a promoção pode ter circulado, seu histórico será preservado pelo arquivamento."
+        confirmLabel={archive?.mode==="delete"?"Excluir":"Arquivar"} onCancel={()=>setArchive(undefined)} onConfirm={async ()=>{
+          if (!archive) return;
+          const response=await opsFetch<{action:string}>(`/api/ops/promotions/${archive.row.id}?mode=${archive.mode}`,{method:'DELETE'});
+          setArchive(undefined);
+          if (!response.ok) setError(response.error); else {setNotice(response.data.action==="deleted"?"Promoção excluída.":"Promoção arquivada.");void load(1,state);}
+        }}/>
+      <OpsConfirmDialog open={priceChange!==undefined} title="Alterar promoção ativa?" effect={priceChange ?? ''}
+        confirmLabel="Salvar alteração" onCancel={()=>setPriceChange(undefined)} onConfirm={()=>void onCreate(undefined,true)} />
       <OpsConfirmDialog
         open={Boolean(confirmRow)}
         title={

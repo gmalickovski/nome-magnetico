@@ -529,6 +529,7 @@ if (isSocialSummaryView && dataScoreSocial) {
     ══════════════════════════════════════════════════════════════ */}
     {!isProcessing && !isError && (
       <>
+        {isFree && analysis.status === 'complete' && <span hidden data-free-result-complete />}
         <script is:inline define:vars={{ analiseId: analysis.id, score: scoreGeral ?? null }}>
           (function () {
             var fired = false;
