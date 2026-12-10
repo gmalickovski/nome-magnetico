@@ -1022,7 +1022,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.35, color: CORPO_BEBE, marginBottom: 8 }}>
               A janela usa a data prevista de {janelaDatas?.centro} e os 14 dias de cada lado. Cada célula usa dia, mês e ano. Um dia favorável atende à nota mínima de {notaMinimaStrip}, sem bloqueio nos triângulos nem Tensão Vibracional. Para sugerir, o nome precisa atender aos critérios em pelo menos metade da janela. Esta tabela avalia o nome. Depois do nascimento, recalculem com a data real.
             </Text>
-            <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas!.centro} corPrevista={paleta.texto} corTexto={TINTA_BEBE} />
+            <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas!.centro} corTexto={TINTA_BEBE} />
           </View>
         ) : (
           <View style={{ backgroundColor: paleta.suave, borderRadius: 16, padding: 14 }}>
@@ -1547,7 +1547,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
               <Text style={{ flex: 1, fontSize: 10, lineHeight: 1.12 }}>{EXPLICACAO_JANELA} {AVISO_JANELA}</Text>
               <View style={{ flex: 1.38 }}>
-                <PDFCalendarioDias colunaEstreita dias={tiraDias} dataPrevista={janelaDatas.centro} corPrevista={paleta.texto} corTexto={TINTA_BEBE} />
+                <PDFCalendarioDias colunaEstreita dias={tiraDias} dataPrevista={janelaDatas.centro} corTexto={TINTA_BEBE} />
               </View>
             </View>
           </View>

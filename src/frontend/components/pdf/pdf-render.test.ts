@@ -218,7 +218,6 @@ describe('PDF Render Tests (DEV-192)', () => {
         { data: '02/06/2027', status: 'atencao' },
       ],
       dataPrevista: '01/06/2027',
-      corPrevista: '#99485A',
       corTexto: '#5C2D1E',
     });
     const pdf = await renderToBuffer(React.createElement(Document, {}, React.createElement(Page, { size: 'A4' }, faixa)));
@@ -226,7 +225,8 @@ describe('PDF Render Tests (DEV-192)', () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Maio 2027\s+Junho 2027/);
     assert.match(result.stdout, /\b31\b/);
-    assert.match(result.stdout, /1\s*•/);
+    assert.match(result.stdout, /\b1\b/);
+    assert.doesNotMatch(result.stdout, /[•✓]/);
     assert.match(result.stdout, /2\s*!/);
     assert.match(result.stdout, /Data prevista/);
   });

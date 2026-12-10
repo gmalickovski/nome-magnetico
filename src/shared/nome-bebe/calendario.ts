@@ -20,6 +20,8 @@ export const COR_STATUS_DIA: Record<StatusDiaNome, { fundo: string; texto: strin
   bloqueio: { fundo: '#40292D', texto: '#F5B9C2', rotulo: 'Forma bloqueio' },
 };
 
+export const COR_CONTORNO_PREVISTA = '#F2CA50';
+
 export const DIAS_SEMANA_CURTOS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as const;
 
 const MESES = [

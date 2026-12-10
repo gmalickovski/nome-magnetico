@@ -3,6 +3,7 @@
 }
 
 .nm-calendario-dia {
+  position: relative;
   aspect-ratio: 9 / 5;
   gap: 0.25rem;
   font-size: clamp(1rem, 3cqi, 1.25rem);
@@ -26,7 +27,23 @@
   }
 }
 
-/* Allow all three indicators to wrap at narrow widths or enlarged text sizes. */
+.nm-calendario-status {
+  width: 0.8em;
+  text-align: center;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* A separate inner ring lets forecast and selection coexist without changing geometry. */
+.nm-contorno-prevista {
+  position: absolute;
+  inset: 2px;
+  pointer-events: none;
+  border: 2px solid;
+  border-radius: 2px;
+}
+
+/* Reserve room for the status marker when text is enlarged. */
 @container (max-width: 15rem) {
   .nm-calendario-dia {
     min-height: 4.125rem;

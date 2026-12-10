@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   COR_STATUS_DIA,
+  COR_CONTORNO_PREVISTA,
   AVISO_JANELA,
   EXPLICACAO_JANELA,
   DIAS_SEMANA_CURTOS,
@@ -51,14 +52,13 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
                   const label = [c.data, cor.rotulo, c.prevista && 'Data prevista', selecionado && 'Dia selecionado'].filter(Boolean).join(', ');
                   return (
                     <li key={ci} title={label} aria-label={label}
-                      className={`nm-calendario-dia flex min-w-0 flex-1 items-center justify-center rounded border border-[#8a7246] font-semibold tabular-nums ${selecionado ? 'outline outline-1 -outline-offset-2 outline-white' : ''}`}
+                      className={`nm-calendario-dia flex min-w-0 flex-1 items-center justify-center rounded border border-[#8a7246] font-semibold tabular-nums ${selecionado ? 'outline outline-2 -outline-offset-2 outline-white' : ''}`}
                       style={{ backgroundColor: cor.fundo, color: cor.texto }}>
+                      {c.prevista && <span aria-hidden="true" className="nm-contorno-prevista" style={{ borderColor: COR_CONTORNO_PREVISTA }} />}
                       <span aria-hidden="true">{c.dia}</span>
-                      {(c.status !== 'bom' || c.prevista || selecionado) && (
+                      {c.status !== 'bom' && (
                         <span aria-hidden="true" className="nm-calendario-marcas">
-                          {c.status !== 'bom' && <span>{c.status === 'atencao' ? '!' : '×'}</span>}
-                          {c.prevista && <span>•</span>}
-                          {selecionado && <span>✓</span>}
+                          <span className="nm-calendario-status">{c.status === 'atencao' ? '!' : '×'}</span>
                         </span>
                       )}
                     </li>
@@ -69,7 +69,7 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
           </div>
         ))}
       </div>
-      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#ded8cd] ${compacto ? 'mt-1.5' : 'mt-2'}`}>
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#ded8cd] ${compacto ? 'mt-3.5' : 'mt-4'}`}>
         {usados.map((s) => (
           <span key={s} className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: COR_STATUS_DIA[s].texto }} />
@@ -77,10 +77,9 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
           </span>
         ))}
         <span className="inline-flex items-center gap-1">
-          •
+          <span aria-hidden="true" className="relative h-4 w-5 rounded bg-[#211f1d]"><span className="nm-contorno-prevista" style={{ borderColor: COR_CONTORNO_PREVISTA }} /></span>
           Data prevista
         </span>
-        {diaSelecionado && <span>✓ Dia selecionado</span>}
       </div>
       {comAjuda && (
         <div className="mt-2 text-sm text-[#ded8cd]">

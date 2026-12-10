@@ -2,6 +2,7 @@ import { View, Text } from '@react-pdf/renderer';
 import { BODY_FONT, BODY_FONT_BOLD } from './PDFFonts';
 import {
   COR_STATUS_DIA,
+  COR_CONTORNO_PREVISTA,
   montarCalendario,
   DIAS_SEMANA_CURTOS,
   type DiaNome,
@@ -12,13 +13,11 @@ import {
 export function PDFCalendarioDias({
   dias,
   dataPrevista,
-  corPrevista,
   corTexto,
   colunaEstreita = false,
 }: {
   dias: readonly DiaNome[];
   dataPrevista: string;
-  corPrevista: string;
   corTexto: string;
   colunaEstreita?: boolean;
 }) {
@@ -28,7 +27,6 @@ export function PDFCalendarioDias({
 
   const legenda = [
     ...usados.map(status => ({ ...COR_STATUS_DIA[status], rotulo: (status === 'atencao' ? '! ' : status === 'bloqueio' ? '× ' : '') + COR_STATUS_DIA[status].rotulo })),
-    { fundo: corPrevista, texto: '#FFFFFF', rotulo: '• Data prevista' },
   ];
   return (
     <View wrap={false} style={{ marginTop: 5 }}>
@@ -46,10 +44,11 @@ export function PDFCalendarioDias({
                     flexDirection: empilharMarcas ? 'column' : 'row', gap: empilharMarcas ? 0 : 2,
                     alignItems: 'center', justifyContent: 'center', borderRadius: 2,
                     borderWidth: 0.5, borderColor: '#8A7246', backgroundColor: COR_STATUS_DIA[dia.status].fundo }}>
+                    {dia.prevista && <View style={{ position: 'absolute', top: 1, right: 1, bottom: 1, left: 1, borderWidth: 1.3, borderColor: COR_CONTORNO_PREVISTA, borderRadius: 1 }} />}
                     <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 11, color: COR_STATUS_DIA[dia.status].texto }}>{dia.dia}</Text>
-                    {(dia.status !== 'bom' || dia.prevista) && (
+                    {dia.status !== 'bom' && (
                       <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: COR_STATUS_DIA[dia.status].texto }}>
-                        {[dia.status === 'atencao' ? '!' : dia.status === 'bloqueio' ? '×' : '', dia.prevista ? '•' : ''].filter(Boolean).join(' ')}
+                        {dia.status === 'atencao' ? '!' : '×'}
                       </Text>
                     )}
                   </View>
@@ -59,13 +58,17 @@ export function PDFCalendarioDias({
           </View>
         ))}
       </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 9, marginTop: 6 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 9, rowGap: 3, marginTop: 10 }}>
         {legenda.map(({ fundo, rotulo }) => (
           <View key={rotulo} style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
             <View style={{ width: 8, height: 8, borderRadius: 3, backgroundColor: fundo }} />
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10, color: corTexto }}>{rotulo}</Text>
           </View>
         ))}
+        <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
+          <View style={{ width: 11, height: 9, borderWidth: 1.3, borderRadius: 1, borderColor: COR_CONTORNO_PREVISTA, backgroundColor: '#211F1D' }} />
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, color: corTexto }}>Data prevista</Text>
+        </View>
       </View>
     </View>
   );
