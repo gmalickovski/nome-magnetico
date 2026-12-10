@@ -32,10 +32,10 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
   const prevista = dataPrevista || dataCentralDaJanela(dias);
   const meses = montarCalendario(dias, prevista);
   const usados = (['bom', 'atencao', 'bloqueio'] as StatusDiaNome[]).filter((s) => dias.some((d) => d.status === s));
-  const celula = compacto ? 'h-5 text-[10px]' : 'h-7 text-xs';
+  const celula = compacto ? 'h-5 text-[10px]' : 'aspect-[9/5] text-xs';
 
   return (
-    <div className={`w-full min-w-0 text-left ${className}`} data-nm-calendario-dias="true">
+    <div className={`mx-auto w-full min-w-0 text-left ${className}`} data-nm-calendario-dias="true">
       <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
         {meses.map(mes => (
           <div key={mes.rotulo} className="min-w-0">
@@ -46,7 +46,7 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
             {mes.semanas.map((semana, si) => (
               <ul key={si} className="mt-0.5 flex w-full gap-0.5">
                 {semana.map((c, ci) => {
-                  if (!c) return <li key={ci} aria-hidden="true" className="min-w-0 flex-1" />;
+                  if (!c) return <li key={ci} aria-hidden="true" className="min-w-0 flex-1 border border-transparent" />;
                   const cor = COR_STATUS_DIA[c.status];
                   const selecionado = c.data === diaSelecionado;
                   const label = [c.data, cor.rotulo, c.prevista && 'Data prevista', selecionado && 'Dia selecionado'].filter(Boolean).join(', ');
