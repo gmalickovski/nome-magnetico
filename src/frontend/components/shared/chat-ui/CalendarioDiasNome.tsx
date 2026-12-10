@@ -63,7 +63,7 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
           </div>
         ))}
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#ded8cd]">
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#ded8cd] ${compacto ? 'mt-1.5' : 'mt-2'}`}>
         {usados.map((s) => (
           <span key={s} className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: COR_STATUS_DIA[s].texto }} />
