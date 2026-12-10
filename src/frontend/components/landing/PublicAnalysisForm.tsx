@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { getPostHogDistinctId, identifyUser, track } from '../../lib/analytics';
+import { getPostHogDistinctId, hasAnalyticsConsent, identifyUser, track } from '../../lib/analytics';
 import { marketingBodyFields } from '../../lib/utm';
 import { TurnstileWidget } from './TurnstileWidget';
 import {
@@ -97,6 +97,7 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
         data_nascimento: data,
         email: email.trim().toLowerCase(),
         ...marketingBodyFields(optIn),
+        analytics_consent: hasAnalyticsConsent(),
         [HONEYPOT_FIELD]: honeypot,
       };
       if (TURNSTILE_SITE_KEY && turnstileToken) {
@@ -137,7 +138,7 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
         score: previewData?.score,
         potencial_max: previewData?.potencialMax ?? null,
         nivel: previewData?.nivelCodigo,
-      }, { postHog: data_result.posthogSubmitQueued !== true });
+      }, { postHog: false });
       if (previewData) {
         track('analise_gratis_preview_view', {
           score: previewData.score,
