@@ -273,6 +273,12 @@ Tabela de referência para queries na extensão:
 
 > Para dimensões customizadas, o prefixo `customEvent:` é obrigatório na API do GA4.
 
+## Lead da análise grátis no PostHog (DEV-383)
+
+O formulário envia a preferência atual do banner em `analytics_consent`. Em `POST /api/teste-bloqueio`, a identidade do navegador só passa pelo preflight quando o aceite é explicitamente verdadeiro e o ID é um UUID válido. O lead continua sendo gravado com ou sem aceite. O submit no PostHog é exclusivo do servidor. Com aceite, preserva as UTMs recebidas, a origem `server_teste_bloqueio` e o UUID determinístico do lead para deduplicação.
+
+Após o deploy autorizado, acompanhar por 2–3 dias completos em America/Sao_Paulo os eventos consentidos por UUID e sua atribuição. Em amostra previamente autorizada com aceite confirmado no envio, conferir o UUID esperado e um evento lógico por lead. A linha de lead não registra a preferência de analytics no instante do envio. Opt-in de marketing e atribuição de campanha não medem esse aceite. O total de leads no Supabase é uma métrica operacional separada; os dados persistidos não permitem calcular cobertura global dos elegíveis.
+
 ## Navegação, checkout e caminho do chat (DEV-345)
 
 | Evento ou propriedade | Quando | Precisa de consentimento |
