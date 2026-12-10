@@ -298,7 +298,7 @@ function AnalysesRightPanelChrome({
 
       <div className="flex-1 min-h-0 chat-scroll-pane pt-0.5">
         {expanded ? (
-          <div className="max-w-4xl mx-auto w-full px-4 sm:px-6">{children}</div>
+          <div className="nm-painel-expandido max-w-4xl mx-auto w-full px-4 sm:px-6">{children}</div>
         ) : (
           children
         )}
