@@ -140,7 +140,7 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
           subtitle={`Nota ${avaliacao?.score ?? nota}${mapa.modoJanela && !diaAtivo ? ' · data prevista' : ''}`}>
           {janela && (
             <label className="block text-sm">Janela de datas
-              <select value={diaAtivo} onChange={event => setDia(event.target.value)} className="ml-2 bg-[#141414]">
+              <select value={diaAtivo} onChange={event => setDia(event.target.value)} className="ml-2 bg-[#141414] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f2ca50]">
                 <option value="">Sem dia escolhido</option>
                 {datas.map(d => <option key={d} value={d}>{d}</option>)}
               </select>
@@ -154,8 +154,8 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
 
       <ChatPathTriangle nome={leitura.nome} />
       {calendario && calendario.length > 0 && (
-        <ReadingTopicCard eyebrow="Os dias possíveis do parto" subtitle="Como este nome fica em cada dia">
-          <CalendarioDiasNome dias={calendario} />
+        <ReadingTopicCard className="nm-calendario-card" eyebrow="Os dias possíveis do parto" subtitle="Como este nome fica em cada dia">
+          <CalendarioDiasNome comAjuda dias={calendario} dataPrevista={mapa.data} diaSelecionado={diaAtivo} />
         </ReadingTopicCard>
       )}
 

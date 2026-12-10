@@ -15,10 +15,12 @@ export interface DiaNome {
 
 /** Cores das faixas de harmonização (as mesmas da nota). */
 export const COR_STATUS_DIA: Record<StatusDiaNome, { fundo: string; texto: string; rotulo: string }> = {
-  bom: { fundo: '#D1FAE5', texto: '#047857', rotulo: 'Bom nesse dia' },
-  atencao: { fundo: '#FEF3C7', texto: '#92400E', rotulo: 'Pede atenção' },
-  bloqueio: { fundo: '#FEE2E2', texto: '#B91C1C', rotulo: 'Forma bloqueio' },
+  bom: { fundo: '#20362D', texto: '#B3E5C8', rotulo: 'Bom nesse dia' },
+  atencao: { fundo: '#392F20', texto: '#F2D69A', rotulo: 'Pede atenção' },
+  bloqueio: { fundo: '#40292D', texto: '#F5B9C2', rotulo: 'Forma bloqueio' },
 };
+
+export const COR_CONTORNO_PREVISTA = '#F2CA50';
 
 export const DIAS_SEMANA_CURTOS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'] as const;
 
@@ -67,3 +69,6 @@ export function montarCalendario(dias: readonly DiaNome[], dataPrevista: string)
 export function dataCentralDaJanela(dias: readonly DiaNome[]): string {
   return dias[Math.floor(dias.length / 2)]?.data ?? '';
 }
+
+export const EXPLICACAO_JANELA = 'Com uma data prevista, cada nome é avaliado nos 14 dias anteriores, no próprio dia e nos 14 seguintes. “Bom nesse dia” indica que o nome alcançou a nota mínima, sem bloqueio nem tensão vibracional. “Forma bloqueio” indica bloqueio no cálculo; os demais dias pedem atenção. Com uma data marcada ou de nascimento informada, o cálculo usa apenas essa data.';
+export const AVISO_JANELA = 'Simulação numerológica do nome. Não prevê a data real nem orienta o parto.';
