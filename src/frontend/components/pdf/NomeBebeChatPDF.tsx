@@ -1,3 +1,4 @@
+import { AVISO_JANELA, EXPLICACAO_JANELA } from '../../../shared/nome-bebe/calendario';
 /**
  * NomeBebeChatPDF — manual em PDF para os pais do caminho do bebê (DEV-330).
  *
@@ -1543,6 +1544,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         {janelaDatas && (
           <View wrap={false}>
             <Text style={{ fontFamily: BODY_FONT_BOLD, marginTop: 8 }}>Janela de Datas · {diasBonsContados} de {diasTotaisContados} dias favoráveis</Text>
+            <Text style={{ fontSize: 8 }}>{EXPLICACAO_JANELA} {AVISO_JANELA}</Text>
             <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas.centro} corPrevista={paleta.texto} corTexto={TINTA_BEBE} />
           </View>
         )}

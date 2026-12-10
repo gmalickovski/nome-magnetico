@@ -224,8 +224,10 @@ describe('PDF Render Tests (DEV-192)', () => {
     const pdf = await renderToBuffer(React.createElement(Document, {}, React.createElement(Page, { size: 'A4' }, faixa)));
     const result = spawnSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, /Maio 2027 · Junho 2027/);
-    assert.match(result.stdout, /31\/05 +01\/06 +02\/06/);
+    assert.match(result.stdout, /Maio 2027\s+Junho 2027/);
+    assert.match(result.stdout, /\b31\b/);
+    assert.match(result.stdout, /1•/);
+    assert.match(result.stdout, /2!/);
     assert.match(result.stdout, /Data prevista/);
   });
 

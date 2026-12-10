@@ -155,7 +155,7 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
       <ChatPathTriangle nome={leitura.nome} />
       {calendario && calendario.length > 0 && (
         <ReadingTopicCard eyebrow="Os dias possíveis do parto" subtitle="Como este nome fica em cada dia">
-          <CalendarioDiasNome dias={calendario} />
+          <CalendarioDiasNome comAjuda dias={calendario} dataPrevista={mapa.data} diaSelecionado={diaAtivo} />
         </ReadingTopicCard>
       )}
 

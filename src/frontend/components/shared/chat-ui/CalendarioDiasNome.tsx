@@ -1,6 +1,8 @@
 import React from 'react';
 import {
   COR_STATUS_DIA,
+  AVISO_JANELA,
+  EXPLICACAO_JANELA,
   DIAS_SEMANA_CURTOS,
   dataCentralDaJanela,
   montarCalendario,
@@ -14,6 +16,8 @@ export interface CalendarioDiasNomeProps {
   dataPrevista?: string;
   /** Versão menor, para os cards de sugestão. */
   compacto?: boolean;
+  diaSelecionado?: string;
+  comAjuda?: boolean;
   className?: string;
 }
 
@@ -21,7 +25,9 @@ export interface CalendarioDiasNomeProps {
  * Dias possíveis do parto em formato de calendário, com os dias reais do mês (DEV-359).
  * Usado no card de sugestão do bebê, no painel de análise e nos mockups da landing.
  */
-export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, className = '' }: CalendarioDiasNomeProps) {
+export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSelecionado, comAjuda = false, className = '' }: CalendarioDiasNomeProps) {
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  const titulo = React.useId();
   if (!dias.length) return null;
   const prevista = dataPrevista || dataCentralDaJanela(dias);
   const meses = montarCalendario(dias, prevista);
@@ -30,53 +36,57 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, class
 
   return (
     <div className={`w-full min-w-0 text-left ${className}`} data-nm-calendario-dias="true">
-      <div className={`grid gap-3 ${meses.length > 1 ? 'grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))]' : ''}`}>
-        {meses.map((mes) => (
-          <div key={mes.rotulo} className="min-w-0 max-w-[16rem]">
-            <p className="mb-1 text-[11px] font-semibold text-[#e5e2e1]/80">{mes.rotulo}</p>
-            <div className="grid grid-cols-7 gap-0.5" aria-hidden="true">
-              {DIAS_SEMANA_CURTOS.map((d, i) => (
-                <span key={i} className="text-center text-[9px] text-[#e5e2e1]/45">
-                  {d}
-                </span>
-              ))}
+      <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
+        {meses.map(mes => (
+          <div key={mes.rotulo} className="min-w-0">
+            <p className="mb-1 text-[11px] font-semibold text-[#e5e2e1]">{mes.rotulo}</p>
+            <div className="flex gap-0.5" aria-hidden="true">
+              {DIAS_SEMANA_CURTOS.map((d, i) => <span key={i} className="min-w-0 flex-1 text-center text-[10px] text-[#c2bbb0]">{d}</span>)}
             </div>
-            <ul className="grid grid-cols-7 gap-0.5">
-              {mes.semanas.flatMap((semana, si) =>
-                semana.map((c, ci) =>
-                  c ? (
-                    <li
-                      key={c.data}
-                      title={`${c.data}: ${COR_STATUS_DIA[c.status].rotulo}${c.prevista ? ' (data prevista)' : ''}`}
-                      aria-label={`${c.data}: ${COR_STATUS_DIA[c.status].rotulo}${c.prevista ? ', data prevista' : ''}`}
-                      className={`flex items-center justify-center rounded-md font-semibold tabular-nums ${celula} ${
-                        c.prevista ? 'ring-2 ring-[#f2ca50]' : ''
-                      }`}
-                      style={{ backgroundColor: COR_STATUS_DIA[c.status].fundo, color: COR_STATUS_DIA[c.status].texto }}
-                    >
-                      {c.dia}
+            {mes.semanas.map((semana, si) => (
+              <ul key={si} className="mt-0.5 flex w-full gap-0.5">
+                {semana.map((c, ci) => {
+                  if (!c) return <li key={ci} aria-hidden="true" className="min-w-0 flex-1" />;
+                  const cor = COR_STATUS_DIA[c.status];
+                  const selecionado = c.data === diaSelecionado;
+                  const label = [c.data, cor.rotulo, c.prevista && 'Data prevista', selecionado && 'Dia selecionado'].filter(Boolean).join(', ');
+                  return (
+                    <li key={ci} title={label} aria-label={label}
+                      className={`flex min-w-0 flex-1 items-center justify-center rounded border border-[#8a7246] font-semibold tabular-nums ${celula} ${selecionado ? 'outline outline-1 -outline-offset-2 outline-white' : ''}`}
+                      style={{ backgroundColor: cor.fundo, color: cor.texto }}>
+                      {c.dia}{c.status !== 'bom' && <sup>{c.status === 'atencao' ? '!' : '×'}</sup>}{c.prevista && <sup aria-hidden="true">•</sup>}{selecionado && <sup aria-hidden="true">✓</sup>}
                     </li>
-                  ) : (
-                    <li key={`${si}-${ci}`} aria-hidden="true" />
-                  ),
-                ),
-              )}
-            </ul>
+                  );
+                })}
+              </ul>
+            ))}
           </div>
         ))}
       </div>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-[#e5e2e1]/65">
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#ded8cd]">
         {usados.map((s) => (
           <span key={s} className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: COR_STATUS_DIA[s].fundo }} />
-            {COR_STATUS_DIA[s].rotulo}
+            <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: COR_STATUS_DIA[s].texto }} />
+            {s === 'atencao' ? '! ' : s === 'bloqueio' ? '× ' : ''}{COR_STATUS_DIA[s].rotulo}
           </span>
         ))}
         <span className="inline-flex items-center gap-1">
-          <span className="h-2 w-2 rounded-sm ring-2 ring-[#f2ca50]" />
+          •
           Data prevista
         </span>
+        {diaSelecionado && <span>✓ Dia selecionado</span>}
       </div>
+      {comAjuda && (
+        <div className="mt-2 text-xs text-[#ded8cd]">
+          <p>{AVISO_JANELA}</p>
+          <button type="button" className="mt-1 text-[#f2ca50] underline" onClick={() => dialog.current?.showModal()}>Como funciona a janela?</button>
+          <dialog ref={dialog} aria-labelledby={titulo} className="fixed inset-0 m-auto w-[min(90vw,28rem)] rounded-xl bg-[#201e1c] p-5 text-left text-[#f3eee4] backdrop:bg-black/70">
+            <h3 id={titulo} className="mb-2 font-bold">Como funciona a janela?</h3>
+            <p>{EXPLICACAO_JANELA}</p><p className="mt-2">{AVISO_JANELA}</p>
+            <button type="button" autoFocus className="mt-4 text-[#f2ca50] underline" onClick={() => dialog.current?.close()}>Voltar ao calendário</button>
+          </dialog>
+        </div>
+      )}
     </div>
   );
 }
