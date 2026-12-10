@@ -25,6 +25,7 @@ export function PDFCalendarioDias({
   const empilharMarcas = colunaEstreita && meses.length > 1;
   const usados = (['bom', 'atencao', 'bloqueio'] as StatusDiaNome[]).filter((s) => dias.some((d) => d.status === s));
 
+  const amostraLegenda = { width: 9, height: 9, borderRadius: 1.5, flexShrink: 0 };
   const legenda = [
     ...usados.map(status => ({ ...COR_STATUS_DIA[status], rotulo: (status === 'atencao' ? '! ' : status === 'bloqueio' ? '× ' : '') + COR_STATUS_DIA[status].rotulo })),
   ];
@@ -61,12 +62,12 @@ export function PDFCalendarioDias({
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 9, rowGap: 3, marginTop: 10 }}>
         {legenda.map(({ fundo, rotulo }) => (
           <View key={rotulo} style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-            <View style={{ width: 8, height: 8, borderRadius: 3, backgroundColor: fundo }} />
+            <View style={{ ...amostraLegenda, borderWidth: 0.5, borderColor: '#8A7246', backgroundColor: fundo }} />
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10, color: corTexto }}>{rotulo}</Text>
           </View>
         ))}
         <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-          <View style={{ width: 11, height: 9, borderWidth: 1.3, borderRadius: 1, borderColor: COR_CONTORNO_PREVISTA, backgroundColor: '#211F1D' }} />
+          <View style={{ ...amostraLegenda, borderWidth: 1.3, borderColor: COR_CONTORNO_PREVISTA }} />
           <Text style={{ fontFamily: BODY_FONT, fontSize: 10, color: corTexto }}>Data prevista</Text>
         </View>
       </View>

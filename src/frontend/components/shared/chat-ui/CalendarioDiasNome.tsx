@@ -27,6 +27,7 @@ export interface CalendarioDiasNomeProps {
  * Usado no card de sugestão do bebê, no painel de análise e nos mockups da landing.
  */
 export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSelecionado, comAjuda = false, className = '' }: CalendarioDiasNomeProps) {
+  const amostraLegenda = 'inline-block size-3 shrink-0 rounded-sm';
   const dialog = React.useRef<HTMLDialogElement>(null);
   const titulo = React.useId();
   if (!dias.length) return null;
@@ -72,19 +73,19 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
       <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#ded8cd] ${compacto ? 'mt-3.5' : 'mt-4'}`}>
         {usados.map((s) => (
           <span key={s} className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: COR_STATUS_DIA[s].texto }} />
+            <span aria-hidden="true" className={`${amostraLegenda} border border-[#8a7246]`} style={{ backgroundColor: COR_STATUS_DIA[s].fundo }} />
             {s === 'atencao' ? '! ' : s === 'bloqueio' ? '× ' : ''}{COR_STATUS_DIA[s].rotulo}
           </span>
         ))}
         <span className="inline-flex items-center gap-1">
-          <span aria-hidden="true" className="relative h-4 w-5 rounded bg-[#211f1d]"><span className="nm-contorno-prevista" style={{ borderColor: COR_CONTORNO_PREVISTA }} /></span>
+          <span aria-hidden="true" className={`${amostraLegenda} border-2`} style={{ borderColor: COR_CONTORNO_PREVISTA }} />
           Data prevista
         </span>
       </div>
       {comAjuda && (
         <div className="mt-2 text-sm text-[#ded8cd]">
           <p>{AVISO_JANELA}</p>
-          <button type="button" className="mt-1 text-[#f2ca50] underline" onClick={() => dialog.current?.showModal()}>Como funciona a janela?</button>
+          <button type="button" className="nm-calendario-ajuda mt-1 text-[#f2ca50] underline" onClick={() => dialog.current?.showModal()}>Como funciona a janela?</button>
           <dialog ref={dialog} aria-labelledby={titulo} onKeyDown={event => {
             if (event.key === 'Escape') {
               event.preventDefault();

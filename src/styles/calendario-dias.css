@@ -65,3 +65,19 @@
 .nm-calendario-card > header > p {
   font-size: 0.875rem;
 }
+
+.nm-calendario-ajuda:focus-visible {
+  outline: none;
+  color: white;
+  text-decoration-line: underline;
+  text-decoration-style: double;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+@media (forced-colors: active) {
+  .nm-calendario-ajuda:focus-visible {
+    color: LinkText;
+    text-decoration-color: Highlight;
+  }
+}
