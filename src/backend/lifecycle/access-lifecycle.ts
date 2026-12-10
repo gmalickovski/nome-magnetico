@@ -1,3 +1,4 @@
+import { runMonitoredCron } from '../../sentry/crons';
 import { PRODUCT_LABELS } from '../../shared/product-labels';
 import { captureServerEvent } from '../analytics/posthog-server';
 import { supabase } from '../db/supabase';
@@ -627,7 +628,7 @@ async function rollbackSend(subscriptionId: string, etapa: LifecycleEtapa): Prom
   }
 }
 
-export async function handleAccessLifecycle(request: Request, now = new Date()): Promise<Response> {
+export async function handleAccessLifecycle(request: Request, now = new Date(), scheduled = false): Promise<Response> {
   const auth = authorizeInternalRequest(request.headers.get('X-Internal-Secret'));
   if (!auth.ok) return json({ error: auth.error }, auth.status);
 
@@ -638,7 +639,12 @@ export async function handleAccessLifecycle(request: Request, now = new Date()):
   const appUrl = readServerEnv('APP_URL') ?? 'http://localhost:4321';
 
   try {
-    const result = await runAccessLifecycle({ now, dryRun, appUrl });
+    const run = () => runAccessLifecycle({ now, dryRun, appUrl });
+    const result = dryRun || !scheduled ? await run() : await runMonitoredCron(
+      'nm-access-lifecycle',
+      run,
+      (outcome) => Object.values(outcome.counts).some((etapa) => etapa.errors > 0),
+    );
     return json(result, 200);
   } catch (err) {
     console.error('[access-lifecycle]', err);

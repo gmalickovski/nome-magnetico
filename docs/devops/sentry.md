@@ -39,6 +39,21 @@ Ordem do ambiente: `SENTRY_ENVIRONMENT`, depois `VERCEL_ENV`, depois `APP_ENV`, 
 
 Tracing, Session Replay e instrumentação de SDKs de IA ficam fora. `tracesSampleRate` é `0`.
 
+## Rotinas agendadas (DEV-403)
+
+| Rotas implementadas | Monitor | Estado observado em 07/12/2026 | Cron e fuso do disparo |
+|---|---|---|---|
+| `POST /api/internal/notify-expiring` | `nm-access-lifecycle` | Renovação diária ativa, workflow `9XvOsaMgX3tVFVNz`, versão `27b243dd-874a-4cdc-90c2-c0f19f1c8dfb`. Chama exclusivamente esta rota em modo execução. | `0 9 * * *`, America/Sao_Paulo. |
+| `POST /api/internal/access-lifecycle` | Nenhum | Alias manual do mesmo job. A execução manual preserva a resposta e não alimenta o monitor diário. | — |
+| `POST /api/internal/paid-conversions` | `nm-paid-conversions` | [Reprocessamento manual](dev353-medicao-midia-paga.md). Buscas no n8n não localizaram rotina agendada. | `null`, sem check-ins. |
+| `POST /api/internal/paid-operations` | Nenhum | Os exemplos DEV-353 usam disparo manual em TESTE. | Sem recorrência confirmada. |
+
+Cada execução monitorada emite `in_progress`, seguido de `ok` ou `error` com o mesmo ID e a duração. A configuração usa fuso `America/Sao_Paulo`, margem de 10 minutos e duração máxima de 10 minutos. As rotas autenticam antes do check-in. Dry-run, recursos desativados e recusas de autenticação ficam fora do monitor. Falhas de consulta, de envio no ciclo de acesso, de limpeza ou entregas com tentativas esgotadas contam como erro. Conversões com reenvio programado ficam no fluxo normal de retry. As respostas e exceções dos jobs são preservadas. O check-in contém apenas identificação técnica do monitor e estado da execução, sem corpo da requisição, pessoas, pedidos ou detalhes do erro.
+
+O envio exige DSN, SDK habilitado e ambiente `production`. Antes da publicação, conferir capacidade para um monitor no plano da organização. Após o deploy aprovado, verificar o primeiro disparo natural das 09:00 de Brasília: um início e uma conclusão com o mesmo ID no monitor `nm-access-lifecycle`. O primeiro check-in pode criar ou atualizar o monitor. Usar o alias manual para reprocessar sem afetar o sinal das 09:00; uma chamada direta em modo execução à rota agendada também emitiria check-in. [Documentação do Sentry Crons para Astro](https://docs.sentry.io/platforms/javascript/guides/astro/crons/)
+
+O teste `src/pages/api/internal/scheduled-crons.test.ts` chama os três handlers POST com registros sintéticos e mock do SDK. Para desfazer a instrumentação de um job, restaurar a expressão para `null`; caso já exista monitor remoto, o Infra precisa desativá-lo separadamente para evitar alertas de ausência.
+
 ## Variáveis
 
 Colocar na VPS (`/var/www/webapp/nome-magnetico/.env`, lido pelo `start.mjs`) e no ambiente do Cursor Cloud Agents. Não commitar o valor do DSN.
