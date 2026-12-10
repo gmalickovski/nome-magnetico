@@ -1,4 +1,5 @@
 import React from 'react';
+import './device-frame.css';
 import { MOCKUP_THEMES, type MockupDevice, type MockupTheme } from './types.js';
 
 export interface DeviceFrameProps {
@@ -107,7 +108,7 @@ function DesktopBrowser({
 
   return (
     <div
-      className={`w-full rounded-2xl overflow-hidden ring-1 ring-white/[0.1] shadow-[0_20px_50px_rgba(0,0,0,0.62)] flex flex-col ${shellHeightClass} ${className}`}
+      className={`nm-frame-screen w-full rounded-2xl overflow-hidden ring-1 ring-white/[0.1] shadow-[0_20px_50px_rgba(0,0,0,0.62)] flex flex-col ${shellHeightClass} ${className}`}
       style={{ backgroundColor: tokens.screenBgHex }}
     >
       {/* Barra superior do navegador (separada por degrau tonal, sem borda 1px sólida) */}
@@ -174,7 +175,7 @@ export function DeviceFrame({
   const resolvedDesktop = desktopContent ?? children;
 
   return (
-    <div className={`w-full min-w-0 ${className}`}>
+    <div data-frame-mode={variant} className={`nm-device-frame w-full min-w-0 ${className}`}>
       {srSummary ? <p className="sr-only">{srSummary}</p> : null}
 
       <div aria-hidden="true" className="select-none pointer-events-none w-full min-w-0">
@@ -194,10 +195,10 @@ export function DeviceFrame({
 
         {variant === 'responsive' ? (
           <>
-            <div className="md:hidden w-full max-w-[290px] mx-auto">
+            <div className="nm-frame-phone md:hidden w-full max-w-[290px] mx-auto">
               <PhoneChassis theme={theme}>{resolvedPhone}</PhoneChassis>
             </div>
-            <div className="hidden md:block w-full max-w-[880px] mx-auto">
+            <div className="nm-frame-wide hidden md:block w-full max-w-[880px] mx-auto">
               <DesktopBrowser theme={theme} url={url}>
                 {resolvedDesktop}
               </DesktopBrowser>
@@ -208,13 +209,13 @@ export function DeviceFrame({
         {variant === 'both' ? (
           <>
             {/* Abaixo de 768 px: somente celular */}
-            <div className="md:hidden w-full max-w-[290px] mx-auto">
+            <div className="nm-frame-phone md:hidden w-full max-w-[290px] mx-auto">
               <PhoneChassis theme={theme}>{resolvedPhone}</PhoneChassis>
             </div>
 
             {/* >= 768 px: desktop atrás e celular deslocado à frente */}
-            <div className="hidden md:block relative w-full max-w-[960px] mx-auto pb-10 lg:pb-12 pr-1">
-              <div className="w-[82%] lg:w-[83%]">
+            <div className="nm-frame-wide hidden md:block relative w-full max-w-[960px] mx-auto pb-10 lg:pb-12 pr-1">
+              <div className="nm-frame-monitor w-[82%] lg:w-[83%]">
                 <DesktopBrowser
                   theme={theme}
                   url={url}
@@ -224,7 +225,7 @@ export function DeviceFrame({
                 </DesktopBrowser>
               </div>
 
-              <div className="absolute right-0 bottom-0 w-[212px] lg:w-[238px] z-10">
+              <div className="nm-frame-companion absolute right-0 bottom-0 w-[212px] lg:w-[238px] z-10">
                 <PhoneChassis theme={theme} elevated>
                   {resolvedPhone}
                 </PhoneChassis>
