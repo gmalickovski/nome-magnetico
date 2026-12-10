@@ -144,9 +144,20 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
   if (!window.__nm_sync_posthog) {
     var loading = false;
     var initialized = false;
+    var pending = new Set();
+    document.addEventListener('astro:before-swap', function () {
+      pending.clear();
+      window.__nm_pending_identify = undefined;
+    });
+    window.nmWhenPostHogReady = function (send) {
+      if (!posthogKey || !hasConsent()) return;
+      if (window.__nm_posthog_ready) send();
+      else pending.add(send);
+    };
 
     function syncPostHog() {
       if (!hasConsent()) {
+        pending.clear();
         window.__nm_pending_identify = undefined;
         if (!window.__nm_posthog_ready) return;
         window.__nm_posthog_ready = false;
@@ -195,6 +206,10 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
       window.__nm_posthog_ready = true;
       window.posthog.startSessionRecording();
       nmFlushIdentify();
+      pending.forEach(function (send) {
+        try { if (hasConsent()) send(); } catch (e) {}
+      });
+      pending.clear();
       window.dispatchEvent(new Event('nm-posthog-ready'));
     }
     window.__nm_sync_posthog = syncPostHog;

@@ -148,16 +148,14 @@ export function getFunnelCaminho(): ChatCaminho | undefined {
 export function captureCheckoutViewed(productType: string, surface: 'pagina' | 'modal'): void {
   if (typeof window === 'undefined' || !hasAnalyticsConsent()) return;
   const send = () => capturePostHogEvent('checkout_viewed', { product_type: productType, surface });
-  if (typeof window.posthog?.capture === 'function') send();
-  else window.addEventListener('nm-posthog-ready', send, { once: true });
+  window.nmWhenPostHogReady?.(send);
 }
 
 /** Volta do Stripe com sucesso (só UX; a receita vem do purchase do webhook). Espera o PostHog carregar. */
 export function capturePurchaseReturn(productType: string | null): void {
   if (typeof window === 'undefined' || !hasAnalyticsConsent()) return;
   const send = () => capturePostHogEvent('purchase_complete', productType ? { product_type: productType } : {});
-  if (typeof window.posthog?.capture === 'function') send();
-  else window.addEventListener('nm-posthog-ready', send, { once: true });
+  window.nmWhenPostHogReady?.(send);
 }
 
 /** Início real do checkout, no POST /api/create-checkout. */
@@ -191,10 +189,7 @@ export function captureViewOffer(): void {
     }
   };
 
-  send();
-  if (!window.__nm_view_offer_fired) {
-    window.addEventListener('nm-posthog-ready', send, { once: true });
-  }
+  window.nmWhenPostHogReady?.(send);
 }
 
 function hasAnalyticsConsent(): boolean {
@@ -286,6 +281,7 @@ declare global {
   interface Window {
     gtag?: (command: string, action: string | Date, params?: Record<string, unknown>) => void;
     dataLayer?: unknown[];
+    nmWhenPostHogReady?: (send: () => void) => void;
     __nm_posthog_ready?: boolean;
     __nm_posthog_events?: boolean;
     __nm_view_offer_fired?: boolean;
