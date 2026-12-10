@@ -1,5 +1,4 @@
 import React from 'react';
-import './calendario-dias.css';
 import {
   COR_STATUS_DIA,
   AVISO_JANELA,
