@@ -450,7 +450,7 @@ export interface ProductHarmonyStarProps {
   variant?: HarmonyStarVariant;
   birthName?: string;
   birthScore?: number;
-  birthNums?: number[];
+  birthNums?: (number | '—')[];
   harmonizedName?: string;
   harmonizedScore?: number;
   harmonizedNums?: number[];
