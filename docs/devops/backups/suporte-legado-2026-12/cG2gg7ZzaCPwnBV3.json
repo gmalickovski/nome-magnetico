@@ -1,0 +1,385 @@
+{
+  "name": "DEV-431 cG2gg7ZzaCPwnBV3",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Etapa 1",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        96
+      ],
+      "disabled": true,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Etapa 2",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        96
+      ],
+      "disabled": true,
+      "parameters": {}
+    },
+    {
+      "name": "Etapa 3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        96
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "GET"
+      }
+    },
+    {
+      "name": "Etapa 4",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        96
+      ],
+      "disabled": true,
+      "parameters": {}
+    },
+    {
+      "name": "Etapa 5",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        896,
+        96
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "GET"
+      }
+    },
+    {
+      "name": "Etapa 6",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        96
+      ],
+      "disabled": true,
+      "parameters": {}
+    },
+    {
+      "name": "Etapa 7",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1344,
+        96
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "GET"
+      }
+    },
+    {
+      "name": "Etapa 8",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1568,
+        96
+      ],
+      "disabled": true,
+      "parameters": {}
+    },
+    {
+      "name": "Etapa 9",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1792,
+        96
+      ],
+      "disabled": true,
+      "parameters": {}
+    },
+    {
+      "name": "Etapa 10",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2016,
+        96
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "POST"
+      }
+    },
+    {
+      "name": "Etapa 11",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2240,
+        96
+      ],
+      "disabled": true,
+      "parameters": {
+        "mode": "runOnceForEachItem"
+      }
+    },
+    {
+      "name": "Etapa 12",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2464,
+        96
+      ],
+      "disabled": true,
+      "parameters": {}
+    },
+    {
+      "name": "Etapa 13",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2688,
+        0
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "PATCH"
+      }
+    },
+    {
+      "name": "Etapa 14",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2912,
+        96
+      ],
+      "disabled": true,
+      "parameters": {
+        "mode": "runOnceForEachItem"
+      }
+    },
+    {
+      "name": "Etapa 15",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3136,
+        96
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "POST"
+      }
+    },
+    {
+      "name": "Etapa 16",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2688,
+        192
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "POST"
+      }
+    }
+  ],
+  "connections": {
+    "Etapa 1": {
+      "main": [
+        [
+          {
+            "node": "Etapa 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 2": {
+      "main": [
+        [
+          {
+            "node": "Etapa 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 3": {
+      "main": [
+        [
+          {
+            "node": "Etapa 4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 4": {
+      "main": [
+        [
+          {
+            "node": "Etapa 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 5": {
+      "main": [
+        [
+          {
+            "node": "Etapa 6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 6": {
+      "main": [
+        [
+          {
+            "node": "Etapa 7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 7": {
+      "main": [
+        [
+          {
+            "node": "Etapa 8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 8": {
+      "main": [
+        [
+          {
+            "node": "Etapa 9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 9": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Etapa 10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 10": {
+      "main": [
+        [
+          {
+            "node": "Etapa 11",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 11": {
+      "main": [
+        [
+          {
+            "node": "Etapa 12",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 12": {
+      "main": [
+        [
+          {
+            "node": "Etapa 13",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Etapa 16",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 13": {
+      "main": [
+        [
+          {
+            "node": "Etapa 14",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 14": {
+      "main": [
+        [
+          {
+            "node": "Etapa 15",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 16": {
+      "main": [
+        [
+          {
+            "node": "Etapa 14",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}
