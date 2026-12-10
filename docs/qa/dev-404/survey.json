@@ -1,0 +1,8 @@
+{
+  "name": "NM satisfação v1",
+  "type": "api",
+  "questions": [
+    {"type":"rating","display":"number","scale":10,"question":"De 0 a 10, o quanto essa análise fez sentido para você?"},
+    {"type":"open","optional":true,"question":"Quer contar o que achou?"}
+  ]
+}

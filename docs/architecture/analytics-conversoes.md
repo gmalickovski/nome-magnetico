@@ -97,6 +97,12 @@ A confirmação de sessão compartilhada, pessoa única e origem no painel depen
 
 ---
 
+### Pesquisa de satisfação (DEV-404)
+
+A configuração proposta está em [survey.json](../qa/dev-404/survey.json). Após autorização, somente no projeto de TESTE identificado, configurar uma pesquisa API não recorrente, excluir pessoas com a propriedade `nm_satisfaction_v1_shown = true` e conferir que o SDK retorna as duas perguntas com seus IDs. Homologar o reconhecimento da mesma conta em dois dispositivos antes da ativação. A propagação do perfil entre dispositivos depende do PostHog.
+
+Com aceite total, o app aguarda 20 s após o resultado grátis concluído ou após receber o PDF pago válido por completo e iniciar sua transferência ao navegador. O navegador não confirma gravação em disco. O sinal de PDF fica na página e não cria um evento analítico de download. A exibição usa o mesmo marcador por conta nas duas superfícies. Ao revogar, o formulário e o texto digitado são descartados. Uma resposta contém a nota e, se preenchido, o comentário de até 240 caracteres. Nos ensaios, usar somente dados sintéticos.
+
 ## Exclusão de Tráfego de Administradores (Filtro Anti-Ruído)
 
 Para evitar poluir os dados do Google Analytics com visualizações e testes feitos pela equipe interna e administradores, o sistema usa uma flag no `localStorage` do navegador:
