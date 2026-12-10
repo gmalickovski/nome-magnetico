@@ -13,7 +13,7 @@ const PROMOTIONS_ERROR_TTL_MS = 30 * 1000; // 30 segundos em caso de falha/timeo
 const PROMOTION_COLUMNS =
   'id, name, product_types, discount_type, discount_value, starts_at, ends_at, is_active, banner_text, stripe_coupon_id, stripe_promo_code, created_at';
 
-export async function fetchActivePromotionRow(now = new Date()): Promise<PromotionRow | null> {
+export async function fetchActivePromotionRow(now = new Date(), required = false): Promise<PromotionRow | null> {
   const ts = now.toISOString();
   try {
     const { data, error } = await supabase
@@ -21,25 +21,27 @@ export async function fetchActivePromotionRow(now = new Date()): Promise<Promoti
       .select(PROMOTION_COLUMNS)
       .eq('is_active', true)
       .lte('starts_at', ts)
-      .gte('ends_at', ts)
+      .gt('ends_at', ts)
       .order('created_at', { ascending: false })
       .limit(1)
       .abortSignal(AbortSignal.timeout(2000))
       .maybeSingle();
 
     if (error) {
+      if (required) throw error;
       console.warn('[promotions] leitura de promoção ativa falhou — fallback null:', error.message ?? error.code);
       return null;
     }
     return (data as PromotionRow | null) ?? null;
   } catch (err) {
+    if (required) throw err;
     console.warn('[promotions] timeout/erro na leitura de promoção ativa — fallback null:', err);
     return null;
   }
 }
 
-export async function fetchActivePromotion(now = new Date()): Promise<ActivePromotion | null> {
-  const row = await fetchActivePromotionRow(now);
+export async function fetchActivePromotion(now = new Date(), required = false): Promise<ActivePromotion | null> {
+  const row = await fetchActivePromotionRow(now, required);
   return row ? toActivePromotion(row) : null;
 }
 

@@ -90,7 +90,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       return json({ valid: false, error: couponValidation.error ?? COUPON_INVALID });
     }
 
-    const withCoupon = await getEffectivePriceCore({ productType: product_type, couponValidation });
+    const withCoupon = await getEffectivePriceCore({ productType: product_type, couponValidation, requireCatalog:true });
 
     const applied = withCoupon.discountSource === 'coupon';
     return json({
