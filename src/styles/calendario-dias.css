@@ -81,3 +81,13 @@
     text-decoration-color: Highlight;
   }
 }
+
+.nm-painel-expandido .nm-calendario-card {
+  width: min(94%, 36rem);
+  margin-inline: auto;
+}
+
+.nm-painel-expandido .nm-calendario-dia,
+.nm-painel-expandido .nm-calendario-card > header > .nm-score-eyebrow {
+  font-size: 1rem;
+}
