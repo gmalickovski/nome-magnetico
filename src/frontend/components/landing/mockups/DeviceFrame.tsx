@@ -159,7 +159,7 @@ function DesktopBrowser({
 
 /**
  * Moldura responsiva de celular (390x844), desktop ou composição combinada (`both`).
- * Abaixo de 768 px, o modo `both` exibe apenas o celular.
+ * O CSS da moldura escolhe a composição pela largura e pela orientação.
  */
 export function DeviceFrame({
   variant = 'both',
@@ -195,10 +195,10 @@ export function DeviceFrame({
 
         {variant === 'responsive' ? (
           <>
-            <div className="nm-frame-phone md:hidden w-full max-w-[290px] mx-auto">
+            <div className="nm-frame-phone w-full max-w-[290px] mx-auto">
               <PhoneChassis theme={theme}>{resolvedPhone}</PhoneChassis>
             </div>
-            <div className="nm-frame-wide hidden md:block w-full max-w-[880px] mx-auto">
+            <div className="nm-frame-wide w-full max-w-[880px] mx-auto">
               <DesktopBrowser theme={theme} url={url}>
                 {resolvedDesktop}
               </DesktopBrowser>
@@ -208,13 +208,11 @@ export function DeviceFrame({
 
         {variant === 'both' ? (
           <>
-            {/* Abaixo de 768 px: somente celular */}
-            <div className="nm-frame-phone md:hidden w-full max-w-[290px] mx-auto">
+            <div className="nm-frame-phone w-full max-w-[290px] mx-auto">
               <PhoneChassis theme={theme}>{resolvedPhone}</PhoneChassis>
             </div>
 
-            {/* >= 768 px: desktop atrás e celular deslocado à frente */}
-            <div className="nm-frame-wide hidden md:block relative w-full max-w-[960px] mx-auto pb-10 lg:pb-12 pr-1">
+            <div className="nm-frame-wide relative w-full max-w-[960px] mx-auto pb-10 lg:pb-12 pr-1">
               <div className="nm-frame-monitor w-[82%] lg:w-[83%]">
                 <DesktopBrowser
                   theme={theme}

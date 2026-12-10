@@ -1,5 +1,14 @@
+.nm-device-frame .nm-frame-wide { display: none; }
+
+/* Switch the scene and its chassis together. Short landscape screens keep the phone. */
+@media (min-width: 37.5rem) and (orientation: portrait),
+       (min-width: 48rem) and (orientation: landscape) and (height > 32rem) {
+  .nm-device-frame .nm-frame-phone { display: none; }
+  .nm-device-frame .nm-frame-wide { display: block; }
+}
+
 /* The same wide scene fills a portrait tablet chassis, without mounting a third scene. */
-@media (min-width: 48rem) and (max-width: 79.999rem) and (orientation: portrait) {
+@media (min-width: 37.5rem) and (max-width: 79.999rem) and (orientation: portrait) {
   .nm-device-frame .nm-frame-wide {
     width: min(100%, 32rem);
     padding: 0;
@@ -14,10 +23,4 @@
     border: 7px solid #171717;
     border-radius: 1.25rem;
   }
-}
-
-/* Short landscape viewports retain the compact phone presentation. */
-@media (min-width: 48rem) and (max-height: 32rem) and (orientation: landscape) {
-  .nm-device-frame .nm-frame-phone { display: block; }
-  .nm-device-frame .nm-frame-wide { display: none; }
 }
