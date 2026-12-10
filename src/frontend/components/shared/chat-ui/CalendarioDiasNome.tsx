@@ -73,7 +73,7 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
       <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#ded8cd] ${compacto ? 'mt-3.5' : 'mt-4'}`}>
         {usados.map((s) => (
           <span key={s} className="inline-flex items-center gap-1">
-            <span aria-hidden="true" className={`${amostraLegenda} border border-[#8a7246]`} style={{ backgroundColor: COR_STATUS_DIA[s].fundo }} />
+            <span aria-hidden="true" className={`${amostraLegenda} border border-[#8a7246]`} style={{ backgroundColor: COR_STATUS_DIA[s].texto }} />
             {s === 'atencao' ? '! ' : s === 'bloqueio' ? '× ' : ''}{COR_STATUS_DIA[s].rotulo}
           </span>
         ))}

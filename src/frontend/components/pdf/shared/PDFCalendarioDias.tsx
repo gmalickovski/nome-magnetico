@@ -60,9 +60,9 @@ export function PDFCalendarioDias({
         ))}
       </View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 9, rowGap: 3, marginTop: 10 }}>
-        {legenda.map(({ fundo, rotulo }) => (
+        {legenda.map(({ texto, rotulo }) => (
           <View key={rotulo} style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-            <View style={{ ...amostraLegenda, borderWidth: 0.5, borderColor: '#8A7246', backgroundColor: fundo }} />
+            <View style={{ ...amostraLegenda, borderWidth: 0.5, borderColor: '#8A7246', backgroundColor: texto }} />
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10, color: corTexto }}>{rotulo}</Text>
           </View>
         ))}
