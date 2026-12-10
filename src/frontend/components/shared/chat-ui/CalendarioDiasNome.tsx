@@ -1,4 +1,5 @@
 import React from 'react';
+import './calendario-dias.css';
 import {
   COR_STATUS_DIA,
   AVISO_JANELA,
@@ -32,16 +33,15 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
   const prevista = dataPrevista || dataCentralDaJanela(dias);
   const meses = montarCalendario(dias, prevista);
   const usados = (['bom', 'atencao', 'bloqueio'] as StatusDiaNome[]).filter((s) => dias.some((d) => d.status === s));
-  const celula = compacto ? 'h-5 text-[10px]' : 'aspect-[9/5] text-xs';
 
   return (
     <div className={`mx-auto w-full min-w-0 text-left ${className}`} data-nm-calendario-dias="true">
       <div className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))]">
         {meses.map(mes => (
-          <div key={mes.rotulo} className="min-w-0">
-            <p className="mb-1 text-[11px] font-semibold text-[#e5e2e1]">{mes.rotulo}</p>
+          <div key={mes.rotulo} className="nm-calendario-mes min-w-0">
+            <p className="mb-1 text-sm font-semibold text-[#e5e2e1]">{mes.rotulo}</p>
             <div className="flex gap-0.5" aria-hidden="true">
-              {DIAS_SEMANA_CURTOS.map((d, i) => <span key={i} className="min-w-0 flex-1 text-center text-[10px] text-[#c2bbb0]">{d}</span>)}
+              {DIAS_SEMANA_CURTOS.map((d, i) => <span key={i} className="min-w-0 flex-1 text-center text-sm text-[#c2bbb0]">{d}</span>)}
             </div>
             {mes.semanas.map((semana, si) => (
               <ul key={si} className="mt-0.5 flex w-full gap-0.5">
@@ -52,9 +52,16 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
                   const label = [c.data, cor.rotulo, c.prevista && 'Data prevista', selecionado && 'Dia selecionado'].filter(Boolean).join(', ');
                   return (
                     <li key={ci} title={label} aria-label={label}
-                      className={`flex min-w-0 flex-1 items-center justify-center rounded border border-[#8a7246] font-semibold tabular-nums ${celula} ${selecionado ? 'outline outline-1 -outline-offset-2 outline-white' : ''}`}
+                      className={`nm-calendario-dia flex min-w-0 flex-1 items-center justify-center rounded border border-[#8a7246] font-semibold tabular-nums ${selecionado ? 'outline outline-1 -outline-offset-2 outline-white' : ''}`}
                       style={{ backgroundColor: cor.fundo, color: cor.texto }}>
-                      {c.dia}{c.status !== 'bom' && <sup>{c.status === 'atencao' ? '!' : '×'}</sup>}{c.prevista && <sup aria-hidden="true">•</sup>}{selecionado && <sup aria-hidden="true">✓</sup>}
+                      <span aria-hidden="true">{c.dia}</span>
+                      {(c.status !== 'bom' || c.prevista || selecionado) && (
+                        <span aria-hidden="true" className="nm-calendario-marcas">
+                          {c.status !== 'bom' && <span>{c.status === 'atencao' ? '!' : '×'}</span>}
+                          {c.prevista && <span>•</span>}
+                          {selecionado && <span>✓</span>}
+                        </span>
+                      )}
                     </li>
                   );
                 })}
@@ -63,7 +70,7 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
           </div>
         ))}
       </div>
-      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[#ded8cd] ${compacto ? 'mt-1.5' : 'mt-2'}`}>
+      <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-[#ded8cd] ${compacto ? 'mt-1.5' : 'mt-2'}`}>
         {usados.map((s) => (
           <span key={s} className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-sm" style={{ backgroundColor: COR_STATUS_DIA[s].texto }} />
@@ -77,7 +84,7 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
         {diaSelecionado && <span>✓ Dia selecionado</span>}
       </div>
       {comAjuda && (
-        <div className="mt-2 text-xs text-[#ded8cd]">
+        <div className="mt-2 text-sm text-[#ded8cd]">
           <p>{AVISO_JANELA}</p>
           <button type="button" className="mt-1 text-[#f2ca50] underline" onClick={() => dialog.current?.showModal()}>Como funciona a janela?</button>
           <dialog ref={dialog} aria-labelledby={titulo} onKeyDown={event => {

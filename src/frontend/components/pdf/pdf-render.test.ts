@@ -226,8 +226,8 @@ describe('PDF Render Tests (DEV-192)', () => {
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Maio 2027\s+Junho 2027/);
     assert.match(result.stdout, /\b31\b/);
-    assert.match(result.stdout, /1•/);
-    assert.match(result.stdout, /2!/);
+    assert.match(result.stdout, /1\s*•/);
+    assert.match(result.stdout, /2\s*!/);
     assert.match(result.stdout, /Data prevista/);
   });
 
