@@ -80,7 +80,13 @@ export function CalendarioDiasNome({ dias, dataPrevista, compacto = false, diaSe
         <div className="mt-2 text-xs text-[#ded8cd]">
           <p>{AVISO_JANELA}</p>
           <button type="button" className="mt-1 text-[#f2ca50] underline" onClick={() => dialog.current?.showModal()}>Como funciona a janela?</button>
-          <dialog ref={dialog} aria-labelledby={titulo} className="fixed inset-0 m-auto w-[min(90vw,28rem)] rounded-xl bg-[#201e1c] p-5 text-left text-[#f3eee4] backdrop:bg-black/70">
+          <dialog ref={dialog} aria-labelledby={titulo} onKeyDown={event => {
+            if (event.key === 'Escape') {
+              event.preventDefault();
+              event.stopPropagation();
+              event.currentTarget.close();
+            }
+          }} className="fixed inset-0 m-auto w-[min(90vw,28rem)] rounded-xl bg-[#201e1c] p-5 text-left text-[#f3eee4] backdrop:bg-black/70">
             <h3 id={titulo} className="mb-2 font-bold">Como funciona a janela?</h3>
             <p>{EXPLICACAO_JANELA}</p><p className="mt-2">{AVISO_JANELA}</p>
             <button type="button" autoFocus className="mt-4 text-[#f2ca50] underline" onClick={() => dialog.current?.close()}>Voltar ao calendário</button>
