@@ -193,7 +193,10 @@ mock.module('../../backend/payments/coupon-reservations', {
       if (reservationDbUnavailable) throw new Error('DB unavailable');
       couponChanges.push(['confirm', id, session]);
     },
-    releaseCouponReservation: async (id: string) => { couponChanges.push(['release', id]); },
+    releaseCouponReservation: async (id: string) => {
+      if (reservationDbUnavailable) throw new Error('DB unavailable');
+      couponChanges.push(['release', id]);
+    },
   },
 });
 
@@ -217,14 +220,22 @@ mock.module('../../backend/payments/checkout-access', {
 
 const { POST } = await import('./stripe-webhook');
 
-async function dispatchWebhook() {
-  return POST({
-    request: new Request('http://localhost/api/stripe-webhook', {
-      method: 'POST',
-      headers: { 'stripe-signature': 't=1,v1=test' },
-      body: '{}',
-    }),
-  } as Parameters<typeof POST>[0]);
+async function dispatchWebhook(expiredMarketing = false) {
+  const previous = process.env.STRIPE_EXPIRED_CART_RECOVERY_ENABLED;
+  if (expiredMarketing) process.env.STRIPE_EXPIRED_CART_RECOVERY_ENABLED = '1';
+  else delete process.env.STRIPE_EXPIRED_CART_RECOVERY_ENABLED;
+  try {
+    return await POST({
+      request: new Request('http://localhost/api/stripe-webhook', {
+        method: 'POST',
+        headers: { 'stripe-signature': 't=1,v1=test' },
+        body: '{}',
+      }),
+    } as Parameters<typeof POST>[0]);
+  } finally {
+    if (previous === undefined) delete process.env.STRIPE_EXPIRED_CART_RECOVERY_ENABLED;
+    else process.env.STRIPE_EXPIRED_CART_RECOVERY_ENABLED = previous;
+  }
 }
 
 describe('stripe-webhook · cart recovery (DEV-278)', () => {
@@ -467,19 +478,74 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       constructedEvent = {
         id: 'evt_coupon_release',
         type: eventType,
-        data: { object: { id: 'cs_coupon', metadata: { recovery: '1', coupon_reservation_id: 'reservation-1' } } },
+        data: { object: { id: 'cs_coupon', status: 'expired', payment_status: 'unpaid', metadata: { recovery: '1', coupon_reservation_id: 'reservation-1' } } },
       };
       assert.equal((await dispatchWebhook()).status, 200);
       assert.deepEqual(couponChanges, [['release', 'reservation-1']]);
     });
   }
 
+  it('DEV-393: expiração padrão entrega só a liberação e pode ser repetida sem marketing', async () => {
+    constructedEvent = {
+      id: 'evt_expired_reserved_coupon',
+      type: 'checkout.session.expired',
+      data: { object: {
+        id: 'cs_test_reserved_coupon', status: 'expired', payment_status: 'unpaid',
+        metadata: {
+          user_id: 'user-1', product_type: 'nome_social', coupon_reservation_id: 'reservation-1',
+          ph_analytics_consent: '1', ph_distinct_id: 'synthetic-distinct-id',
+        },
+      } },
+    };
+    reservationDbUnavailable = true;
+    assert.equal((await dispatchWebhook()).status, 503);
+    reservationDbUnavailable = false;
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual(couponChanges, [['release', 'reservation-1'], ['release', 'reservation-1']]);
+    assert.deepEqual(notifyCalls, []);
+    assert.deepEqual(createCheckoutCalls, []);
+    assert.deepEqual(posthogCalls, []);
+    assert.equal(paidOrders.size, 0);
+  });
+
+  it('DEV-393: expiração comum não ativa marketing por padrão', async () => {
+    constructedEvent = {
+      id: 'evt_ordinary_expiry', type: 'checkout.session.expired',
+      data: { object: { id: 'cs_test_ordinary', status: 'expired', payment_status: 'unpaid',
+        metadata: { user_id: 'user-1', product_type: 'nome_social',
+          ph_analytics_consent: '1', ph_distinct_id: 'synthetic-distinct-id' } } },
+    };
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual(couponChanges, []);
+    assert.deepEqual(notifyCalls, []);
+    assert.deepEqual(posthogCalls, []);
+    assert.deepEqual(createCheckoutCalls, []);
+    assert.equal(paidOrders.size, 0);
+  });
+
+  it('DEV-393: não libera reserva em expiração incoerente nem dispara recuperação', async () => {
+    for (const [status, payment_status] of [['complete', 'unpaid'], ['expired', 'paid'], ['open', 'unpaid']]) {
+      constructedEvent = {
+        id: 'evt_inconsistent_expiry', type: 'checkout.session.expired',
+        data: { object: { id: 'cs_test_coupon', status, payment_status,
+          metadata: { user_id: 'user-1', coupon_reservation_id: 'reservation-1' } } },
+      };
+      assert.equal((await dispatchWebhook(true)).status, 200);
+    }
+    assert.deepEqual(couponChanges, []);
+    assert.deepEqual(notifyCalls, []);
+    assert.deepEqual(posthogCalls, []);
+    assert.deepEqual(createCheckoutCalls, []);
+    assert.equal(paidOrders.size, 0);
+  });
+
   it('DEV-268: recuperação do carrinho usa o preço vigente sem repetir o cupom', async () => {
     constructedEvent = {
       id: 'evt_coupon_recovery',
       type: 'checkout.session.expired',
       data: { object: {
-        id: 'cs_coupon',
+        id: 'cs_coupon', status: 'expired', payment_status: 'unpaid',
         amount_total: 7700,
         metadata: {
           user_id: 'user-1', product_type: 'nome_social', final_cents: '7700',
@@ -487,7 +553,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
         },
       } },
     };
-    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal((await dispatchWebhook(true)).status, 200);
     assert.deepEqual(couponChanges, [['release', 'reservation-1']]);
     assert.equal(createCheckoutCalls[0]?.unitAmount, 9700);
     assert.equal(createCheckoutCalls[0]?.couponCode, undefined);
@@ -499,14 +565,14 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       type: 'checkout.session.expired',
       data: {
         object: {
-          id: 'cs_expired_1',
+          id: 'cs_expired_1', status: 'expired', payment_status: 'unpaid',
           metadata: { user_id: 'user-1', product_type: 'nome_social', final_cents: '9700' },
           amount_total: 9700,
         },
       },
     };
 
-    await dispatchWebhook();
+    await dispatchWebhook(true);
 
     const events = notifyCalls.map((c) => c.event);
     assert.equal(events.includes('payment.failed'), false);
@@ -521,13 +587,13 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       type: 'checkout.session.expired',
       data: {
         object: {
-          id: 'cs_expired_recovery',
+          id: 'cs_expired_recovery', status: 'expired', payment_status: 'unpaid',
           metadata: { user_id: 'user-1', product_type: 'nome_social', recovery: '1' },
         },
       },
     };
 
-    await dispatchWebhook();
+    await dispatchWebhook(true);
     assert.equal(notifyCalls.length, 0);
   });
 
@@ -592,14 +658,14 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       type: 'checkout.session.expired',
       data: {
         object: {
-          id: 'cs_expired_no_url',
+          id: 'cs_expired_no_url', status: 'expired', payment_status: 'unpaid',
           metadata: { user_id: 'user-1', product_type: 'nome_social', final_cents: '9700' },
           amount_total: 9700,
         },
       },
     };
 
-    await dispatchWebhook();
+    await dispatchWebhook(true);
     assert.equal(notifyCalls.some((c) => c.event === 'cart.abandoned'), false);
     assert.deepEqual(releaseCalls, [{ userId: 'user-1', productType: 'nome_social' }]);
   });

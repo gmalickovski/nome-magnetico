@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import type Stripe from 'stripe';
+import { readServerEnv } from '../../backend/env/runtime';
 import { buildPaymentConfirmedPayload } from '../../backend/notifications/payment-confirmed-payload';
 import { constructWebhookEvent, createCheckoutSession, PRODUCT_NAMES, stripe } from '../../backend/payments/stripe';
 import { resolvePaidCheckoutMethods } from '../../backend/payments/checkout-payment-method';
@@ -147,6 +148,7 @@ export const POST: APIRoute = async ({ request }) => {
     currency?: string;
     customer_email?: string;
     customer_details?: { email?: string | null } | null;
+    status?: Stripe.Checkout.Session.Status | null;
     payment_status?: string;
     payment_method_types?: string[] | null;
   };
@@ -427,14 +429,13 @@ export const POST: APIRoute = async ({ request }) => {
     if (
       event.type === 'checkout.session.completed' ||
       event.type === 'checkout.session.async_payment_succeeded' ||
-      event.type === 'checkout.session.async_payment_failed' ||
-      event.type === 'checkout.session.expired'
+      event.type === 'checkout.session.async_payment_failed'
     ) {
       const session = event.data.object as CheckoutSession;
       const reservationId = session.metadata?.coupon_reservation_id;
       if (reservationId) {
         try {
-          if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
+          if (event.type === 'checkout.session.async_payment_failed') {
             await releaseCouponReservation(reservationId);
           } else if (event.type === 'checkout.session.async_payment_succeeded' || session.payment_status !== 'unpaid') {
             await confirmCouponReservation(reservationId, session.id);
@@ -542,6 +543,21 @@ export const POST: APIRoute = async ({ request }) => {
       // Sessão expirou sem pagamento (cliente abandonou o Checkout).
       case 'checkout.session.expired': {
         const session = event.data.object as CheckoutSession;
+        if (session.status !== 'expired' || session.payment_status !== 'unpaid') break;
+        const reservationId = session.metadata?.coupon_reservation_id;
+        if (reservationId) {
+          try {
+            await releaseCouponReservation(reservationId);
+          } catch (err) {
+            captureFluxoException('stripe_webhook', err, { tipo_evento: event.type });
+            return new Response('Falha temporária ao atualizar reserva de cupom', { status: 503 });
+          }
+        }
+
+        // Habilitar a entrega de expiração no Stripe só libera reservas por padrão.
+        // Recuperação e analytics são uma operação separada, com consentimento próprio.
+        if (readServerEnv('STRIPE_EXPIRED_CART_RECOVERY_ENABLED') !== '1') break;
+
         if (isRecoveryCheckout(session.metadata)) {
           console.log(
             JSON.stringify({
