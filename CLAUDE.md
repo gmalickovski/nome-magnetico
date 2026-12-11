@@ -306,7 +306,7 @@ Link com código criado no admin (`/promocoes`, aba códigos de acesso): `https:
 
 ### Checkout com cupom
 O `CheckoutFlow.tsx` possui campo de código promocional opcional.
-`/api/create-checkout` e `/api/validate-coupon` leem `promotions` e `access_codes` no banco do NM (service role). Falha no banco → preço Stripe sem promoção. Fallback Stripe de `promotion_code` manual permanece. `HQ_API_URL` não é lido.
+`/api/create-checkout` e `/api/validate-coupon` leem `promotions` e `access_codes` no banco do NM (service role). O servidor calcula o preço final e envia os centavos ao Stripe. Cupons ausentes do banco são recusados. `HQ_API_URL` não é lido.
 
 ### Trial Redemptions
 Tabela `trial_redemptions` registra cada resgate com `user_id`, `trial_code`, `source` ('link' | 'manual' | 'gift').

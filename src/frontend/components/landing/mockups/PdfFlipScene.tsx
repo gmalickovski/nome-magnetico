@@ -90,16 +90,31 @@ export function PdfFlipScene({
   const pages = REAL_PDF_PAGES[activeTheme];
   const pageMeta = pages[activePage - 1]!;
 
-  void device;
+  const [imageStates, setImageStates] = useState<Record<string, 'ready' | 'error'>>({});
+  const visibleState = imageStates[activeTheme + activePage];
+  const feedback = visibleState === 'ready' ? '' : visibleState === 'error'
+    ? 'Não foi possível carregar esta página da prévia. Tente atualizar a página.'
+    : 'Carregando a prévia do PDF…';
+
+  function record(theme: MockupTheme, page: number, ready: boolean) {
+    const key = theme + page;
+    const state = ready ? 'ready' : 'error';
+    setImageStates(previous => previous[key] === state ? previous : { ...previous, [key]: state });
+  }
 
   // Folha A4 real (print do PDF gerado pelo sistema), sem moldura de aparelho.
   const framelessContent = (
     <div className="flex flex-col items-center gap-4">
-      <div className="grid w-full max-w-[460px]">
+      <div className="relative grid w-full max-w-[460px]">
         {[1, 2, 3, 4].map((n) => (
           <img
             key={`${activeTheme}-${n}`}
             src={`/landing/pdf/${activeTheme}-${n}.webp`}
+            ref={image => {
+              if (image?.complete && !imageStates[activeTheme + n]) record(activeTheme, n, image.naturalWidth > 0);
+            }}
+            onLoad={() => record(activeTheme, n, true)}
+            onError={() => record(activeTheme, n, false)}
             alt=""
             width={909}
             height={1286}
@@ -110,6 +125,7 @@ export function PdfFlipScene({
             }`}
           />
         ))}
+        {feedback && <p className="absolute inset-0 grid place-content-center rounded-xl bg-chat-drawer px-6 text-center text-chat-ink">{feedback}</p>}
       </div>
 
       <div className="flex items-center justify-center gap-1.5">
@@ -126,21 +142,24 @@ export function PdfFlipScene({
   );
 
   return (
-    <MockupSceneShell
-      sceneName="pdf-flip"
-      theme={activeTheme}
-      device={device}
-      timeline={timeline}
-      framelessContent={framelessContent}
-      statusLabel={`Página ${activePage}/4 · ${pageMeta.label}`}
-      reducedMotionLabel={`Reduced motion · Página 4/4 (${pages[3]!.label})`}
-      showStatusPill={showStatusPill}
-      className={className}
-      srSummary={
-        srSummary ??
-        `Prévia de páginas reais do relatório em PDF (${REAL_PDF_NAMES[activeTheme]}): ${pages.map((p) => p.label).join(', ')}.`
-      }
-    />
+    <>
+      <p className="sr-only" role="status">{feedback}</p>
+      <MockupSceneShell
+        sceneName="pdf-flip"
+        theme={activeTheme}
+        device={device}
+        timeline={timeline}
+        framelessContent={framelessContent}
+        statusLabel={`Página ${activePage}/4 · ${pageMeta.label}`}
+        reducedMotionLabel={`Reduced motion · Página 4/4 (${pages[3]!.label})`}
+        showStatusPill={showStatusPill}
+        className={className}
+        srSummary={
+          srSummary ??
+          `Prévia de páginas reais do relatório em PDF (${REAL_PDF_NAMES[activeTheme]}): ${pages.map((p) => p.label).join(', ')}.`
+        }
+      />
+    </>
   );
 }
 

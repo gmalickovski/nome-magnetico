@@ -14,12 +14,13 @@ import {
 import { opsGate, opsJson } from '@/backend/security/opsGate';
 
 const querySchema = z.object({
-  state: stateSchema.optional(),
+  state: z.union([stateSchema,z.literal('archived')]).optional(),
   ...pageSchema,
 });
 
 const createSchema = discountSchema
   .extend({
+    edit_id: z.string().uuid().optional(),
     name: z.string().trim().min(3).max(80),
     product_types: productTypesSchema,
     starts_at: z.string().datetime({ offset: true }).nullable().optional(),
@@ -100,7 +101,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       endsAt: parsed.data.ends_at,
       bannerText: parsed.data.banner_text ?? null,
       actorId: gate.profile.id,
-    });
+    }, parsed.data.edit_id);
     return opsJson({ promotion }, 201);
   } catch (error) {
     return failure(error, 'criar');
