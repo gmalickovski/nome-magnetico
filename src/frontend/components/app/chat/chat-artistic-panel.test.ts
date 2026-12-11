@@ -3,7 +3,7 @@ import { it } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { montarLeituraNomeArtistico, montarMapaArtistico } from '../../../../shared/interactive-engine/ramos/artistico-mapa.js';
-import { artisticoNascimentoDoPainel } from './artistic-suggestions-client.js';
+import { artisticoNascimentoDoPainel, artisticNamesNotice } from './artistic-suggestions-client.js';
 import { ChatArtisticPanel } from './ChatArtisticPanel.js';
 import { ChatBabyMapIntro } from './ChatBabyMapPanel.js';
 
@@ -54,4 +54,10 @@ it('explica os dados do painel inicial do bebê sem atribuir compatibilidade aos
   assert.match(html, /Expressão\s+e a Motivação/);
   assert.match(html, /quando vocês informarem a data, o Destino do bebê/);
   assert.doesNotMatch(html, /compatib|combinam|sintonia/i);
+});
+
+it('explica a lista vazia com o limite de cada seção sem afrouxar a preferência', () => {
+  assert.match(artisticNamesNotice({ semProximos: true, semNovos: true }, 'ambos')!, /70 pontos.*80.*rever o que evitar/);
+  assert.match(artisticNamesNotice({ semNovos: true }, 'diferente')!, /pelo menos 80/);
+  assert.equal(artisticNamesNotice({}, 'ambos'), null);
 });

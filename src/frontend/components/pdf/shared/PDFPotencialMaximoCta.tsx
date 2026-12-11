@@ -141,7 +141,7 @@ export function PDFPotencialMaximoCtaPage({
     <Page size="A4" style={styles.page} wrap>
       <PDFSectionAnchor
         id="pdf-nome-social"
-        bookmark={{ title: 'Potencial da sua assinatura', fit: true }}
+        bookmark={{ title: 'Potencial do seu nome', fit: true }}
       />
       <View wrap={false} style={comCta ? styles.card : [styles.card, styles.cardSemDestaque]}>
         {comCta ? (

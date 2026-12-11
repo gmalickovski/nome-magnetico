@@ -1,3 +1,4 @@
+import { readPreferences } from '../../../../shared/interactive-engine/name-preferences';
 /**
  * Cliente do ramo artístico do chat (DEV-321).
  *
@@ -36,6 +37,7 @@ export function buildArtisticNamesBody(
 ): Record<string, unknown> {
   const prefs = collect.preferenciasAssinatura ?? [];
   return {
+    preferencias_nome: readPreferences(collect.preferenciasNome, prefs),
     nome_completo: nomeNascimento.trim(),
     data_nascimento: dataNascimento.trim(),
     area_artistica: collect.areaArtistica ?? undefined,
@@ -72,13 +74,13 @@ export function artisticNamesNotice(raw: RawArtisticNamesResponse, tipo: string 
   const faltaNovos = raw.semNovos === true;
   const faltaProximos = raw.semProximos === true;
   if (faltaNovos && faltaProximos) {
-    return 'Com o que você pediu, nenhum nome ficou sem bloqueios e com boa harmonia com o seu mapa. Ajuste suas preferências para explorar outras combinações.';
+    return 'Com o que você pediu, nenhuma variação sem bloqueios atingiu 70 pontos e nenhum nome totalmente novo sem bloqueios atingiu 80. Você pode rever o que evitar.';
   }
   if (faltaNovos) {
-    return 'Não encontramos nomes totalmente novos que combinem com o seu mapa e com o que você pediu. Tente outro tom ou outra imagem.';
+    return 'Não encontramos nomes totalmente novos sem bloqueios e com nota de pelo menos 80 dentro das preferências atuais.';
   }
   if (faltaProximos && tipo !== 'diferente') {
-    return 'Não encontramos nomes próximos do seu que combinem com o seu mapa. Veja os nomes novos ou ajuste suas preferências.';
+    return 'Não encontramos nomes próximos sem bloqueios e com nota de pelo menos 70 dentro das preferências atuais.';
   }
   return null;
 }

@@ -1,3 +1,4 @@
+import { acceptsName, keptFeatures, type NamePreferences } from '../../../shared/interactive-engine/name-preferences';
 /**
  * Lógica específica do produto Nome Social (Motor NM v3 · DEV-186 + DEV-235).
  *
@@ -803,6 +804,7 @@ export function gerarExplicacaoSugestao(
 }
 
 export interface OpcoesRankingNomeSocial {
+  preferenciasNome?: NamePreferences;
   /**
    * Quando false (padrão), não libera a Etapa 3 de encurtar/corte no meio/apelido (fases 110 e 120),
    * a menos que não haja candidatos suficientes nas etapas 1 e 2.
@@ -1152,6 +1154,7 @@ function gerarSugestoesAutoSocial(
     let filtrada = nomesExcluidosSet.size > 0
       ? lista.filter(c => !nomesExcluidosSet.has(c.nomeCompleto.trim().toLowerCase()))
       : [...lista];
+    filtrada = filtrada.filter(c => acceptsName(c.nomeCompleto, nomeNascimento, opcoes?.preferenciasNome));
 
     if (sobrenomesExcluidosNorm.length > 0) {
       const semSobrenomeExcluido = filtrada.filter(
@@ -1272,6 +1275,8 @@ function gerarSugestoesAutoSocialV4ComReserva(
     // V6 e V8 começam pelo sobrenome: confere todas as palavras, não só as depois do primeiro nome.
     const tokens = a.nomeCompleto.trim().split(/\s+/).map(normalizarToken);
     const contem = (sob: string) => tokens.includes(normalizarToken(sob));
+    if (opcoes?.preferenciasNome?.manter?.some(id => ['sobrenome', 'nome_uso', 'manter_outro'].includes(id)) &&
+        !keptFeatures(a.nomeCompleto, nomeNascimento, opcoes.preferenciasNome, undefined, opcoes.assinaturaAtual ?? undefined)) return false;
     if (sobrenomesExcluidosNorm.some((sob) => tokens.includes(sob))) return false;
     if (sobrenomesObrigatoriosNasc.some((sob) => !contem(sob))) return false;
     // Estilo da entrevista
@@ -1293,7 +1298,7 @@ function gerarSugestoesAutoSocialV4ComReserva(
   function avaliar(lista: { nome: string; nivel: number }[]): AnaliseNomeSocial[] {
     const out: AnaliseNomeSocial[] = [];
     for (const { nome, nivel } of lista) {
-      if (nomesExcluidosSet.has(nome.toLowerCase())) continue;
+      if (nomesExcluidosSet.has(nome.toLowerCase()) || !acceptsName(nome, nomeNascimento, opcoes?.preferenciasNome)) continue;
       // Uso em contratos/documentos: só nome com primeiro nome e sobrenome, sem apelido nem letra dobrada.
       if (opcoes?.restricaoDocumentosLegais && nivel > 55) continue;
       const grafia = classificarGrafia(nome, nomeNascimento);
@@ -1575,6 +1580,7 @@ export function analisarNomesSocial(
     for (const a of lista) {
       const motivo = motivoNaoOfertavel(a, scoreNasc, ganhoMinimoPontos);
       if (motivo === null) {
+        if (!acceptsName(a.nomeCompleto, nomeNascimento, resolvedOpcoes?.preferenciasNome)) continue;
         a.ofertavel = true;
         ofertaveis.push(a);
       } else {

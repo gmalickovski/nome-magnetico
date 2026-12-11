@@ -73,7 +73,7 @@ export function PDFResumoGratuito(p: GratuitoLayoutProps) {
       : '2. A Expressão e o Destino aparecem na estrela dos 5 números.',
     p.potencialMax != null && p.nota != null && p.potencialMax > p.nota
       ? `3. Uma forma de assinar pode levar a nota até ${p.potencialMax}. Veja na última página.`
-      : '3. A última página mostra o potencial da sua assinatura.',
+      : '3. A última página mostra o potencial do seu nome.',
   ];
   return (
     <Page size="A4" style={estiloPagina(t)}>
@@ -127,7 +127,7 @@ export function PDFResumoGratuito(p: GratuitoLayoutProps) {
       <View style={{ marginTop: 'auto' }}>
         <Card theme={t} alt>
           <H4 theme={t}>Por onde seguir</H4>
-          <P theme={t} size={9}>A Parte 1 detalha cada número, o arquétipo, o Triângulo da Vida e o campo kármico. No fim, veja o potencial da sua assinatura.</P>
+          <P theme={t} size={9}>A Parte 1 detalha cada número, o arquétipo, o Triângulo da Vida e o campo kármico. No fim, veja o potencial do seu nome.</P>
         </Card>
       </View>
       <PDFFooter />

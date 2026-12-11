@@ -1,3 +1,6 @@
+import { validRegistration } from '../../shared/interactive-engine/name-preferences';
+import { namePreferencesSchema } from '../../backend/numerology/name-preferences-schema';
+import { KEEP_OPTIONS, AVOID_OPTIONS, readPreferences } from '../../shared/interactive-engine/name-preferences';
 /**
  * POST /api/artistic-names (DEV-321)
  *
@@ -45,10 +48,11 @@ const schema = z.object({
   tipo_nome_artistico: z.enum(['proximo', 'diferente', 'ambos']).default('ambos'),
   sobrenomes_excluidos: z.array(z.string().max(80)).max(10).optional(),
   manter_primeiro_nome: z.boolean().optional(),
+  preferencias_nome: namePreferencesSchema.optional(),
   sem_acento: z.boolean().optional(),
   /** Nomes já mostrados no chat (para "Gerar outras opções"). */
   excluir: z.array(z.string().max(150)).max(60).optional(),
-});
+}).refine(data => validRegistration(data.nome_completo, data.preferencias_nome?.sobrenomesRegistro), { path: ['preferencias_nome', 'sobrenomesRegistro'] });
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -104,7 +108,9 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
   const d = parsed.data;
 
   const areaOutro = d.area_artistica_outro ? sanitizeOutroText(d.area_artistica_outro) || null : null;
+  const preferenciasNome = readPreferences(d.preferencias_nome, d.sem_acento ? ['sem_acento'] : []);
   const perfil = {
+    preferenciasNome,
     areaArtistica: d.area_artistica ?? null,
     areaArtisticaOutro: areaOutro,
     generoPersona: d.genero_persona ?? null,
@@ -138,6 +144,14 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
                 .map((id) => labelImagemArtistica(id)?.toLowerCase())
                 .filter((x): x is string => Boolean(x)),
               partesNascimento: separarNome(d.nome_completo),
+              preferencias: [
+                ...(preferenciasNome.evitar ?? []).map(id => AVOID_OPTIONS[id as keyof typeof AVOID_OPTIONS]).filter(Boolean),
+              ].filter(label => label !== 'Nada a evitar' && label !== 'Outra coisa (escrever)').map(label => 'Evitar: ' + label)
+                .concat(preferenciasNome.evitarTexto ? ['Evitar: ' + preferenciasNome.evitarTexto] : [],
+                  d.tipo_nome_artistico === 'diferente' ? [
+                    ...(preferenciasNome.manter ?? []).filter(id => id === 'som' || id === 'palavra').map(id => KEEP_OPTIONS[id]),
+                    preferenciasNome.manterTexto ?? '',
+                  ].filter(Boolean) : []),
               quantidade: 12,
             },
             userId,

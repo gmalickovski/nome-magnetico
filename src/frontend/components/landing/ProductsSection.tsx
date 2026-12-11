@@ -73,7 +73,7 @@ export function ProductsSection() {
                   className={`nm-body-lg mt-4 sm:mt-5 max-w-[54ch] mx-auto lg:mx-0 ${s1Desc.className}`}
                   style={s1Desc.style}
                 >
-                  Cada letra e cada acento entram no cálculo. O que vem da sua data de nascimento fica à parte, porque nenhum nome muda isso. O que vem só do nome pode ser harmonizado numa assinatura só sua, sem mudar o seu registro. Você vê o antes e o depois lado a lado, com a nota de cada um.
+                  Cada letra e cada acento entram no cálculo. O que vem da sua data de nascimento fica à parte, porque nenhum nome muda isso. O que vem só do nome pode ser harmonizado na grafia que você usa, sem mudar o seu registro. Você vê o antes e o depois lado a lado, com a nota de cada um.
                 </p>
 
                 {/* Card de Score: logo abaixo do texto */}
@@ -147,7 +147,7 @@ export function ProductsSection() {
                   className={`nm-body-lg mt-4 sm:mt-5 max-w-[54ch] mx-auto lg:mx-0 ${s2Desc.className}`}
                   style={s2Desc.style}
                 >
-                  Você não recebe um nome imposto. As sugestões têm nota acima da do seu nome de nascimento, e a de maior nota aparece sempre entre as três primeiras. O sistema testa primeiro a mudança mais leve, como encurtar o nome, usar só o primeiro nome ou incluir um acento sutil. Um acento sutil, só na assinatura, muda o cálculo sem mudar o seu nome. Se quiser ver mais, peça novas opções até 2 vezes, para no máximo 9. Cada opção mostra a nota, o nível, a combinação com o seu Destino e os 5 números.
+                  Você não recebe um nome imposto. As sugestões têm nota acima da do seu nome de nascimento, e a de maior nota aparece sempre entre as três primeiras. O sistema testa primeiro a mudança mais leve, como encurtar o nome, usar só o primeiro nome ou incluir um acento sutil. Um acento na grafia escolhida muda o cálculo sem alterar seu nome de registro. Se quiser ver mais, peça novas opções até 2 vezes, para no máximo 9. Cada opção mostra a nota, o nível, a combinação com o seu Destino e os 5 números.
                 </p>
               </div>
             </aside>
