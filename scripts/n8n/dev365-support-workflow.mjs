@@ -487,16 +487,18 @@ export async function processSupportItem(item, cfg, providers) {
         inReplyTo: item.inReplyTo,
         referencesHeader: item.referencesHeader,
         senderEmail: item.contactEmail,
+        subject: item.subject,
         content: item.content,
         receivedAt: item.receivedAt,
       });
     }
 
+    if (correlated?.action === 'ignored') return { status: 'ignored' };
     if (correlated?.action === 'review_ambiguous') {
       return { status: 'review_ambiguous', reason: correlated.reason, ticketId: correlated.ticketId ?? null };
     }
 
-    if (correlated && (correlated.action === 'appended' || correlated.action === 'reopened' || correlated.action === 'duplicate')) {
+    if (correlated && (correlated.action === 'appended' || correlated.action === 'reopened' || correlated.action === 'duplicate' || correlated.action === 'created_after_closed')) {
       ticketId = correlated.ticketId;
       ticketNumber = correlated.ticketNumber ?? ticketNumber;
       messageId = correlated.messageId ?? messageId;
@@ -504,7 +506,7 @@ export async function processSupportItem(item, cfg, providers) {
       notionPageId = correlated.notionPageId ?? notionPageId;
       slackThreadTs = correlated.slackThreadTs ?? slackThreadTs;
       slackChannelId = correlated.slackChannelId ?? slackChannelId;
-      isNewTicket = false;
+      isNewTicket = correlated.action === 'created_after_closed';
     } else {
       const created = await providers.ingest.createFromEmail({
         mailbox: cfg.mailbox,
@@ -517,6 +519,8 @@ export async function processSupportItem(item, cfg, providers) {
         content: item.content,
         receivedAt: item.receivedAt,
       });
+      if (created.action === 'ignored') return { status: 'ignored' };
+      if (created.action === 'review_ambiguous') return { status: 'review_ambiguous' };
       ticketId = created.ticketId;
       ticketNumber = created.ticketNumber ?? '';
       messageId = created.messageId ?? null;

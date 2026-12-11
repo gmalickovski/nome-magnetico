@@ -173,6 +173,9 @@ mock.module('../../../backend/db/supabase', {
 
 mock.module('../../../sentry/fluxo', {
   namedExports: {
+    reportRouteError(fluxo: string, error: unknown) {
+      captured.push({ fluxo, error });
+    },
     captureFluxoException(fluxo: string, error: unknown) {
       captured.push({ fluxo, error });
     },

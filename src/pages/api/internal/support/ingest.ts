@@ -37,6 +37,7 @@ const correlateEmailReplySchema = z.object({
   inReplyTo: z.string().nullable().optional(),
   referencesHeader: z.string().nullable().optional(),
   senderEmail: z.string().email(),
+  subject: z.string().trim().min(1).max(500).optional(),
   content: z.string().min(1),
   receivedAt: z.string().datetime().nullable().optional(),
 });
@@ -135,11 +136,9 @@ export const POST: APIRoute = async ({ request }) => {
     const data = parsed.data;
     switch (data.action) {
       case 'resolve_intake': {
-        if (data.event.origem === 'gmail') {
-          return json({ error: 'Resolução de entrada por Gmail indisponível nesta etapa.' }, 503);
-        }
         const result = await resolveSupportIntake(data.event);
-        return json(result, result.context.situacao_cadastro === 'desconhecido' && result.context.acao_chamado !== 'revisao'
+        const { situacao_cadastro, acao_chamado } = result.context;
+        return json(result, situacao_cadastro === 'desconhecido' && acao_chamado !== 'revisao' && acao_chamado !== 'ignorado'
           ? 503
           : 200);
       }
