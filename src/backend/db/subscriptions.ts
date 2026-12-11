@@ -28,10 +28,11 @@ export interface Subscription {
  */
 export async function hasActiveSubscription(
   userId: string,
-  productType: ProductType = 'nome_social'
+  productType: ProductType = 'nome_social',
+  options?: { throwOnReadError?: boolean },
 ): Promise<boolean> {
   // 1. Verificar role, is_test e test_ends_at
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from('profiles')
     .select('role, is_test, test_ends_at')
     .eq('id', userId)
@@ -50,6 +51,9 @@ export async function hasActiveSubscription(
     .limit(1);
 
   if (!error && (data?.length ?? 0) > 0) return true;
+  if (options?.throwOnReadError && (error || profileError)) {
+    throw new Error('subscription_read_unavailable');
+  }
 
   // 3. Compatibilidade com usuários teste legados/globais.
   // Se existem assinaturas trial ativas, elas definem o escopo por produto.
@@ -60,7 +64,7 @@ export async function hasActiveSubscription(
 
   if (!isActiveTest) return false;
 
-  const { data: activeTrialSubs } = await supabase
+  const { data: activeTrialSubs, error: trialError } = await supabase
     .from('subscriptions')
     .select('id')
     .eq('user_id', userId)
@@ -68,6 +72,7 @@ export async function hasActiveSubscription(
     .like('stripe_session_id', 'trial_%')
     .limit(1);
 
+  if (options?.throwOnReadError && trialError) throw new Error('subscription_read_unavailable');
   return (activeTrialSubs?.length ?? 0) === 0;
 }
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
+  fetchChatResumeState,
   isChatResumeReturn,
   isCheckoutSuccessReturn,
   pollChatResumePaid,
@@ -109,5 +110,58 @@ describe('pollChatResumePaid · DEV-261', () => {
     assert.equal(result.paid, true);
     assert.equal(result.choice?.chosen_signature, 'Maria Clara Luz');
     assert.equal(calls, 2);
+  });
+});
+
+describe('retomada pós-pagamento · DEV-451', () => {
+  it('distingue falha técnica de pendência e permite novo ciclo sem criar cobrança', async () => {
+    let calls = 0;
+    const fail = await pollChatResumePaid(async () => {
+      calls++;
+      return { paid: false, verificationUnavailable: true };
+    }, [1, 1], { sleep: async () => {} });
+    assert.deepEqual(fail, { paid: false, verificationUnavailable: true });
+    assert.equal(calls, 1);
+    assert.deepEqual(await pollChatResumePaid(async () => ({ paid: true }), []), { paid: true });
+  });
+
+  it('não consulta com a aba oculta e para se a conversa sai antes de voltar', async () => {
+    let calls = 0;
+    let active = true;
+    const result = await pollChatResumePaid(async () => {
+      calls++;
+      return { paid: true };
+    }, [1], { isVisible: () => false, isActive: () => active, sleep: async () => { active = false; } });
+    assert.deepEqual(result, { paid: false });
+    assert.equal(calls, 0);
+  });
+
+  it('interpreta 503 e escolha indisponível sem apagar o acesso confirmado', async () => {
+    const oldFetch = globalThis.fetch;
+    let status = 503;
+    let body: object = { error: 'Falha', code: 'access_verification_unavailable' };
+    try {
+      globalThis.fetch = async (url) => {
+        assert.equal(url, '/api/chat-resume');
+        return Response.json(body, { status });
+      };
+      assert.deepEqual(await fetchChatResumeState(), { paid: false, verificationUnavailable: true });
+      status = 200;
+      body = { paid: true, choiceUnavailable: true };
+      assert.equal((await fetchChatResumeState()).paid, true);
+      assert.equal((await fetchChatResumeState()).choiceUnavailable, true);
+      const choice = {
+        id: 'choice-fixture', analysis_id: null, chosen_signature: 'Nome de teste',
+        source: 'card_pdf', pdf_generated: false,
+      };
+      body = { paid: true, choice };
+      assert.deepEqual(await fetchChatResumeState(), { paid: true, choice });
+      body = { paid: true };
+      assert.equal((await fetchChatResumeState()).choiceUnavailable, undefined);
+      body = { paid: false };
+      assert.deepEqual(await fetchChatResumeState(), { paid: false });
+    } finally {
+      globalThis.fetch = oldFetch;
+    }
   });
 });

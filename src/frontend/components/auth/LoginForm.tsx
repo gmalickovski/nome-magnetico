@@ -4,7 +4,7 @@ import { Input } from '../ui/Input';
 import { supabaseBrowser } from '../../lib/supabase-browser';
 import { readLocalStorage, removeLocalStorage } from '../../../utils/browser-storage';
 import { identifyUser } from '../../lib/analytics';
-import { withAuthUtm } from '../../lib/utm';
+import { resolvePasswordLoginRedirect, withAuthUtm } from '../../lib/utm';
 
 export function LoginForm() {
   const [email, setEmail] = useState('');
@@ -107,22 +107,12 @@ export function LoginForm() {
         document.cookie = `nome-magnetico-auth-refresh-token=${session.refresh_token}; path=/; max-age=${60 * 60 * 24 * 30}; SameSite=Lax`;
       }
 
-      // Redirecionar: produto tem prioridade (vindo do funil landing -> cadastro -> login)
-      const searchParams = new URLSearchParams(window.location.search);
-      let produto = searchParams.get('produto');
-
-      // Recuperar produto solto durante a confirmação de e-mail (fallback)
-      if (!produto) {
-        produto = readLocalStorage('nome_magnetico_pending_product');
-      }
-
-      if (produto) {
-        removeLocalStorage('nome_magnetico_pending_product');
-        const target = '/comprar?' + new URLSearchParams({ produto }).toString();
-        window.location.href = withAuthUtm(target, window.location.href);
-      } else {
-        window.location.href = withAuthUtm(searchParams.get('redirect') || '/app', window.location.href);
-      }
+      const next = resolvePasswordLoginRedirect(
+        window.location.href,
+        readLocalStorage('nome_magnetico_pending_product'),
+      );
+      if (next.consumePendingProduct) removeLocalStorage('nome_magnetico_pending_product');
+      window.location.href = next.href;
     } catch (unexpectedErr) {
       console.error('[LoginForm] erro inesperado no handleSubmit:', unexpectedErr);
       setError('Erro inesperado ao fazer login. Abra o console do navegador (F12) e tente novamente.');
