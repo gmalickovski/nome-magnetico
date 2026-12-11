@@ -77,7 +77,7 @@ export function StaffLoginForm() {
   }
 
   return (
-    <div className="rounded-2xl bg-[#1c1b1a]/80 p-5 shadow-[0_20px_50px_rgba(0,0,0,0.6)] backdrop-blur-xl sm:p-8">
+    <div className="rounded-2xl bg-[#1c1b1a]/80 p-5 shadow-card backdrop-blur-xl sm:p-8">
       <p className="mb-1 text-center text-[11px] sm:mb-2 uppercase tracking-[0.18em] text-[#76746a]">Operação</p>
       <h1 className="mb-4 text-center font-cinzel text-xl sm:mb-6 sm:text-2xl font-bold text-[#e5e2e1]">Acesso da equipe</h1>
 

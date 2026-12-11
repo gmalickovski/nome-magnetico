@@ -112,7 +112,7 @@ export function MobileTOC({ items }: Props) {
           lg:hidden fixed right-4 z-40
           flex items-center justify-center w-10 h-10 rounded-full p-1
           bg-[#1a1a1a] border border-[#D4AF37]/30
-          shadow-[0_8px_24px_rgba(0,0,0,0.6)]
+          shadow-overlay
           active:scale-95
           transition-opacity duration-500 ease-in-out
           ${dimmed ? 'opacity-20' : 'opacity-80'}
@@ -141,7 +141,7 @@ export function MobileTOC({ items }: Props) {
         className={`
           blog-mobile-toc lg:hidden fixed bottom-0 left-0 right-0 z-50
           bg-[#161616] rounded-t-3xl
-          shadow-[0_-20px_60px_rgba(0,0,0,0.7)]
+          shadow-sheet-up
           transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)]
           ${open ? 'translate-y-0' : 'translate-y-full'}
           max-h-[72vh] flex flex-col

@@ -38,7 +38,7 @@ export function Toast({ message, type = 'info', duration = 4000, onClose }: Toas
     <div
       className={`
         flex items-center gap-3 px-4 py-3 rounded-xl border
-        backdrop-blur-md shadow-lg
+        backdrop-blur-md shadow-overlay
         transition-all duration-300
         ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}
         ${STYLES[type]}
@@ -72,7 +72,7 @@ interface ToastContainerProps {
 
 export function ToastContainer({ toasts, onRemove }: ToastContainerProps) {
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full">
+    <div className="fixed inset-x-4 bottom-4 z-50 ml-auto flex max-w-sm flex-col gap-2">
       {toasts.map(toast => (
         <Toast
           key={toast.id}

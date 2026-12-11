@@ -82,7 +82,7 @@ export function ChatSidebarPanelChrome({
       </div>
 
       {/* Conteúdo com scrollbar colada na borda da tela */}
-      <div className="flex-1 min-h-0 chat-scroll-pane pt-0.5">
+      <div className={`flex-1 min-h-0 chat-scroll-pane pt-1 pb-6 ${expanded ? '' : '!px-4'}`}>
         {expanded ? (
           <div className="max-w-4xl mx-auto w-full px-4 sm:px-6">
             {children}

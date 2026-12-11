@@ -265,7 +265,7 @@ export function TesteBloqueio() {
             </div>
 
             {/* CTA */}
-            <div className="bg-[#D4AF37]/10 border border-[#D4AF37]/30 rounded-2xl p-8 text-center mt-4 shadow-xl shadow-black/20">
+            <div className="bg-[#D4AF37]/10 border border-[#D4AF37]/30 rounded-2xl p-8 text-center mt-4 shadow-card">
               <p className="text-gray-200 font-medium mb-3 text-lg">{result.cta.mensagem}</p>
               
               <div className="text-gray-400 text-sm mb-6 space-y-3 leading-relaxed">

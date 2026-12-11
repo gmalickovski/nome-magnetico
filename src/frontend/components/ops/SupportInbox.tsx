@@ -12,7 +12,7 @@ async function fetchInbox<T>(params: URLSearchParams, signal: AbortSignal): Prom
   return response.json();
 }
 
-const panel = 'min-w-0 rounded-2xl bg-[#1c1b1a] p-4 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.45)]';
+const panel = 'min-w-0 rounded-2xl bg-[#1c1b1a] p-4 sm:p-6 shadow-card';
 const control = 'min-h-11 rounded-full bg-white/5 px-4 text-sm text-[#f2ca50] transition-colors hover:bg-white/10 disabled:opacity-50';
 
 export function SupportInbox() {

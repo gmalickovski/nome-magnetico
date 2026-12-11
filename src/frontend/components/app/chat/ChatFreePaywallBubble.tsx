@@ -32,7 +32,7 @@ export function ChatFreePaywallBubble({
             <button
               type="button"
               onClick={onPaidClick}
-              className="w-full min-h-[48px] rounded-full bg-[#D4AF37] px-5 py-3 text-sm font-semibold text-[#111111] shadow-[0_12px_40px_rgba(0,0,0,0.45)] transition-opacity duration-150 hover:opacity-95 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4AF37] focus-visible:outline-offset-[3px] motion-reduce:transition-none"
+              className="w-full min-h-[48px] rounded-full bg-[#D4AF37] px-5 py-3 text-sm font-semibold text-[#111111] shadow-card transition-opacity duration-150 hover:opacity-95 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4AF37] focus-visible:outline-offset-[3px] motion-reduce:transition-none"
             >
               Quero encontrar minha assinatura
             </button>

@@ -223,7 +223,7 @@ export function MobileChatDock({
   if (omitRoot) return content;
   return (
     <div className={MOBILE_DOCK_ROOT_CLASS} role="toolbar" aria-label="Ações">
-      <div className="mobile-chat-dock-shell rounded-[28px]" style={dockShellWidthStyle(widthPx, reduced)}>
+      <div className="mobile-chat-dock-shell shadow-sheet-up rounded-[28px]" style={dockShellWidthStyle(widthPx, reduced)}>
         <div ref={innerRef} className={MOBILE_DOCK_BAR_CLASS}>
           {content}
         </div>

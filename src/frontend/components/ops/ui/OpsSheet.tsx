@@ -61,7 +61,7 @@ export function OpsSheet({
         }}
       />
 
-      <div className="relative z-10 flex w-full max-h-[85dvh] flex-col rounded-t-2xl bg-[#1c1b1a] shadow-[0_-12px_40px_rgba(0,0,0,0.6)] lg:h-full lg:max-h-none lg:w-[min(480px,100vw)] lg:rounded-none lg:rounded-l-2xl lg:shadow-[-12px_0_40px_rgba(0,0,0,0.6)]">
+      <div className="relative z-10 flex w-full max-h-[85dvh] flex-col rounded-t-2xl bg-[#1c1b1a] shadow-sheet-up lg:h-full lg:max-h-none lg:w-[min(480px,100vw)] lg:rounded-none lg:rounded-l-2xl lg:shadow-sheet-left">
         <div className="flex justify-center pt-3 lg:hidden" aria-hidden="true">
           <span className="h-1 w-10 rounded-full bg-white/15" />
         </div>
