@@ -199,6 +199,7 @@ export interface NomeSocialChatProps {
   /** false = fluxo gratuito (CTA leva ao checkout existente). */
   isSubscriber?: boolean;
   accessVerificationUnavailable?: boolean;
+  hasExplicitResume?: boolean;
   emailConfirmed?: boolean;
   /** DEV-326: pergunta inicial de caminho (meu nome, nome artístico, bebê). Vem do servidor. */
   caminhoInicialAtivo?: boolean;
@@ -278,6 +279,7 @@ function NomeSocialChatInner({
   initialBirthPanel = null,
   isSubscriber = true,
   accessVerificationUnavailable = false,
+  hasExplicitResume = false,
   emailConfirmed = true,
   caminhoInicialAtivo = false,
   initialCaminho,
@@ -332,7 +334,7 @@ function NomeSocialChatInner({
   const [paymentConfirming, setPaymentConfirming] = useState(false);
   const [paymentPendingNotice, setPaymentPendingNotice] = useState<string | null>(null);
   const [resumeAttempt, setResumeAttempt] = useState(0);
-  const [resumeUnresolved, setResumeUnresolved] = useState(accessVerificationUnavailable);
+  const [resumeUnresolved, setResumeUnresolved] = useState(accessVerificationUnavailable || hasExplicitResume);
   const reportedCheckoutReturnRef = useRef(false);
   const [resumeChoice, setResumeChoice] = useState<ChatResumeChoicePayload | null>(null);
   const autoPdfTriggeredRef = useRef<Set<string>>(new Set());

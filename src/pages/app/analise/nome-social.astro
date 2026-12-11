@@ -54,6 +54,10 @@ if (!nomeInicial.trim() || !dataInicial.trim()) {
 }
 const generoInicial = profile?.gender ?? '';
 const caminhoInicial = Astro.url.searchParams.get('caminho') ?? undefined;
+const checkoutProduct = Astro.url.searchParams.get('produto');
+const hasExplicitResume = Astro.url.searchParams.get('checkout') === 'success'
+  && Astro.url.searchParams.get('resume') === '1'
+  && (!checkoutProduct || checkoutProduct === 'nome_social');
 
 let initialBirthPanel = null;
 if (nomeInicial.trim() && dataInicial.trim()) {
@@ -76,6 +80,7 @@ if (nomeInicial.trim() && dataInicial.trim()) {
       userId={user.id}
       isSubscriber={hasAccess}
       accessVerificationUnavailable={accessVerificationUnavailable}
+      hasExplicitResume={hasExplicitResume}
       emailConfirmed={Boolean(user.email_confirmed_at)}
       caminhoInicialAtivo={isFluxoMotivoAtivo()}
       initialCaminho={caminhoInicial}
