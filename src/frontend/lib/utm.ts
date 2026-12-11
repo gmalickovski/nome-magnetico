@@ -24,7 +24,9 @@ export function withAuthUtm(target: string, currentUrl: string): string {
   }
 }
 
-/** Um retorno explícito e local de checkout retoma o app antes do funil pré-compra. */
+const ANALYSIS_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Retornos explícitos ao app têm precedência sobre o funil de pré-compra. */
 export function resolvePasswordLoginRedirect(authUrl: string, pendingProduct: string | null) {
   const current = new URL(authUrl);
   const redirect = current.searchParams.get('redirect');
@@ -32,7 +34,13 @@ export function resolvePasswordLoginRedirect(authUrl: string, pendingProduct: st
     try {
       const next = new URL(redirect, current.origin);
       const path = next.pathname.replace(/\/$/, '');
+      const legacyResult = path.match(/^\/app\/resultado\/([^/]+)$/)?.[1];
+      const isSavedAnalysis = (path === '/app/analises'
+        && next.searchParams.get('painel') === '1'
+        && ANALYSIS_ID_PATTERN.test(next.searchParams.get('id') ?? ''))
+        || (legacyResult !== undefined && ANALYSIS_ID_PATTERN.test(legacyResult));
       const isResume = next.origin === current.origin && (
+        isSavedAnalysis ||
         path === '/app/analise/nome-social' ||
         (path === '/app'
           && next.searchParams.get('checkout') === 'success'

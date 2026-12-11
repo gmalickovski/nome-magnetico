@@ -83,6 +83,28 @@ describe('resolvePasswordLoginRedirect · DEV-451', () => {
     });
   });
 
+  it('abre a análise pronta por link atual ou legado sem retomar uma compra antiga', () => {
+    const id = 'd3bbbd8e-0972-4ed2-8c78-54f006348540';
+    for (const link of ['/app/analises?id=' + id + '&painel=1', '/app/resultado/' + id]) {
+      const separator = link.includes('?') ? '&' : '?';
+      for (const pending of [null, 'nome_social', 'nome_bebe']) {
+        assert.deepEqual(resolvePasswordLoginRedirect(login(link, 'nome_social'), pending), {
+          href: link + separator + 'utm_source=fixture', consumePendingProduct: true,
+        });
+      }
+      assert.equal(resolvePasswordLoginRedirect(login('https://outro.example' + link), null).href, '/app');
+    }
+  });
+
+  it('não trata listagem genérica ou identificador inválido como análise pronta', () => {
+    for (const link of ['/app/analises?painel=1', '/app/analises?id=inválido&painel=1',
+      '/app/analises?id=d3bbbd8e-0972-4ed2-8c78-54f006348540&painel=0',
+      '/app/resultado/inválido', '/app/resultado/d3bbbd8e-0972-4ed2-8c78-54f006348540/subrota']) {
+      assert.equal(resolvePasswordLoginRedirect(login(link), 'nome_bebe').href,
+        '/comprar?produto=nome_bebe&utm_source=fixture');
+    }
+  });
+
   it('mantém o funil pré-compra, mas nunca redireciona para outra origem', () => {
     assert.deepEqual(resolvePasswordLoginRedirect(login('/app', 'nome_social'), 'nome_bebe'), {
       href: '/comprar?produto=nome_social&utm_source=fixture', consumePendingProduct: true,
