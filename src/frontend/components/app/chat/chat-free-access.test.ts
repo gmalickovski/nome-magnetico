@@ -150,6 +150,14 @@ describe('retomada pós-pagamento · DEV-451', () => {
       body = { paid: true, choiceUnavailable: true };
       assert.equal((await fetchChatResumeState()).paid, true);
       assert.equal((await fetchChatResumeState()).choiceUnavailable, true);
+      const choice = {
+        id: 'choice-fixture', analysis_id: null, chosen_signature: 'Nome de teste',
+        source: 'card_pdf', pdf_generated: false,
+      };
+      body = { paid: true, choice };
+      assert.deepEqual(await fetchChatResumeState(), { paid: true, choice });
+      body = { paid: true };
+      assert.equal((await fetchChatResumeState()).choiceUnavailable, undefined);
       body = { paid: false };
       assert.deepEqual(await fetchChatResumeState(), { paid: false });
     } finally {

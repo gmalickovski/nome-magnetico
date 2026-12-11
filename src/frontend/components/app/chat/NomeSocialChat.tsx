@@ -1199,16 +1199,7 @@ function NomeSocialChatInner({
     if (isChatResumeReturn(params) || accessVerificationUnavailable) return;
     const isCheckoutReturn = isCheckoutSuccessReturn(params);
 
-    if (!isCheckoutReturn) {
-      if (paidAccessActive) {
-        void fetchChatResumeState().then((resumed) => {
-          if (resumed.paid && resumed.choice && !resumed.choice.pdf_generated) {
-            setResumeChoice(resumed.choice);
-          }
-        });
-      }
-      return;
-    }
+    if (!isCheckoutReturn) return;
 
     if (!reportedCheckoutReturnRef.current) {
       reportedCheckoutReturnRef.current = true;
@@ -1256,6 +1247,30 @@ function NomeSocialChatInner({
       setPaymentConfirming(false);
     };
   }, [paidAccessActive, birthConfirmed, chatPhase, accessVerificationUnavailable, demoMode]);
+
+  // Um link transacional direto pode chegar com acesso já confirmado pelo SSR,
+  // sem query de checkout. Falha de escolha não retira esse acesso.
+  useEffect(() => {
+    if (typeof window === 'undefined' || demoMode || accessVerificationUnavailable || !paidAccessActive) return;
+    if (isCheckoutSuccessReturn(new URLSearchParams(window.location.search))) return;
+    let cancelled = false;
+    if (resumeAttempt > 0) setPaymentConfirming(true);
+    void fetchChatResumeState().then((resumed) => {
+      if (cancelled) return;
+      setPaymentConfirming(false);
+      if (resumed.choiceUnavailable || resumed.verificationUnavailable) {
+        setResumeUnresolved(true);
+        setPaymentPendingNotice('Seu acesso está confirmado, mas não conseguimos carregar a retomada. Tente novamente.');
+        return;
+      }
+      setResumeUnresolved(false);
+      setPaymentPendingNotice(null);
+      if (resumed.paid && resumed.choice && !resumed.choice.pdf_generated) {
+        setResumeChoice(resumed.choice);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [accessVerificationUnavailable, demoMode, paidAccessActive, resumeAttempt]);
 
   const freePaywallActiveForFx = !paidAccessActive && chatPhase === 'free_paywall';
   useEffect(() => {
