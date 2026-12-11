@@ -24,6 +24,33 @@ export function withAuthUtm(target: string, currentUrl: string): string {
   }
 }
 
+/** Um retorno explícito e local de checkout retoma o app antes do funil pré-compra. */
+export function resolvePasswordLoginRedirect(authUrl: string, pendingProduct: string | null) {
+  const current = new URL(authUrl);
+  const redirect = current.searchParams.get('redirect');
+  if (redirect) {
+    try {
+      const next = new URL(redirect, current.origin);
+      const path = next.pathname.replace(/\/$/, '');
+      const isResume = next.origin === current.origin && (
+        path === '/app/analise/nome-social' ||
+        (path === '/app'
+          && next.searchParams.get('checkout') === 'success'
+          && next.searchParams.get('produto') === 'nome_social'
+          && next.searchParams.get('resume') === '1')
+      );
+      if (isResume) {
+        return { href: withAuthUtm(redirect, authUrl), consumePendingProduct: true };
+      }
+    } catch {
+      // Destinos inválidos seguem o fluxo pré-compra ou o fallback seguro abaixo.
+    }
+  }
+  const produto = current.searchParams.get('produto') || pendingProduct;
+  const target = produto ? '/comprar?' + new URLSearchParams({ produto }).toString() : redirect || '/app';
+  return { href: withAuthUtm(target, authUrl), consumePendingProduct: Boolean(produto) };
+}
+
 export interface FirstTouchUtm {
   utm_source: string | null;
   utm_medium: string | null;

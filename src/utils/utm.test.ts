@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { emailCampaignName, withEmailUtm } from './utm';
-import { withAuthUtm } from '../frontend/lib/utm';
+import { resolvePasswordLoginRedirect, withAuthUtm } from '../frontend/lib/utm';
 
 describe('emailCampaignName', () => {
   it('prefixa nm sem underline', () => {
@@ -57,4 +57,41 @@ it('preserva o destino e as UTMs da navegação de autenticação no mesmo host'
   );
   assert.equal(withAuthUtm('//example.test/app', current), '/app');
   assert.equal(withAuthUtm('https://www.nomemagnetico.com.br//example.test/app', current), '/app');
+});
+
+describe('resolvePasswordLoginRedirect · DEV-451', () => {
+  const login = (redirect: string, product?: string) =>
+    'https://www.nomemagnetico.com.br/auth/login?' + new URLSearchParams({
+      redirect, utm_source: 'fixture', ...(product ? { produto: product } : {}),
+    });
+
+  it('retoma checkout após autenticação mesmo com produto antigo igual ou diferente', () => {
+    for (const path of ['/app', '/app/analise/nome-social']) {
+      const target = path + '?checkout=success&produto=nome_social&resume=1';
+      for (const pending of [null, 'nome_social', 'nome_bebe']) {
+        assert.deepEqual(resolvePasswordLoginRedirect(login(target, 'nome_social'), pending), {
+          href: target + '&utm_source=fixture', consumePendingProduct: true,
+        });
+      }
+    }
+  });
+
+  it('respeita o link direto pós-login mesmo com produto antigo no navegador', () => {
+    const link = '/app/analise/nome-social';
+    assert.deepEqual(resolvePasswordLoginRedirect(login(link), 'nome_bebe'), {
+      href: link + '?utm_source=fixture', consumePendingProduct: true,
+    });
+  });
+
+  it('mantém o funil pré-compra, mas nunca redireciona para outra origem', () => {
+    assert.deepEqual(resolvePasswordLoginRedirect(login('/app', 'nome_social'), 'nome_bebe'), {
+      href: '/comprar?produto=nome_social&utm_source=fixture', consumePendingProduct: true,
+    });
+    assert.equal(resolvePasswordLoginRedirect(login('/app'), 'nome_bebe').href,
+      '/comprar?produto=nome_bebe&utm_source=fixture');
+    const external = '//outro.example/app?checkout=success&produto=nome_social&resume=1';
+    assert.equal(resolvePasswordLoginRedirect(login(external), null).href, '/app');
+    assert.equal(resolvePasswordLoginRedirect(login('/comprar?checkout=success&produto=nome_social&resume=1'), 'nome_bebe').href,
+      '/comprar?produto=nome_bebe&utm_source=fixture');
+  });
 });
