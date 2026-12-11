@@ -9,4 +9,4 @@ import { handleAccessLifecycle } from '../../../backend/lifecycle/access-lifecyc
  * e sem ?dry_run=1. Header X-Internal-Secret.
  * O mesmo POST está em /api/internal/access-lifecycle.
  */
-export const POST: APIRoute = ({ request }) => handleAccessLifecycle(request);
+export const POST: APIRoute = ({ request }) => handleAccessLifecycle(request, new Date(), true);

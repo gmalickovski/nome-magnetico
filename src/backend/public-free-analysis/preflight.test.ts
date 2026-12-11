@@ -111,11 +111,19 @@ describe('runFreeAnalysisPreflight', () => {
   it('carrega apenas o identificador opaco para o funil do PostHog', async () => {
     const id = '019af9f2-48f0-7a88-9a68-3c0202feb366';
     const result = await runFreeAnalysisPreflight(
-      buildRequest({ ...validBody, posthog_distinct_id: id }),
+      buildRequest({ ...validBody, analytics_consent: true, posthog_distinct_id: id }),
       mockSupabase(),
     );
     assert.ok('ok' in result);
     assert.equal(result.posthog_distinct_id, id);
+
+    for (const analytics_consent of [false, undefined]) {
+      const declined = await runFreeAnalysisPreflight(
+        buildRequest({ ...validBody, analytics_consent, posthog_distinct_id: id }), mockSupabase(),
+      );
+      assert.ok('ok' in declined);
+      assert.equal(declined.posthog_distinct_id, undefined);
+    }
 
     const invalid = await runFreeAnalysisPreflight(
       buildRequest({ ...validBody, posthog_distinct_id: validBody.email }),
