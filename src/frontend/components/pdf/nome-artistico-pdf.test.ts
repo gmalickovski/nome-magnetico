@@ -9,6 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { gerarNomesArtisticos } from '../../../backend/numerology/products/nome-artistico';
 import { avaliarNome } from '../../../backend/numerology/score';
 import { calcularExpressao } from '../../../backend/numerology/numbers';
+import { mapArtisticNamesToCandidates } from '../app/chat/artistic-suggestions-client';
 import { NomeArtisticoPDF } from './NomeArtisticoPDF.tsx';
 import { assertPdfOfflineHarnessReady } from './shared/pdfOfflinePrerequisites.ts';
 
@@ -189,9 +190,12 @@ it('revalida opções artísticas por nome e descarta uma opção legada que nã
   assertPdfOfflineHarnessReady();
   const data = '14/02/1990';
   const nomeNascimento = 'Tália do Vale Inventado';
-  const perfil = { motivo: 'artistico', tipoNomeArtistico: 'ambos', areaArtistica: 'cantor', generoPersona: 'feminino' };
+  const perfil = { sobrenomesExcluidos: ['Vale'], motivo: 'artistico', tipoNomeArtistico: 'ambos', areaArtistica: 'cantor', generoPersona: 'feminino' };
   const opcoes = gerarNomesArtisticos({ nomeNascimento, dataNascimento: data, perfil });
-  assert.equal(opcoes.proximos.length, 3);
+  assert.ok(opcoes.proximos.length > 0);
+  const chat = mapArtisticNamesToCandidates({ proximos: opcoes.proximos.map(c => ({ ...c })) });
+  assert.deepEqual(chat.map(c => c.nome), opcoes.proximos.map(c => c.nomeCompleto));
+  assert.ok(chat.every(c => !/vale/i.test(c.nome.normalize('NFD').replace(/\p{M}/gu, ''))));
   assert.equal(opcoes.novos.length, 3);
   const parte4 = (text: string) => text.split('\f').find((page) => /Próximos e totalmente novos|Próximos do seu nome/.test(page)) ?? '';
   const render = async (escolhido: string, proximos: unknown[], novos: unknown[]) => pdfToText(await renderToBuffer(

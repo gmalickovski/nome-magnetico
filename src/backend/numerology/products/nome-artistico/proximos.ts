@@ -126,7 +126,7 @@ export function gerarCandidatosProximos(nomeCompleto: string, opcoes: OpcoesProx
   const prenomes = [p1!];
   const sobrenomes = resto.filter((s) => !excluidos.has(semAcento(s).toLowerCase()));
   // Segundo prenome: se o nome tem 3+ partes, a segunda costuma ser prenome (Ana Clara Souza).
-  if (partes.length >= 3) prenomes.push(partes[1]!);
+  if (partes.length >= 3 && sobrenomes.includes(partes[1]!)) prenomes.push(partes[1]!);
 
   const lista: CandidatoProximo[] = [];
   const add = (nome: string, tecnica: TecnicaProxima, base: string) => {
