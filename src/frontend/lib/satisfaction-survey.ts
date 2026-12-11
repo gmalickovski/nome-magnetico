@@ -12,6 +12,7 @@ function consent() {
 export class SatisfactionSurvey extends HTMLElement {
   private listeners?: AbortController;
   private timer?: number;
+  private lookup?: symbol;
   private generation = 0;
   private get key() { return 'nm-survey-satisfaction-v1:' + this.dataset.person; }
   private get sdk() { return (window as Window & { posthog?: SurveySdk }).posthog; }
@@ -36,19 +37,37 @@ export class SatisfactionSurvey extends HTMLElement {
   private cancel = () => {
     clearTimeout(this.timer);
     this.timer = undefined;
+    this.lookup = undefined;
     this.generation++;
     this.querySelector('form')?.remove();
   };
 
   private schedule = () => {
-    if (!consent() || this.timer !== undefined || !this.dataset.person) return;
+    if (!consent() || this.timer !== undefined || this.lookup || !this.dataset.person) return;
+    try { if (localStorage.getItem(this.key)) return; }
+    catch { return; }
+
     const generation = this.generation;
     this.timer = window.setTimeout(() => {
-      if (!consent() || generation !== this.generation) return;
-      this.sdk?.getActiveMatchingSurveys(surveys => {
+      this.timer = undefined;
+      const sdk = this.sdk;
+      if (!consent() || generation !== this.generation || !sdk) return;
+
+      const lookup = Symbol();
+      this.lookup = lookup;
+      const finish = () => {
+        if (this.lookup === lookup) this.lookup = undefined;
+      };
+      let handled = false;
+      const onMatch = (surveys: Definition[]) => {
+        if (handled || this.lookup !== lookup) return;
+        handled = true;
         const survey = surveys.find(s => s.type === 'api' && s.name === 'NM satisfação v1');
         if (!survey || survey.questions.length !== 2 || !survey.questions.every(q => q.id)
-          || survey.questions[0].type !== 'rating' || survey.questions[1].type !== 'open') return;
+          || survey.questions[0].type !== 'rating' || survey.questions[1].type !== 'open') {
+          finish();
+          return;
+        }
         const show = () => {
           if (!this.isConnected || generation !== this.generation || !consent()) return;
           try {
@@ -80,9 +99,14 @@ export class SatisfactionSurvey extends HTMLElement {
           });
           this.sdk?.capture('survey shown', { ...metadata, $set: { nm_satisfaction_v1_shown: true } });
         };
-        if (navigator.locks) void navigator.locks.request(this.key, show);
-        else show();
-      });
+        if (navigator.locks) {
+          void navigator.locks.request(this.key, show).then(finish, finish);
+        } else {
+          try { show(); } finally { finish(); }
+        }
+      };
+      try { sdk.getActiveMatchingSurveys(onMatch); }
+      catch { finish(); }
     }, 20_000);
   };
 }
