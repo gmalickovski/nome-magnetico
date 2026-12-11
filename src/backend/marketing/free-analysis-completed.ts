@@ -20,18 +20,30 @@ export interface FreeAnalysisMarketingNotifyInput {
   checkoutUrl: string;
 }
 
-/**
- * Opt-in explícito no body (`opt_in === true`): marketing com consentimento registrado.
- * Campo ausente ou `opt_in === false`: envia ao n8n/Brevo com `opt_in: false` e `optInEm: null`
- * para entrar na Lista 16 (transacional/DOI) sem descartar o lead.
- */
+/** Registra consentimento de marketing apenas quando a pessoa marca a opção. */
 export function resolvePublicFreeAnalysisMarketingConsent(
   optInField: unknown,
-): { send: true; optIn: boolean; optInEm: string | null } {
+): { optIn: boolean; optInEm: string | null } {
   if (optInField === true) {
-    return { send: true, optIn: true, optInEm: new Date().toISOString() };
+    return { optIn: true, optInEm: new Date().toISOString() };
   }
-  return { send: true, optIn: false, optInEm: null };
+  return { optIn: false, optInEm: null };
+}
+
+// Update this version when the marketing checkbox copy changes in PublicAnalysisForm.
+const PUBLIC_FREE_ANALYSIS_CONSENT_VERSION = 'analise-gratuita-email-v1';
+
+export function buildPublicFreeAnalysisMarketingRecord(
+  consent: ReturnType<typeof resolvePublicFreeAnalysisMarketingConsent>,
+  attribution: { utm_source: string | null; utm_medium: string | null; utm_campaign: string | null },
+) {
+  return {
+    opt_in: consent.optIn,
+    opt_in_data: consent.optInEm,
+    opt_in_origem: 'analise_gratuita_publica',
+    opt_in_versao: PUBLIC_FREE_ANALYSIS_CONSENT_VERSION,
+    ...attribution,
+  };
 }
 
 export function buildDefaultFreeAnalysisMarketingUrls(

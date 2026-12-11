@@ -2,29 +2,50 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   buildDefaultFreeAnalysisMarketingUrls,
+  buildPublicFreeAnalysisMarketingRecord,
   createFireFreeAnalysisMarketingEvent,
   resolvePublicFreeAnalysisMarketingConsent,
 } from './free-analysis-completed';
 import type { FreeAnalysisMarketingNotifyInput } from './free-analysis-completed';
 
+describe('registro de consentimento da análise pública', () => {
+  const attribution = { utm_source: 'newsletter', utm_medium: 'email', utm_campaign: 'teste' };
+
+  it('persiste o mesmo opt-in e data usados na notificação', () => {
+    const consent = resolvePublicFreeAnalysisMarketingConsent(true);
+    assert.deepEqual(buildPublicFreeAnalysisMarketingRecord(consent, attribution), {
+      opt_in: true,
+      opt_in_data: consent.optInEm,
+      opt_in_origem: 'analise_gratuita_publica',
+      opt_in_versao: 'analise-gratuita-email-v1',
+      ...attribution,
+    });
+  });
+
+  it('registra recusa explícita e campo ausente como false, sem data de aceite', () => {
+    for (const choice of [false, undefined]) {
+      const consent = resolvePublicFreeAnalysisMarketingConsent(choice);
+      const record = buildPublicFreeAnalysisMarketingRecord(consent, attribution);
+      assert.equal(record.opt_in, false);
+      assert.equal(record.opt_in_data, null);
+    }
+  });
+});
+
 describe('resolvePublicFreeAnalysisMarketingConsent', () => {
-  it('sem campo opt_in dispara fluxo DOI (opt_in false, sem data)', () => {
+  it('campo ausente mantém marketing desabilitado e sem data', () => {
     const result = resolvePublicFreeAnalysisMarketingConsent(undefined);
-    assert.deepEqual(result, { send: true, optIn: false, optInEm: null });
+    assert.deepEqual(result, { optIn: false, optInEm: null });
   });
 
   it('opt_in true registra consentimento explícito', () => {
     const result = resolvePublicFreeAnalysisMarketingConsent(true);
-    assert.equal(result.send, true);
-    if (result.send) {
-      assert.equal(result.optIn, true);
-      assert.match(result.optInEm ?? '', /^\d{4}-\d{2}-\d{2}T/);
-    }
+    assert.equal(result.optIn, true);
+    assert.match(result.optInEm ?? '', /^\d{4}-\d{2}-\d{2}T/);
   });
 
-  it('opt_in false dispara fluxo DOI/transacional sem consentimento de marketing (optIn: false)', () => {
+  it('recusa mantém marketing desabilitado e sem data', () => {
     assert.deepEqual(resolvePublicFreeAnalysisMarketingConsent(false), {
-      send: true,
       optIn: false,
       optInEm: null,
     });
