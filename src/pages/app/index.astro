@@ -1020,8 +1020,7 @@ const onlyFreeAnalysisDashboard = !!freeAnalysis && !bestSocialAnalysis;
               window.posthog.capture('purchase_complete', props);
             } catch (e) {}
           }
-          if (typeof window.posthog?.capture === 'function') sendPostHogReturn();
-          else window.addEventListener('nm-posthog-ready', sendPostHogReturn, { once: true });
+          window.nmWhenPostHogReady?.(sendPostHogReturn);
           var banner = document.getElementById('checkout-success-banner');
           var dismissBtn = document.getElementById('dismiss-success-banner');
           function dismissBanner() {

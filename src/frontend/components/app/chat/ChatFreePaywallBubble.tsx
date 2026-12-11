@@ -5,6 +5,7 @@ import { MapDownloadIcon } from '../MapDownloadIcon.js';
 export interface ChatFreePaywallBubbleProps {
   priceLabel: string;
   pdfLoading?: boolean;
+  showPurchase?: boolean;
   onPaidClick: () => void;
   onFreePdfClick: () => void;
 }
@@ -12,6 +13,7 @@ export interface ChatFreePaywallBubbleProps {
 export function ChatFreePaywallBubble({
   priceLabel,
   pdfLoading = false,
+  showPurchase = true,
   onPaidClick,
   onFreePdfClick,
 }: ChatFreePaywallBubbleProps) {
@@ -25,16 +27,20 @@ export function ChatFreePaywallBubble({
       </p>
 
       <div className="flex flex-col gap-3">
-        <button
-          type="button"
-          onClick={onPaidClick}
-          className="w-full min-h-[48px] rounded-full bg-[#D4AF37] px-5 py-3 text-sm font-semibold text-[#111111] shadow-card transition-opacity duration-150 hover:opacity-95 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4AF37] focus-visible:outline-offset-[3px] motion-reduce:transition-none"
-        >
-          Quero encontrar minha assinatura
-        </button>
-        <p className="text-center text-[11px] text-chat-muted leading-snug">
-          Análise completa + sugestões de nome + PDF{priceSuffix}
-        </p>
+        {showPurchase && (
+          <>
+            <button
+              type="button"
+              onClick={onPaidClick}
+              className="w-full min-h-[48px] rounded-full bg-[#D4AF37] px-5 py-3 text-sm font-semibold text-[#111111] shadow-card transition-opacity duration-150 hover:opacity-95 active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D4AF37] focus-visible:outline-offset-[3px] motion-reduce:transition-none"
+            >
+              Quero encontrar minha assinatura
+            </button>
+            <p className="text-center text-[11px] text-chat-muted leading-snug">
+              Análise completa + sugestões de nome + PDF{priceSuffix}
+            </p>
+          </>
+        )}
 
         <Button
           variant="primary"
