@@ -381,6 +381,9 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     assert.equal(purchase.properties.stripe_session_id, 'cs_test_posthog');
     assert.equal(purchase.properties.email, undefined);
     assert.equal(legacy.properties.replaced_by, 'purchase');
+    const confirmation = notifyCalls.find((call) => call.event === 'payment.confirmed');
+    assert.ok(confirmation);
+    assert.equal(Object.hasOwn(confirmation.payload, 'payment_method'), false);
   });
 
   it('DEV-353 registra cartão e Pix confirmado e recupera fila perdida na reentrega sem repetir acesso', async () => {
@@ -388,6 +391,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     process.env.PAID_ATTRIBUTION_ENABLED = '1';
     const card = {
       id: 'cs_test_fixture_card', payment_status: 'paid', amount_total: 9700, currency: 'brl',
+      payment_method_types: ['card'],
       metadata: { user_id: 'user-1', product_type: 'nome_social', paid_attribution_ref: 'fixture' },
     };
     const created = Math.floor(Date.now() / 1000);
@@ -412,6 +416,8 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       assert.equal((await dispatchWebhook()).status, 200);
       assert.equal(recordedOrders.size, 2);
       assert.equal(recordedOrders.get(pix.id)?.paymentMethod, 'pix');
+      assert.deepEqual(notifyCalls.filter((call) => call.event === 'payment.confirmed')
+        .map((call) => call.payload.payment_method), ['card', 'pix']);
     } finally {
       if (previous === undefined) delete process.env.PAID_ATTRIBUTION_ENABLED;
       else process.env.PAID_ATTRIBUTION_ENABLED = previous;
@@ -433,6 +439,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       };
       assert.equal((await dispatchWebhook()).status, 200);
       assert.equal(recordedOrders.get(pixPaid.id)?.paymentMethod, 'pix');
+      assert.equal(notifyCalls.find((call) => call.event === 'payment.confirmed')?.payload.payment_method, 'pix');
     } finally {
       if (previous === undefined) delete process.env.PAID_ATTRIBUTION_ENABLED;
       else process.env.PAID_ATTRIBUTION_ENABLED = previous;

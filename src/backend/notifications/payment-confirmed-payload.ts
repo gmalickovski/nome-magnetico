@@ -19,6 +19,7 @@ export interface PaymentConfirmedInput {
   productName?: string;
   accessUrl: string;
   paymentIntentId?: string;
+  paymentMethod?: 'pix' | 'card' | null;
 }
 
 export type PaymentConfirmedPayload = {
@@ -29,6 +30,7 @@ export type PaymentConfirmedPayload = {
   productName?: string;
   amount: number;
   payment_id: string;
+  payment_method?: 'pix' | 'card';
   userId: string;
 };
 
@@ -65,6 +67,9 @@ export function buildPaymentConfirmedPayload(
     productName: input.productName,
     amount,
     payment_id: input.paymentIntentId ?? input.session.id,
+    ...(input.paymentMethod === 'pix' || input.paymentMethod === 'card'
+      ? { payment_method: input.paymentMethod }
+      : {}),
     userId: input.userId,
   };
 }
