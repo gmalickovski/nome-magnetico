@@ -215,12 +215,6 @@ mock.module('../../backend/payments/checkout-access', {
   },
 });
 
-mock.module('../../backend/notifications/payment-confirmed-payload', {
-  namedExports: {
-    buildPaymentConfirmedPayload: () => null,
-  },
-});
-
 const { POST } = await import('./stripe-webhook');
 
 async function dispatchWebhook() {
@@ -390,7 +384,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     const previous = process.env.PAID_ATTRIBUTION_ENABLED;
     process.env.PAID_ATTRIBUTION_ENABLED = '1';
     const card = {
-      id: 'cs_test_fixture_card', payment_status: 'paid', amount_total: 9700, currency: 'brl',
+      id: 'cs_test_fixture_card', customer_email: 'fixture@example.test', payment_status: 'paid', amount_total: 9700, currency: 'brl',
       payment_method_types: ['card'],
       metadata: { user_id: 'user-1', product_type: 'nome_social', paid_attribution_ref: 'fixture' },
     };
@@ -429,7 +423,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     process.env.PAID_ATTRIBUTION_ENABLED = '1';
     try {
       const pixPaid = {
-        id: 'cs_test_fixture_pix_inline', payment_status: 'paid', amount_total: 9800, currency: 'brl',
+        id: 'cs_test_fixture_pix_inline', customer_email: 'fixture@example.test', payment_status: 'paid', amount_total: 9800, currency: 'brl',
         payment_intent: 'pi_pix_paid', payment_method_types: ['card', 'pix'],
         metadata: { user_id: 'user-1', product_type: 'nome_social', paid_attribution_ref: 'fixture' },
       };
