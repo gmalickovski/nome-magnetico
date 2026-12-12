@@ -17,7 +17,20 @@ npm run preview  # preview do build
 npx astro check  # type-check TypeScript + Astro
 ```
 
-Não há testes automatizados no projeto. Type-checking é feito via `npx astro check`.
+Testes: `npm test` (Node test runner via tsx). Type-check: `npx astro check`.
+
+## Subagentes (economia de tokens)
+
+Ficam em `.claude/agents/`. Delegue pelo nome (ex.: "use o nm-executor para rodar os testes") ou com `@agent-<nome>`.
+
+| Subagente | Modelo | Quando usar |
+|---|---|---|
+| `nm-planejador` | Opus | Ler a issue e planejar antes de codar; revisar o diff antes do PR. Não edita. |
+| `nm-implementador` | Sonnet | Escrever código e testes a partir do plano. |
+| `nm-executor` | Haiku | Rodar `npm test`, `npx astro check`, `npm run build`, `npm run lint:polling` e buscas. Não edita. |
+
+Fluxo padrão de uma issue: planejador → implementador → executor → planejador (revisão) → PR em rascunho.
+A sessão principal pode rodar em Sonnet; o Opus entra só pelo planejador. Alternativa documentada: `/model opusplan` (Opus no modo plano, Sonnet na execução).
 
 ## Segredos e Variáveis de Ambiente (1Password CLI `op`)
 
