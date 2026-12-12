@@ -31,8 +31,10 @@ let conversionDbUnavailable = false;
 let subscriptionFailure: 'before-write' | 'after-write' | null = null;
 let confirmationPreparationFails = false;
 const fulfillmentAttempts: string[] = [];
-const sentryCalls: string[] = [];
+const sentryCalls: Array<{ flow: string; extra?: Record<string, unknown> }> = [];
 const chatChoiceWrites: Record<string, unknown>[] = [];
+const chatChoices = new Map<unknown, Record<string, unknown>>();
+const emailConfirmationCalls: string[] = [];
 const paidOrders = new Set<string>();
 const recordedOrders = new Map<string, Record<string, unknown>>();
 
@@ -163,15 +165,21 @@ mock.module('../../backend/analytics/ga4', {
 
 mock.module('../../sentry/fluxo', {
   namedExports: {
-    captureFluxoException: (flow: string) => { sentryCalls.push(flow); },
+    captureFluxoException: (flow: string, _error: unknown, extra?: Record<string, unknown>) => {
+      sentryCalls.push({ flow, extra });
+    },
   },
 });
 
 mock.module('../../backend/db/supabase', {
   namedExports: {
     supabase: {
-      from: (table: string) => ({ upsert: async (record: Record<string, unknown>) => {
-        if (table === 'chat_checkout_choices') chatChoiceWrites.push(record);
+      from: (table: string) => ({ upsert: async (record: Record<string, unknown>, options?: { onConflict: string; ignoreDuplicates: boolean }) => {
+        if (table === 'chat_checkout_choices') {
+          assert.deepEqual(options, { onConflict: 'stripe_session_id', ignoreDuplicates: true });
+          chatChoiceWrites.push(record);
+          if (!chatChoices.has(record.stripe_session_id)) chatChoices.set(record.stripe_session_id, record);
+        }
         return { error: null };
       } }),
       async rpc(name: string, args: Record<string, unknown>) {
@@ -210,7 +218,8 @@ mock.module('../../backend/payments/coupon-reservations', {
 
 mock.module('../../backend/auth/confirmEmail', {
   namedExports: {
-    confirmEmailAfterPayment: async () => {
+    confirmEmailAfterPayment: async (userId: string) => {
+      emailConfirmationCalls.push(userId);
       if (confirmationPreparationFails) throw new Error('fixture downstream unavailable');
     },
   },
@@ -260,6 +269,8 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     fulfillmentAttempts.length = 0;
     sentryCalls.length = 0;
     chatChoiceWrites.length = 0;
+    chatChoices.clear();
+    emailConfirmationCalls.length = 0;
     paidOrders.clear();
     recordedOrders.clear();
     checkoutSessionUrl = 'https://checkout.stripe.com/pay/cs_recovery_new';
@@ -459,7 +470,10 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
         });
         subscriptionFailure = 'before-write';
         assert.equal((await dispatchWebhook()).status, 503);
-        assert.deepEqual(sentryCalls, ['stripe_webhook']);
+        assert.deepEqual(sentryCalls, [{
+          flow: 'stripe_webhook',
+          extra: { tipo_evento: type, etapa: 'gravar_acesso', stripe_session_id: 'cs_test_dev459' },
+        }]);
         assert.equal(paidOrders.size, 0);
         assert.equal(notifyCalls.length, 0);
         assert.equal(chatChoiceWrites.length, 0);
@@ -469,21 +483,35 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
         assert.deepEqual(replays.map((response) => response.status), [200, 200]);
         assert.deepEqual([...paidOrders], ['cs_test_dev459']);
         assert.equal(notifyCalls.filter((call) => call.event === 'payment.confirmed').length, 1);
-        assert.deepEqual(chatChoiceWrites.map((write) => write.stripe_session_id), ['cs_test_dev459']);
+        assert.deepEqual(chatChoiceWrites.map((write) => write.stripe_session_id), ['cs_test_dev459', 'cs_test_dev459']);
+        assert.deepEqual([...chatChoices.keys()], ['cs_test_dev459']);
+        assert.deepEqual(emailConfirmationCalls, [fixtureUserId, fixtureUserId]);
         assert.equal(createCheckoutCalls.length, 0);
       });
     }
   }
 
-  it('DEV-459: replay após resposta de gravação perdida não estende o acesso', async () => {
-    constructedEvent = fulfillmentEvent('checkout.session.completed', { purchase_kind: 'renewal' });
+  it('DEV-459: replay após resposta de gravação perdida repara chat e e-mail sem estender o acesso', async () => {
+    constructedEvent = fulfillmentEvent('checkout.session.completed', {
+      purchase_kind: 'renewal',
+      chosen_signature: 'Nome de Teste',
+      analysis_id: 'abf00000-0000-4000-8000-000000000002',
+      source: 'paywall_free',
+    });
     subscriptionFailure = 'after-write';
     assert.equal((await dispatchWebhook()).status, 503);
     assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.deepEqual(chatChoiceWrites, []);
+    assert.deepEqual(emailConfirmationCalls, []);
+
     subscriptionFailure = null;
     assert.equal((await dispatchWebhook()).status, 200);
     assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.deepEqual(chatChoiceWrites.map((write) => write.stripe_session_id), ['cs_test_dev459']);
+    assert.deepEqual(emailConfirmationCalls, [fixtureUserId]);
     assert.equal(notifyCalls.length, 0);
+    assert.equal(couponChanges.length, 0);
+    assert.equal(posthogCalls.length, 0);
     assert.equal(createCheckoutCalls.length, 0);
   });
 
@@ -501,7 +529,10 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     confirmationPreparationFails = true;
     assert.equal((await dispatchWebhook()).status, 200);
     assert.deepEqual([...paidOrders], ['cs_test_dev459']);
-    assert.deepEqual(sentryCalls, ['stripe_webhook']);
+    assert.deepEqual(sentryCalls, [{
+      flow: 'stripe_webhook',
+      extra: { tipo_evento: 'checkout.session.completed' },
+    }]);
   });
 
   it('DEV-356 Pix pago já no checkout.session.completed registra pix, não cartão', async () => {
