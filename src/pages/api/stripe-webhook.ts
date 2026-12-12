@@ -218,6 +218,8 @@ export const POST: APIRoute = async ({ request }) => {
     }
   }
 
+  let accessPersistenceFailed = false;
+
   /**
    * Processa pagamento confirmado: cria subscription, notifica usuário e sistemas.
    * Reutilizado por checkout.session.completed (cartão) e async_payment_succeeded (PIX).
@@ -249,6 +251,11 @@ export const POST: APIRoute = async ({ request }) => {
       amountPaid: session.amount_total ?? undefined,
       currency: session.currency ?? 'brl',
       purchaseKind,
+    }).catch((err: unknown) => {
+      // Uma entrega aceita pelo Stripe não deve esconder uma falha antes do
+      // acesso durável. Não vincular esse retry à atribuição de marketing.
+      accessPersistenceFailed = true;
+      throw err;
     });
     invalidateUserSubscriptionsCache(userId);
     // stripe_session_id é único. Retry do cartão ou do Pix não repete acesso nem purchase.
@@ -722,11 +729,14 @@ export const POST: APIRoute = async ({ request }) => {
     console.error('[stripe-webhook] Erro ao processar evento:', event.type, err);
     // Assinatura inválida já devolveu 400 acima. Aqui é falha de Stripe/Supabase/n8n.
     captureFluxoException('stripe_webhook', err, { tipo_evento: event.type });
+    if (accessPersistenceFailed) {
+      return new Response('Falha temporária ao registrar o acesso pago', { status: 503 });
+    }
     if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') &&
         event.data.object.payment_status === 'paid' && event.data.object.metadata?.paid_attribution_ref) {
       return new Response('Falha temporária ao registrar o pagamento', { status: 503 });
     }
-    // Retornar 200 para o Stripe não reenviar — logar o erro internamente
+    // Fora das etapas retriáveis acima, manter o aceite e registrar o erro.
   }
 
   return new Response(JSON.stringify({ received: true }), {

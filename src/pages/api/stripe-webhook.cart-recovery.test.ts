@@ -28,6 +28,11 @@ let chargebackStoreFailure: 'claim' | 'mark' | null = null;
 const couponChanges: string[][] = [];
 let reservationDbUnavailable = false;
 let conversionDbUnavailable = false;
+let subscriptionFailure: 'before-write' | 'after-write' | null = null;
+let confirmationPreparationFails = false;
+const fulfillmentAttempts: string[] = [];
+const sentryCalls: string[] = [];
+const chatChoiceWrites: Record<string, unknown>[] = [];
 const paidOrders = new Set<string>();
 const recordedOrders = new Map<string, Record<string, unknown>>();
 
@@ -71,8 +76,11 @@ mock.module('../../backend/db/subscriptions', {
   namedExports: {
     hasActiveSubscription: async () => hasActiveSubscription,
     createSubscription: async ({ stripeSessionId }: { stripeSessionId: string }) => {
+      fulfillmentAttempts.push(stripeSessionId);
+      if (subscriptionFailure === 'before-write') throw new Error('fixture DB unavailable');
       const created = !paidOrders.has(stripeSessionId);
       paidOrders.add(stripeSessionId);
+      if (subscriptionFailure === 'after-write') throw new Error('fixture result lost after write');
       return { subscription: {}, created };
     },
     refundSubscription: async () => {},
@@ -155,14 +163,17 @@ mock.module('../../backend/analytics/ga4', {
 
 mock.module('../../sentry/fluxo', {
   namedExports: {
-    captureFluxoException: () => {},
+    captureFluxoException: (flow: string) => { sentryCalls.push(flow); },
   },
 });
 
 mock.module('../../backend/db/supabase', {
   namedExports: {
     supabase: {
-      from: () => ({ upsert: async () => ({ error: null }) }),
+      from: (table: string) => ({ upsert: async (record: Record<string, unknown>) => {
+        if (table === 'chat_checkout_choices') chatChoiceWrites.push(record);
+        return { error: null };
+      } }),
       async rpc(name: string, args: Record<string, unknown>) {
         if (name === 'nm_enqueue_purchase') {
           if (conversionDbUnavailable) return { error: true };
@@ -199,7 +210,9 @@ mock.module('../../backend/payments/coupon-reservations', {
 
 mock.module('../../backend/auth/confirmEmail', {
   namedExports: {
-    confirmEmailAfterPayment: async () => {},
+    confirmEmailAfterPayment: async () => {
+      if (confirmationPreparationFails) throw new Error('fixture downstream unavailable');
+    },
   },
 });
 
@@ -242,6 +255,11 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     couponChanges.length = 0;
     reservationDbUnavailable = false;
     conversionDbUnavailable = false;
+    subscriptionFailure = null;
+    confirmationPreparationFails = false;
+    fulfillmentAttempts.length = 0;
+    sentryCalls.length = 0;
+    chatChoiceWrites.length = 0;
     paidOrders.clear();
     recordedOrders.clear();
     checkoutSessionUrl = 'https://checkout.stripe.com/pay/cs_recovery_new';
@@ -416,6 +434,74 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       if (previous === undefined) delete process.env.PAID_ATTRIBUTION_ENABLED;
       else process.env.PAID_ATTRIBUTION_ENABLED = previous;
     }
+  });
+
+  function fulfillmentEvent(type: string, metadata: Record<string, string> = {}, status = 'paid'): StripeEvent {
+    return {
+      id: 'evt_dev459', type, created: 1797073200,
+      data: { object: {
+        id: 'cs_test_dev459', customer_email: 'fixture@example.test',
+        payment_status: status, amount_total: 9800, currency: 'brl',
+        payment_method_types: type === 'checkout.session.completed' ? ['card'] : ['pix'],
+        metadata: { user_id: fixtureUserId, product_type: 'nome_social', ...metadata },
+      } },
+    };
+  }
+
+  for (const type of ['checkout.session.completed', 'checkout.session.async_payment_succeeded']) {
+    for (const attribution of [false, true]) {
+      it(`DEV-459: ${type} recupera acesso após falha no banco, atribuição ${attribution}`, async () => {
+        constructedEvent = fulfillmentEvent(type, {
+          ...(attribution ? { paid_attribution_ref: 'fixture' } : { purchase_kind: 'renewal' }),
+          chosen_signature: 'Nome de Teste',
+          analysis_id: 'abf00000-0000-4000-8000-000000000002',
+          source: 'paywall_free',
+        });
+        subscriptionFailure = 'before-write';
+        assert.equal((await dispatchWebhook()).status, 503);
+        assert.deepEqual(sentryCalls, ['stripe_webhook']);
+        assert.equal(paidOrders.size, 0);
+        assert.equal(notifyCalls.length, 0);
+        assert.equal(chatChoiceWrites.length, 0);
+
+        subscriptionFailure = null;
+        const replays = await Promise.all([dispatchWebhook(), dispatchWebhook()]);
+        assert.deepEqual(replays.map((response) => response.status), [200, 200]);
+        assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+        assert.equal(notifyCalls.filter((call) => call.event === 'payment.confirmed').length, 1);
+        assert.deepEqual(chatChoiceWrites.map((write) => write.stripe_session_id), ['cs_test_dev459']);
+        assert.equal(createCheckoutCalls.length, 0);
+      });
+    }
+  }
+
+  it('DEV-459: replay após resposta de gravação perdida não estende o acesso', async () => {
+    constructedEvent = fulfillmentEvent('checkout.session.completed', { purchase_kind: 'renewal' });
+    subscriptionFailure = 'after-write';
+    assert.equal((await dispatchWebhook()).status, 503);
+    assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    subscriptionFailure = null;
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.equal(notifyCalls.length, 0);
+    assert.equal(createCheckoutCalls.length, 0);
+  });
+
+  it('DEV-459: Pix pendente não tenta gravar acesso', async () => {
+    constructedEvent = fulfillmentEvent('checkout.session.completed', {}, 'unpaid');
+    subscriptionFailure = 'before-write';
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual(fulfillmentAttempts, []);
+    assert.equal(paidOrders.size, 0);
+    assert.equal(notifyCalls.length, 0);
+  });
+
+  it('DEV-459: falha posterior ao acesso não vira falha de persistência', async () => {
+    constructedEvent = fulfillmentEvent('checkout.session.completed');
+    confirmationPreparationFails = true;
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.deepEqual(sentryCalls, ['stripe_webhook']);
   });
 
   it('DEV-356 Pix pago já no checkout.session.completed registra pix, não cartão', async () => {
