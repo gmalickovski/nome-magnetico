@@ -83,6 +83,7 @@ export interface MapaBebe {
   nomesPensados: string[];
   estilos: string[];
   nomeRegistrado: string | null;
+  nomeParaTriangulo?: string;
 }
 
 function limpa(s: string | null | undefined): string {

@@ -1,3 +1,5 @@
+import { ChatPathTriangle } from './ChatPathTriangle';
+import { avaliarCandidatoLivre } from '../../../../backend/numerology/products/shared/avaliar-candidato';
 import React from 'react';
 import ReadingTopicCard from './ReadingTopicCard.js';
 import type { LeituraNomeBebe, MapaBebe } from '../../../../shared/interactive-engine/ramos/bebe-mapa.js';
@@ -88,8 +90,20 @@ function Comparado({ children }: { children: React.ReactNode }) {
 }
 
 /** Leitura do nome escolhido, na mesma ordem do manual: estrela, dias, arcano, arquétipo e família. */
-function NomeSelecionadoBebe({ selecionado }: { selecionado: NomeBebeSelecionado }) {
+function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelecionado; mapa: MapaBebe }) {
   const { leitura, nota, calendario, registrado, rotulo = 'Nome escolhido' } = selecionado;
+  const [dia, setDia] = React.useState('');
+  const datas = calendario?.map(d => d.data) ?? [];
+  const janela = mapa.modoJanela && datas.length > 1;
+  const diaAtivo = datas.includes(dia) ? dia : '';
+  const dataDaNota = diaAtivo || (janela ? mapa.data : datas[0] ?? mapa.data);
+  const avaliacao = React.useMemo(() => dataDaNota ? avaliarCandidatoLivre(leitura.nome, dataDaNota) : null, [leitura.nome, dataDaNota]);
+  const numeros = leitura.numeros.map(n => {
+    if (janela && !diaAtivo && (n.rotulo === 'Destino' || n.rotulo === 'Missão')) return '—';
+    if (n.rotulo === 'Destino' && avaliacao) return avaliacao.destino;
+    if (n.rotulo === 'Missão' && avaliacao) return avaliacao.missao;
+    return n.numero;
+  });
   // Os cartões do bebê leem o nome escolhido. No registrado harmonizado, cada um compara com o registro,
   // como o painel do Nome Social. O nome da criança nos títulos continua sendo o do registro.
   const comparacao = registrado ? compararComRegistro(registrado.leitura, leitura) : null;
@@ -122,18 +136,23 @@ function NomeSelecionadoBebe({ selecionado }: { selecionado: NomeBebeSelecionado
           </ReadingTopicCard>
         </>
       ) : (
-        <ReadingTopicCard eyebrow={rotulo} title={leitura.nome} subtitle={`Nota ${nota} · os cinco números da estrela`}>
-          <ul className="grid grid-cols-5 gap-1.5">
-            {leitura.numeros.map((n) => (
-              <li key={n.rotulo} className="flex min-w-0 flex-col items-center gap-0.5 rounded-xl bg-[#141414] px-1 py-2">
-                <span className="font-cinzel text-lg font-bold text-[#f2ca50]">{n.numero}</span>
-                <span className="text-[10px] text-[#e5e2e1]/70">{n.rotulo}</span>
-              </li>
-            ))}
-          </ul>
+        <ReadingTopicCard eyebrow={rotulo} title={leitura.nome}
+          subtitle={`Nota ${avaliacao?.score ?? nota}${mapa.modoJanela && !diaAtivo ? ' · data prevista' : ''}`}>
+          {janela && (
+            <label className="block text-sm">Janela de datas
+              <select value={diaAtivo} onChange={event => setDia(event.target.value)} className="ml-2 bg-[#141414]">
+                <option value="">Sem dia escolhido</option>
+                {datas.map(d => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </label>
+          )}
+          <ProductHarmonyStar play variant="birth-only" birthName={leitura.nome}
+            birthScore={avaliacao?.score ?? nota} birthNums={numeros} />
+          {janela && !diaAtivo && <p>Destino e Missão: depende do dia do nascimento.</p>}
         </ReadingTopicCard>
       )}
 
+      <ChatPathTriangle nome={leitura.nome} />
       {calendario && calendario.length > 0 && (
         <ReadingTopicCard eyebrow="Os dias possíveis do parto" subtitle="Como este nome fica em cada dia">
           <CalendarioDiasNome dias={calendario} />
@@ -218,9 +237,11 @@ export interface ChatBabyMapPanelProps {
 }
 
 export function ChatBabyMapPanel({ mapa, selecionado = null }: ChatBabyMapPanelProps) {
+  const nomeSemLeitura = mapa.nomeParaTriangulo || mapa.nomeRegistrado;
   return (
     <div className="flex flex-col gap-4" data-nm-baby-map="true">
-      {selecionado && <NomeSelecionadoBebe selecionado={selecionado} />}
+      {selecionado && <NomeSelecionadoBebe key={selecionado.leitura.nome} selecionado={selecionado} mapa={mapa} />}
+      {!selecionado && nomeSemLeitura && <ChatPathTriangle nome={nomeSemLeitura} />}
       {(mapa.situacaoRotulo || mapa.data || mapa.sexoRotulo || mapa.nomeRegistrado) && (
         <ReadingTopicCard eyebrow="Mapa do bebê" subtitle="Atualiza a cada resposta da conversa">
           <div className="flex flex-col gap-2.5">
