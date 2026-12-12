@@ -733,7 +733,10 @@ export const POST: APIRoute = async ({ request }) => {
       captureFluxoException('stripe_webhook', err, {
         tipo_evento: event.type,
         etapa: 'gravar_acesso',
-        stripe_session_id: accessPersistenceFailedSessionId,
+        // Preserve apenas o identificador público da sessão, não segredos do Stripe.
+        ...(/^cs_(?:test|live)_[A-Za-z0-9]{1,150}$/.test(accessPersistenceFailedSessionId)
+          ? { checkout_session_id: accessPersistenceFailedSessionId }
+          : {}),
       });
       return new Response('Falha temporária ao registrar o acesso pago', { status: 503 });
     }

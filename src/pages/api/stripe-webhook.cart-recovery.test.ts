@@ -3,6 +3,7 @@ import { beforeEach, describe, it, mock } from 'node:test';
 import { failedPaymentDeduplicator } from '../../backend/payments/cart-recovery';
 import { clearCache } from '../../backend/cache/memo';
 import { resolveCheckoutDistinctId } from '../../backend/analytics/posthog-server';
+import { scrubSentryEvent } from '../../sentry/scrub';
 
 type StripeEvent = {
   id: string;
@@ -472,8 +473,10 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
         assert.equal((await dispatchWebhook()).status, 503);
         assert.deepEqual(sentryCalls, [{
           flow: 'stripe_webhook',
-          extra: { tipo_evento: type, etapa: 'gravar_acesso', stripe_session_id: 'cs_test_dev459' },
+          extra: { tipo_evento: type, etapa: 'gravar_acesso', checkout_session_id: 'cs_test_dev459' },
         }]);
+        const scrubbed = scrubSentryEvent({ extra: sentryCalls[0].extra } as Parameters<typeof scrubSentryEvent>[0]);
+        assert.equal(scrubbed.extra?.checkout_session_id, 'cs_test_dev459');
         assert.equal(paidOrders.size, 0);
         assert.equal(notifyCalls.length, 0);
         assert.equal(chatChoiceWrites.length, 0);
