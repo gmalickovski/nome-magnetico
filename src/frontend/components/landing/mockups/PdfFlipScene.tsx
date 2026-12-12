@@ -105,7 +105,7 @@ export function PdfFlipScene({
             height={1286}
             loading="lazy"
             decoding="async"
-            className={`col-start-1 row-start-1 w-full aspect-[595/842] rounded-xl bg-white object-cover ring-1 ring-white/10 shadow-[var(--nm-card-shadow)] transition-opacity duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`col-start-1 row-start-1 w-full aspect-[595/842] rounded-xl bg-white object-cover ring-1 ring-white/10 shadow-card transition-opacity duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
               n === activePage ? 'opacity-100' : 'opacity-0'
             }`}
           />

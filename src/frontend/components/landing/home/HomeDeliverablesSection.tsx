@@ -65,7 +65,7 @@ export function HomeDeliverablesSection() {
                 onClick={() => handleSelectTab(tab.id)}
                 className={`min-h-11 rounded-full px-5 py-2.5 text-xs sm:text-sm font-inter font-semibold transition-all duration-300 cursor-pointer ${
                   active
-                    ? 'bg-gradient-to-r from-[#d7c6ff]/20 via-[#bea5ff]/25 to-[#f2ca50]/20 text-[#f2ca50] ring-1 ring-[#bea5ff]/50 shadow-[0_8px_24px_rgba(0,0,0,0.4)]'
+                    ? 'bg-gradient-to-r from-[#d7c6ff]/20 via-[#bea5ff]/25 to-[#f2ca50]/20 text-[#f2ca50] ring-1 ring-[#bea5ff]/50 shadow-card'
                     : 'bg-[#1c1c1c] text-[#a0a0a0] hover:text-[#e5e2e1] ring-1 ring-white/[0.06]'
                 }`}
               >

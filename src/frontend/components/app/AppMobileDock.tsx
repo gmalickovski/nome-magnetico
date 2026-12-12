@@ -115,7 +115,7 @@ export default function AppMobileDock(props: AppMobileDockProps) {
       className={keyboardOpen ? 'nm-mobile-dock--keyboard-hidden' : undefined}
     >
         <div
-          className="mobile-chat-dock-shell max-w-[calc(100vw-24px)] rounded-[28px]"
+          className="mobile-chat-dock-shell shadow-sheet-up max-w-[calc(100vw-24px)] rounded-[28px]"
           style={dockShellWidthStyle(widthPx, reduced)}
         >
           <div ref={innerRef} className={`${barClassName} items-center`}>

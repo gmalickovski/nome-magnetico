@@ -229,7 +229,7 @@ export function GlossaryManager() {
       {erro && <p role="alert" className="text-sm text-red-400">{erro}</p>}
 
       {editando && (
-        <form onSubmit={salvar} className="space-y-4 rounded-2xl bg-[#1c1c1c] p-5 shadow-[0_20px_50px_rgba(0,0,0,0.6)] sm:p-6">
+        <form onSubmit={salvar} className="space-y-4 rounded-2xl bg-[#1c1c1c] p-5 shadow-card sm:p-6">
           <h2 className="font-cinzel text-lg text-[#f2ca50]">{editando === 'novo' ? 'Novo termo' : `Editar: ${form.term}`}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1 text-xs text-[#A0A0A0]">

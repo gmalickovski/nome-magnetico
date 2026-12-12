@@ -383,7 +383,7 @@ const wasUpdated = Boolean(
                 {related.map(rel => (
                   <a
                     href={`/blog/${rel.slug}`}
-                    class="blog-card group flex flex-col bg-white/3 border border-white/8 rounded-2xl p-5 hover:border-[#D4AF37]/25 hover:bg-white/4 transition-all duration-300"
+                    class="blog-card group flex flex-col bg-white/3 border border-white/8 rounded-2xl p-5 shadow-card hover:shadow-card-hover hover:border-[#D4AF37]/25 hover:bg-white/4 transition-all duration-300"
                   >
                     {catLabel(rel) && (
                       <span class={`text-xs font-medium px-2 py-0.5 rounded-full mb-3 w-fit ${catColor(rel)}`}>
@@ -505,7 +505,7 @@ const wasUpdated = Boolean(
     border: 1px solid rgba(212, 175, 55, 0.15);
     border-radius: 1rem;
     background: rgba(17, 17, 17, 0.88);
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.30);
+    box-shadow: var(--nm-card-shadow);
     -webkit-backdrop-filter: blur(18px);
     backdrop-filter: blur(18px);
     color: #9ca3af;
@@ -527,7 +527,6 @@ const wasUpdated = Boolean(
   [data-blog-theme="light"] .blog-breadcrumb {
     background: rgba(250, 249, 247, 0.92);
     border-color: rgba(146, 112, 10, 0.20);
-    box-shadow: 0 12px 30px rgba(28, 25, 23, 0.10);
     color: #44403c !important;
   }
 
