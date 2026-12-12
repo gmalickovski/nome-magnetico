@@ -198,6 +198,8 @@ export interface NomeSocialChatProps {
   initialBirthPanel?: ResultPanelData | null;
   /** false = fluxo gratuito (CTA leva ao checkout existente). */
   isSubscriber?: boolean;
+  accessVerificationUnavailable?: boolean;
+  hasExplicitResume?: boolean;
   emailConfirmed?: boolean;
   /** DEV-326: pergunta inicial de caminho (meu nome, nome artístico, bebê). Vem do servidor. */
   caminhoInicialAtivo?: boolean;
@@ -276,6 +278,8 @@ function NomeSocialChatInner({
   userId = '',
   initialBirthPanel = null,
   isSubscriber = true,
+  accessVerificationUnavailable = false,
+  hasExplicitResume = false,
   emailConfirmed = true,
   caminhoInicialAtivo = false,
   initialCaminho,
@@ -329,6 +333,9 @@ function NomeSocialChatInner({
   const [paidAccessActive, setPaidAccessActive] = useState(isSubscriber);
   const [paymentConfirming, setPaymentConfirming] = useState(false);
   const [paymentPendingNotice, setPaymentPendingNotice] = useState<string | null>(null);
+  const [resumeAttempt, setResumeAttempt] = useState(0);
+  const [resumeUnresolved, setResumeUnresolved] = useState(accessVerificationUnavailable || hasExplicitResume);
+  const reportedCheckoutReturnRef = useRef(false);
   const [resumeChoice, setResumeChoice] = useState<ChatResumeChoicePayload | null>(null);
   const autoPdfTriggeredRef = useRef<Set<string>>(new Set());
   const [chatPhase, setChatPhase] = useState<'onboarding' | 'free_paywall' | 'subscriber'>(
@@ -988,6 +995,8 @@ function NomeSocialChatInner({
   };
 
   const goPaywallCheckout = (surface: PaywallSurface) => {
+    // Não oferece uma nova cobrança enquanto a compra retornada aguarda verificação.
+    if (paidAccessActive || resumeUnresolved || isChatResumeReturn(new URLSearchParams(window.location.search))) return;
     trackPaywallCtaClicked(surface);
     const chosenSug = suggestions.find((s) => s.id === activeSuggestionId);
     window.location.href = buildPaywallCheckoutHref({
@@ -1138,50 +1147,70 @@ function NomeSocialChatInner({
   }, [paidAccessActive, birthConfirmed, chatPhase, confirmedName, confirmedDate, demoMode]);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || demoMode) return;
     const params = new URLSearchParams(window.location.search);
     const isResume = isChatResumeReturn(params);
-    const isCheckoutReturn = isCheckoutSuccessReturn(params);
+    if (!isResume && !accessVerificationUnavailable) return;
 
-    if (!isCheckoutReturn && !isResume) {
-      if (paidAccessActive) {
-        void fetchChatResumeState().then((resumed) => {
-          if (resumed.paid && resumed.choice && !resumed.choice.pdf_generated) {
-            setResumeChoice(resumed.choice);
-          }
-        });
-      }
-      return;
+    if (isResume && !reportedCheckoutReturnRef.current && !window.history.state?.nmCheckoutResumeTracked) {
+      reportedCheckoutReturnRef.current = true;
+      capturePurchaseReturn(params.get('produto'));
+      // Preserva os marcadores durante a verificação sem recontar o retorno na recarga.
+      window.history.replaceState({ ...window.history.state, nmCheckoutResumeTracked: true }, '');
     }
 
-    if (isCheckoutReturn) capturePurchaseReturn(params.get('produto'));
+    let cancelled = false;
+    setResumeUnresolved(true);
+    setPaymentPendingNotice(null);
+    setPaymentConfirming(true);
+    void (async () => {
+      const resumed = await pollChatResumePaid(
+        fetchChatResumeState,
+        isResume ? CHAT_RESUME_POLL_DELAYS_MS : [],
+        { isVisible: () => !document.hidden, isActive: () => !cancelled },
+      );
+      if (cancelled) return;
+      setPaymentConfirming(false);
+      if (resumed.paid) {
+        if (!resumed.choiceUnavailable) {
+          if (isResume) stripCheckoutSuccessQuery();
+          setResumeUnresolved(false);
+        } else {
+          setPaymentPendingNotice('Seu acesso está confirmado, mas não conseguimos carregar a retomada. Tente novamente.');
+        }
+        setPaidAccessActive(true);
+        if (resumed.choice) setResumeChoice(resumed.choice);
+      } else if (resumed.verificationUnavailable || isResume) {
+        setPaymentPendingNotice(resumed.verificationUnavailable
+          ? 'Não conseguimos verificar o acesso agora. Tente novamente sem pagar de novo.'
+          : 'Ainda não confirmamos seu pagamento. Você pode verificar novamente sem pagar de novo.');
+      } else {
+        // Link direto, sem indicação de checkout: a ausência confirmada restaura o fluxo grátis.
+        setResumeUnresolved(false);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [accessVerificationUnavailable, demoMode, resumeAttempt]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || demoMode) return;
+    const params = new URLSearchParams(window.location.search);
+    if (isChatResumeReturn(params) || accessVerificationUnavailable) return;
+    const isCheckoutReturn = isCheckoutSuccessReturn(params);
+
+    if (!isCheckoutReturn) return;
+
+    if (!reportedCheckoutReturnRef.current) {
+      reportedCheckoutReturnRef.current = true;
+      capturePurchaseReturn(params.get('produto'));
+    }
     stripCheckoutSuccessQuery();
     let cancelled = false;
     setPaymentPendingNotice(null);
     setPaymentConfirming(true);
 
     void (async () => {
-      if (isResume) {
-        const resumed = await pollChatResumePaid(
-          fetchChatResumeState,
-          CHAT_RESUME_POLL_DELAYS_MS,
-          { isVisible: () => !document.hidden }
-        );
-        if (cancelled) return;
-        setPaymentConfirming(false);
-        if (resumed.paid) {
-          setPaidAccessActive(true);
-          if (resumed.choice) {
-            setResumeChoice(resumed.choice);
-          }
-        } else {
-          setPaymentPendingNotice(
-            'Assim que o pagamento for confirmado, sua análise aparece aqui.'
-          );
-        }
-        return;
-      }
-
       if (paidAccessActive) {
         const resumed = await fetchChatResumeState();
         if (cancelled) return;
@@ -1217,7 +1246,31 @@ function NomeSocialChatInner({
       cancelled = true;
       setPaymentConfirming(false);
     };
-  }, [paidAccessActive, birthConfirmed, chatPhase]);
+  }, [paidAccessActive, birthConfirmed, chatPhase, accessVerificationUnavailable, demoMode]);
+
+  // Um link transacional direto pode chegar com acesso já confirmado pelo SSR,
+  // sem query de checkout. Falha de escolha não retira esse acesso.
+  useEffect(() => {
+    if (typeof window === 'undefined' || demoMode || accessVerificationUnavailable || !paidAccessActive) return;
+    if (isCheckoutSuccessReturn(new URLSearchParams(window.location.search))) return;
+    let cancelled = false;
+    if (resumeAttempt > 0) setPaymentConfirming(true);
+    void fetchChatResumeState().then((resumed) => {
+      if (cancelled) return;
+      setPaymentConfirming(false);
+      if (resumed.choiceUnavailable || resumed.verificationUnavailable) {
+        setResumeUnresolved(true);
+        setPaymentPendingNotice('Seu acesso está confirmado, mas não conseguimos carregar a retomada. Tente novamente.');
+        return;
+      }
+      setResumeUnresolved(false);
+      setPaymentPendingNotice(null);
+      if (resumed.paid && resumed.choice && !resumed.choice.pdf_generated) {
+        setResumeChoice(resumed.choice);
+      }
+    });
+    return () => { cancelled = true; };
+  }, [accessVerificationUnavailable, demoMode, paidAccessActive, resumeAttempt]);
 
   const freePaywallActiveForFx = !paidAccessActive && chatPhase === 'free_paywall';
   useEffect(() => {
@@ -2257,7 +2310,7 @@ function NomeSocialChatInner({
     (extraReadingPanel ? 1 : 0);
 
   const hasSuggestionsMessage = messages.some((m) => m.type === 'suggestions');
-  const freePaywallActive = !paidAccessActive && chatPhase === 'free_paywall';
+  const freePaywallActive = !resumeUnresolved && !paidAccessActive && chatPhase === 'free_paywall';
 
   const suggestionSelected = Boolean(activeSuggestionId);
   const suggestionRank =
@@ -2769,6 +2822,7 @@ function NomeSocialChatInner({
                     <NmBubble wide eyebrow="PRÓXIMO PASSO">
                       <ChatFreePaywallBubble
                         priceLabel={paywallPriceLabel}
+                        showPurchase={!resumeUnresolved && !paidAccessActive}
                         pdfLoading={freePdfLoading}
                         onPaidClick={() => goPaywallCheckout('bubble')}
                         onFreePdfClick={() => void handleFreePdfDownload('bubble')}
@@ -3024,9 +3078,18 @@ function NomeSocialChatInner({
               </NmBubble>
             )}
 
-            {!paymentConfirming && paymentPendingNotice && !paidAccessActive && (
+            {!paymentConfirming && paymentPendingNotice && (!paidAccessActive || resumeUnresolved) && (
               <NmBubble>
-                <p className="text-xs text-chat-muted py-1">{paymentPendingNotice}</p>
+                <p className="text-xs text-chat-muted py-1" role="status">{paymentPendingNotice}</p>
+                {resumeUnresolved && (
+                  <button
+                    type="button"
+                    className="text-xs text-gold underline"
+                    onClick={() => setResumeAttempt((attempt) => attempt + 1)}
+                  >
+                    Verificar novamente
+                  </button>
+                )}
               </NmBubble>
             )}
 
