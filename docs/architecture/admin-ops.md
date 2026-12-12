@@ -44,7 +44,8 @@ URLs limpas no host admin. O middleware reescreve para `src/pages/ops/*`.
 | `/support` | Caixa de suporte e mensagens |
 | `/glossario` | Glossário: listar, buscar, criar, editar, publicar e despublicar (DEV-307) |
 | `/analise` | Área do Analista |
-| `/billing`, `/monitor`, `/faq`, `/blog`, `/mensagens`, `/settings` | Stub “Em breve” (fora do menu até entrega) |
+| `/blog`, `/blog/:id/previa` | [Rascunhos e prévia protegida](../sops/blog-edicao.md), API `/api/ops/blog`, escrita condicionada a `is_published=false` e à versão carregada |
+| `/billing`, `/monitor`, `/faq`, `/mensagens`, `/settings` | Stub “Em breve” (fora do menu até entrega) |
 
 O painel usa o mesmo casco de navegação da área do cliente (`AppShellSidebar`, `AppDesktopHeader`, `AppMobileHeader`, `AppMobileDock` e `ClientRouter` com `transition:persist`), mantendo host, rotas e auth isolados. A dock mobile possui rolagem horizontal com setas dinâmicas sutis quando há overflow.
 

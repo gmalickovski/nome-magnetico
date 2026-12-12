@@ -14,6 +14,8 @@ export interface Props {
   ogImage?: string;
   ogImageAlt?: string;
   // Article-specific
+  noIndex?: boolean;
+  staticFonts?: boolean;
   isArticle?: boolean;
   articlePublishedTime?: string;
   articleModifiedTime?: string;
@@ -101,6 +103,8 @@ const schemaBreadcrumb = isArticle && articleSlug ? {
 ---
 
 <BaseLayout
+  noIndex={Astro.props.noIndex}
+  staticFonts={Astro.props.staticFonts}
   title={title}
   description={description}
   keywords={keywords}
@@ -122,6 +126,6 @@ const schemaBreadcrumb = isArticle && articleSlug ? {
   </Fragment>
   {!isArticle && <script type="application/ld+json" set:html={JSON.stringify(schemaBlog)} />}
   {isArticle && schemaArticle && <script type="application/ld+json" set:html={JSON.stringify(schemaArticle).replace(/</g, '\\u003c')} />}
-  {isArticle && schemaBreadcrumb && <script type="application/ld+json" set:html={JSON.stringify(schemaBreadcrumb)} />}
+  {isArticle && schemaBreadcrumb && <script type="application/ld+json" set:html={JSON.stringify(schemaBreadcrumb).replace(/</g, '\\u003c')} />}
   <slot />
 </BaseLayout>

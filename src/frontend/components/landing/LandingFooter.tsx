@@ -1,6 +1,7 @@
+import { articleHref } from '../../../shared/blog/preview-href';
 import React from 'react';
 
-export function LandingFooter() {
+export function LandingFooter({ preview = false }: { preview?: boolean } = {}) {
   return (
     <footer className="bg-[#0a0a0a] border-t border-white/5 py-12 md:py-16 blog-footer">
       <div className="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 w-full">
@@ -19,10 +20,10 @@ export function LandingFooter() {
           <div>
             <p className="font-inter text-sm font-semibold text-[#E5E2E1] mb-4">Produto</p>
             <ul className="space-y-2">
-              <li><a href="/nome-social" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Nome Social</a></li>
-              <li><a href="/nome-artistico" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Nome Artístico</a></li>
-              <li><a href="/nome-bebe" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Nome do Bebê</a></li>
-              <li><a href="/precos" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Preços</a></li>
+              <li><a href={articleHref('/nome-social', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Nome Social</a></li>
+              <li><a href={articleHref('/nome-artistico', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Nome Artístico</a></li>
+              <li><a href={articleHref('/nome-bebe', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Nome do Bebê</a></li>
+              <li><a href={articleHref('/precos', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Preços</a></li>
             </ul>
           </div>
 
@@ -30,13 +31,13 @@ export function LandingFooter() {
           <div>
             <p className="font-inter text-sm font-semibold text-[#E5E2E1] mb-4">Ferramentas</p>
             <ul className="space-y-2">
-              <li><a href="/analise-gratuita" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Análise Gratuita</a></li>
-              <li><a href="/como-funciona-o-score" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Como calculamos a nota</a></li>
-              <li><a href="/perguntas-frequentes" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Perguntas Frequentes</a></li>
-              <li><a href="/blog" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Blog</a></li>
-              <li><a href="/glossario" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Glossário</a></li>
-              <li><a href="/suporte" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Suporte</a></li>
-              <li><a href="/auth/login" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Entrar</a></li>
+              <li><a href={articleHref('/analise-gratuita', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Análise Gratuita</a></li>
+              <li><a href={articleHref('/como-funciona-o-score', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Como calculamos a nota</a></li>
+              <li><a href={articleHref('/perguntas-frequentes', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Perguntas Frequentes</a></li>
+              <li><a href={articleHref('/blog', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Blog</a></li>
+              <li><a href={articleHref('/glossario', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Glossário</a></li>
+              <li><a href={articleHref('/suporte', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Suporte</a></li>
+              <li><a href={articleHref('/auth/login', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Entrar</a></li>
             </ul>
           </div>
 
@@ -44,10 +45,10 @@ export function LandingFooter() {
           <div>
             <p className="font-inter text-sm font-semibold text-[#E5E2E1] mb-4">Institucional</p>
             <ul className="space-y-2">
-              <li><a href="/sobre" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Sobre Nós</a></li>
-              <li><a href="/privacidade" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Política de Privacidade</a></li>
-              <li><a href="/termos" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Termos de Uso</a></li>
-              <li><a href="/reembolso" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Política de Reembolso</a></li>
+              <li><a href={articleHref('/sobre', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Sobre Nós</a></li>
+              <li><a href={articleHref('/privacidade', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Política de Privacidade</a></li>
+              <li><a href={articleHref('/termos', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Termos de Uso</a></li>
+              <li><a href={articleHref('/reembolso', preview)} className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Política de Reembolso</a></li>
             </ul>
           </div>
         </div>

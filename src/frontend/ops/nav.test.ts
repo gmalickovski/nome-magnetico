@@ -8,7 +8,7 @@ import {
   isOpsNavActive,
 } from './nav';
 
-const STUB_HREFS = ['/', '/billing', '/monitor', '/faq', '/blog', '/mensagens', '/settings'];
+const STUB_HREFS = ['/', '/billing', '/monitor', '/faq', '/mensagens', '/settings'];
 
 test('Dashboard só fica ativo na raiz', () => {
   assert.equal(isOpsNavActive('/', '/'), true);
