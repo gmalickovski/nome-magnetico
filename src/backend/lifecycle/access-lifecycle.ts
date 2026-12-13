@@ -5,6 +5,7 @@ import { supabase } from '../db/supabase';
 import { authorizeInternalRequest } from '../env/internal-auth';
 import { readServerEnv } from '../env/runtime';
 import { notify } from '../notifications/notify';
+import { createRenewalIntent } from '../payments/renewal-intent';
 import { RENEWAL_ETAPAS, renewalUtmCampaign, type RenewalEtapa } from '../payments/renewal';
 
 /**
@@ -312,7 +313,7 @@ export function firstNameFromNome(nome: string | null | undefined): string {
   return trimmed.split(' ')[0] ?? '';
 }
 
-export function buildRenewUrl(appUrl: string, etapa: LifecycleEtapa): string {
+export function buildRenewUrl(appUrl: string, etapa: LifecycleEtapa, intent?: string | null): string {
   const base = appUrl.trim().replace(/\/+$/, '');
   const query = new URLSearchParams({
     etapa,
@@ -320,6 +321,7 @@ export function buildRenewUrl(appUrl: string, etapa: LifecycleEtapa): string {
     utm_medium: 'email',
     utm_campaign: renewalUtmCampaign(etapa),
   });
+  if (intent) query.set('r', intent);
   return `${base}/app/renovar?${query.toString()}`;
 }
 
@@ -352,7 +354,12 @@ export function buildAccessLifecyclePayload(input: {
     acessoFim,
     daysLeft,
     isTrialOrGift: input.isTrialOrGift,
-    renewUrl: buildRenewUrl(input.appUrl, input.etapa),
+    renewUrl: buildRenewUrl(input.appUrl, input.etapa, createRenewalIntent({
+      id: input.subscriptionId,
+      product_type: input.productType,
+      ends_at: input.endsAt,
+      refunded_at: null,
+    }, input.etapa)),
     subscriptionId: input.subscriptionId,
     attributes: {
       STATUS_ACESSO: acessoStatus(ends, input.now),
