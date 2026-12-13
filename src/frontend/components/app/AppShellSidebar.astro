@@ -20,7 +20,7 @@ const labelClass =
 
 <aside
   id={id}
-  class="group hidden lg:flex fixed inset-y-0 left-0 z-50 w-20 flex-col overflow-hidden bg-[#111111]/95 backdrop-blur-md px-4 pt-6 pb-7 shadow-[8px_0_30px_rgba(0,0,0,0.45)] transition-[width,box-shadow] duration-300 ease-out hover:w-60 focus-within:w-60 hover:shadow-[12px_0_40px_rgba(0,0,0,0.6)] focus-within:shadow-[12px_0_40px_rgba(0,0,0,0.6)]"
+  class="group hidden lg:flex fixed inset-y-0 left-0 z-50 w-20 flex-col overflow-hidden bg-[#111111]/95 backdrop-blur-md px-4 pt-6 pb-7 shadow-sheet-right transition-[width] duration-300 ease-out hover:w-60 focus-within:w-60"
 >
   <nav class:list={['flex flex-col gap-2', navClass]} aria-label={ariaLabel}>
     {items.map((item) => {

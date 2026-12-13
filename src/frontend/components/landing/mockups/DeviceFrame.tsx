@@ -32,9 +32,7 @@ function PhoneChassis({
   return (
     <div
       className={`w-full aspect-[390/844] rounded-[2.45rem] bg-[#0b0b0b] p-[7px] sm:p-[8px] ring-1 ring-white/[0.12] ${
-        elevated
-          ? 'shadow-[0_26px_64px_rgba(0,0,0,0.82)]'
-          : 'shadow-[0_20px_50px_rgba(0,0,0,0.65)]'
+        elevated ? 'shadow-card-hover' : 'shadow-card'
       } ${className}`}
     >
       <div
@@ -107,7 +105,7 @@ function DesktopBrowser({
 
   return (
     <div
-      className={`w-full rounded-2xl overflow-hidden ring-1 ring-white/[0.1] shadow-[0_20px_50px_rgba(0,0,0,0.62)] flex flex-col ${shellHeightClass} ${className}`}
+      className={`w-full rounded-2xl overflow-hidden ring-1 ring-white/[0.1] shadow-card flex flex-col ${shellHeightClass} ${className}`}
       style={{ backgroundColor: tokens.screenBgHex }}
     >
       {/* Barra superior do navegador (separada por degrau tonal, sem borda 1px sólida) */}

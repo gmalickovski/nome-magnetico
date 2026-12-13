@@ -234,7 +234,7 @@ export function CheckoutFlow({ productType, isLoggedIn, isOwned, paymentLinks, h
     const isLoadingThis = loading === type;
 
     return (
-      <div className="relative rounded-2xl p-6 sm:p-8 flex flex-col transition-all duration-300 bg-white/5 border-2 border-[#D4AF37]/50 shadow-xl shadow-yellow-500/10">
+      <div className="relative rounded-2xl p-6 sm:p-8 flex flex-col transition-all duration-300 bg-white/5 border-2 border-[#D4AF37]/50 shadow-card">
         <div className="mb-6">
           <h3 className="font-cinzel text-xl font-bold text-white mb-1">{p.name}</h3>
           <p className="text-gray-500 text-sm">{p.subtitle}</p>
@@ -312,7 +312,7 @@ export function CheckoutFlow({ productType, isLoggedIn, isOwned, paymentLinks, h
         <StickyHeader />
         <div className="flex items-center justify-center px-4 py-20">
           <div className="max-w-md w-full">
-            <div className="bg-[#1a1a1a] border border-[#D4AF37]/30 rounded-2xl p-8 text-center shadow-2xl">
+            <div className="bg-[#1a1a1a] border border-[#D4AF37]/30 rounded-2xl p-8 text-center shadow-card">
               <h2 className="font-cinzel text-2xl font-bold text-white mb-3">Produto Ativo</h2>
               <p className="text-gray-300 mb-2">
                 Você já possui o produto{' '}

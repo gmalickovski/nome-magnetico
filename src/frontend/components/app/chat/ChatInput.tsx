@@ -69,7 +69,7 @@ export function ChatInput({
 
   return (
     <div
-      className={`relative w-full min-w-0 flex items-end gap-2 p-2 rounded-2xl bg-chat-bubble border border-white/10 shadow-lg focus-within:border-gold/60 focus-within:ring-1 focus-within:ring-gold/60 transition-all ${className}`}
+      className={`relative w-full min-w-0 flex items-end gap-2 p-2 rounded-2xl bg-chat-bubble border border-white/10 shadow-card focus-within:border-gold/60 focus-within:ring-1 focus-within:ring-gold/60 transition-all ${className}`}
     >
       <textarea
         ref={textareaRef}

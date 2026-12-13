@@ -79,7 +79,7 @@ export function DashboardScene({
         key={item.id}
         className={`relative rounded-2xl bg-[#1C1C1C] transition-all duration-200 border ${
           isSelected
-            ? 'border-2 border-[#D4AF37] shadow-[0_0_0_4px_rgba(212,175,55,0.15)] bg-[#D4AF37]/[0.06]'
+            ? 'border-2 border-[#D4AF37] ring-4 ring-[#D4AF37]/15 bg-[#D4AF37]/[0.06]'
             : 'border-[#D4AF37]/20'
         }`}
       >
@@ -121,7 +121,7 @@ export function DashboardScene({
               style={{ border: `2px solid ${tokens.cursorCoreHex}` }}
             />
             <span
-              className="block w-3.5 h-3.5 rounded-full nm-mockup-tap-core shadow-md"
+              className="block w-3.5 h-3.5 rounded-full nm-mockup-tap-core shadow-card"
               style={{
                 backgroundColor: tokens.cursorCoreHex,
                 boxShadow: `0 0 14px ${tokens.cursorRingRgba}`,
@@ -153,7 +153,7 @@ export function DashboardScene({
             style={{ border: `2px solid ${tokens.cursorCoreHex}` }}
           />
           <span
-            className="block w-3.5 h-3.5 rounded-full nm-mockup-tap-core shadow-md"
+            className="block w-3.5 h-3.5 rounded-full nm-mockup-tap-core shadow-card"
             style={{
               backgroundColor: tokens.cursorCoreHex,
               boxShadow: `0 0 14px ${tokens.cursorRingRgba}`,

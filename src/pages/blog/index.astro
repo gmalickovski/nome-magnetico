@@ -144,7 +144,7 @@ const pageTitle = activeCategory
               data-searchable={`${featured.title ?? ''} ${featured.description ?? ''} ${categoryLabel(featured) ?? ''}`}
               class="blog-card group block mb-8 md:mb-10 rounded-2xl bg-white/3 border border-white/8
                      hover:border-[#D4AF37]/30 hover:bg-white/4
-                     transition-all duration-500 hover:shadow-[0_20px_60px_rgba(212,175,55,0.08)]
+                     shadow-card hover:shadow-card-hover transition-all duration-500
                      overflow-hidden"
             >
               <div class={featured.cover_image_url ? 'md:grid md:grid-cols-[1fr_280px]' : ''}>
@@ -241,7 +241,7 @@ const pageTitle = activeCategory
                     data-searchable={`${post.title ?? ''} ${post.description ?? ''} ${categoryLabel(post) ?? ''}`}
                     class="blog-card group flex flex-col bg-white/3 border border-white/8 rounded-2xl overflow-hidden
                            hover:border-[#D4AF37]/25 hover:bg-white/4
-                           hover:shadow-[0_16px_40px_rgba(212,175,55,0.07)]
+                           shadow-card hover:shadow-card-hover
                            transition-all duration-500"
                   >
                     {/* Imagem de capa (quando disponível) */}
