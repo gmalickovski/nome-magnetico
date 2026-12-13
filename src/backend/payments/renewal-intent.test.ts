@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { buildAccessLifecyclePayload } from '../lifecycle/access-lifecycle';
 import { buildAppLoginRedirectPath } from '../../middleware/app-access';
-import { createRenewalIntent, resolveRenewalIntent, type RenewalAnchor } from './renewal-intent';
+import { createRenewalIntent, legacyRenewalOptions, resolveRenewalIntent, type RenewalAnchor } from './renewal-intent';
 
 const secret = 'isolated-dev458-fixture-only';
 const social = {
@@ -56,6 +56,18 @@ describe('DEV-458: renovação vinculada ao período do aviso', () => {
   it('trata CTA genérico/reconstruído e acesso pela conta errada como neutros', async () => {
     assert.deepEqual(await check(query(null)), { kind: 'neutral' });
     assert.deepEqual(await check(query(), [baby]), { kind: 'neutral' });
+  });
+
+  it('permite escolher um acesso próprio no link legado, sem reaproveitar um token inválido', async () => {
+    const legacy = query(null);
+    const opts = await legacyRenewalOptions(legacy, async () => [social, { ...baby, refunded_at: null }], secret);
+    assert.deepEqual(opts.map((row) => row.product), ['nome_social']);
+    const chosen = new URL(opts[0].href, 'https://example.test');
+    assert.equal(chosen.searchParams.get('utm_campaign'), 'nmrenovd7');
+    assert.deepEqual(await check(chosen.searchParams), { kind: 'eligible', productType: 'nome_social', etapa: 'd-7' });
+    assert.deepEqual(await legacyRenewalOptions(query('sintetico-invalido'), async () => {
+      assert.fail('não deve consultar opções se um contexto assinado foi enviado');
+    }, secret), []);
   });
 
   it('ignora parâmetros de produto fornecidos ao navegador', async () => {

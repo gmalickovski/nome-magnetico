@@ -1,5 +1,6 @@
 import { supabase } from './supabase';
 import type { ProductType } from '../payments/stripe';
+import { SELLABLE_PRODUCT_TYPES } from '../../shared/product-labels';
 import type { RenewalAnchor } from '../payments/renewal-intent';
 import { computeRenewalWindow, type PurchaseKind } from '../payments/renewal';
 
@@ -131,6 +132,25 @@ export async function getOwnedRenewalAnchor(userId: string, id: string): Promise
 
   if (error) throw error;
   return data;
+}
+
+/** Opções explícitas para links antigos: só o catálogo atual e acessos da conta logada. */
+export async function getLegacyRenewalAnchors(userId: string): Promise<RenewalAnchor[]> {
+  const rows = await Promise.all(SELLABLE_PRODUCT_TYPES.map(async (productType) => {
+    const { data, error } = await supabase.from('subscriptions')
+      .select('id, product_type, ends_at, refunded_at')
+      .eq('user_id', userId)
+      .eq('product_type', productType)
+      .is('refunded_at', null)
+      .order('ends_at', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) throw error;
+    return data as RenewalAnchor | null;
+  }));
+  return rows.filter((row): row is RenewalAnchor => row !== null);
 }
 
 export async function hasRenewalReplacement(userId: string, anchor: RenewalAnchor): Promise<boolean> {

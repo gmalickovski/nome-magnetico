@@ -1,7 +1,7 @@
 ---
 import AppLayout from '../../layouts/AppLayout.astro';
-import { getOwnedRenewalAnchor, hasRenewalReplacement } from '../../backend/db/subscriptions';
-import { resolveRenewalIntent } from '../../backend/payments/renewal-intent';
+import { getLegacyRenewalAnchors, getOwnedRenewalAnchor, hasRenewalReplacement } from '../../backend/db/subscriptions';
+import { legacyRenewalOptions, resolveRenewalIntent } from '../../backend/payments/renewal-intent';
 import { PRODUCT_LABELS } from '../../shared/product-labels';
 import { getPublicBaseUrl } from '../../utils/public-url';
 import { createCheckoutResponse } from '../api/create-checkout';
@@ -38,6 +38,7 @@ let productName = '';
 let message = 'Não foi possível identificar qual acesso você quer renovar. Consulte suas opções antes de continuar.';
 let title = 'Escolha como continuar';
 let alreadyRenewed = false;
+let legacyOptions: Awaited<ReturnType<typeof legacyRenewalOptions>> = [];
 
 try {
   const intent = await resolveRenewalIntent({
@@ -46,7 +47,12 @@ try {
     hasReplacement: (anchor) => hasRenewalReplacement(user.id, anchor),
   });
 
-  if (intent.kind === 'renewed') {
+  if (intent.kind === 'neutral' && method === 'GET') {
+    legacyOptions = await legacyRenewalOptions(Astro.url.searchParams, () => getLegacyRenewalAnchors(user.id));
+    if (legacyOptions.length) {
+      message = 'Este e-mail não indica o produto. Escolha qual acesso quer renovar antes de continuar.';
+    }
+  } else if (intent.kind === 'renewed') {
     title = 'Seu acesso já foi renovado';
     message = 'Este link se refere a um período anterior. Confira seu acesso no painel.';
     alreadyRenewed = true;
@@ -93,6 +99,7 @@ try {
         </button>
       </form>
     )}
+    {legacyOptions.map(({ product, href }) => <a class="underline" href={href}>Escolher {PRODUCT_LABELS[product]}</a>)}
     {alreadyRenewed ? <a class="underline" href="/app">Ir para meu painel</a> :
       <a class="underline" href="/comprar">Ver opções de acesso</a>}
   </div>

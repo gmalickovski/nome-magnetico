@@ -1,5 +1,5 @@
 import { createHmac } from 'node:crypto';
-import { PRODUCT_TYPES, type ProductType } from '../../shared/product-labels';
+import { PRODUCT_TYPES, SELLABLE_PRODUCT_TYPES, type ProductType } from '../../shared/product-labels';
 import { readServerEnv } from '../env/runtime';
 import { safeCompareSecrets } from '../security/internalSecret';
 import { parseRenewalEtapa, type RenewalEtapa } from './renewal';
@@ -33,6 +33,27 @@ export function createRenewalIntent(
   if (!secret || anchor.refunded_at) return null;
   const signed = signature(anchor, etapa, secret);
   return signed ? `${anchor.id}.${signed}` : null;
+}
+
+export async function legacyRenewalOptions(
+  query: URLSearchParams,
+  getAnchors: () => Promise<RenewalAnchor[]>,
+  secret = signingSecret(),
+): Promise<Array<{ product: string; href: string }>> {
+  const etapa = parseRenewalEtapa(query.get('etapa'));
+  // Um contexto adulterado ou de outra conta nunca cai no modo legado.
+  if (!secret || query.has('r') || query.getAll('etapa').length !== 1 || !etapa) return [];
+  const paths = [];
+  for (const anchor of await getAnchors()) {
+    if (!(SELLABLE_PRODUCT_TYPES as readonly string[]).includes(anchor.product_type)) continue;
+    const token = createRenewalIntent(anchor, etapa, secret);
+    if (!token) continue;
+    const params = new URLSearchParams(query);
+    params.set('etapa', etapa);
+    params.set('r', token);
+    paths.push({ product: anchor.product_type, href: `/app/renovar?${params}` });
+  }
+  return paths;
 }
 
 export async function resolveRenewalIntent(input: {
