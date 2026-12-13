@@ -9,7 +9,13 @@ Protótipo em PostgreSQL descartável, fora das migrations e sem runtime. O ensa
 
 ## Rodar em uma pasta temporária
 
-Copie apenas `ledger.sql` e `rehearsal.mjs` para uma pasta descartável sem configurações do produto. Instale o PGlite ali (`npm install --no-save --ignore-scripts @electric-sql/pglite@0.6.3`) e rode `node rehearsal.mjs`. O teste cria, fecha, reabre e apaga seu próprio banco local; não aceita DSN. Esperado: 4 mensagens fictícias, 7 fatos retidos e 2 intenções de alerta, sem emissão.
+Copie `ledger.sql`, `rehearsal.mjs`, `provider-observation.mjs` e `provider-observation.test.mjs` para uma pasta descartável sem configurações do produto. Instale o PGlite ali (`npm install --no-save --ignore-scripts @electric-sql/pglite@0.6.3`) e rode `node rehearsal.mjs`. O teste cria, fecha, reabre e apaga seu próprio banco local; não aceita DSN. Esperado: 6 mensagens fictícias, 9 fatos retidos e 2 intenções de alerta, sem emissão. Rode também `node --test provider-observation.test.mjs` para verificar os formatos do SES e Brevo.
+
+## Normalizar eventos sem reter corpo ou destinatário
+
+`provider-observation.mjs` é um adaptador puro, testado com envelopes fictícios nos formatos documentados de SES SNS (corpo já verificado e desembrulhado externamente) e Brevo. SES correlaciona **apenas** ID do seu SMTP 250 Ok com `mail.messageId`; Brevo correlaciona o ID HTTP 201 com `message-id` do callback escolhido. Escopo de conta e chave são configurados fora do payload. Um HMAC fixa a correlação, sem divulgar o identificador bruto. A validação do transportador, do conjunto/tópico e dos IDs reais é pré-requisito, não existe autenticação neste arquivo. IDs de formato desconhecido ficam inconclusivos até um exemplo controlado confirmar o formato.
+
+Entrega e atraso são fatos diferentes; o bounce temporário já esgotado e a causa indeterminada ficam com estados próprios, sem serem promovidos a rejeição definitiva ou gerarem reenvio automático. Só rejeição definitiva/bloqueio entra no alerta deste protótipo. O comportamento de alerta para outras falhas precisa de política aprovada. Por enquanto, não há handler de entrada, salvamento de corpo, emissor de Slack/Sentry, captura do SMTP n8n ou instalação em produção.
 
 ## Repetir disputas com PostgreSQL nativo
 

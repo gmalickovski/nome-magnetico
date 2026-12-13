@@ -5,6 +5,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
+import { acceptedReceipt, normalizeProviderObservation } from './provider-observation.mjs';
 
 const dir = await mkdtemp(join(tmpdir(), 'nm-dev453-'));
 let db;
@@ -17,14 +18,14 @@ const lifecycle = 'access.lifecycle';
 const record = (provider, scope, fixture, kind, seconds, notice = null) =>
   db.query('select nm_dev453_fixture.record($1,$2,$3,$4,$5,$6)',
     [provider, scope, key(fixture), kind, at(seconds), notice]);
-const milestones = async (provider, scope, fixture) => {
+const milestones = async (provider, scope, fixture, storedKey = key(fixture)) => {
   const result = await db.query(`
     select s.outcome, s.notification,
            exists (select 1 from nm_dev453_fixture.alert_intent a where a.message_id = s.id) as alert,
            (select count(*)::int from nm_dev453_fixture.fact f where f.message_id = s.id) as facts
     from nm_dev453_fixture.status s
     where s.provider=$1 and s.account_scope=$2 and s.message_key=$3
-  `, [provider, scope, key(fixture)]);
+  `, [provider, scope, storedKey]);
   return result.rows[0];
 };
 const status = (outcome, notification, alert, facts) => ({ outcome, notification, alert, facts });
@@ -76,6 +77,26 @@ try {
   await db.exec('rollback');
   assert.deepEqual(await milestones('ses', scopeB, 'compra-A'), status('awaiting_provider', purchase, false, 0));
 
+  const config = { provider:'ses', scope:scopeA, secret:Buffer.alloc(32,17) };
+  const insert = ({provider,scope,key,kind,at,notification}) =>
+    db.query('select nm_dev453_fixture.record($1,$2,$3,$4,$5,$6)', [provider,scope,key,kind,at,notification??null]);
+  for (const [prefix,bounceType,outcome] of [
+    ['010201aabbccddee','Transient','soft_failed'],
+    ['010201aabbccdddd','Undetermined','unknown_failure'],
+  ]) {
+    const id=prefix+'-11111111-2222-4333-8444-555555555555-000000';
+    const bounce=normalizeProviderObservation(config,{
+      eventType:'Bounce',mail:{messageId:id,destination:['ficticio@example.test']},
+      bounce:{bounceType,timestamp:at(3)},
+    });
+    const accepted=acceptedReceipt(config,{smtpResponse:'250 Ok '+id,recipientCount:1,notification:purchase,at:at(0)});
+    assert.equal(bounce.key,accepted.key);
+    await insert(bounce);
+    assert.deepEqual(await milestones('ses',scopeA,null,bounce.key),status('unknown',null,false,1));
+    await insert(accepted);
+    assert.deepEqual(await milestones('ses',scopeA,null,bounce.key),status(outcome,purchase,false,1));
+  }
+
   await db.exec('create role dev453_without_grants; set role dev453_without_grants');
   await assert.rejects(record('ses', scopeA, 'anon', 'hard_bounce', 1), { code: '42501' });
   await assert.rejects(db.query('select * from nm_dev453_fixture.status'), { code: '42501' });
@@ -86,7 +107,7 @@ try {
            (select count(*)::int from nm_dev453_fixture.message) as mensagens,
            (select count(*)::int from nm_dev453_fixture.fact) as fatos
   `);
-  assert.deepEqual(rows, [{ alertas: 2, mensagens: 4, fatos: 7 }]);
+  assert.deepEqual(rows, [{ alertas: 2, mensagens: 6, fatos: 9 }]);
   console.log('OK: recibo, entrega, bounce tardio, replay após reabertura, ordem invertida, isolamento, rollback e permissões.');
   console.log(JSON.stringify(rows[0]));
 } finally {

@@ -16,7 +16,7 @@ create table nm_dev453_fixture.message (
 
 create table nm_dev453_fixture.fact (
   message_id bigint not null references nm_dev453_fixture.message(id),
-  kind text not null check (kind in ('delivered', 'deferred', 'hard_bounce', 'blocked')),
+  kind text not null check (kind in ('delivered', 'deferred', 'hard_bounce', 'blocked', 'soft_failure', 'unknown_failure')),
   at timestamptz not null check (isfinite(at)),
   primary key (message_id, kind, at)
 );
@@ -85,6 +85,8 @@ select m.id, m.provider, m.account_scope, m.message_key, m.notification,
     when m.accepted_at is null then 'unknown'
     when coalesce(bool_or(f.kind in ('hard_bounce', 'blocked')), false) then 'failed'
     when coalesce(bool_or(f.kind = 'delivered'), false) then 'delivered'
+    when coalesce(bool_or(f.kind = 'soft_failure'), false) then 'soft_failed'
+    when coalesce(bool_or(f.kind = 'unknown_failure'), false) then 'unknown_failure'
     when coalesce(bool_or(f.kind = 'deferred'), false) then 'deferred'
     else 'awaiting_provider'
   end as outcome
