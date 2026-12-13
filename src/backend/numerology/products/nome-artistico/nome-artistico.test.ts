@@ -30,6 +30,20 @@ describe('DEV-321 · nomes próximos', () => {
     assert.ok(lista.every((c) => c.nome.toLowerCase() !== 'guilherme malickovski correa'));
   });
 
+  it('não usa o sobrenome excluído como base de prenome, grafia ou acento', () => {
+    const opcoes = { sobrenomesExcluidos: ['vÁLe'] };
+    const nomeNascimento = 'Tália do Vale Inventado';
+    const candidatos = gerarCandidatosProximos(nomeNascimento, opcoes);
+    assert.ok(candidatos.some(c => c.nome === 'Tália'));
+    assert.ok(candidatos.every(c => !/vale/i.test(c.base.normalize('NFD').replace(/\p{M}/gu, ''))));
+    const resultado = gerarNomesArtisticos({ nomeNascimento, dataNascimento: DATA,
+      perfil: { ...opcoes, tipoNomeArtistico: 'proximo' } });
+    assert.ok(resultado.proximos.length > 0);
+    assert.ok(resultado.proximos.every(c => candidatos.some(base => base.nome === c.nomeCompleto)));
+    assert.ok(gerarCandidatosProximos('Ana Clara Souza', { sobrenomesExcluidos: ['Souza'] })
+      .some(c => c.nome === 'Clara' && c.tecnica === 'prenome'));
+  });
+
   it('manter primeiro nome tira o sobrenome sozinho', () => {
     const lista = gerarCandidatosProximos('Guilherme Malickovski Correa', { manterPrimeiroNome: true });
     assert.ok(!lista.some((c) => c.tecnica === 'sobrenome'));

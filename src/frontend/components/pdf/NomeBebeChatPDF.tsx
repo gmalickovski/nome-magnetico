@@ -1,3 +1,4 @@
+import { AVISO_JANELA, EXPLICACAO_JANELA } from '../../../shared/nome-bebe/calendario';
 /**
  * NomeBebeChatPDF — manual em PDF para os pais do caminho do bebê (DEV-330).
  *
@@ -1018,10 +1019,10 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             <Text style={{ fontFamily: TITLE_FONT, fontSize: 13.5, color: TINTA_BEBE, marginBottom: 4 }}>
               Os dias possíveis do parto
             </Text>
-            <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.45, color: CORPO_BEBE, marginBottom: 8 }}>
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.35, color: CORPO_BEBE, marginBottom: 8 }}>
               A janela usa a data prevista de {janelaDatas?.centro} e os 14 dias de cada lado. Cada célula usa dia, mês e ano. Um dia favorável atende à nota mínima de {notaMinimaStrip}, sem bloqueio nos triângulos nem Tensão Vibracional. Para sugerir, o nome precisa atender aos critérios em pelo menos metade da janela. Esta tabela avalia o nome. Depois do nascimento, recalculem com a data real.
             </Text>
-            <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas!.centro} corPrevista={paleta.texto} corTexto={TINTA_BEBE} />
+            <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas!.centro} corTexto={TINTA_BEBE} />
           </View>
         ) : (
           <View style={{ backgroundColor: paleta.suave, borderRadius: 16, padding: 14 }}>
@@ -1542,8 +1543,13 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       >
         {janelaDatas && (
           <View wrap={false}>
-            <Text style={{ fontFamily: BODY_FONT_BOLD, marginTop: 8 }}>Janela de Datas · {diasBonsContados} de {diasTotaisContados} dias favoráveis</Text>
-            <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas.centro} corPrevista={paleta.texto} corTexto={TINTA_BEBE} />
+            <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 11 }}>Janela de Datas · {diasBonsContados} de {diasTotaisContados} dias favoráveis</Text>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
+              <Text style={{ flex: 1, fontSize: 10, lineHeight: 1.12 }}>{EXPLICACAO_JANELA} {AVISO_JANELA}</Text>
+              <View style={{ flex: 1.38 }}>
+                <PDFCalendarioDias colunaEstreita dias={tiraDias} dataPrevista={janelaDatas.centro} corTexto={TINTA_BEBE} />
+              </View>
+            </View>
           </View>
         )}
       </PDFComoCalculamosNome>
