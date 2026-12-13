@@ -37,6 +37,7 @@ mock.module('../../../backend/db/supabase', {
           is: () => chain,
           gte: () => chain,
           lt: () => chain,
+          lte: () => chain,
           order: () => chain,
           range: async () => {
             databaseCalls.push(table);
