@@ -77,7 +77,7 @@ describe('DEV-338 · Ordem das 10 seções em src/pages/index.astro', () => {
       'id="inicio"',
       '<HomeHeroScene client:idle',
       '<HomeAudiencesSection client:visible',
-      '<HomeHowItWorksSection client:visible',
+      '<HomeHowItWorksSection />',
       '<HomeAnalysisSection client:visible',
       '<HomeQualityRuleSection client:visible',
       '<HomeDeliverablesSection client:visible',
