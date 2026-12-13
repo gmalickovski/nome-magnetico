@@ -295,6 +295,7 @@ export function useChatPdfCta(input: {
       preparedDownloadRef.current = download;
       setReadyDownload(download);
       download.start();
+      window.dispatchEvent(new Event('nm-paid-pdf-received'));
       setPhase('ready');
       setOverlayPhase('ready');
       setConcludeModalOpen(false);

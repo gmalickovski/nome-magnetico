@@ -92,3 +92,7 @@ Implicações (DEV-150):
 | Stripe Billing recorrente só cartão | Possível, mas muda o modelo comercial (hoje é 30 dias avulso) |
 
 Não implementar `mandate_options` / `mode: 'subscription'` para PIX enquanto a conta for BR — a API/Dashboard não oferecem o produto.
+
+## Cupons do painel
+
+A prévia e o checkout usam o preço calculado no servidor. O Stripe recebe o valor final em centavos. O webhook identifica a reserva por `coupon_reservation_id`. Os tipos Presente, Pessoal e Lote usam sessão de uma hora quando o desconto do cupom vence. Consulte o [procedimento de cupons](../sops/cupons.md).

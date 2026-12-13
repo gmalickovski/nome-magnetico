@@ -192,7 +192,7 @@ export function captureViewOffer(): void {
   window.nmWhenPostHogReady?.(send);
 }
 
-function hasAnalyticsConsent(): boolean {
+export function hasAnalyticsConsent(): boolean {
   return readLocalStorage('nm-cookie-consent') === 'all';
 }
 

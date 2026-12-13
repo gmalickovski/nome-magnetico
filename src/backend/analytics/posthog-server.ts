@@ -12,7 +12,7 @@ let client: PostHog | null = null;
 let clientFingerprint: string | null = null;
 const deliveredEventIds = new Set<string>();
 
-function resolveConfig(): { apiKey: string; host: string } | null {
+export function resolvePostHogConfig(): { apiKey: string; host: string } | null {
   const apiKey = readServerEnv('POSTHOG_API_KEY') ?? readServerEnv('PUBLIC_POSTHOG_KEY');
   if (!apiKey) return null;
 
@@ -26,7 +26,7 @@ function resolveConfig(): { apiKey: string; host: string } | null {
 
 /** Destino PostHog do servidor configurado (chave e host https). */
 export function posthogServerConfigured(): boolean {
-  return resolveConfig() !== null;
+  return resolvePostHogConfig() !== null;
 }
 
 function isShortLivedRuntime(): boolean {
@@ -43,7 +43,7 @@ function isShortLivedRuntime(): boolean {
  * em runtime, sem o Vite gravar undefined no bundle.
  */
 export function getPostHogServer(): PostHog | null {
-  const config = resolveConfig();
+  const config = resolvePostHogConfig();
   if (!config) return null;
 
   const fingerprint = `${config.host}|${config.apiKey}`;

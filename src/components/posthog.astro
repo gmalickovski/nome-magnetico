@@ -163,7 +163,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
         window.__nm_posthog_ready = false;
         window.posthog.opt_out_capturing();
         window.posthog.stopSessionRecording();
-        window.posthog.set_config({ disable_persistence: true, disable_session_recording: true });
+        window.posthog.set_config({ disable_persistence: true, disable_session_recording: true, disable_surveys: true });
         // O SDK conserva o identificador da janela em sessionStorage mesmo após opt-out.
         try {
           var prefix = 'ph_' + posthogKey + '_';
@@ -195,12 +195,13 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
           defaults: '2026-05-30',
           persistence: 'localStorage+cookie',
           request_batching: false,
+          disable_surveys: false,
           session_recording: { maskAllInputs: true },
           before_send: nmSanitizePostHogEvent,
         });
         initialized = true;
       } else {
-        window.posthog.set_config({ disable_persistence: false, disable_session_recording: false });
+        window.posthog.set_config({ disable_persistence: false, disable_session_recording: false, disable_surveys: false });
       }
       if (window.posthog.has_opted_out_capturing()) window.posthog.opt_in_capturing();
       window.__nm_posthog_ready = true;

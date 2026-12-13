@@ -1,8 +1,10 @@
 import { PRODUCT_LABELS } from './product-labels';
 
-export type RegistryState = 'active' | 'scheduled' | 'expired' | 'inactive';
+export type RegistryState = 'active' | 'scheduled' | 'expired' | 'inactive' | 'archived' | 'exhausted';
 
 export const STATE_LABELS: Record<RegistryState, string> = {
+  archived: 'Arquivado',
+  exhausted: 'Esgotado',
   active: 'Ativo',
   scheduled: 'Agendado',
   expired: 'Expirado',
@@ -10,6 +12,8 @@ export const STATE_LABELS: Record<RegistryState, string> = {
 };
 
 export const STATE_CLASSES: Record<RegistryState, string> = {
+  archived: 'bg-white/5 text-[#76746a]',
+  exhausted: 'bg-white/5 text-[#76746a]',
   active: 'bg-emerald-500/10 text-emerald-300',
   scheduled: 'bg-[#d7c6ff]/10 text-[#d7c6ff]',
   expired: 'bg-white/5 text-[#76746a]',

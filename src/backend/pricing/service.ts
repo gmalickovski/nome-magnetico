@@ -38,22 +38,23 @@ export async function getEffectivePriceCore(params: {
   now?: Date;
   couponValidation?: HqCouponValidation | null;
   renewalTablePrice?: boolean;
+  requireCatalog?: boolean;
+  requirePromotion?: boolean;
   priceMap?: Map<ProductType, ProductPriceRow>;
   productRow?: ProductPriceRow | null;
   promotion?: ActivePromotion | null;
 }): Promise<EffectivePriceResult> {
   const now = params.now ?? new Date();
   const priceMap = params.priceMap ?? (await fetchProductPriceMap());
+  if (params.requireCatalog && !priceMap.get(params.productType)?.is_active) {
+    throw new Error("Preço do produto indisponível no catálogo.");
+  }
   const productRow =
     params.productRow ?? priceMap.get(params.productType) ?? fallbackRow(params.productType);
 
   let promotion = params.promotion;
   if (promotion === undefined && !params.renewalTablePrice) {
-    try {
-      promotion = await fetchActivePromotion(now);
-    } catch {
-      promotion = null;
-    }
+    promotion = await fetchActivePromotion(now, params.requirePromotion ?? params.requireCatalog);
   }
 
   return computeEffectivePricePure({

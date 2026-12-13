@@ -333,3 +333,18 @@ describe('redeem idempotente e fallback Stripe', () => {
     assert.equal(fallback.prices.nome_social.discountedCents, undefined);
   });
 });
+
+describe('DEV-393 · cupons de uso controlado', () => {
+  const ctx = {productType:'nome_social' as const, usedByHolder:false, useCount:0, now:NOW};
+  it('exige o destinatário mesmo com produto e desconto válidos', () => {
+    const personal=coupon({coupon_type:'pessoal',bound_email:'qa@example.test'});
+    assert.equal(evaluateCoupon(personal,ctx).valid,false);
+    assert.equal(evaluateCoupon(personal,{...ctx,userEmail:' QA@example.test '}).valid,true);
+  });
+  it('bloqueia arquivado e agendado e usa janela aberta no fim', () => {
+    assert.equal(evaluateCoupon(coupon({archived_at:NOW.toISOString()}),ctx).valid,false);
+    assert.equal(evaluateCoupon(coupon({starts_at:new Date(+NOW+1).toISOString()}),ctx).valid,false);
+    assert.equal(evaluateCoupon(coupon({expires_at:NOW.toISOString()}),ctx).valid,false);
+    assert.equal(selectActivePromotion([promo({ends_at:NOW.toISOString()})], NOW),null);
+  });
+});

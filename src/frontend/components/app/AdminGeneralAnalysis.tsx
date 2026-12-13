@@ -566,7 +566,7 @@ export default function AdminGeneralAnalysis() {
           className={`
             bg-[#171717] transition-all duration-500 ease-in-out z-20
             ${isReduced 
-              ? 'sticky top-0 max-h-[68px] overflow-hidden shadow-card border-b border-white/10 lg:relative lg:top-auto lg:max-h-none lg:shadow-none' 
+              ? 'sticky top-0 max-h-[68px] overflow-hidden shadow-card border-b border-white/10 lg:relative lg:top-auto lg:max-h-none lg:shadow-none'
               : 'relative max-h-[1500px] lg:max-h-none'
             }
             lg:w-[450px] xl:w-[500px] lg:flex-none border-b lg:border-b-0 lg:border-r border-white/10 lg:overflow-y-auto custom-scrollbar flex flex-col
