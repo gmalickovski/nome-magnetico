@@ -17,6 +17,9 @@ const notifyCalls: { event: string; payload: Record<string, unknown> }[] = [];
 const stripeSessionCalls: Record<string, unknown>[] = [];
 let allowStripeSession = false;
 let couponValidation: HqCouponValidation | null = null;
+let priceCalculationError: Error | null = null;
+const routeReports: { fluxo: string; message: string; extra: Record<string, unknown> }[] = [];
+const generalCaptures: unknown[] = [];
 let discountSource: 'none' | 'coupon' | 'promotion' = 'none';
 let availableReservation: string | null = null;
 const releasedReservations: string[] = [];
@@ -117,12 +120,10 @@ mock.module('../../backend/payments/stripe', {
 
 mock.module('../../backend/pricing/service', {
   namedExports: {
-    getEffectivePriceCore: async () => ({
-      final_cents: 9700,
-      base_cents: 9700,
-      min_cents: 0,
-      discountSource,
-    }),
+    getEffectivePriceCore: async () => {
+      if (priceCalculationError) throw priceCalculationError;
+      return { final_cents: 9700, base_cents: 9700, min_cents: 0, discountSource };
+    },
   },
 });
 
@@ -172,7 +173,10 @@ mock.module('../../backend/utils/error-logger', {
 
 mock.module('../../sentry/fluxo', {
   namedExports: {
-    captureFluxoException: () => {},
+    captureFluxoException: (...args: unknown[]) => { generalCaptures.push(args); },
+    reportRouteError: (fluxo: string, error: Error, extra: Record<string, unknown>) => {
+      routeReports.push({ fluxo, message: error.message, extra });
+    },
   },
 });
 
@@ -210,6 +214,9 @@ describe('create-checkout · DEV-239', () => {
     ownedAnalysisId = null;
     allowStripeSession = false;
     couponValidation = null;
+    priceCalculationError = null;
+    routeReports.length = 0;
+    generalCaptures.length = 0;
     discountSource = 'none';
     availableReservation = null;
     releasedReservations.length = 0;
@@ -227,6 +234,8 @@ describe('create-checkout · DEV-239', () => {
     assert.equal(res.status, 409);
     assert.equal(data.code, 'already_active');
     assert.equal(testCheckoutCalls.length, 0);
+    assert.deepEqual(routeReports, []);
+    assert.deepEqual(generalCaptures, []);
   });
 
   it('DEV-276: só encaminha distinct_id e sessão ao Stripe com consentimento', async () => {
@@ -252,6 +261,8 @@ describe('create-checkout · DEV-239', () => {
     assert.equal(res.status, 400);
     assert.equal((await res.json()).error, COUPON_ACCOUNT_INELIGIBLE);
     assert.equal(stripeSessionCalls.length, 0);
+    assert.deepEqual(routeReports, []);
+    assert.deepEqual(generalCaptures, []);
   });
 
   it('impede criar checkout com cupom quando a validação fica indisponível', async () => {
@@ -260,7 +271,31 @@ describe('create-checkout · DEV-239', () => {
     const res = await post({ product_type: 'nome_social', couponCode: 'CUPOM-TESTE' });
 
     assert.equal(res.status, 503);
+    assert.deepEqual(await res.json(), { error: 'Não foi possível validar o cupom. Tente novamente.' });
     assert.equal(stripeSessionCalls.length, 0);
+    assert.deepEqual(generalCaptures, []);
+    assert.deepEqual(routeReports, [{
+      fluxo: 'checkout',
+      message: 'checkout_coupon_validation_unavailable',
+      extra: { rota: '/api/create-checkout', fase: 'validar_cupom', produto: 'nome_social', status_http: 503 },
+    }]);
+  });
+
+  it('DEV-447: reporta exatamente uma falha sanitizada de preço sem criar sessão', async () => {
+    allowStripeSession = true;
+    priceCalculationError = new Error('detalhe interno fictício que não pode sair no Sentry');
+
+    const res = await post({ product_type: 'nome_social' });
+
+    assert.equal(res.status, 503);
+    assert.deepEqual(await res.json(), { error: 'Não foi possível calcular o preço. Tente novamente.' });
+    assert.equal(stripeSessionCalls.length, 0);
+    assert.deepEqual(generalCaptures, []);
+    assert.deepEqual(routeReports, [{
+      fluxo: 'checkout',
+      message: 'checkout_price_calculation_failed',
+      extra: { rota: '/api/create-checkout', fase: 'calcular_preco', produto: 'nome_social', status_http: 503 },
+    }]);
   });
 
   it('DEV-268: somente o pedido que reservou o cupom abre uma sessão Stripe', async () => {

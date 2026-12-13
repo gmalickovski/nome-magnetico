@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { resolvePaidCheckoutMethod } from './checkout-payment-method';
+import { resolvePaidCheckoutMethod, resolvePaidCheckoutMethods } from './checkout-payment-method';
 
 describe('resolvePaidCheckoutMethod · DEV-356', () => {
   it('Pix pago já no checkout.session.completed vem como pix pelo PaymentIntent', async () => {
@@ -42,5 +42,39 @@ describe('resolvePaidCheckoutMethod · DEV-356', () => {
       },
     );
     assert.equal(method, 'card');
+  });
+});
+
+describe('resolvePaidCheckoutMethods · DEV-452', () => {
+  it('não transforma fallback de analytics em método confirmado', async () => {
+    const retrieve = async () => { throw new Error('Stripe indisponível'); };
+    for (const session of [
+      {},
+      { payment_method_types: ['card', 'pix'] },
+      { payment_intent: 'pi_fixture', payment_method_types: ['card', 'pix'] },
+      { payment_method_types: ['boleto'] },
+    ]) {
+      assert.deepEqual(await resolvePaidCheckoutMethods(session, retrieve), {
+        analyticsMethod: 'card', confirmedMethod: null,
+      });
+    }
+  });
+
+  it('reutiliza o PaymentIntent uma única vez e confirma somente pix/cartão', async () => {
+    for (const type of ['pix', 'card', 'boleto']) {
+      const calls: string[] = [];
+      const methods = await resolvePaidCheckoutMethods(
+        { payment_intent: 'pi_fixture', payment_method_types: ['card', 'pix'] },
+        async (id) => {
+          calls.push(id);
+          return { payment_method: { type } };
+        },
+      );
+      assert.deepEqual(calls, ['pi_fixture']);
+      assert.deepEqual(methods, {
+        analyticsMethod: type === 'pix' ? 'pix' : 'card',
+        confirmedMethod: type === 'pix' || type === 'card' ? type : null,
+      });
+    }
   });
 });

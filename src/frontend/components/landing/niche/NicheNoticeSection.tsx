@@ -23,7 +23,7 @@ export function NicheNoticeSection({ copy }: NicheNoticeSectionProps) {
     <section id="aviso-nicho" className={`${landingSectionSpacingClass} bg-[#131313]`}>
       <div className={landingSectionShellClass}>
         <div
-          className={`max-w-4xl mx-auto rounded-2xl p-6 sm:p-10 shadow-[0_20px_50px_rgba(0,0,0,0.55)] ${cardSurface}`}
+          className={`max-w-4xl mx-auto rounded-2xl p-6 sm:p-10 shadow-card ${cardSurface}`}
         >
           <p className={`text-xs uppercase tracking-[0.14em] font-semibold mb-3 ${eyebrowColor}`}>
             {copy.notice.eyebrow}

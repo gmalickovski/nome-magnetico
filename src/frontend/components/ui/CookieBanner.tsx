@@ -46,11 +46,10 @@ export function CookieBanner() {
       aria-label="Aviso de cookies"
     >
       <div
-        className="max-w-4xl mx-auto rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4"
+        className="max-w-4xl mx-auto rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center gap-4 shadow-overlay"
         style={{
           background: 'rgba(19, 19, 19, 0.96)',
           backdropFilter: 'blur(24px)',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.6)',
         }}
       >
         <div className="flex-1 min-w-0">

@@ -67,7 +67,7 @@
   .btn-primary {
     @apply bg-[#D4AF37] text-black font-bold rounded-xl px-6 py-3;
     @apply hover:bg-yellow-300 transition-all duration-300;
-    @apply hover:scale-105 shadow-lg;
+    @apply hover:scale-105;
     box-shadow: 0 4px 15px rgba(212, 175, 55, 0.2);
   }
 
@@ -176,7 +176,6 @@
 /* Hover do card no light mode — apenas borda e sombra, sem mudar fundo */
 [data-blog-theme="light"] .blog-card:hover {
   border-color: rgba(146, 112, 10, 0.35) !important;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.10) !important;
 }
 
 /* ── CTA CARD (Próximo Passo) no light mode ── */
@@ -384,7 +383,6 @@
 [data-blog-theme="light"] .blog-dropdown {
   background-color: #ffffff !important;
   border-color: rgba(0, 0, 0, 0.08) !important;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.08) !important;
 }
 
 [data-blog-theme="light"] .blog-dropdown a {
@@ -406,7 +404,6 @@
 
 [data-blog-theme="light"] .blog-mobile-toc {
   background-color: #ffffff !important;
-  box-shadow: 0 -20px 60px rgba(28, 25, 23, 0.12) !important;
 }
 
 [data-blog-theme="light"] .blog-mobile-toc p {
@@ -875,7 +872,7 @@
     letter-spacing: 0.02em;
     color: rgba(229, 226, 225, 0.92);
     background: rgba(26, 26, 26, 0.92);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    box-shadow: var(--nm-overlay-shadow);
     white-space: nowrap;
   }
 
@@ -1147,16 +1144,41 @@
 }
 
 /* =============================================
-   LANDING PAGE FLOATING CARD ELEVATION
-   Sombra diagonal suave e difusa para cards flutuantes:
-   Fundo escuro limpo (#181818) + contorno sutil + sombra
-   deslocada sutilmente na diagonal (baixo e direita),
-   com difusão suave e sem halos marcados no topo/esquerda.
+   SOMBRAS · FONTE ÚNICA (DEV-411)
+   Toda sombra de card, overlay e painel lateral do sistema (site, blog,
+   app e admin) sai daqui. No JSX use os utilitários do Tailwind que leem
+   estes tokens (tailwind.config.mjs → boxShadow):
+     shadow-card        card padrão (leve, para baixo e um pouco à direita)
+     shadow-card-hover  o mesmo card no hover ou selecionado
+     shadow-overlay     modal, dropdown, popover, tooltip, toast e botão fixo
+     shadow-sheet-up    bottom sheet e dock (sombra para cima)
+     shadow-sheet-left  painel que entra pela direita (sombra à esquerda)
+     shadow-sheet-right sidebar fixa à esquerda (sombra à direita)
+   Regras:
+   - Não somar sombras: um elemento usa um token só. Anel de foco ou de
+     seleção (ring-*, 0 0 0 Npx) não é sombra e pode acompanhar.
+   - Não criar shadow-lg/xl/2xl/md nem shadow-[...] escura em card.
+   - Brilho dourado de botão ou destaque não é sombra de card e fica no
+     próprio componente.
+   - Duas camadas (uma curta e uma difusa) com spread negativo: sem halo
+     no topo e sem borda dura.
    ============================================= */
 
 :root {
-  /* Sombra única dos cards: diagonal (baixo e direita), leve e sutil. Não somar outras sombras. */
-  --nm-card-shadow: 6px 10px 18px -8px rgba(0, 0, 0, 0.5);
+  --nm-card-shadow: 1px 2px 4px -1px rgba(0, 0, 0, 0.35), 4px 10px 22px -10px rgba(0, 0, 0, 0.55);
+  --nm-card-shadow-hover: 2px 4px 8px -2px rgba(0, 0, 0, 0.4), 6px 16px 30px -12px rgba(0, 0, 0, 0.6);
+  --nm-overlay-shadow: 2px 6px 12px -4px rgba(0, 0, 0, 0.45), 8px 24px 48px -16px rgba(0, 0, 0, 0.7);
+  --nm-sheet-shadow-up: 0 -6px 24px -10px rgba(0, 0, 0, 0.6);
+  --nm-sheet-shadow-left: -6px 0 24px -10px rgba(0, 0, 0, 0.6);
+  --nm-sheet-shadow-right: 6px 0 24px -10px rgba(0, 0, 0, 0.6);
+}
+
+/* Blog no tema claro: mesmos tokens, com tinta mais leve para fundo claro. */
+[data-blog-theme="light"] {
+  --nm-card-shadow: 1px 2px 4px -1px rgba(28, 25, 23, 0.06), 4px 10px 22px -10px rgba(28, 25, 23, 0.12);
+  --nm-card-shadow-hover: 2px 4px 8px -2px rgba(28, 25, 23, 0.08), 6px 16px 30px -12px rgba(28, 25, 23, 0.16);
+  --nm-overlay-shadow: 2px 6px 12px -4px rgba(28, 25, 23, 0.08), 8px 24px 48px -16px rgba(28, 25, 23, 0.18);
+  --nm-sheet-shadow-up: 0 -6px 24px -10px rgba(28, 25, 23, 0.18);
 }
 
 .nm-floating-card {
@@ -1165,6 +1187,11 @@
   background-color: #1c1c1c;
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: var(--nm-card-shadow);
+}
+
+/* Mesmo card, flutuando acima da página (popover, overlay). */
+.nm-floating-card--overlay {
+  box-shadow: var(--nm-overlay-shadow);
 }
 
 .nm-floating-card-interactive {
@@ -1184,7 +1211,7 @@
   transform: translateY(-3px);
   background-color: #222222;
   border-color: rgba(212, 175, 55, 0.4);
-  box-shadow: 12px 18px 24px -10px rgba(0, 0, 0, 0.65);
+  box-shadow: var(--nm-card-shadow-hover);
 }
 
 /* DEV-306 · Card do glossário: hover sutil e lento (ritmo meditativo do design system). */
@@ -1192,7 +1219,8 @@
   position: relative;
   border-radius: 1rem;
   background-color: #181818;
-  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.1), 0 10px 24px -8px rgba(0, 0, 0, 0.55);
+  /* Anel dourado no lugar de borda (regra NO-LINE) + sombra padrão de card. */
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.1), var(--nm-card-shadow);
   transition:
     transform 700ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 700ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -1203,7 +1231,7 @@
 .nm-glossary-card:focus-visible {
   transform: translateY(-1px);
   background-color: #1d1d1d;
-  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.22), 0 20px 50px -18px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.22), var(--nm-card-shadow-hover);
 }
 
 .nm-glossary-card:focus-visible {

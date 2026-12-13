@@ -107,7 +107,7 @@ export function ProductPricesPanel() {
           return (
             <div
               key={row.product_type}
-              className="rounded-2xl bg-[#1a1a1a]/80 p-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)] space-y-4"
+              className="rounded-2xl bg-[#1a1a1a]/80 p-6 shadow-card space-y-4"
             >
               <div className="flex flex-wrap items-baseline justify-between gap-3">
                 <h3 className="font-cinzel text-lg text-[#f2ca50]">{row.label}</h3>

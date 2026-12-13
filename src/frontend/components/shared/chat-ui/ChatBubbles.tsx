@@ -22,7 +22,7 @@ export function NmBubble({
   return (
     <div className="flex flex-col items-start w-full my-2 animate-fade-in">
       <div
-        className={`${shapeClass} bg-chat-bubble px-4 py-3 text-chat-ink font-inter text-[15px] leading-relaxed border border-white/5 shadow-md ${
+        className={`${shapeClass} bg-chat-bubble px-4 py-3 text-chat-ink font-inter text-[15px] leading-relaxed border border-white/5 shadow-card ${
           wide ? 'w-full max-w-[92%]' : 'max-w-[85%]'
         } ${className}`}
       >
@@ -68,7 +68,7 @@ export function UserBubble({ content, onEdit, className = '' }: UserBubbleProps)
   return (
     <div className="flex flex-col items-end w-full my-2 animate-fade-in group">
       <div
-        className={`relative flex items-center gap-2 max-w-[75%] ${shapeClass} bg-gold px-4 py-2.5 text-dark-deeper font-medium font-inter text-[15px] leading-snug shadow-md ${className}`}
+        className={`relative flex items-center gap-2 max-w-[75%] ${shapeClass} bg-gold px-4 py-2.5 text-dark-deeper font-medium font-inter text-[15px] leading-snug shadow-card ${className}`}
       >
         <span ref={measureRef} className="inline-block">
           {content}

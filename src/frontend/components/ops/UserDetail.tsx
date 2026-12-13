@@ -272,7 +272,7 @@ export function UserDetail({ userId }: { userId: string }) {
         Voltar para usuários
       </a>
 
-      <section className="rounded-2xl bg-[#1c1b1a] p-5 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+      <section className="rounded-2xl bg-[#1c1b1a] p-5 sm:p-6 shadow-card">
         <h2 className="font-cinzel text-xl text-[#e5e2e1] break-words">{user.nome || user.email}</h2>
         <p className="mt-2 text-sm text-[#76746a] break-all">{user.email}</p>
         <div className="mt-5 flex flex-wrap gap-2">
@@ -293,7 +293,7 @@ export function UserDetail({ userId }: { userId: string }) {
         </dl>
       </section>
 
-      <form onSubmit={onSubmit} className="space-y-6 rounded-2xl bg-[#1c1b1a] p-5 sm:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+      <form onSubmit={onSubmit} className="space-y-6 rounded-2xl bg-[#1c1b1a] p-5 sm:p-6 shadow-card">
         <div>
           <h2 className="font-cinzel text-xl text-[#e5e2e1]">Acesso</h2>
           <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#76746a]">

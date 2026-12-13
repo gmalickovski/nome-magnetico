@@ -21,7 +21,7 @@ import {
 } from '../../backend/analytics/posthog-server';
 import { PRODUCT_TYPES, SELLABLE_PRODUCT_TYPES } from '../../shared/product-labels';
 import { logError } from '../../backend/utils/error-logger';
-import { captureFluxoException } from '../../sentry/fluxo';
+import { captureFluxoException, reportRouteError } from '../../sentry/fluxo';
 import { getPublicBaseUrl } from '../../utils/public-url';
 import { hasActiveProductSubscription } from '../../backend/db/subscriptions';
 import { processTestCheckoutSuccess } from '../../backend/payments/test-checkout-success';
@@ -244,6 +244,12 @@ export async function createCheckoutResponse(args: {
         userEmail: user.email,
       });
       if (!couponValidation) {
+        reportRouteError('checkout', new Error('checkout_coupon_validation_unavailable'), {
+          rota: '/api/create-checkout',
+          fase: 'validar_cupom',
+          produto: product_type,
+          status_http: 503,
+        });
         return json({ error: 'Não foi possível validar o cupom. Tente novamente.' }, 503);
       }
       if (!couponValidation.valid) {
@@ -260,6 +266,12 @@ export async function createCheckoutResponse(args: {
       });
     } catch (err) {
       console.error('[create-checkout] Falha ao calcular preço:', err);
+      reportRouteError('checkout', new Error('checkout_price_calculation_failed'), {
+        rota: '/api/create-checkout',
+        fase: 'calcular_preco',
+        produto: product_type,
+        status_http: 503,
+      });
       return json({ error: 'Não foi possível calcular o preço. Tente novamente.' }, 503);
     }
 

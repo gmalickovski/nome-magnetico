@@ -115,7 +115,7 @@ export default function AdminUsersTable({ initialUsers, activeProducts }: AdminU
       {/* Modal de Detalhes do Usuário */}
       {selectedUser && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-          <div className="bg-[#1a1a1a] border border-[#D4AF37]/20 rounded-2xl p-6 w-full max-w-lg shadow-2xl relative">
+          <div className="bg-[#1a1a1a] border border-[#D4AF37]/20 rounded-2xl p-6 w-full max-w-lg shadow-overlay relative">
             <button 
               onClick={closeUserDetails}
               className="absolute top-4 right-4 text-gray-500 hover:text-white transition-colors"

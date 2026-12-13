@@ -24,6 +24,41 @@ export function withAuthUtm(target: string, currentUrl: string): string {
   }
 }
 
+const ANALYSIS_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Retornos explícitos ao app têm precedência sobre o funil de pré-compra. */
+export function resolvePasswordLoginRedirect(authUrl: string, pendingProduct: string | null) {
+  const current = new URL(authUrl);
+  const redirect = current.searchParams.get('redirect');
+  if (redirect) {
+    try {
+      const next = new URL(redirect, current.origin);
+      const path = next.pathname.replace(/\/$/, '');
+      const legacyResult = path.match(/^\/app\/resultado\/([^/]+)$/)?.[1];
+      const isSavedAnalysis = (path === '/app/analises'
+        && next.searchParams.get('painel') === '1'
+        && ANALYSIS_ID_PATTERN.test(next.searchParams.get('id') ?? ''))
+        || (legacyResult !== undefined && ANALYSIS_ID_PATTERN.test(legacyResult));
+      const isResume = next.origin === current.origin && (
+        isSavedAnalysis ||
+        path === '/app/analise/nome-social' ||
+        (path === '/app'
+          && next.searchParams.get('checkout') === 'success'
+          && next.searchParams.get('produto') === 'nome_social'
+          && next.searchParams.get('resume') === '1')
+      );
+      if (isResume) {
+        return { href: withAuthUtm(redirect, authUrl), consumePendingProduct: true };
+      }
+    } catch {
+      // Destinos inválidos seguem o fluxo pré-compra ou o fallback seguro abaixo.
+    }
+  }
+  const produto = current.searchParams.get('produto') || pendingProduct;
+  const target = produto ? '/comprar?' + new URLSearchParams({ produto }).toString() : redirect || '/app';
+  return { href: withAuthUtm(target, authUrl), consumePendingProduct: Boolean(produto) };
+}
+
 export interface FirstTouchUtm {
   utm_source: string | null;
   utm_medium: string | null;

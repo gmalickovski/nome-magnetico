@@ -146,18 +146,16 @@ export function getFunnelCaminho(): ChatCaminho | undefined {
 
 /** Entrada no checkout (página ou modal). Espera o PostHog carregar, se preciso. */
 export function captureCheckoutViewed(productType: string, surface: 'pagina' | 'modal'): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || !hasAnalyticsConsent()) return;
   const send = () => capturePostHogEvent('checkout_viewed', { product_type: productType, surface });
-  if (typeof window.posthog?.capture === 'function') send();
-  else window.addEventListener('nm-posthog-ready', send, { once: true });
+  window.nmWhenPostHogReady?.(send);
 }
 
 /** Volta do Stripe com sucesso (só UX; a receita vem do purchase do webhook). Espera o PostHog carregar. */
 export function capturePurchaseReturn(productType: string | null): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || !hasAnalyticsConsent()) return;
   const send = () => capturePostHogEvent('purchase_complete', productType ? { product_type: productType } : {});
-  if (typeof window.posthog?.capture === 'function') send();
-  else window.addEventListener('nm-posthog-ready', send, { once: true });
+  window.nmWhenPostHogReady?.(send);
 }
 
 /** Início real do checkout, no POST /api/create-checkout. */
@@ -178,7 +176,7 @@ export function captureBeginCheckout(
 
 /** Oferta/preço exibido. Uma vez por pageview. */
 export function captureViewOffer(): void {
-  if (typeof window === 'undefined' || window.__nm_view_offer_fired || isAdminBrowser()) return;
+  if (typeof window === 'undefined' || !hasAnalyticsConsent() || window.__nm_view_offer_fired || isAdminBrowser()) return;
 
   const send = () => {
     if (window.__nm_view_offer_fired || isAdminBrowser() || !hasAnalyticsConsent()) return;
@@ -191,10 +189,7 @@ export function captureViewOffer(): void {
     }
   };
 
-  send();
-  if (!window.__nm_view_offer_fired) {
-    window.addEventListener('nm-posthog-ready', send, { once: true });
-  }
+  window.nmWhenPostHogReady?.(send);
 }
 
 function hasAnalyticsConsent(): boolean {
@@ -262,7 +257,7 @@ export function getPostHogSessionId(): string | undefined {
 
 /** Liga o navegador anônimo ao id do Supabase. O purchase do webhook usa o distinct_id gravado no checkout. */
 export function identifyUser(userId: string): void {
-  if (typeof window === 'undefined' || !userId || isAdminBrowser()) return;
+  if (typeof window === 'undefined' || !hasAnalyticsConsent() || !userId || isAdminBrowser()) return;
   try {
     if (typeof window.nmIdentifyPostHog === 'function') {
       window.nmIdentifyPostHog(userId);
@@ -277,7 +272,7 @@ export function resetAnalytics(): void {
   if (typeof window === 'undefined') return;
   try {
     window.__nm_pending_identify = undefined;
-    window.posthog?.reset?.();
+    if (hasAnalyticsConsent()) window.posthog?.reset?.();
   } catch {}
   try { window.sessionStorage.removeItem('nm-posthog-pending-identify'); } catch {}
 }
@@ -286,6 +281,7 @@ declare global {
   interface Window {
     gtag?: (command: string, action: string | Date, params?: Record<string, unknown>) => void;
     dataLayer?: unknown[];
+    nmWhenPostHogReady?: (send: () => void) => void;
     __nm_posthog_ready?: boolean;
     __nm_posthog_events?: boolean;
     __nm_view_offer_fired?: boolean;

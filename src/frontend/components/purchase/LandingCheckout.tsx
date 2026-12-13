@@ -173,7 +173,7 @@ export function LandingCheckout({
 
       {emailNotConfirmed && (
         <div className="fixed inset-0 z-[100002] flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#D4AF37]/30 bg-slate-900 p-6 shadow-2xl">
+          <div className="w-full max-w-md rounded-2xl border border-[#D4AF37]/30 bg-slate-900 p-6 shadow-overlay">
             <EmailConfirmationPrompt />
             <button
               type="button"

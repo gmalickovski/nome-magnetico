@@ -60,7 +60,7 @@ export function HomeQualityRuleSection() {
       className={`relative bg-[#111111] overflow-x-clip scroll-mt-20 ${landingSectionSpacingClass}`}
     >
       <div className={landingSectionShellClass}>
-        <div className="max-w-5xl mx-auto rounded-2xl bg-[#181818] px-6 py-10 sm:px-10 sm:py-14 shadow-[0_20px_50px_rgba(0,0,0,0.6)] ring-1 ring-white/[0.06]">
+        <div className="max-w-5xl mx-auto rounded-2xl bg-[#181818] px-6 py-10 sm:px-10 sm:py-14 shadow-card ring-1 ring-white/[0.06]">
           <LandingSectionIntro
             label={copy.eyebrow}
             title={copy.title}
@@ -73,7 +73,7 @@ export function HomeQualityRuleSection() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8">
             <div
-              className={`rounded-2xl bg-[#131313] p-6 sm:p-8 text-center shadow-[0_12px_30px_rgba(0,0,0,0.45)] ${cardReveal0.className}`}
+              className={`rounded-2xl bg-[#131313] p-6 sm:p-8 text-center shadow-card ${cardReveal0.className}`}
               style={cardReveal0.style}
             >
               <div className="font-cinzel text-5xl sm:text-6xl font-bold text-[#6EE7B7] tabular-nums leading-none">
@@ -86,7 +86,7 @@ export function HomeQualityRuleSection() {
             </div>
 
             <div
-              className={`rounded-2xl bg-[#131313] p-6 sm:p-8 text-center shadow-[0_12px_30px_rgba(0,0,0,0.45)] ${cardReveal1.className}`}
+              className={`rounded-2xl bg-[#131313] p-6 sm:p-8 text-center shadow-card ${cardReveal1.className}`}
               style={cardReveal1.style}
             >
               <div className="font-cinzel text-5xl sm:text-6xl font-bold text-[#f2ca50] tabular-nums leading-none">

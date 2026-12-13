@@ -14,21 +14,39 @@ type RetrievePaymentIntent = (
   id: string,
 ) => Promise<{ payment_method?: string | { type?: string | null } | null }>;
 
-export async function resolvePaidCheckoutMethod(
+type CheckoutMethod = 'card' | 'pix';
+
+export async function resolvePaidCheckoutMethods(
   session: PaidCheckoutSession,
   retrieve: RetrievePaymentIntent,
-): Promise<'card' | 'pix'> {
-  if (!session.payment_method_types?.includes('pix')) return 'card';
+): Promise<{ analyticsMethod: CheckoutMethod; confirmedMethod: CheckoutMethod | null }> {
+  const fallback = { analyticsMethod: 'card', confirmedMethod: null } as const;
+  const types = session.payment_method_types;
+  if (!types?.includes('pix')) {
+    return types?.length === 1 && types[0] === 'card'
+      ? { analyticsMethod: 'card', confirmedMethod: 'card' }
+      : fallback;
+  }
   const intentId = typeof session.payment_intent === 'string'
     ? session.payment_intent
     : session.payment_intent?.id;
-  if (!intentId) return 'card';
+  if (!intentId) return fallback;
   try {
     const intent = await retrieve(intentId);
     const method = intent.payment_method;
-    return typeof method === 'object' && method?.type === 'pix' ? 'pix' : 'card';
+    const type = typeof method === 'object' ? method?.type : null;
+    return type === 'pix' || type === 'card'
+      ? { analyticsMethod: type, confirmedMethod: type }
+      : fallback;
   } catch {
     console.warn('[stripe-webhook] Método de pagamento indisponível; mantendo cartão');
-    return 'card';
+    return fallback;
   }
+}
+
+export async function resolvePaidCheckoutMethod(
+  session: PaidCheckoutSession,
+  retrieve: RetrievePaymentIntent,
+): Promise<CheckoutMethod> {
+  return (await resolvePaidCheckoutMethods(session, retrieve)).analyticsMethod;
 }

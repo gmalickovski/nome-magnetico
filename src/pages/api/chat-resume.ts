@@ -14,6 +14,7 @@ export interface ChatResumeChoice {
 export interface ChatResumeResponse {
   paid: boolean;
   choice?: ChatResumeChoice;
+  choiceUnavailable?: boolean;
 }
 
 function json(body: object, status = 200): Response {
@@ -34,7 +35,7 @@ export const GET: APIRoute = async ({ locals }) => {
   }
 
   try {
-    const active = await hasActiveSubscription(user.id, 'nome_social');
+    const active = await hasActiveSubscription(user.id, 'nome_social', { throwOnReadError: true });
     if (!active) {
       return json({ paid: false });
     }
@@ -48,8 +49,9 @@ export const GET: APIRoute = async ({ locals }) => {
       .maybeSingle();
 
     if (error) {
-      console.error('[chat-resume] Erro ao buscar chat_checkout_choices:', error);
-      return json({ paid: true });
+      reportRouteError('painel_analise', new Error('chat_resume_choice_unavailable'), { rota: 'chat-resume' });
+      // A assinatura já foi confirmada. Não revoga o acesso por falha na escolha.
+      return json({ paid: true, choiceUnavailable: true });
     }
 
     if (!row) {
@@ -69,9 +71,8 @@ export const GET: APIRoute = async ({ locals }) => {
         pdf_generated: Boolean(row.pdf_generated_at),
       },
     });
-  } catch (err) {
-    reportRouteError('painel_analise', err, { rota: 'chat-resume' });
-    console.error('[chat-resume] Erro inesperado:', err);
-    return json({ error: 'Falha ao verificar retomada' }, 503);
+  } catch {
+    reportRouteError('painel_analise', new Error('chat_resume_access_unavailable'), { rota: 'chat-resume' });
+    return json({ error: 'Falha ao verificar retomada', code: 'access_verification_unavailable' }, 503);
   }
 };

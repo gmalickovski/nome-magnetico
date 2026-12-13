@@ -18,7 +18,16 @@ const { data: profile } = await client
   .single();
 
 const isAdmin = profile?.role === 'admin';
-const hasAccess = isAdmin || await hasActiveSubscription(user.id, 'nome_social');
+let hasAccess = isAdmin;
+let accessVerificationUnavailable = false;
+if (!isAdmin) {
+  try {
+    hasAccess = await hasActiveSubscription(user.id, 'nome_social', { throwOnReadError: true });
+  } catch {
+    // Falha técnica não é prova de falta de acesso. O chat oferece nova consulta, não compra.
+    accessVerificationUnavailable = true;
+  }
+}
 
 function dbDateToInput(dbDate: string | null): string {
   if (!dbDate) return '';
@@ -45,6 +54,10 @@ if (!nomeInicial.trim() || !dataInicial.trim()) {
 }
 const generoInicial = profile?.gender ?? '';
 const caminhoInicial = Astro.url.searchParams.get('caminho') ?? undefined;
+const checkoutProduct = Astro.url.searchParams.get('produto');
+const hasExplicitResume = Astro.url.searchParams.get('checkout') === 'success'
+  && Astro.url.searchParams.get('resume') === '1'
+  && (!checkoutProduct || checkoutProduct === 'nome_social');
 
 let initialBirthPanel = null;
 if (nomeInicial.trim() && dataInicial.trim()) {
@@ -66,6 +79,8 @@ if (nomeInicial.trim() && dataInicial.trim()) {
       initialBirthPanel={initialBirthPanel}
       userId={user.id}
       isSubscriber={hasAccess}
+      accessVerificationUnavailable={accessVerificationUnavailable}
+      hasExplicitResume={hasExplicitResume}
       emailConfirmed={Boolean(user.email_confirmed_at)}
       caminhoInicialAtivo={isFluxoMotivoAtivo()}
       initialCaminho={caminhoInicial}

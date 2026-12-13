@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import type Stripe from 'stripe';
 import { buildPaymentConfirmedPayload } from '../../backend/notifications/payment-confirmed-payload';
 import { constructWebhookEvent, createCheckoutSession, PRODUCT_NAMES, stripe } from '../../backend/payments/stripe';
-import { resolvePaidCheckoutMethod } from '../../backend/payments/checkout-payment-method';
+import { resolvePaidCheckoutMethods } from '../../backend/payments/checkout-payment-method';
 import { confirmCouponReservation, releaseCouponReservation } from '../../backend/payments/coupon-reservations';
 import { getEffectivePriceCore } from '../../backend/pricing/service';
 import {
@@ -225,6 +225,7 @@ export const POST: APIRoute = async ({ request }) => {
   async function processPaymentSuccess(
     session: CheckoutSession,
     paymentMethod: 'card' | 'pix' | null,
+    confirmedPaymentMethod: 'card' | 'pix' | null,
   ): Promise<void> {
     const userId = session.metadata?.user_id;
     const productType = session.metadata?.product_type as ProductType;
@@ -338,6 +339,7 @@ export const POST: APIRoute = async ({ request }) => {
       productName: PRODUCT_NAMES[productType],
       accessUrl,
       paymentIntentId,
+      paymentMethod: confirmedPaymentMethod,
     });
 
     if (paymentPayload) {
@@ -460,11 +462,11 @@ export const POST: APIRoute = async ({ request }) => {
         // Outros status síncronos (ex.: no_payment_required) seguem liberando acesso,
         // mas o purchase só sai quando o pagamento está paid.
         const paidMethod = session.payment_status === 'paid'
-          ? await resolvePaidCheckoutMethod(session, (id) =>
+          ? await resolvePaidCheckoutMethods(session, (id) =>
               stripe.paymentIntents.retrieve(id, { expand: ['payment_method'] }))
           : null;
-        await processPaymentSuccess(session, paidMethod);
-        if (paidMethod) await recordPaidConversion(session, paidMethod);
+        await processPaymentSuccess(session, paidMethod?.analyticsMethod ?? null, paidMethod?.confirmedMethod ?? null);
+        if (paidMethod) await recordPaidConversion(session, paidMethod.analyticsMethod);
         break;
       }
 
@@ -472,7 +474,7 @@ export const POST: APIRoute = async ({ request }) => {
       case 'checkout.session.async_payment_succeeded': {
         const session = event.data.object as CheckoutSession;
         console.log('[stripe-webhook] PIX confirmado:', session.id);
-        await processPaymentSuccess(session, 'pix');
+        await processPaymentSuccess(session, 'pix', 'pix');
         await recordPaidConversion(session, 'pix');
         break;
       }

@@ -163,7 +163,7 @@ export function LandingHeader() {
               <div
                 role="menu"
                 aria-label="Caminhos de Nome"
-                className="absolute left-0 top-full mt-3 w-52 rounded-2xl bg-[#19191c]/95 backdrop-blur-xl p-2 shadow-[0_20px_50px_rgba(0,0,0,0.65)] ring-1 ring-white/10 z-50"
+                className="absolute left-0 top-full mt-3 w-52 rounded-2xl bg-[#19191c]/95 backdrop-blur-xl p-2 shadow-overlay ring-1 ring-white/10 z-50"
               >
                 {NICHE_NAV_LINKS.map((item) => {
                   const active = currentPath === item.href || currentPath.startsWith(item.href + '/');
