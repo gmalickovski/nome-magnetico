@@ -2,7 +2,7 @@ name: CI Nome Magnético
 
 on:
   pull_request:
-    branches: [main, linear/dev-374-painel-do-caminho]
+    branches: [main]
   push:
     branches: [main]
 
