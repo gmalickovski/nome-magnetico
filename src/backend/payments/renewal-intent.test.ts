@@ -26,7 +26,7 @@ const check = (q = query(), rows: RenewalAnchor[] = [social, baby]) => resolveRe
 
 describe('DEV-458: renovação vinculada ao período do aviso', () => {
   it('mantém Nome Social apesar de um Bebê mais recente e estornado', async () => {
-    assert.deepEqual(await check(), { kind: 'eligible', productType: 'nome_social', etapa: 'd-7' });
+    assert.deepEqual(await check(), { kind: 'eligible', productType: 'nome_social', etapa: 'd-7', token: query().get('r') });
   });
 
   it('mantém CTA e UTMs no redirecionamento real de login', async (t) => {
@@ -50,7 +50,7 @@ describe('DEV-458: renovação vinculada ao período do aviso', () => {
     assert.equal(afterLogin.searchParams.get('utm_campaign'), 'nmrenovd7');
     assert.equal(afterLogin.searchParams.get('utm_source'), 'brevo');
     assert.equal(afterLogin.searchParams.get('utm_medium'), 'email');
-    assert.deepEqual(await check(afterLogin.searchParams), { kind: 'eligible', productType: 'nome_social', etapa: 'd-7' });
+    assert.deepEqual(await check(afterLogin.searchParams), { kind: 'eligible', productType: 'nome_social', etapa: 'd-7', token: query().get('r') });
   });
 
   it('trata CTA genérico/reconstruído e acesso pela conta errada como neutros', async () => {
@@ -64,7 +64,7 @@ describe('DEV-458: renovação vinculada ao período do aviso', () => {
     assert.deepEqual(opts.map((row) => row.product), ['nome_social']);
     const chosen = new URL(opts[0].href, 'https://example.test');
     assert.equal(chosen.searchParams.get('utm_campaign'), 'nmrenovd7');
-    assert.deepEqual(await check(chosen.searchParams), { kind: 'eligible', productType: 'nome_social', etapa: 'd-7' });
+    assert.deepEqual(await check(chosen.searchParams), { kind: 'eligible', productType: 'nome_social', etapa: 'd-7', token: query().get('r') });
     assert.deepEqual(await legacyRenewalOptions(query('sintetico-invalido'), async () => {
       assert.fail('não deve consultar opções se um contexto assinado foi enviado');
     }, secret), []);
@@ -73,7 +73,7 @@ describe('DEV-458: renovação vinculada ao período do aviso', () => {
   it('ignora parâmetros de produto fornecidos ao navegador', async () => {
     const q = query();
     q.set('product_type', 'nome_bebe');
-    assert.deepEqual(await check(q), { kind: 'eligible', productType: 'nome_social', etapa: 'd-7' });
+    assert.deepEqual(await check(q), { kind: 'eligible', productType: 'nome_social', etapa: 'd-7', token: query().get('r') });
   });
 
   it('rejeita troca de período, estágio, assinatura ou query ambígua', async () => {
