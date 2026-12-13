@@ -1,65 +1,99 @@
 ---
 import AppLayout from '../../layouts/AppLayout.astro';
-import { RenovarComprarButton } from '../../frontend/components/app/RenovarComprarButton';
-import { getLatestSubscription } from '../../backend/db/subscriptions';
-import { renewalProductType } from '../../backend/payments/renewal';
+import { getOwnedRenewalAnchor, hasRenewalReplacement } from '../../backend/db/subscriptions';
+import { resolveRenewalIntent } from '../../backend/payments/renewal-intent';
+import { PRODUCT_LABELS } from '../../shared/product-labels';
+import { getPublicBaseUrl } from '../../utils/public-url';
 import { createCheckoutResponse } from '../api/create-checkout';
 
+const privateHeaders = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' };
+for (const [name, value] of Object.entries(privateHeaders)) Astro.response.headers.set(name, value);
+const redirect = (location: string) => new Response(null, {
+  status: 303,
+  headers: { ...privateHeaders, Location: location },
+});
 const user = Astro.locals.user;
-
-let redirectTo = '';
-let errorMessage = '';
+const nextPath = Astro.url.pathname + Astro.url.search;
 
 if (!user) {
-  const nextPath = Astro.url.pathname + Astro.url.search;
-  redirectTo = '/auth/login?redirect=' + encodeURIComponent(nextPath);
-} else {
-  try {
-    const latest = await getLatestSubscription(user.id);
-    if (!latest) {
-      redirectTo = '/comprar';
-    } else {
+  return redirect('/auth/login?redirect=' + encodeURIComponent(nextPath));
+}
+
+const method = Astro.request.method;
+if (method === 'POST') {
+  // O nginx pode entregar no domínio canônico www ou no apex. Em TESTE só a origem
+  // configurada é aceita, sem confiar em Host/X-Forwarded-Host fornecidos pelo cliente.
+  const origin = Astro.request.headers.get('origin');
+  const configured = new URL(getPublicBaseUrl()).origin;
+  const canonical = ['https://nomemagnetico.com.br', 'https://www.nomemagnetico.com.br'];
+  if (!origin || (origin !== configured && !(canonical.includes(configured) && canonical.includes(origin)))) {
+    return new Response('Solicitação inválida.', { status: 403, headers: privateHeaders });
+  }
+}
+if (method !== 'GET' && method !== 'HEAD' && method !== 'POST') {
+  return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD, POST' } });
+}
+
+let productName = '';
+let message = 'Não foi possível identificar qual acesso você quer renovar. Consulte suas opções antes de continuar.';
+let title = 'Escolha como continuar';
+let alreadyRenewed = false;
+
+try {
+  const intent = await resolveRenewalIntent({
+    query: Astro.url.searchParams,
+    getOwnedAnchor: (id) => getOwnedRenewalAnchor(user.id, id),
+    hasReplacement: (anchor) => hasRenewalReplacement(user.id, anchor),
+  });
+
+  if (intent.kind === 'renewed') {
+    title = 'Seu acesso já foi renovado';
+    message = 'Este link se refere a um período anterior. Confira seu acesso no painel.';
+    alreadyRenewed = true;
+  } else if (intent.kind === 'eligible') {
+    productName = PRODUCT_LABELS[intent.productType];
+    title = 'Renovar acesso';
+    message = `Confirme se quer renovar seu acesso a ${productName} antes de abrir o pagamento.`;
+    // O GET nunca cria checkout: clientes de e-mail costumam abrir links automaticamente.
+    if (method === 'POST') {
       const response = await createCheckoutResponse({
         request: Astro.request,
         user,
         url: Astro.url,
         renewal: true,
-        etapa: Astro.url.searchParams.get('etapa'),
-        productType: renewalProductType(latest.product_type),
+        etapa: intent.etapa,
+        productType: intent.productType,
       });
 
-      const data = (await response.json().catch(() => null)) as {
+      const data = await response.json().catch(() => null) as {
         url?: string | null;
         bypass?: boolean;
         redirectUrl?: string;
         error?: string;
       } | null;
+      const destination = data?.bypass ? data.redirectUrl : data?.url;
+      if (response.ok && destination) return redirect(destination);
 
-      if (response.ok && data?.bypass && data.redirectUrl) {
-        redirectTo = data.redirectUrl;
-      } else if (response.ok && data?.url) {
-        redirectTo = data.url;
-      } else {
-        errorMessage = data?.error || 'Não foi possível iniciar a renovação.';
-      }
+      message = data?.error || 'Não foi possível iniciar a renovação. Tente de novo em instantes.';
     }
-  } catch (err) {
-    console.error('[renovar] Falha ao iniciar checkout:', err);
-    errorMessage = 'Não foi possível iniciar a renovação. Tente de novo em instantes.';
   }
+} catch {
+  message = 'Não foi possível conferir a renovação. Tente de novo em instantes.';
 }
-
-if (redirectTo) {
-  return Astro.redirect(redirectTo);
-}
-
-Astro.response.headers.set('Cache-Control', 'no-store');
 ---
 
 <AppLayout title="Renovar acesso">
-  <div class="max-w-lg mx-auto mt-16 text-center space-y-6 pb-16 flex flex-col items-center">
-    <h1 class="font-cinzel text-2xl text-white">Não foi possível renovar</h1>
-    <p class="text-gray-400">{errorMessage}</p>
-    <RenovarComprarButton client:load />
+  <div class="max-w-lg mx-auto mt-16 px-4 text-center space-y-6 pb-16 flex flex-col items-center">
+    <h1 class="font-cinzel text-2xl text-white">{title}</h1>
+    <p class="text-gray-400">{message}</p>
+    {productName && (
+      <form method="POST" action={nextPath}>
+        <button type="submit" class="rounded-full bg-[#D4AF37] hover:bg-[#E3BE4A] px-6 py-3 font-semibold text-[#111111]">
+          Renovar {productName}
+        </button>
+      </form>
+    )}
+    {alreadyRenewed ? <a class="underline" href="/app">Ir para meu painel</a> :
+      <a class="underline" href="/comprar">Ver opções de acesso</a>}
   </div>
 </AppLayout>
