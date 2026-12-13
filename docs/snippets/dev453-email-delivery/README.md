@@ -1,0 +1,14 @@
+# DEV-453: ensaio do registro de entrega e de alertas
+
+Protótipo em PostgreSQL descartável, fora das migrations e sem runtime. O ensaio alimenta fatos sintéticos, não inicia servidor e não envia mensagens.
+
+- **Recibo não é entrega.** Use o identificador do SES no recibo SMTP e no evento do SES (não o ID MIME), ou o ID retornado pela API transacional do Brevo e pelo seu evento. A correlação precisa isolar provedor, conta/configuração e ambiente; o ensaio usa uma chave derivada de um identificador fictício, sem e-mail ou payload bruto. No adaptador real, autentique a origem, valide o tópico/configuration set ou conta apropriados, use uma chave opaca consistente e restrinja a integração a envios individuais antes de correlacionar por ID de mensagem.
+- **Guarde os fatos.** Uma entrega ao servidor ainda pode ser seguida de rejeição definitiva. A rejeição prevalece para triagem, sem apagar a entrega anterior. Um evento que chega antes do recibo fica sem correlação e sem alerta até o recibo aparecer. Um 2xx do n8n não é recibo do provedor. Ausência de prova e adiamento não comprovam rejeição; não reenvie automaticamente.
+- **Grave a intenção, não prometa entrega única.** O registro cria ao máximo uma intenção de alerta por mensagem correlacionada e guarda o evento e a intenção na mesma transação. Restrições únicas protegem o registro; o ensaio reabre o banco para testar replay. Ainda falta prova com duas conexões reais disputando a mesma mensagem e uma estratégia de envio e confirmação do alerta que trate timeout sem presumir sucesso ou reenviar às cegas.
+- **Não publique este SQL.** Antes de qualquer migração ou ativação, aprove retenção curta e observabilidade, homologue callback autenticado e eventos autênticos de cada provedor em TESTE, compare os IDs do SMTP versus API do SES, e valide o envio de alerta sanitizado a um destino isolado. A integração n8n atual e seus alertas de erro de execução ficam intactos.
+
+## Rodar em uma pasta temporária
+
+Copie apenas `ledger.sql` e `rehearsal.mjs` para uma pasta descartável sem configurações do produto. Instale o PGlite ali (`npm install --no-save --ignore-scripts @electric-sql/pglite@0.6.3`) e rode `node rehearsal.mjs`. O teste cria, fecha, reabre e apaga seu próprio banco local; não aceita DSN. Esperado: 4 mensagens fictícias, 7 fatos retidos e 2 intenções de alerta, sem emissão.
+
+Referências: [SES: entrega e rejeição assíncrona](https://docs.aws.amazon.com/ses/latest/dg/send-email-concepts-deliverability.html), [Brevo: relatório transacional](https://developers.brevo.com/reference/get-email-event-report), [PostgreSQL: INSERT](https://www.postgresql.org/docs/15/sql-insert.html).
