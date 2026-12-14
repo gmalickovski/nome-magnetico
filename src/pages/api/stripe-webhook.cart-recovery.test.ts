@@ -24,6 +24,11 @@ const releaseCalls: Array<{ userId: string; productType: string }> = [];
 const fixtureUserId = 'abf00000-0000-4000-8000-000000000001';
 let notifyOk = true;
 let disputeSubscription: Record<string, unknown> | null = null;
+let refundAmount = 0;
+let refundRows: { id: string; amount: number; status: string; charge: string; currency: string }[] = [];
+let refundStored = false;
+let refundsUnavailable = false;
+let refundWrites = 0;
 const chargebackDeliveries = new Map<string, { token: string; sent: boolean }>();
 let chargebackStoreFailure: 'claim' | 'mark' | null = null;
 const couponChanges: string[][] = [];
@@ -49,7 +54,11 @@ mock.module('../../backend/payments/stripe', {
   namedExports: {
     constructWebhookEvent: () => constructedEvent,
     stripe: {
-      charges: { retrieve: async () => ({ metadata: { product_type: 'nome_bebe', user_id: fixtureUserId } }) },
+      charges: { retrieve: async (id: string) => id === 'ch_dev476' ? ({
+        id, payment_intent: 'pi_dev476', status: 'succeeded', currency: 'brl',
+        amount_captured: 9800, amount_refunded: refundAmount, refunded: refundAmount === 9800,
+      }) : ({ metadata: { product_type: 'nome_bebe', user_id: fixtureUserId } }) },
+      refunds: { async *list() { if (refundsUnavailable) throw new Error('fixture Stripe read failed'); yield* refundRows; } },
       paymentIntents: {
         retrieve: async (id: string) => ({
           metadata: { product_type: 'nome_empresa', user_id: fixtureUserId },
@@ -86,8 +95,15 @@ mock.module('../../backend/db/subscriptions', {
       if (subscriptionFailure === 'after-write') throw new Error('fixture result lost after write');
       return { subscription: {}, created };
     },
-    refundSubscription: async () => {},
-    getSubscriptionByPaymentIntent: async () => disputeSubscription,
+    refundSubscription: async () => {
+      if (refundStored) return false;
+      refundStored = true;
+      refundWrites++;
+      return true;
+    },
+    getSubscriptionByPaymentIntent: async (id: string) => id === 'pi_dev476'
+      ? (refundStored ? null : { id: 'sub_dev476', user_id: fixtureUserId, product_type: 'nome_social', payment_provider: 'stripe' })
+      : disputeSubscription,
   },
 });
 
@@ -788,5 +804,52 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     await dispatchWebhook(true);
     assert.equal(notifyCalls.some((c) => c.event === 'cart.abandoned'), false);
     assert.deepEqual(releaseCalls, [{ userId: 'user-1', productType: 'nome_social' }]);
+  });
+});
+
+describe('DEV-476 · integridade de acesso em reembolsos Stripe', () => {
+  const partial = { id: 're_parcial', amount: 4800, status: 'succeeded', charge: 'ch_dev476', currency: 'brl' };
+  const remaining = { id: 're_resto', amount: 5000, status: 'succeeded', charge: 'ch_dev476', currency: 'brl' };
+  const event = (type: string, id = 'evt_dev476') => ({
+    id, type, livemode: false, data: { object: type === 'charge.refunded'
+      ? { object: 'charge', id: 'ch_dev476', payment_intent: 'pi_dev476', amount_refunded: 4800 }
+      : { object: 'refund', id: 're_resto', charge: 'ch_dev476', payment_intent: 'pi_dev476' } },
+  });
+  beforeEach(() => {
+    refundAmount = 0; refundRows = []; refundStored = false;
+    refundsUnavailable = false; refundWrites = 0; notifyCalls.length = 0; sentryCalls.length = 0;
+  });
+  it('um reembolso parcial não revoga acesso ou envia confirmação', async () => {
+    refundAmount = 4800; refundRows = [partial]; constructedEvent = event('charge.refunded');
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(notifyCalls, []);
+  });
+  it('um total aparente com parte pendente, requerendo ação, falha ou cancelada preserva acesso', async () => {
+    refundAmount = 9800; constructedEvent = event('charge.refunded');
+    for (const status of ['pending', 'requires_action', 'failed', 'canceled', 'unknown']) {
+      refundRows = [partial, { ...remaining, status }];
+      assert.equal((await dispatchWebhook()).status, 200);
+    }
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(notifyCalls, []);
+  });
+  it('acumula dois estornos concluídos e confirma uma vez com atualização e replay concorrentes', async () => {
+    refundAmount = 9800; refundRows = [remaining, partial]; constructedEvent = event('refund.updated');
+    const results = await Promise.all([dispatchWebhook(), dispatchWebhook()]);
+    assert.ok(results.every(r => r.status === 200));
+    constructedEvent = event('charge.refunded', 'evt_antigo_fora_de_ordem');
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal(refundWrites, 1);
+    assert.deepEqual(notifyCalls.map(({event,payload}) => [event,payload.amount]), [['payment.refunded', 9800]]);
+  });
+  it('pede nova entrega se o Stripe está indisponível, sem revogar antes da prova', async () => {
+    refundAmount = 9800; refundsUnavailable = true; constructedEvent = event('refund.updated');
+    assert.equal((await dispatchWebhook()).status, 503);
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(sentryCalls.at(-1)?.extra, { tipo_evento: 'refund.updated', etapa: 'reconciliar_reembolso' });
+    refundsUnavailable = false; refundRows = [remaining, partial];
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal(refundWrites, 1);
   });
 });

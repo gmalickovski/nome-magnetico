@@ -39,7 +39,8 @@ import { drainPurchaseDeliveries, enqueuePurchase } from '../../backend/analytic
 import { parsePurchaseKind } from '../../backend/payments/renewal';
 import { captureFluxoException } from '../../sentry/fluxo';
 import { invalidateUserSubscriptionsCache } from '../../backend/cache/memo';
-import { buildDashboardRefundPayload, isAppInitiatedRefund } from '../../backend/payments/refund-notify';
+import { buildDashboardRefundPayload } from '../../backend/payments/refund-notify';
+import { readSettledFullRefund, stripeObjectId } from '../../backend/payments/refund-settlement';
 import { getPublicBaseUrl } from '../../utils/public-url';
 import { productAnalysisAppPath } from '../../backend/payments/checkout-access';
 import { shouldNotifyAdminSlackForProvider } from '../../backend/payments/admin-slack';
@@ -622,58 +623,54 @@ export const POST: APIRoute = async ({ request }) => {
         break;
       }
 
-      // Reembolso manual feito diretamente no Dashboard Stripe → revogar acesso
-      case 'charge.refunded': {
-        const charge = event.data.object as {
-          payment_intent?: string | null;
-          amount_refunded?: number | null;
-          refunds?: { data?: Array<{ id: string; metadata?: Record<string, string> | null }> };
-        };
-        const paymentIntentId = typeof charge.payment_intent === 'string'
-          ? charge.payment_intent
-          : null;
+      case 'charge.refunded':
+      case 'charge.refund.updated':
+      case 'refund.created':
+      case 'refund.updated': {
+        const snapshot = event.data.object;
+        const chargeId = snapshot.object === 'charge' ? snapshot.id : stripeObjectId(snapshot.charge);
+        const paymentIntentId = stripeObjectId(snapshot.payment_intent);
+        if (!chargeId || !paymentIntentId) break;
 
-        if (paymentIntentId) {
-          const subscription = await getSubscriptionByPaymentIntent(paymentIntentId);
-          if (subscription) {
-            const stripeRefundId = charge.refunds?.data?.[0]?.id ?? null;
-            await refundSubscription(subscription.id, stripeRefundId, 'Reembolso via Stripe Dashboard');
-            invalidateUserSubscriptionsCache(subscription.user_id);
-            console.log('[stripe-webhook] Acesso revogado por reembolso manual:', subscription.id);
-            // DEV-163: avisa o cliente (n8n) só quando o reembolso não veio do próprio app.
-            if (!isAppInitiatedRefund(charge)) {
-              try {
-                const refundProfile = await getProfile(subscription.user_id);
-                if (refundProfile) {
-                  await notify(
-                    'payment.refunded',
-                    buildDashboardRefundPayload({
-                      charge,
-                      profile: refundProfile,
-                      userId: subscription.user_id,
-                      productType: subscription.product_type,
-                      productName: PRODUCT_NAMES[subscription.product_type as ProductType],
-                      amountPaidCents: subscription.amount_paid,
-                      skipAdminSlack: !shouldNotifyAdminSlackForProvider(subscription.payment_provider),
-                    }),
-                  );
-                }
-              } catch (err) {
-                console.error('[stripe-webhook] Falha ao avisar reembolso:', err);
-              }
-            }
-            try {
-              await publishAccessAttributes({
-                event: 'marketing.access_refunded',
-                origem: 'reembolso',
+        const subscription = await getSubscriptionByPaymentIntent(paymentIntentId);
+        if (!subscription) break;
+        const settled = await readSettledFullRefund(stripe, { chargeId, paymentIntentId });
+        if (!settled) break;
+
+        const changed = await refundSubscription(subscription.id, settled.refundId, 'Reembolso integral confirmado pelo Stripe');
+        if (!changed) break;
+        invalidateUserSubscriptionsCache(subscription.user_id);
+
+        // App and webhook compete for the same atomic transition. Only the winner
+        // sends the confirmation, including when a pending app refund settles later.
+        try {
+          const refundProfile = await getProfile(subscription.user_id);
+          if (refundProfile) {
+            await notify(
+              'payment.refunded',
+              buildDashboardRefundPayload({
+                charge: { amount_refunded: settled.amount },
+                profile: refundProfile,
                 userId: subscription.user_id,
                 productType: subscription.product_type,
-                subscription,
-              });
-            } catch (err) {
-              console.error('[stripe-webhook] Falha ao enviar atributos de acesso:', err);
-            }
+                productName: PRODUCT_NAMES[subscription.product_type as ProductType],
+                skipAdminSlack: !shouldNotifyAdminSlackForProvider(subscription.payment_provider),
+              }),
+            );
           }
+        } catch (err) {
+          console.error('[stripe-webhook] Falha ao avisar reembolso:', err);
+        }
+        try {
+          await publishAccessAttributes({
+            event: 'marketing.access_refunded',
+            origem: 'reembolso',
+            userId: subscription.user_id,
+            productType: subscription.product_type,
+            subscription,
+          });
+        } catch (err) {
+          console.error('[stripe-webhook] Falha ao enviar atributos de acesso:', err);
         }
         break;
       }
@@ -743,6 +740,12 @@ export const POST: APIRoute = async ({ request }) => {
       }
     }
   } catch (err) {
+    if (['charge.refunded', 'charge.refund.updated', 'refund.created', 'refund.updated'].includes(event.type)) {
+      captureFluxoException('stripe_webhook', new Error('refund_reconciliation_failed'), {
+        tipo_evento: event.type, etapa: 'reconciliar_reembolso',
+      });
+      return new Response('Falha temporária ao reconciliar o reembolso', { status: 503 });
+    }
     console.error('[stripe-webhook] Erro ao processar evento:', event.type, err);
     // Assinatura inválida já devolveu 400 acima. Aqui é falha de Stripe/Supabase/n8n.
     if (accessPersistenceFailedSessionId !== undefined) {

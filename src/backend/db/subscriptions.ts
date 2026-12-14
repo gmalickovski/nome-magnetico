@@ -383,9 +383,9 @@ export async function refundSubscription(
   subscriptionId: string,
   stripeRefundId: string | null,
   reason?: string
-): Promise<void> {
+): Promise<boolean> {
   const now = new Date().toISOString();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('subscriptions')
     .update({
       refunded_at: now,
@@ -393,9 +393,14 @@ export async function refundSubscription(
       refund_stripe_refund_id: stripeRefundId,
       refund_reason: reason ?? null,
     })
-    .eq('id', subscriptionId);
+    .eq('id', subscriptionId)
+    .is('refunded_at', null)
+    .select('id')
+    .maybeSingle();
 
   if (error) throw error;
+  // Only the caller that won the transition may publish its side effects.
+  return data !== null;
 }
 
 /**
@@ -410,10 +415,10 @@ export async function getSubscriptionByPaymentIntent(
     .eq('stripe_payment_intent_id', paymentIntentId)
     .is('refunded_at', null)
     .limit(1)
-    .single();
+    .maybeSingle();
 
-  if (error) return null;
-  return data as Subscription;
+  if (error) throw error;
+  return (data as Subscription | null) ?? null;
 }
 
 /**

@@ -4,6 +4,9 @@ import { beforeEach, describe, it, mock } from 'node:test';
 const notifyCalls: { event: string; payload: Record<string, unknown> }[] = [];
 const callOrder: string[] = [];
 let notifyReturnValue = true;
+let stripeStatus = 'succeeded';
+let providerConfirmed = true;
+let winsWrite = true;
 
 const subscription = {
   id: '00000000-0000-4000-8000-000000000001',
@@ -19,6 +22,7 @@ mock.module('../../backend/db/subscriptions', {
     getRefundableSubscriptions: async () => [subscription],
     refundSubscription: async () => {
       callOrder.push('refundSubscription');
+      return winsWrite;
     },
   },
 });
@@ -27,9 +31,17 @@ mock.module('../../backend/payments/stripe', {
   namedExports: {
     createRefund: async () => {
       callOrder.push('createRefund');
-      return { id: 're_1' };
+      return { id: 're_1', status: stripeStatus, charge: 'ch_test_refund' };
     },
+    stripe: {},
     PRODUCT_NAMES: { nome_social: 'Nome Social' },
+  },
+});
+
+mock.module('../../backend/payments/refund-settlement', {
+  namedExports: {
+    stripeObjectId: (value: string) => value,
+    readSettledFullRefund: async () => providerConfirmed ? { refundId: 're_1', amount: 9800 } : null,
   },
 });
 
@@ -61,6 +73,9 @@ describe('request-refund · provider test', () => {
     notifyCalls.length = 0;
     callOrder.length = 0;
     notifyReturnValue = true;
+    stripeStatus = 'succeeded';
+    providerConfirmed = true;
+    winsWrite = true;
     subscription.stripe_payment_intent_id = null;
   });
 
@@ -148,6 +163,42 @@ describe('request-refund · provider test', () => {
     assert.equal(body.success, true);
     assert.ok(callOrder.includes('createRefund'), 'createRefund foi chamado com sucesso');
     assert.ok(callOrder.includes('refundSubscription'), 'refundSubscription foi chamado com sucesso');
+  });
+
+  const requestRefund = () => POST({
+    request: new Request('http://localhost/api/request-refund', {
+      method: 'POST',
+      body: JSON.stringify({ subscriptionId: subscription.id }),
+    }),
+    locals: { user: { id: 'user-1', email: 'test@example.com' } },
+  } as never);
+
+  it('não encerra nem confirma enquanto o Stripe está pendente ou não comprova o total', async () => {
+    subscription.stripe_payment_intent_id = 'pi_test_123';
+    stripeStatus = 'pending';
+    assert.equal((await requestRefund()).status, 202);
+    stripeStatus = 'succeeded';
+    providerConfirmed = false;
+    assert.equal((await requestRefund()).status, 202);
+    assert.equal(callOrder.includes('refundSubscription'), false);
+    assert.deepEqual(notifyCalls.map(({event}) => event), ['refund.requested', 'refund.requested']);
+  });
+
+  it('não altera acesso nem dá confirmação para falhado ou cancelado', async () => {
+    subscription.stripe_payment_intent_id = 'pi_test_123';
+    for (const status of ['failed', 'canceled']) {
+      stripeStatus = status;
+      assert.equal((await requestRefund()).status, 409);
+    }
+    assert.equal(callOrder.includes('refundSubscription'), false);
+    assert.deepEqual(notifyCalls.map(({event}) => event), ['refund.requested', 'refund.requested']);
+  });
+
+  it('não duplica a confirmação quando o webhook gravou primeiro', async () => {
+    subscription.stripe_payment_intent_id = 'pi_test_123';
+    winsWrite = false;
+    assert.deepEqual(await (await requestRefund()).json(), { success: true, status: 'confirmed' });
+    assert.deepEqual(notifyCalls.map(({event}) => event), ['refund.requested']);
   });
 
   it('DEV-259: amount_paid null vira amount 0 e amount_formatted R$ 0,00 nos 2 eventos', async () => {

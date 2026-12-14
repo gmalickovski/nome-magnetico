@@ -34,7 +34,7 @@ export function RefundRequestForm({ subscriptions }: Props) {
   const [reason, setReason] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<'pending' | 'confirmed' | null>(null);
   const [error, setError] = useState('');
 
   if (subscriptions.length === 0) {
@@ -60,11 +60,11 @@ export function RefundRequestForm({ subscriptions }: Props) {
     return (
       <div className="bg-white/3 rounded-2xl p-8 text-center">
         <div className="text-4xl mb-4">✅</div>
-        <h2 className="font-cinzel text-xl font-bold text-white mb-3">Reembolso Solicitado</h2>
+        <h2 className="font-cinzel text-xl font-bold text-white mb-3">{done === 'pending' ? 'Pedido de reembolso recebido' : 'Reembolso confirmado'}</h2>
         <p className="text-gray-400 text-sm leading-relaxed max-w-md mx-auto">
-          Seu reembolso foi processado. O valor será estornado em até 10 dias úteis,
-          podendo levar até 2 faturas para aparecer no cartão de crédito.
-          Você receberá uma confirmação por e-mail.
+          {done === 'pending'
+            ? 'Seu acesso permanece disponível até a confirmação do reembolso. Se precisar acompanhar o pedido, fale com o suporte.'
+            : 'A devolução foi confirmada pelo meio de pagamento usado na compra. O prazo para aparecer pode variar.'}
         </p>
         <a
           href="/comprar"
@@ -92,7 +92,7 @@ export function RefundRequestForm({ subscriptions }: Props) {
       if (!res.ok) {
         setError(data.error ?? 'Erro inesperado. Tente novamente.');
       } else {
-        setDone(true);
+        setDone(res.status === 202 || data.status === 'pending' ? 'pending' : 'confirmed');
       }
     } catch {
       setError('Falha de conexão. Tente novamente.');
