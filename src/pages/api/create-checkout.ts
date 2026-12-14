@@ -13,7 +13,7 @@ import {
   renewalUtmCampaign,
 } from '../../backend/payments/renewal';
 import { getGaClientIdFromRequest } from '../../backend/analytics/ga4';
-import { createPaidCheckoutReference, paidAttributionEnabled, readPaidCampaignProperties } from '../../backend/analytics/paid-attribution';
+import { createPaidCheckoutReference, readPaidCampaignProperties } from '../../backend/analytics/paid-attribution';
 import {
   captureServerEvent,
   resolveCheckoutDistinctId,
@@ -41,6 +41,7 @@ const schema = z.object({
   couponCode: z.string().optional(),
   ph_distinct_id: z.string().optional(),
   ph_session_id: z.string().trim().max(200).optional(),
+  analytics_consent: z.literal(true).optional(),
   ph_analytics_consent: z.literal(true).optional(),
   /** DEV-345: caminho do chat; valor fora da lista é ignorado. */
   caminho: z.enum(CHAT_CAMINHOS).optional().catch(undefined),
@@ -88,6 +89,20 @@ export async function createCheckoutResponse(args: {
     } catch {
       return json({ error: 'Body inválido' }, 400);
     }
+  } else if (request.headers.get('content-type')?.split(';', 1)[0] === 'application/x-www-form-urlencoded') {
+    // Renovação usa o POST nativo e o produto continua vindo exclusivamente da intenção validada.
+    // Telemetria inválida ou indisponível nunca deve impedir a cobrança.
+    try {
+      const form = await request.formData();
+      const distinctId = form.get('ph_distinct_id');
+      if (form.get('ph_analytics_consent') === '1' && typeof distinctId === 'string') {
+        payload = {
+          ph_analytics_consent: true,
+          ph_distinct_id: resolveCheckoutDistinctId({ phDistinctId: distinctId, analyticsConsent: true }),
+          ph_session_id: sanitizePostHogSessionId(form.get('ph_session_id')),
+        };
+      }
+    } catch { /* POST de renovação funciona sem telemetria. */ }
   }
 
   const payloadObject =
@@ -332,6 +347,10 @@ export async function createCheckoutResponse(args: {
       couponReservationId = reservation;
     }
 
+    const paidAttributionRef = isRenewal ? undefined : await createPaidCheckoutReference(request);
+    const gaClientId = !paidAttributionRef && parsed.data.analytics_consent
+      ? getGaClientIdFromRequest(request)
+      : undefined;
     const session = await createCheckoutSession({
       userId: user.id,
       userEmail: user.email ?? '',
@@ -347,8 +366,9 @@ export async function createCheckoutResponse(args: {
       singleUseCheckout: couponValidation?.singleUseCheckout,
       couponCode: couponReservationId ? couponValidation?.code : undefined,
       couponReservationId,
-      gaClientId: paidAttributionEnabled() ? undefined : getGaClientIdFromRequest(request),
-      paidAttributionRef: isRenewal ? undefined : await createPaidCheckoutReference(request),
+      gaClientId,
+      gaAnalyticsConsent: Boolean(gaClientId),
+      paidAttributionRef,
       phDistinctId,
       phSessionId,
       phCaminho: phDistinctId ? parsed.data.caminho : undefined,

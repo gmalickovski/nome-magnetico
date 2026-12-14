@@ -160,11 +160,6 @@ mock.module('../../backend/payments/prices', {
   },
 });
 
-mock.module('../../backend/analytics/ga4', {
-  namedExports: {
-    getGaClientIdFromRequest: () => undefined,
-  },
-});
 
 mock.module('../../backend/analytics/posthog-server', {
   namedExports: {
@@ -197,11 +192,11 @@ mock.module('../../utils/public-url', {
 
 const { createCheckoutResponse } = await import('./create-checkout');
 
-function post(body: object, userOverrides: { email_confirmed_at?: string | null } = {}) {
+function post(body: object, userOverrides: { email_confirmed_at?: string | null } = {}, cookie = '') {
   return createCheckoutResponse({
     request: new Request('http://localhost/api/create-checkout', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', cookie },
       body: JSON.stringify(body),
     }),
     user: {
@@ -320,6 +315,16 @@ describe('create-checkout · DEV-239', () => {
     assert.equal(testCheckoutCalls.length, 0);
     assert.deepEqual(routeReports, []);
     assert.deepEqual(generalCaptures, []);
+  });
+
+  it('checkout sem snapshot preserva identidade GA4 apenas com consentimento explícito e cookie válido', async () => {
+    allowStripeSession = true;
+    const body = { product_type: 'nome_social' };
+    for (const [consent, cookie] of [[true, '_ga=GA1.1.12.34'], [undefined, '_ga=GA1.1.12.34'], [true, '_ga=%ZZ'], [true, '']] as const) {
+      assert.equal((await post({ ...body, analytics_consent: consent }, {}, cookie)).status, 200);
+    }
+    assert.deepEqual(stripeSessionCalls.map((call) => call.gaClientId), ['12.34', undefined, undefined, undefined]);
+    assert.deepEqual(stripeSessionCalls.map((call) => call.gaAnalyticsConsent), [true, false, false, false]);
   });
 
   it('DEV-276: só encaminha distinct_id e sessão ao Stripe com consentimento', async () => {
@@ -523,5 +528,25 @@ describe('create-checkout · DEV-239', () => {
       chosen_signature: 'X'.repeat(81),
     });
     assert.equal(res.status, 400);
+  });
+  it('POST nativo de renovação aceita SDK pronto consentido sem confiar em produto ou bloquear quando o SDK falta', async () => {
+    allowStripeSession = true;
+    const id = '019af9f2-48f0-7a88-9a68-3c0202feb366';
+    const request = (fields: Record<string, string>) => createCheckoutResponse({
+      request: new Request('http://localhost/app/renovar', { method: 'POST', body: new URLSearchParams(fields) }),
+      user: { id: 'user-1', email: 'buyer@example.test', email_confirmed_at: '2026-10-01T00:00:00.000Z' },
+      url: new URL('http://localhost/app/renovar'),
+      renewal: true,
+      productType: 'nome_social',
+    });
+    for (const fields of [
+      { ph_analytics_consent: '1', ph_distinct_id: 'visitor', ph_session_id: id, product_type: 'nome_bebe' },
+      {},
+      { ph_distinct_id: 'visitor', ph_session_id: id },
+      { ph_analytics_consent: '1', ph_distinct_id: 'fixture@example.test', ph_session_id: id },
+    ]) assert.equal((await request(fields as Record<string, string>)).status, 200);
+    assert.deepEqual(stripeSessionCalls.map((c) => c.phDistinctId), ['visitor', undefined, undefined, undefined]);
+    assert.deepEqual(stripeSessionCalls.map((c) => c.phSessionId), [id, undefined, undefined, undefined]);
+    assert.ok(stripeSessionCalls.every((c) => c.productType === 'nome_social' && c.purchaseKind === 'renewal'));
   });
 });

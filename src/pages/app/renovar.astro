@@ -94,7 +94,7 @@ try {
     <h1 class="font-cinzel text-2xl text-white">{title}</h1>
     <p class="text-gray-400">{message}</p>
     {productName && (
-      <form method="POST" action={nextPath}>
+      <form method="POST" action={nextPath} data-renewal-checkout>
         <button type="submit" class="rounded-full bg-[#D4AF37] hover:bg-[#E3BE4A] px-6 py-3 font-semibold text-[#111111]">
           Renovar {productName}
         </button>
@@ -105,3 +105,27 @@ try {
       <a class="underline" href="/comprar">Ver opções de acesso</a>}
   </div>
 </AppLayout>
+
+
+<script>
+  import { getPostHogDistinctId, getPostHogSessionId } from '../../frontend/lib/analytics';
+
+  // Leia o SDK apenas na hora de enviar. Sem espera, IDs próprios ou dependência de JS para pagar.
+  function attachRenewalTracking() {
+    for (const form of document.querySelectorAll<HTMLFormElement>('form[data-renewal-checkout]')) {
+      if (form.dataset.trackingAttached) continue;
+      form.dataset.trackingAttached = '1';
+      form.addEventListener('formdata', (event) => {
+        const distinctId = getPostHogDistinctId();
+        if (!distinctId) return;
+        event.formData.set('ph_analytics_consent', '1');
+        event.formData.set('ph_distinct_id', distinctId);
+        const sessionId = getPostHogSessionId();
+        if (sessionId) event.formData.set('ph_session_id', sessionId);
+      });
+    }
+  }
+
+  attachRenewalTracking();
+  document.addEventListener('astro:page-load', attachRenewalTracking);
+</script>
