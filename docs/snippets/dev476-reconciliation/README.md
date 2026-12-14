@@ -47,3 +47,13 @@ No Chromium com sessão Auth injetada, Checkout de cartão Sandbox, pedido pela 
 O ensaio separado de n8n manual com estados sintéticos e Mailtrap Sandbox comprovou zero mensagens antes do envio, uma confirmação, uma correção e nenhuma duplicata. Mensagens removidas e fluxo arquivado. Falta um consumidor automático da fila com reserva, correlação de recibos e reconciliação de resultados ambíguos. O sink de ensaio não deve ser instalado. Também falta um destino HTTPS isolado com segredo próprio, os eventos do SOP e prova de nova tentativa automática após 503. O único destino observado estava desativado e apontava à produção. Não o reutilizar. Revisar também os leitores de sql-readers.md antes de liberar.
 
 No rollback, manter a fila e o gatilho desta versão até resolver também as reservas e respostas ambíguas. O consumidor antigo espera linhas independentes por estado e não interpreta o novo formato. Suspender consumo antes de trocar versões e preservar o vínculo da chave de transporte com cada episódio. Retomar apenas com leitores e consumidor compatíveis.
+
+## DEV-478 · débito concorrente de cota
+
+Depende do esquema e do leitor MCP de DEV-476. Integrar o #309 primeiro e manter tráfego fechado até conferir as duas revisões. Em instalação conjunta, seguir a ordem numérica 20261214145129 → 20261214145240 → 20261214151631 → 20261214213500. A última restringe somente as tabelas e o gatilho de reembolso. Em instalação parcial, conferir histórico e aplicar apenas a versão ausente com aprovação explícita. Não usar sincronização em massa.
+
+A versão 20261214151631 preserva assinatura, proprietário, ACL e retorno. Trava o token antes de calcular saldo e mantém leitura compartilhada da assinatura durante o débito. Custo negativo ou nulo é inválido. Custo zero continua permitido para verificação. O SQL é idêntico ao registrado em TESTE, onde a última unidade disputada resultou em um sucesso e uma recusa com saldo final de 5 usados em 5. As fixtures foram removidas. A prova cobre a RPC, sem transporte HTTP do MCP.
+
+No cluster descartável acima, após o ensaio nativo, crie o banco vazio dev476_quota e execute `node docs/snippets/dev476-reconciliation/quota-test.cjs` com os mesmos parâmetros de socket. O teste instala a referência de DEV-476 antes da revisão, compara ACL e resultados e verifica o bloqueio entre duas sessões.
+
+Para reverter, suspender chamadas, esperar as transações, confirmar que não houve revisão posterior e comparar o checkpoint de proprietário, ACL e corpo. Restaurar apenas a função de 20261214145240 em transação. Conferir consumo e privilégios sem modificar tokens. A versão anterior preserva a restrição de reembolso mas reintroduz a corrida, portanto manter chamadas serializadas ou suspensas até corrigir.
