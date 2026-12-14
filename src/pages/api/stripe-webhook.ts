@@ -20,8 +20,6 @@ import {
 } from '../../backend/payments/cart-recovery-emit';
 import {
   createSubscription,
-  refundSubscription,
-  getSubscriptionByPaymentIntent,
 } from '../../backend/db/subscriptions';
 import { getProfile } from '../../backend/db/users';
 import { notify, publishAccessAttributes } from '../../backend/notifications/notify';
@@ -39,8 +37,8 @@ import { drainPurchaseDeliveries, enqueuePurchase } from '../../backend/analytic
 import { parsePurchaseKind } from '../../backend/payments/renewal';
 import { captureFluxoException } from '../../sentry/fluxo';
 import { invalidateUserSubscriptionsCache } from '../../backend/cache/memo';
-import { buildDashboardRefundPayload } from '../../backend/payments/refund-notify';
-import { readSettledFullRefund, stripeObjectId } from '../../backend/payments/refund-settlement';
+import { reconcileRefund } from '../../backend/payments/refund-observation';
+import { stripeObjectId } from '../../backend/payments/refund-settlement';
 import { getPublicBaseUrl } from '../../utils/public-url';
 import { productAnalysisAppPath } from '../../backend/payments/checkout-access';
 import { shouldNotifyAdminSlackForProvider } from '../../backend/payments/admin-slack';
@@ -625,6 +623,7 @@ export const POST: APIRoute = async ({ request }) => {
 
       case 'charge.refunded':
       case 'charge.refund.updated':
+      case 'refund.failed':
       case 'refund.created':
       case 'refund.updated': {
         const snapshot = event.data.object;
@@ -632,46 +631,7 @@ export const POST: APIRoute = async ({ request }) => {
         const paymentIntentId = stripeObjectId(snapshot.payment_intent);
         if (!chargeId || !paymentIntentId) break;
 
-        const subscription = await getSubscriptionByPaymentIntent(paymentIntentId);
-        if (!subscription) break;
-        const settled = await readSettledFullRefund(stripe, { chargeId, paymentIntentId });
-        if (!settled) break;
-
-        const changed = await refundSubscription(subscription.id, settled.refundId, 'Reembolso integral confirmado pelo Stripe');
-        if (!changed) break;
-        invalidateUserSubscriptionsCache(subscription.user_id);
-
-        // App and webhook compete for the same atomic transition. Only the winner
-        // sends the confirmation, including when a pending app refund settles later.
-        try {
-          const refundProfile = await getProfile(subscription.user_id);
-          if (refundProfile) {
-            await notify(
-              'payment.refunded',
-              buildDashboardRefundPayload({
-                charge: { amount_refunded: settled.amount },
-                profile: refundProfile,
-                userId: subscription.user_id,
-                productType: subscription.product_type,
-                productName: PRODUCT_NAMES[subscription.product_type as ProductType],
-                skipAdminSlack: !shouldNotifyAdminSlackForProvider(subscription.payment_provider),
-              }),
-            );
-          }
-        } catch (err) {
-          console.error('[stripe-webhook] Falha ao avisar reembolso:', err);
-        }
-        try {
-          await publishAccessAttributes({
-            event: 'marketing.access_refunded',
-            origem: 'reembolso',
-            userId: subscription.user_id,
-            productType: subscription.product_type,
-            subscription,
-          });
-        } catch (err) {
-          console.error('[stripe-webhook] Falha ao enviar atributos de acesso:', err);
-        }
+        await reconcileRefund(stripe, chargeId, paymentIntentId);
         break;
       }
 
@@ -740,7 +700,7 @@ export const POST: APIRoute = async ({ request }) => {
       }
     }
   } catch (err) {
-    if (['charge.refunded', 'charge.refund.updated', 'refund.created', 'refund.updated'].includes(event.type)) {
+    if (['charge.refunded', 'charge.refund.updated', 'refund.created', 'refund.updated', 'refund.failed'].includes(event.type)) {
       captureFluxoException('stripe_webhook', new Error('refund_reconciliation_failed'), {
         tipo_evento: event.type, etapa: 'reconciliar_reembolso',
       });

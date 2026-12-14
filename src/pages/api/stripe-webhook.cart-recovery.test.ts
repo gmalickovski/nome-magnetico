@@ -27,6 +27,7 @@ let disputeSubscription: Record<string, unknown> | null = null;
 let refundAmount = 0;
 let refundRows: { id: string; amount: number; status: string; charge: string; currency: string }[] = [];
 let refundStored = false;
+let legacy = false;
 let refundsUnavailable = false;
 let refundWrites = 0;
 const chargebackDeliveries = new Map<string, { token: string; sent: boolean }>();
@@ -58,7 +59,7 @@ mock.module('../../backend/payments/stripe', {
         id, payment_intent: 'pi_dev476', status: 'succeeded', currency: 'brl',
         amount_captured: 9800, amount_refunded: refundAmount, refunded: refundAmount === 9800,
       }) : ({ metadata: { product_type: 'nome_bebe', user_id: fixtureUserId } }) },
-      refunds: { async *list() { if (refundsUnavailable) throw new Error('fixture Stripe read failed'); yield* refundRows; } },
+      refunds: { retrieve: async (id: string) => ({ ...refundRows.find(r => r.id === id), payment_intent: 'pi_dev476' }), async *list() { if (refundsUnavailable) throw new Error('fixture Stripe read failed'); for (const row of refundRows) yield { ...row, payment_intent: 'pi_dev476' }; } },
       paymentIntents: {
         retrieve: async (id: string) => ({
           metadata: { product_type: 'nome_empresa', user_id: fixtureUserId },
@@ -94,12 +95,6 @@ mock.module('../../backend/db/subscriptions', {
       paidOrders.add(stripeSessionId);
       if (subscriptionFailure === 'after-write') throw new Error('fixture result lost after write');
       return { subscription: {}, created };
-    },
-    refundSubscription: async () => {
-      if (refundStored) return false;
-      refundStored = true;
-      refundWrites++;
-      return true;
     },
     getSubscriptionByPaymentIntent: async (id: string) => id === 'pi_dev476'
       ? (refundStored ? null : { id: 'sub_dev476', user_id: fixtureUserId, product_type: 'nome_social', payment_provider: 'stripe' })
@@ -191,7 +186,11 @@ mock.module('../../sentry/fluxo', {
 mock.module('../../backend/db/supabase', {
   namedExports: {
     supabase: {
-      from: (table: string) => ({ upsert: async (record: Record<string, unknown>, options?: { onConflict: string; ignoreDuplicates: boolean }) => {
+      from: (table: string) => ({
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: legacy ? null : {
+          contract_id: 'sub_dev476', revision: 0, subscriptions: { user_id: fixtureUserId },
+        } }) }) }),
+        upsert: async (record: Record<string, unknown>, options?: { onConflict: string; ignoreDuplicates: boolean }) => {
         if (table === 'chat_checkout_choices') {
           assert.deepEqual(options, { onConflict: 'stripe_session_id', ignoreDuplicates: true });
           chatChoiceWrites.push(record);
@@ -200,6 +199,13 @@ mock.module('../../backend/db/supabase', {
         return { error: null };
       } }),
       async rpc(name: string, args: Record<string, unknown>) {
+        if (name === 'apply_refund_observation') {
+          const full = args.observed === 'full';
+          if (full === refundStored) return { data: 'unchanged' };
+          refundStored = full;
+          refundWrites++;
+          return { data: 'changed' };
+        }
         if (name === 'nm_enqueue_purchase') {
           if (conversionDbUnavailable) return { error: true };
           const id = String(args.p_order_id);
@@ -816,7 +822,7 @@ describe('DEV-476 · integridade de acesso em reembolsos Stripe', () => {
       : { object: 'refund', id: 're_resto', charge: 'ch_dev476', payment_intent: 'pi_dev476' } },
   });
   beforeEach(() => {
-    refundAmount = 0; refundRows = []; refundStored = false;
+    refundAmount = 0; refundRows = []; refundStored = false; legacy = false;
     refundsUnavailable = false; refundWrites = 0; notifyCalls.length = 0; sentryCalls.length = 0;
   });
   it('um reembolso parcial não revoga acesso ou envia confirmação', async () => {
@@ -829,7 +835,7 @@ describe('DEV-476 · integridade de acesso em reembolsos Stripe', () => {
     refundAmount = 9800; constructedEvent = event('charge.refunded');
     for (const status of ['pending', 'requires_action', 'failed', 'canceled', 'unknown']) {
       refundRows = [partial, { ...remaining, status }];
-      assert.equal((await dispatchWebhook()).status, 200);
+      assert.equal((await dispatchWebhook()).status, ['pending', 'requires_action'].includes(status) ? 200 : 503);
     }
     assert.equal(refundWrites, 0);
     assert.deepEqual(notifyCalls, []);
@@ -841,7 +847,29 @@ describe('DEV-476 · integridade de acesso em reembolsos Stripe', () => {
     constructedEvent = event('charge.refunded', 'evt_antigo_fora_de_ordem');
     assert.equal((await dispatchWebhook()).status, 200);
     assert.equal(refundWrites, 1);
-    assert.deepEqual(notifyCalls.map(({event,payload}) => [event,payload.amount]), [['payment.refunded', 9800]]);
+    assert.deepEqual(notifyCalls, []);
+  });
+  it('mantém falha tardia pendente de revisão em linha sem proveniência, inclusive após replay', async () => {
+    refundStored = true;
+    legacy = true;
+    refundRows = [{ ...remaining, status: 'failed' }];
+    constructedEvent = event('refund.failed');
+    for (let i = 0; i < 2; i++) {
+      const response = await dispatchWebhook();
+      assert.equal(response.status, 503);
+      assert.equal(sentryCalls.at(-1)?.extra?.etapa, 'reconciliar_reembolso');
+    }
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(notifyCalls, []);
+  });
+  it('uma falha antiga não desfaz outro reembolso integral liquidado', async () => {
+    refundStored = true;
+    refundAmount = 9800;
+    refundRows = [{ ...remaining, status: 'failed' }, { ...partial, amount: 9800 }];
+    constructedEvent = event('refund.failed');
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(notifyCalls, []);
   });
   it('pede nova entrega se o Stripe está indisponível, sem revogar antes da prova', async () => {
     refundAmount = 9800; refundsUnavailable = true; constructedEvent = event('refund.updated');

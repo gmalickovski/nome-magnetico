@@ -192,6 +192,7 @@ async function hasNonRefundedSubscription(userId: string): Promise<boolean> {
     .select('id')
     .eq('user_id', userId)
     .is('refunded_at', null)
+    .not('refund_blocked', 'is', true)
     .limit(1);
   if (error) throw error;
   return (data?.length ?? 0) > 0;
