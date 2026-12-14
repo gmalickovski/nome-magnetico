@@ -629,7 +629,7 @@ export default function AdminGeneralAnalysis() {
                     className="w-full"
                     placeholder="Ex: Mari&#10;Maria Santos&#10;Mariana Santos..."
                   />
-                  <p className="text-[10px] text-gray-500 mt-1">
+                  <p className="text-[10px] nm-ops-muted mt-1">
                     Se você informar nomes candidatos, eles entram no ranking de avaliação. Se deixar vazio, o sistema gerará variações automaticamente ao salvar.
                   </p>
                 </div>
@@ -791,7 +791,7 @@ export default function AdminGeneralAnalysis() {
             <div className="bg-white/[0.02] rounded-2xl p-4 sm:p-6 lg:p-12 border border-dashed border-white/10 text-center w-full flex flex-col items-center justify-center min-h-[150px] lg:min-h-full">
               <IconAnalises className="mb-3 h-8 w-8 text-[#f2ca50] lg:h-12 lg:w-12" />
               <h3 className="font-cinzel text-base lg:text-lg font-bold text-gray-300 mb-1 lg:mb-2">Aguardando Parâmetros</h3>
-              <p className="text-gray-500 text-xs lg:text-sm max-w-md mx-auto hidden lg:block">
+              <p className="nm-ops-muted text-xs lg:text-sm max-w-md mx-auto hidden lg:block">
                 Digite um nome e data de nascimento no formulário ao lado para acionar os cálculos matemáticos em tempo real.
               </p>
             </div>
@@ -799,7 +799,7 @@ export default function AdminGeneralAnalysis() {
 
           {/* ESTADO VAZIO: BEBÊ / EMPRESA (APENAS DESKTOP) */}
           {activeTab !== 'social' && !hasResults && !socialLoading && !babyLoading && !companyLoading && (
-            <div className="hidden lg:flex flex-col items-center justify-center h-full text-gray-600 font-cinzel text-sm">
+            <div className="hidden lg:flex flex-col items-center justify-center h-full nm-ops-muted font-cinzel text-sm">
               <AnalystIcon name="clock" className="mb-4 h-9 w-9 text-[#f2ca50]" />
               Preencha o formulário ao lado para gerar a análise.
             </div>
@@ -832,7 +832,7 @@ export default function AdminGeneralAnalysis() {
                         >
                           <div className="min-w-0">
                             <p className="font-cinzel text-base font-bold text-white">{candidate.nomeCompleto}</p>
-                            <p className="text-xs text-gray-500 mt-1">Mot: {candidate.motivacao} · Exp: {candidate.expressao} · Imp: {candidate.impressao}</p>
+                            <p className="text-xs nm-ops-muted mt-1">Mot: {candidate.motivacao} · Exp: {candidate.expressao} · Imp: {candidate.impressao}</p>
                           </div>
                           <div className="flex flex-col items-end gap-1.5 shrink-0">
                             <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
@@ -862,7 +862,7 @@ export default function AdminGeneralAnalysis() {
                     {/* SCORE */}
                     <div className={`rounded-2xl border p-4 sm:p-6 flex items-center justify-between gap-4 mb-8 ${scoreBg}`}>
                       <div>
-                        <p className="font-cinzel text-xs uppercase tracking-[0.15em] text-gray-500 mb-1">Score Vibracional</p>
+                        <p className="font-cinzel text-xs uppercase tracking-[0.15em] nm-ops-muted mb-1">Score Vibracional</p>
                         <p className={`font-cinzel text-4xl font-bold leading-none ${scoreColor}`}>
                           {scoreVal}<span className="text-base font-normal ml-1">pts</span>
                         </p>
@@ -993,7 +993,7 @@ export default function AdminGeneralAnalysis() {
                     >
                       <div className="min-w-0">
                         <p className="font-cinzel text-base font-bold text-white">{candidate.nomeCompleto}</p>
-                        <p className="text-xs text-gray-500 mt-1">Mot: {candidate.motivacao} · Exp: {candidate.expressao} · Imp: {candidate.impressao}</p>
+                        <p className="text-xs nm-ops-muted mt-1">Mot: {candidate.motivacao} · Exp: {candidate.expressao} · Imp: {candidate.impressao}</p>
                       </div>
                       <div className="flex flex-col items-end gap-1.5 shrink-0">
                         <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
@@ -1069,7 +1069,7 @@ export default function AdminGeneralAnalysis() {
                     >
                       <div className="min-w-0">
                         <p className="font-cinzel text-base font-bold text-white">{candidate.nomeEmpresa}</p>
-                        <p className="text-xs text-gray-500 mt-1">Exp: {candidate.expressao} · Missão: {candidate.missao} · Imp: {candidate.impressao}</p>
+                        <p className="text-xs nm-ops-muted mt-1">Exp: {candidate.expressao} · Missão: {candidate.missao} · Imp: {candidate.impressao}</p>
                       </div>
                       <div className="flex flex-col items-end gap-1.5 shrink-0">
                         <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${

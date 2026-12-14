@@ -55,6 +55,7 @@
 .nm-ops-shell .nm-ops-page-title {
   margin: 0;
   font-size: var(--ops-headline);
+  font-weight: 700;
   line-height: var(--ops-headline-leading);
   overflow-wrap: anywhere;
 }
@@ -64,7 +65,7 @@
   line-height: 1.75rem;
 }
 
-.nm-ops-shell .nm-ops-eyebrow {
+.nm-ops-shell .nm-ops-eyebrow.nm-caption {
   margin: 0;
   color: var(--ops-accent);
   font-size: 0.75rem;
@@ -164,14 +165,14 @@
   z-index: 100;
   inset-inline-start: var(--ops-space-4);
   inset-block-start: var(--ops-space-4);
-  transform: translateY(-200%);
+  clip-path: inset(50%);
   border-radius: var(--ops-radius-field);
   background: var(--ops-accent);
   color: #111;
   padding: var(--ops-space-3) var(--ops-space-4);
 }
 
-.nm-ops-skip:focus-visible { transform: none; }
+.nm-ops-skip:focus-visible { clip-path: none; }
 
 @media (min-width: 600px) {
   .nm-ops-shell {
