@@ -1,6 +1,7 @@
 import { getSupabaseAdmin } from '../db/supabase';
+import { loadPtax } from './ptax';
 import { readServerEnv } from '../env/runtime';
-import { buildAiOpsMonthlyReport, civilParts, type AiDayAggregate, type AiBrlQuote, type AiPriceBook } from '../ai/ops-usage-report';
+import { buildAiOpsMonthlyReport, civilParts, type AiDayAggregate, type AiPriceBook } from '../ai/ops-usage-report';
 
 const fields = ['chamadas','sem_tokens','tokens_parciais','entrada_registrados','saida_registrados',
   'chamadas_precificaveis','entrada_precificaveis','saida_precificaveis'] as const;
@@ -21,32 +22,30 @@ const validDate = (x: unknown): x is string => {
   return Number.isFinite(+date) && date.toISOString().slice(0,10) === x;
 };
 
-export function readAiCostMetadata(today: string, rawBook?: string, rawFx?: string) {
+export function readAiCostMetadata(today: string, rawBook?: string) {
   const catalog = parsed(rawBook) as (AiPriceBook & { source: string; asOf: string }) | null;
-  const fx = parsed(rawFx) as AiBrlQuote | null;
   const book = catalog && typeof catalog.version === 'string' && catalog.version.trim() &&
     source(catalog.source) && validDate(catalog.asOf) && catalog.asOf <= today &&
     catalog.usdPerMillion && typeof catalog.usdPerMillion === 'object' && !Array.isArray(catalog.usdPerMillion)
     ? catalog : null;
-  const quote = fx && typeof fx.brlPerUsd === 'number' && Number.isFinite(fx.brlPerUsd) && fx.brlPerUsd > 0 &&
-    source(fx.source) && validDate(fx.asOf) && fx.asOf <= today && +new Date(today) - +new Date(fx.asOf) <= 7 * 86400_000
-    ? fx : undefined;
-  return { book, quote };
+  return book;
 }
 
-/** Must only be called after opsGate. Uses one private aggregate and no AI or FX API. */
+/** Must only be called after opsGate. Uses one private aggregate and cached public FX, no AI API. */
 export async function loadAiUsage(selected: string | null, now = new Date()) {
   const { month, today, day } = civilParts(now);
   const detailDay = validDate(selected) && selected.startsWith(month + '-') && selected <= today ? selected : undefined;
   const next = new Date(`${today}T00:00:00Z`);
   next.setUTCDate(next.getUTCDate() + 1);
-  const { book, quote } = readAiCostMetadata(today, readServerEnv('OPS_AI_PRICE_BOOK_JSON'), readServerEnv('OPS_AI_USD_BRL_JSON'));
+  const book = readAiCostMetadata(today, readServerEnv('OPS_AI_PRICE_BOOK_JSON'));
   try {
     const { data, error } = await getSupabaseAdmin().rpc('ops_ai_usage_by_day', {
       p_first_day: `${month}-01`, p_last_day_exclusive: next.toISOString().slice(0, 10),
     });
     if (error || !Array.isArray(data) || !data.every(isRow)) return null;
+    const quote = book && data.some(row => row.chamadas_precificaveis > 0 && book.usdPerMillion[`${row.provedor}/${row.modelo}`])
+      ? await loadPtax(now) : undefined;
     const report = buildAiOpsMonthlyReport(data, book ?? { version: '', usdPerMillion: {} }, now, quote, detailDay);
-    return { report, catalog: book, today, detailDay, todayTotal: report.daily[day - 1]! };
+    return { report, catalog: book, ptax: quote, today, detailDay, todayTotal: report.daily[day - 1]! };
   } catch { return null; }
 }

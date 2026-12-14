@@ -8,8 +8,9 @@ if (gate instanceof Response) return gate;
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 const data = await loadAiUsage(Astro.url.searchParams.get('dia'));
 const number = new Intl.NumberFormat('pt-BR');
-const money = (value: number | null, currency: string) => value === null ? 'Indisponível' :
+const money = (value: number | null, currency: string) => value === null ? `${currency} indisponível` :
   new Intl.NumberFormat('pt-BR', { style:'currency', currency, maximumFractionDigits: 6 }).format(value);
+const brl = (value: number | null) => value === null ? 'BRL indisponível' : `≈ ${money(value, 'BRL')}`;
 const percent = (value: number | null) => value === null ? 'Não se aplica' :
   new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 }).format(value);
 const maxCalls = Math.max(1, ...(data?.report.daily ?? []).map(d => d.calls));
@@ -34,17 +35,17 @@ const maxCalls = Math.max(1, ...(data?.report.daily ?? []).map(d => d.calls));
           })}
           <div class="min-w-0 rounded-2xl bg-white/5 p-4">
             <dt>Estimativa do mês (parte precificada)</dt>
-            <dd>{money(data.catalog ? data.report.total.knownUsd : null, 'USD')} · {money(data.catalog ? data.report.total.knownBrl : null, 'BRL')}</dd>
+            <dd>{money(data.catalog ? data.report.total.knownUsd : null, 'USD')} · {brl(data.catalog ? data.report.total.knownBrl : null)}</dd>
             <dd>Cobertura: {percent(data.report.total.estimatedCostCoverage)}</dd>
             <dd>Fatura real: não integrada.</dd>
           </div>
           <div class="min-w-0 rounded-2xl bg-white/5 p-4"><dt>Previsão até fechar o mês</dt>
-            <dd>{money(data.report.forecast.knownUsd, 'USD')} · {money(data.report.forecast.knownBrl, 'BRL')}</dd>
+            <dd>{money(data.report.forecast.knownUsd, 'USD')} · {brl(data.report.forecast.knownBrl)}</dd>
             <dd>Cobertura dos dias fechados: {percent(data.report.forecast.coverage)}.</dd><dd>Utiliza dias encerrados, com ao menos três dias e cobertura completa dos registros encerrados. Não é fatura.</dd>
           </div>
         </dl>
         <p class="text-sm">Tarifas USD por milhão de tokens: {data.catalog ? <>{data.catalog.version} · {data.catalog.asOf} · <a class="underline" href={data.catalog.source}>Fonte</a></> : 'catálogo não configurado'}.
-          {' '}Câmbio: {data.report.quote ? <>{data.report.quote.brlPerUsd} BRL/USD · {data.report.quote.asOf} · <a class="underline" href={data.report.quote.source}>Fonte</a></> : 'sem cotação válida'}.</p>
+          {' '}Câmbio: {data.ptax ? <>Média das 3 últimas PTAX de venda · {new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 6 }).format(data.ptax.brlPerUsd)} BRL/USD · {data.ptax.dates.map(d => d.split('-').reverse().join('/')).join(', ')} · <a class="underline" href={data.ptax.source}>Banco Central do Brasil</a></> : 'sem cotação válida'}.</p>
         <section class="rounded-2xl bg-white/5 p-4">
           <h2 class="mb-3 text-lg">Chamadas e tokens por dia</h2>
           <ol class="space-y-2">{data.report.daily.map(d => <li class="grid grid-cols-[2.2rem_minmax(3rem,1fr)] items-center gap-x-3 sm:grid-cols-[2.2rem_minmax(3rem,1fr)_minmax(15rem,auto)]">
@@ -65,11 +66,11 @@ const maxCalls = Math.max(1, ...(data?.report.daily ?? []).map(d => d.calls));
           </form>
           {!data.report.detail.length ? <p>Nenhum registro no período.</p> : <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Detalhamento de consumo">
             <table class="w-full text-left text-sm"><thead><tr>
-              {['Provedor','Modelo','Tarefa','Chamadas','Entrada','Saída','Estimativa USD','Cobertura'].map(label => <th scope="col" class="p-2">{label}</th>)}
+              {['Provedor','Modelo','Tarefa','Chamadas','Entrada','Saída','Estimativa USD','Conversão BRL','Cobertura'].map(label => <th scope="col" class="p-2">{label}</th>)}
             </tr></thead><tbody>{data.report.detail.map(d => <tr class="border-t border-white/10">
               <td class="p-2">{d.provider === 'jev' ? 'JEV / TypeSafe' : d.provider}</td><td class="p-2">{d.model}</td><td class="p-2">{d.task}</td>
               <td class="p-2">{number.format(d.calls)}</td><td class="p-2">{number.format(d.inputTokens)}</td><td class="p-2">{number.format(d.outputTokens)}</td>
-              <td class="p-2">{money(d.knownUsd, 'USD')}</td><td class="p-2">{percent(d.estimatedCostCoverage)}</td>
+              <td class="p-2">{money(d.knownUsd, 'USD')}</td><td class="p-2">{brl(d.knownBrl)}</td><td class="p-2">{percent(d.estimatedCostCoverage)}</td>
             </tr>)}</tbody></table>
           </div>}
         </section>
