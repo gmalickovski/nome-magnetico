@@ -1,5 +1,7 @@
 import { supabase } from './supabase';
 import type { ProductType } from '../payments/stripe';
+import { SELLABLE_PRODUCT_TYPES } from '../../shared/product-labels';
+import type { RenewalAnchor } from '../payments/renewal-intent';
 import { computeRenewalWindow, type PurchaseKind } from '../payments/renewal';
 
 export interface Subscription {
@@ -120,21 +122,49 @@ export async function getActiveSubscription(
   return data as Subscription;
 }
 
-/**
- * Assinatura mais recente do usuário, inclusive expirada ou reembolsada.
- * A página de renovação usa o product_type desta linha.
- */
-export async function getLatestSubscription(userId: string): Promise<Subscription | null> {
-  const { data, error } = await supabase
-    .from('subscriptions')
-    .select('*')
+/** Consulta a linha indicada pelo link sem dar acesso a assinaturas de outra conta. */
+export async function getOwnedRenewalAnchor(userId: string, id: string): Promise<RenewalAnchor | null> {
+  const { data, error } = await supabase.from('subscriptions')
+    .select('id, product_type, ends_at, refunded_at')
     .eq('user_id', userId)
-    .order('created_at', { ascending: false })
-    .order('ends_at', { ascending: false })
+    .eq('id', id)
+    .maybeSingle();
+
+  if (error) throw error;
+  return data;
+}
+
+/** Opções explícitas para links antigos: só o catálogo atual e acessos da conta logada. */
+export async function getLegacyRenewalAnchors(userId: string): Promise<RenewalAnchor[]> {
+  const rows = await Promise.all(SELLABLE_PRODUCT_TYPES.map(async (productType) => {
+    const { data, error } = await supabase.from('subscriptions')
+      .select('id, product_type, ends_at, refunded_at')
+      .eq('user_id', userId)
+      .eq('product_type', productType)
+      .is('refunded_at', null)
+      .order('ends_at', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) throw error;
+    return data as RenewalAnchor | null;
+  }));
+  return rows.filter((row): row is RenewalAnchor => row !== null);
+}
+
+export async function hasRenewalReplacement(userId: string, anchor: RenewalAnchor): Promise<boolean> {
+  const { data, error } = await supabase.from('subscriptions')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('product_type', anchor.product_type)
+    .is('refunded_at', null)
+    .neq('id', anchor.id)
+    .or(`ends_at.gt.${new Date(anchor.ends_at).toISOString()},renewed_from.eq.${anchor.id}`)
     .limit(1);
 
   if (error) throw error;
-  return (data?.[0] as Subscription | undefined) ?? null;
+  return !!data?.length;
 }
 
 type SessionConflict = { code?: string; message?: string } | null | undefined;

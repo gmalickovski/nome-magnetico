@@ -30,7 +30,7 @@ test('mês civil São Paulo, zeros de calendário, modelos desconhecidos e zero 
   assert.equal(report.byProvider.find(p => p.provider === 'jev')?.knownUsd, null);
   assert.equal(report.daily[2]?.calls, 0);
   assert.equal(report.forecast.closedDays, 3);
-  assert.equal(report.forecast.knownUsd, (0.25 / 3) * 31);
+  assert.equal(report.forecast.knownUsd, null);
   assert.equal(report.forecast.partial, true);
 });
 
@@ -45,4 +45,16 @@ test('parcial soma tokens registrados mas não estima custo; sem câmbio ou hist
   assert.equal(r.total.partialTokens, 1);
   assert.equal(r.forecast.knownUsd, null);
   assert.equal(r.forecast.daysInMonth, 28);
+});
+
+test('previsão só usa dias encerrados com custo integral e separa tarefas', () => {
+  const report = buildAiOpsMonthlyReport([
+    row('2026-12-01', { tarefa: 'chat' }), row('2026-12-03', { tarefa: 'revisão' }),
+    row('2026-12-04', { modelo: 'sem-preço', tarefa: 'chat' }),
+  ], book, new Date('2026-12-05T02:59:00Z'));
+  assert.equal(report.forecast.coverage, 1);
+  assert.equal(report.forecast.knownUsd, (0.5 / 3) * 31);
+  assert.equal(report.daily[1]?.knownUsd, null);
+  assert.equal(report.total.estimatedCostCoverage, 2 / 3);
+  assert.deepEqual(report.detail.map(x => x.task), ['chat', 'revisão', 'chat']);
 });

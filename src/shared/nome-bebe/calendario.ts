@@ -72,3 +72,7 @@ export function dataCentralDaJanela(dias: readonly DiaNome[]): string {
 
 export const EXPLICACAO_JANELA = 'Com uma data prevista, cada nome é avaliado nos 14 dias anteriores, no próprio dia e nos 14 seguintes. “Bom nesse dia” indica que o nome alcançou a nota mínima, sem bloqueio nem tensão vibracional. “Forma bloqueio” indica bloqueio no cálculo; os demais dias pedem atenção. Com uma data marcada ou de nascimento informada, o cálculo usa apenas essa data.';
 export const AVISO_JANELA = 'Simulação numerológica do nome. Não prevê a data real nem orienta o parto.';
+
+export function avisoEstimativaDataPrevista(dataPrevista: string): string {
+  return `Estimativa pela data prevista de ${dataPrevista}. Os números que dependem da data podem mudar após o nascimento.`;
+}

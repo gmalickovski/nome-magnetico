@@ -3,6 +3,7 @@ export type AiDayAggregate = {
   dia: string;
   provedor: string;
   modelo: string;
+  tarefa?: string;
   chamadas: number;
   sem_tokens: number;
   tokens_parciais: number;
@@ -42,7 +43,7 @@ const saoPaulo = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 
-function civilParts(now: Date) {
+export function civilParts(now: Date) {
   const p = Object.fromEntries(saoPaulo.formatToParts(now).map(({ type, value }) => [type, value]));
   const month = `${p.year}-${p.month}`;
   return {
@@ -73,7 +74,7 @@ function sumRow(total: ReturnType<typeof newTotal>, row: AiDayAggregate, book: A
 
 function present(t: ReturnType<typeof newTotal>, quote: AiBrlQuote | null): Totals {
   const { knownCost, ...counts } = t;
-  const knownUsd = t.pricedCalls > 0 || t.calls === 0 ? knownCost : null;
+  const knownUsd = t.pricedCalls > 0 ? knownCost : null;
   return {
     ...counts, knownUsd, knownBrl: quote && knownUsd !== null ? knownUsd * quote.brlPerUsd : null,
     estimatedCostCoverage: t.calls > 0 ? t.pricedCalls / t.calls : null,
@@ -81,12 +82,13 @@ function present(t: ReturnType<typeof newTotal>, quote: AiBrlQuote | null): Tota
 }
 
 /** Previsão pelo ritmo dos dias civis encerrados; ignora hoje incompleto e requer 3 dias. */
-export function buildAiOpsMonthlyReport(rows: readonly AiDayAggregate[], book: AiPriceBook, now: Date, brlQuote?: AiBrlQuote) {
+export function buildAiOpsMonthlyReport(rows: readonly AiDayAggregate[], book: AiPriceBook, now: Date, brlQuote?: AiBrlQuote, detailDay?: string) {
   const { month, today, day, daysInMonth } = civilParts(now);
   const quote = validQuote(brlQuote);
   const mtd = newTotal();
   const closed = newTotal();
   const daily = Array.from({ length: day }, () => newTotal());
+  const detail = new Map<string, { provider: string; model: string; task: string; totals: ReturnType<typeof newTotal> }>();
   const byProvider = new Map<string, ReturnType<typeof newTotal>>();
   for (const row of rows) {
     if (!row.dia.startsWith(`${month}-`) || row.dia > today) continue;
@@ -98,17 +100,24 @@ export function buildAiOpsMonthlyReport(rows: readonly AiDayAggregate[], book: A
     const provider = byProvider.get(row.provedor) ?? newTotal();
     sumRow(provider, row, book);
     byProvider.set(row.provedor, provider);
+    if (detailDay && row.dia !== detailDay) continue;
+    const task = row.tarefa || 'não registrada';
+    const key = JSON.stringify([row.provedor, row.modelo, task]);
+    const group = detail.get(key) ?? { provider: row.provedor, model: row.modelo, task, totals: newTotal() };
+    sumRow(group.totals, row, book);
+    detail.set(key, group);
   }
   const closedDays = day - 1;
-  const forecastUsd = closedDays >= 3 && closed.pricedCalls > 0 ? closed.knownCost / closedDays * daysInMonth : null;
+  const forecastUsd = closedDays >= 3 && closed.calls > 0 && closed.pricedCalls === closed.calls ? closed.knownCost / closedDays * daysInMonth : null;
   return {
     month, pricingVersion: book.version, quote,
     total: present(mtd, quote),
     daily: daily.map((t, i) => ({ day: `${month}-${String(i + 1).padStart(2, '0')}`, ...present(t, quote) })),
+    detail: [...detail.values()].map(({ totals, ...group }) => ({ ...group, ...present(totals, quote) })),
     byProvider: [...byProvider.entries()].sort(([a], [b]) => a.localeCompare(b))
       .map(([provider, t]) => ({ provider, ...present(t, quote) })),
     forecast: {
-      closedDays, daysInMonth, knownUsd: forecastUsd,
+      closedDays, daysInMonth, coverage: closed.calls > 0 ? closed.pricedCalls / closed.calls : null, knownUsd: forecastUsd,
       knownBrl: quote && forecastUsd !== null ? forecastUsd * quote.brlPerUsd : null,
       partial: closed.pricedCalls !== closed.calls,
     },
