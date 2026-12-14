@@ -549,4 +549,34 @@ describe('create-checkout · DEV-239', () => {
     assert.deepEqual(stripeSessionCalls.map((c) => c.phSessionId), [id, undefined, undefined, undefined]);
     assert.ok(stripeSessionCalls.every((c) => c.productType === 'nome_social' && c.purchaseKind === 'renewal'));
   });
+  it('renovação nativa preserva GA4 quando consentido mesmo sem SDK PostHog, com a flag ligada ou desligada', async () => {
+    allowStripeSession = true;
+    const previous = process.env.PAID_ATTRIBUTION_ENABLED;
+    try {
+      for (const flag of ['0', '1']) {
+        process.env.PAID_ATTRIBUTION_ENABLED = flag;
+        const base = stripeSessionCalls.length;
+        for (const [consent, cookie] of [['1', '_ga=GA1.1.12.34'], ['0', '_ga=GA1.1.12.34'], ['1', '_ga=%ZZ'], [null, '_ga=GA1.1.12.34']] as const) {
+          const body = new URLSearchParams();
+          if (consent !== null) body.set('analytics_consent', consent);
+          const response = await createCheckoutResponse({
+            request: new Request('http://localhost/app/renovar', { method: 'POST', headers: { cookie }, body }),
+            user: { id: 'user-1', email: 'buyer@example.test', email_confirmed_at: '2026-10-01T00:00:00.000Z' },
+            url: new URL('http://localhost/app/renovar'),
+            renewal: true,
+            productType: 'nome_social',
+          });
+          assert.equal(response.status, 200);
+        }
+        const writes = stripeSessionCalls.slice(base);
+        assert.deepEqual(writes.map((v) => v.gaClientId), ['12.34', undefined, undefined, undefined]);
+        assert.deepEqual(writes.map((v) => v.gaAnalyticsConsent), [true, false, false, false]);
+        assert.ok(writes.every((v) => !v.phDistinctId && !v.paidAttributionRef && v.purchaseKind === 'renewal'));
+      }
+    } finally {
+      if (previous === undefined) delete process.env.PAID_ATTRIBUTION_ENABLED;
+      else process.env.PAID_ATTRIBUTION_ENABLED = previous;
+    }
+  });
+
 });

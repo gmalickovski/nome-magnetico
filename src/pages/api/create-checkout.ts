@@ -94,9 +94,12 @@ export async function createCheckoutResponse(args: {
     // Telemetria inválida ou indisponível nunca deve impedir a cobrança.
     try {
       const form = await request.formData();
+      const consent = form.get('analytics_consent') === '1' ? { analytics_consent: true } : {};
+      payload = consent;
       const distinctId = form.get('ph_distinct_id');
       if (form.get('ph_analytics_consent') === '1' && typeof distinctId === 'string') {
         payload = {
+          ...consent,
           ph_analytics_consent: true,
           ph_distinct_id: resolveCheckoutDistinctId({ phDistinctId: distinctId, analyticsConsent: true }),
           ph_session_id: sanitizePostHogSessionId(form.get('ph_session_id')),

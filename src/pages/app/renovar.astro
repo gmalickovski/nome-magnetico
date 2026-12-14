@@ -108,7 +108,7 @@ try {
 
 
 <script>
-  import { getPostHogDistinctId, getPostHogSessionId } from '../../frontend/lib/analytics';
+  import { getPostHogDistinctId, getPostHogSessionId, hasAnalyticsConsent } from '../../frontend/lib/analytics';
 
   // Leia o SDK apenas na hora de enviar. Sem espera, IDs próprios ou dependência de JS para pagar.
   function attachRenewalTracking() {
@@ -116,6 +116,7 @@ try {
       if (form.dataset.trackingAttached) continue;
       form.dataset.trackingAttached = '1';
       form.addEventListener('formdata', (event) => {
+        if (hasAnalyticsConsent()) event.formData.set('analytics_consent', '1');
         const distinctId = getPostHogDistinctId();
         if (!distinctId) return;
         event.formData.set('ph_analytics_consent', '1');
