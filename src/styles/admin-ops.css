@@ -15,6 +15,7 @@
   --ops-radius-panel: 1rem;
   --ops-radius-pill: 999px;
   --ops-gutter: var(--ops-space-4);
+  --ops-sidebar-width: 5rem;
   --ops-panel-padding: var(--ops-space-4);
   --ops-page-gap: var(--ops-space-5);
   --ops-headline: 1.5rem;
@@ -149,12 +150,15 @@
   opacity: 1;
 }
 
+.nm-ops-shell #ops-sidebar :is(a, button):focus-visible,
 .nm-ops-shell .nm-ops-main :is(
   a[href], button, input, select, textarea, summary, [tabindex="0"]
 ):focus-visible {
   outline: 2px solid var(--ops-accent);
   outline-offset: 3px;
 }
+
+.nm-ops-shell #ops-sidebar :is(a, button):focus-visible { outline-offset: -2px; }
 
 .nm-ops-shell .nm-ops-main :is(button, [role="button"], summary) {
   min-height: var(--ops-touch);
@@ -191,7 +195,13 @@
     --ops-headline: 2rem;
     --ops-headline-leading: 2.5rem;
   }
-  .nm-ops-shell .app-fixed-header { left: 5rem; }
+  .nm-ops-shell .app-fixed-header { left: var(--ops-sidebar-width); }
+  .nm-ops-shell #ops-sidebar { width: var(--ops-sidebar-width); }
+  .nm-ops-shell .nm-ops-main { margin-inline-start: var(--ops-sidebar-width); }
+}
+
+@media (min-width: 1280px) {
+  .nm-ops-shell { --ops-sidebar-width: 13rem; }
 }
 
 @media (max-width: 1023px) {

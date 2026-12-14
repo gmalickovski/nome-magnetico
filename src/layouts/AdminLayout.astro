@@ -52,6 +52,7 @@ const siteHref = publicSiteOrigin();
       ariaLabel="Painel operacional"
       iconSet="ops"
       items={items}
+      stableLabels={true}
       navClass="flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <OpsSidebarLogout client:load slot="footer" />
@@ -89,7 +90,7 @@ const siteHref = publicSiteOrigin();
     />
     <div class="hidden lg:block h-14 shrink-0" aria-hidden="true"></div>
 
-    <main id="ops-main" class="nm-app-main nm-ops-main lg:ml-20" tabindex="-1">
+    <main id="ops-main" class="nm-app-main nm-ops-main" tabindex="-1">
       <div class="nm-ops-frame">
         <header class="nm-ops-page-header">
           <p class="nm-caption nm-ops-eyebrow">Operação</p>
