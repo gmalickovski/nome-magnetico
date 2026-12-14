@@ -79,7 +79,7 @@ export default function AdminGeneralAnalysis() {
   const [activeTab, setActiveTab] = useState<'social' | 'baby' | 'company'>('social');
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [isForceOpen, setIsForceOpen] = useState(false);
-  const [pdfModal, setPdfModal] = useState<{ isOpen: boolean; status: 'loading' | 'success' | 'error'; message: string }>({
+  const [pdfModal, setPdfModal] = useState<{ isOpen: boolean; status: 'loading' | 'success' | 'error'; message: string; retryUrl?: string }>({
     isOpen: false,
     status: 'loading',
     message: '',
@@ -188,7 +188,7 @@ export default function AdminGeneralAnalysis() {
           .map(c => c.trim())
           .filter(c => c.length >= 2);
 
-        const res = await fetch('/api/admin/analyze-social-live', {
+        const res = await fetch('/api/ops/analise/social', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -233,7 +233,7 @@ export default function AdminGeneralAnalysis() {
       setBabyLoading(true);
       setBabyError(null);
       try {
-        const res = await fetch('/api/admin/analyze-baby-live', {
+        const res = await fetch('/api/ops/analise/bebe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -288,7 +288,7 @@ export default function AdminGeneralAnalysis() {
         if (companyArea) payload.ramo_atividade = companyArea;
         if (companyDesc) payload.descricao_negocio = companyDesc;
 
-        const res = await fetch('/api/admin/analyze-company-live', {
+        const res = await fetch('/api/ops/analise/empresa', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -376,7 +376,7 @@ export default function AdminGeneralAnalysis() {
     }
 
     try {
-      const res = await fetch('/api/admin/save-analysis', {
+      const res = await fetch('/api/ops/analise/salvar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -394,6 +394,7 @@ export default function AdminGeneralAnalysis() {
         setSaveSuccess('Análise salva com sucesso!');
         
         if (data.analysisId) {
+          const pdfUrl = `/api/ops/analise/pdf?id=${encodeURIComponent(data.analysisId)}`;
           try {
             // Atualiza status do modal para baixar o PDF diretamente
             setPdfModal({
@@ -402,7 +403,6 @@ export default function AdminGeneralAnalysis() {
               message: 'Preparando o arquivo PDF...',
             });
 
-            const pdfUrl = `/api/generate-pdf?id=${data.analysisId}&t=${Date.now()}`;
             const pdfRes = await fetch(pdfUrl, {
               cache: 'no-store',
               credentials: 'same-origin',
@@ -412,7 +412,9 @@ export default function AdminGeneralAnalysis() {
               },
             });
             
-            if (!pdfRes.ok) throw new Error('pdf_error');
+            if (pdfRes.status !== 200 || !pdfRes.headers.get('content-type')?.startsWith('application/pdf')) {
+              throw new Error('pdf_error');
+            }
 
             const blob = await pdfRes.blob();
             const url = URL.createObjectURL(blob);
@@ -435,12 +437,11 @@ export default function AdminGeneralAnalysis() {
             });
           } catch (pdfErr) {
             console.error('Erro ao baixar PDF via Blob:', pdfErr);
-            // Fallback caso falhe: tenta abrir na aba nova
-            window.open(`/api/generate-pdf?id=${data.analysisId}&t=${Date.now()}`, '_blank');
             setPdfModal({
               isOpen: true,
-              status: 'success',
-              message: 'Salvo com sucesso! PDF aberto em nova aba.',
+              status: 'error',
+              message: 'A análise foi salva. Tente abrir apenas o PDF, sem salvar de novo.',
+              retryUrl: pdfUrl,
             });
           }
         } else {
@@ -1260,6 +1261,11 @@ export default function AdminGeneralAnalysis() {
                   <>
                     <p style={{ fontSize: '14px', fontWeight: 700, color: '#f87171', margin: 0, fontFamily: 'Inter, sans-serif' }}>Falha ao baixar PDF</p>
                     <p style={{ fontSize: '12px', color: '#9ca3af', margin: '2px 0 0', fontFamily: 'Inter, sans-serif' }}>{pdfModal.message}</p>
+                    {pdfModal.retryUrl && (
+                      <a className="mt-2 inline-block text-xs font-semibold text-[#f2ca50] underline" href={pdfModal.retryUrl} target="_blank" rel="noopener noreferrer">
+                        Abrir PDF em outra aba
+                      </a>
+                    )}
                   </>
                 )}
               </div>
