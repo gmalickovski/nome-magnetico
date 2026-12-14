@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
 const { PGlite } = await import(process.env.PGLITE_MODULE ?? '@electric-sql/pglite');
-const sql = await readFile(new URL('./dev-usage-analysis-paths-proposal.sql', import.meta.url), 'utf8');
+const sql = await readFile(new URL('../../supabase/migrations/20261214013000_dev469_analysis_usage.sql', import.meta.url), 'utf8');
 
 test('contagens por dia civil, caminhos canônicos e isolamento das permissões', async () => {
   const db = new PGlite();
@@ -39,6 +39,7 @@ test('contagens por dia civil, caminhos canônicos e isolamento das permissões'
       [16, 1, 'nome_social', false, 'error', '2026-12-14T01:00:00Z', 'bebe'],
       [17, 1, 'nome_social', false, 'complete', null, 'bebe'],
       [18, 1, 'nome_social', false, 'complete', '2026-12-14T03:00:00Z', 'bebe'],
+      [19, 1, 'nome_magnetico', false, 'complete', '2026-12-13T23:00:00Z', null],
     ];
     for (const [id, u, p, free, status, ts, motivo] of rows) {
       await db.query('insert into public.analyses values ($1,$2,$3,$4,$5,$6,$7::jsonb)', [
@@ -47,7 +48,7 @@ test('contagens por dia civil, caminhos canônicos e isolamento das permissões'
     }
     await db.exec(sql);
     const read = (start, end) => db.query(
-      'select dia::text, caminho, concluidas::int from public.ops_analysis_usage_by_day($1,$2)',
+      'select public.ops_analysis_usage_by_day($1,$2) as payload',
       [start, end],
     );
     for (const role of ['anon', 'authenticated']) {
@@ -56,19 +57,33 @@ test('contagens por dia civil, caminhos canônicos e isolamento das permissões'
     }
     await db.exec('set role service_role');
     const result = await read('2026-12-12','2026-12-14');
-    assert.deepEqual(result.rows, [
+    assert.deepEqual(result.rows[0].payload.rows, [
       ['2026-12-12','artistico',1],
       ['2026-12-13','analise_gratuita',2],
       ['2026-12-13','artistico',1],
       ['2026-12-13','bebe',2],
       ['2026-12-13','dia_a_dia',3],
+      ['2026-12-13','legado',1],
       ['2026-12-13','outro',1],
       ['2026-12-13','sem_classificacao',2],
     ].map(([dia,caminho,concluidas]) => ({dia,caminho,concluidas})));
-    assert.equal(result.rows.reduce((sum, row) => sum + row.concluidas, 0), 12);
-    assert.deepEqual((await read('2026-12-14','2026-12-14')).rows, []);
-    assert.deepEqual((await read('2026-12-15','2026-12-14')).rows, []);
-    assert.deepEqual((await read('2025-01-01','2026-12-14')).rows, []);
+    assert.equal(result.rows[0].payload.rows.reduce((sum, row) => sum + row.concluidas, 0), 13);
+    assert.deepEqual((await read('2026-12-14','2026-12-14')).rows[0].payload, { groups: 0, total: 0, rows: [] });
+    assert.deepEqual((await read('2026-12-15','2026-12-14')).rows[0].payload, { groups: 0, total: 0, rows: [] });
+    assert.deepEqual((await read('2025-01-01','2026-12-14')).rows[0].payload, { groups: 0, total: 0, rows: [] });
+    await db.exec('reset role');
+    await db.exec(`
+      insert into public.analyses
+      select row_number() over () + 1000, 1, 'nome_social', false, 'complete',
+             day + interval '12 hours', jsonb_build_object('perfilChat',jsonb_build_object('motivo',motivo))
+      from generate_series('2024-01-01'::timestamptz,'2024-12-31'::timestamptz,'1 day'::interval) day
+      cross join unnest(array['dia_a_dia','artistico','bebe']) motivo;
+    `);
+    await db.exec('set role service_role');
+    const large = (await read('2024-01-01','2025-01-01')).rows[0].payload;
+    assert.equal(large.groups, 1098);
+    assert.equal(large.rows.length, 1098);
+    assert.equal(large.total, 1098);
   } finally {
     await db.close();
   }

@@ -1,9 +1,9 @@
--- Candidato local; ainda não é migration. Registros existentes, sem tabela de rastreamento.
+-- DEV-469: agregação privada de registros existentes; sem tabela de rastreamento.
 -- Intervalo civil [primeiro dia, dia final exclusivo), limitado a 366 dias. Dias em São Paulo.
 begin;
 
 create or replace function public.ops_analysis_usage_by_day(p_start date, p_end date)
-returns table (dia date, caminho text, concluidas bigint)
+returns jsonb
 language sql stable security invoker set search_path = ''
 as $$
   with concluidas_reais as (
@@ -16,6 +16,7 @@ as $$
     join public.profiles p on p.id = a.user_id
     where p_end > p_start and p_end - p_start <= 366
       and a.status = 'complete'
+      and a.completed_at <= statement_timestamp()
       and a.completed_at >= (p_start::timestamp at time zone 'America/Sao_Paulo')
       and a.completed_at < (p_end::timestamp at time zone 'America/Sao_Paulo')
       and p.role = 'user' and p.is_test is false
@@ -29,16 +30,21 @@ as $$
           case
             when motivo in ('dia_a_dia', 'carreira', 'recomeco') then 'dia_a_dia'
             when motivo in ('artistico', 'bebe') then motivo
+            when product_type = 'nome_magnetico' and motivo is null then 'legado'
             else 'sem_classificacao'
           end
         else 'sem_classificacao'
       end as caminho
     from concluidas_reais
+  ), grupos as (
+    select dia, caminho, count(*) as concluidas
+    from classificadas group by dia, caminho
   )
-  select dia, caminho, count(*)
-  from classificadas
-  group by dia, caminho
-  order by dia, caminho
+  select jsonb_build_object(
+    'groups', count(*),
+    'total', coalesce(sum(concluidas), 0),
+    'rows', coalesce(jsonb_agg(to_jsonb(grupos) order by dia, caminho), '[]'::jsonb)
+  ) from grupos
 $$;
 
 revoke all on function public.ops_analysis_usage_by_day(date, date) from public, anon, authenticated;

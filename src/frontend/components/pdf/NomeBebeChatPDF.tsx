@@ -1,4 +1,4 @@
-import { AVISO_JANELA, EXPLICACAO_JANELA } from '../../../shared/nome-bebe/calendario';
+import { avisoEstimativaDataPrevista, AVISO_JANELA, EXPLICACAO_JANELA } from '../../../shared/nome-bebe/calendario';
 /**
  * NomeBebeChatPDF — manual em PDF para os pais do caminho do bebê (DEV-330).
  *
@@ -886,6 +886,11 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
                 {sequenciasVida.length ? `Vida: ${sequenciasVida.join(', ')}` : 'sem bloqueio no Triângulo da Vida'}
               </Text>
             </View>
+            {janelaDatas && (
+              <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.35, color: CORPO_BEBE, textAlign: 'center', marginTop: 6 }}>
+                {avisoEstimativaDataPrevista(janelaDatas.centro)}
+              </Text>
+            )}
           </View>
           <View style={{ marginBottom: 10 }}>
             <PDFEstrelaLegenda

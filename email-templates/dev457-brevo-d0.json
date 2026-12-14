@@ -1,0 +1,23 @@
+{
+  "description": "Rascunho para Brevo: remover somente a referência a hoje, tanto no assunto quanto no HTML. Nenhuma publicação automática.",
+  "templates": [
+    {
+      "id": 16,
+      "route": "d0 pagante",
+      "subject": "Seu acesso ao Nome Social terminou",
+      "htmlReplacements": {
+        "Seu acesso ao Nome Social terminou hoje": "Seu acesso ao Nome Social terminou",
+        "seu acesso de 30 dias terminou hoje.": "seu acesso de 30 dias terminou."
+      }
+    },
+    {
+      "id": 22,
+      "route": "d0 cortesia",
+      "subject": "Sua cortesia do Nome Social terminou",
+      "htmlReplacements": {
+        "Sua cortesia do Nome Social terminou hoje": "Sua cortesia do Nome Social terminou",
+        "seus 30 dias de cortesia terminaram hoje.": "seus 30 dias de cortesia terminaram."
+      }
+    }
+  ]
+}
