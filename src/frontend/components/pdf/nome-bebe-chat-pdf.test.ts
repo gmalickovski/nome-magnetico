@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
 import { renderToBuffer } from '@react-pdf/renderer';
-import { writeFileSync, mkdtempSync, unlinkSync } from 'node:fs';
+import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
@@ -40,11 +40,7 @@ function inspectPdf(buf: Buffer): { text: string } {
   writeFileSync(path, buf);
   const info = spawnSync('pdfinfo', [path], { encoding: 'utf8', timeout: 30_000 });
   const run = spawnSync('pdftotext', [path, '-'], { encoding: 'utf8', timeout: 60_000 });
-  try {
-    unlinkSync(path);
-  } catch {
-    /* ignore */
-  }
+  rmSync(dir, { recursive: true, force: true });
   assert.equal(info.status, 0);
   assert.equal(run.status, 0);
   const pagesMatch = info.stdout.match(/Pages:\s+(\d+)/);
@@ -170,6 +166,53 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Dia natalício/i);
   });
 
+  it('DEV-460: aviso usa a previsão salva, não a data legada ou o centro de outra janela', async () => {
+    assertPdfOfflineHarnessReady();
+    const analysis = {
+      ...fixtureMeninaPrevista,
+      data_nascimento: '2027-06-16',
+      frequencias_numeros: {
+        ...fixtureMeninaPrevista.frequencias_numeros,
+        nomesBebe: {
+          ...fixtureMeninaPrevista.frequencias_numeros.nomesBebe,
+          janela: { dias: 29, centro: '19/06/2027' },
+        },
+      },
+    };
+    const { text } = inspectPdf(await renderToBuffer(
+      React.createElement(NomeBebeChatPDF, { analysis: analysis as any, magneticNames: [], userName: 'Mariana' }) as any,
+    ));
+    const phrase = /Estimativa pela data prevista de 15\/06\/2027\. Os números que dependem da data podem mudar após o nascimento\./;
+    const pages = text.split('\f').map(page => page.replace(/\s+/g, ' '));
+    const star = pages.find(page => /A estrela do nome.*Nota \d+/i.test(page)) ?? '';
+    assert.match(star, phrase);
+    assert.ok(star.indexOf('Estimativa pela data prevista de') > star.indexOf('Nota '));
+    assert.equal((text.match(/Estimativa pela data prevista de/g) ?? []).length, 1);
+  });
+
+  it('DEV-460: com previsão legada, usa a data da análise; data marcada não recebe aviso', async () => {
+    assertPdfOfflineHarnessReady();
+    const { perfilChat } = fixtureMeninaPrevista.frequencias_numeros;
+    for (const [tipo, data, aviso] of [
+      ['prevista', undefined, /Estimativa pela data prevista de 16\/06\/2027/],
+      ['marcada', '16/06/2027', null],
+    ] as const) {
+      const analysis = {
+        ...fixtureMeninaPrevista,
+        data_nascimento: '2027-06-16',
+        frequencias_numeros: {
+          ...fixtureMeninaPrevista.frequencias_numeros,
+          perfilChat: { ...perfilChat, bebeDataTipo: tipo, bebeData: data },
+        },
+      };
+      const { text } = inspectPdf(await renderToBuffer(
+        React.createElement(NomeBebeChatPDF, { analysis: analysis as any, magneticNames: [], userName: 'Mariana' }) as any,
+      ));
+      if (aviso) assert.match(text.replace(/\s+/g, ' '), aviso);
+      else assert.doesNotMatch(text, /Estimativa pela data prevista de/);
+    }
+  });
+
   it('menino + data exata + só mãe: gera o PDF sem "Dias possíveis do parto"', async () => {
     assertPdfOfflineHarnessReady();
     const fixtureMeninoExata = {
@@ -216,6 +259,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     const { text } = inspectPdf(buf);
     assertCleanBabyText(text);
     assert.equal(text.includes('Dias possíveis do parto'), false);
+    assert.doesNotMatch(text, /Estimativa pela data prevista de/);
     assert.match(text, /Camila/);
     assert.match(text, /Querido Theo/);
     // Já nasceu, sem registro: texto de quem chegou.
@@ -258,6 +302,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     // Registrado: leitura do nome do registro, sem falar em sugestões nem em escolha.
     assert.match(text, /como ele está no registro/);
     assert.match(text, /Registrado/);
+    assert.doesNotMatch(text, /Estimativa pela data prevista de/);
     assert.doesNotMatch(text, /Escolher um nome é/);
     assert.doesNotMatch(text, /com as sugestões|que vocês pensaram/);
     assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Dia natalício/i);

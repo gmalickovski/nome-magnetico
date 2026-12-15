@@ -33,7 +33,7 @@ const cards = [
         {days === 1 ? 'Hoje' : `${days} dias`}</a>)}
     </nav>
     <dl class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      {cards.map(([label,value,description]) => <div class="min-w-0 rounded-2xl bg-[#1c1b1a] p-5">
+      {cards.map(([label,value,description]) => <div class="min-w-0 rounded-2xl bg-[#1c1b1a] p-5 shadow-card">
         <dt class="text-sm text-[#d2cec4]">{label}</dt>
         <dd class="mt-2 text-2xl font-semibold text-[#e5e2e1]">{value === null ? 'Indisponível' :
           label === 'Receita' ? currency.format(value / 100) : count.format(value)}</dd>

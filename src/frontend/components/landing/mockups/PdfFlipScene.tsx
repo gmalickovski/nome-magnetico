@@ -22,7 +22,7 @@ export interface PdfFlipSceneProps {
   className?: string;
 }
 
-/** Páginas reais do PDF (exemplo fictício) usadas como imagem em /public/landing/pdf. */
+/** Imagens de exemplo do PDF. A folha da Janela de Datas mostra uma semana ilustrativa. */
 const REAL_PDF_NAMES: Record<MockupTheme, string> = {
   social: 'Alexandra M. Vale · Relatório Nome Social',
   artistico: 'Luna Vale · Relatório Nome Artístico',
@@ -32,7 +32,7 @@ const REAL_PDF_NAMES: Record<MockupTheme, string> = {
 const REAL_PDF_PAGES: Record<MockupTheme, ReadonlyArray<{ label: string }>> = {
   social: [{ label: 'Capa' }, { label: 'Resumo em 1 página' }, { label: 'Triângulo da Vida' }, { label: 'Seu nome novo' }],
   artistico: [{ label: 'Capa' }, { label: 'Resumo em 1 página' }, { label: 'Parte 1 · Você e sua área' }, { label: 'Anexo · Triângulo da Vida' }],
-  bebe: [{ label: 'Capa' }, { label: 'Carta aos pais' }, { label: 'Parte 2 · O nome' }, { label: 'Parte 4 · Crescer juntos' }],
+  bebe: [{ label: 'Capa' }, { label: 'Carta aos pais' }, { label: 'Janela de Datas · semana ilustrativa' }, { label: 'Parte 4 · Crescer juntos' }],
 };
 
 const THEME_ROTATION: readonly MockupTheme[] = ['social', 'artistico', 'bebe'];
@@ -102,7 +102,7 @@ export function PdfFlipScene({
     setImageStates(previous => previous[key] === state ? previous : { ...previous, [key]: state });
   }
 
-  // Folha A4 real (print do PDF gerado pelo sistema), sem moldura de aparelho.
+  // Folha A4 do exemplo, sem moldura de aparelho.
   const framelessContent = (
     <div className="flex flex-col items-center gap-4">
       <div className="relative grid w-full max-w-[460px]">
@@ -120,7 +120,7 @@ export function PdfFlipScene({
             height={1286}
             loading="lazy"
             decoding="async"
-            className={`col-start-1 row-start-1 w-full aspect-[595/842] rounded-xl bg-white object-cover ring-1 ring-white/10 shadow-[var(--nm-card-shadow)] transition-opacity duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`col-start-1 row-start-1 w-full aspect-[595/842] rounded-xl bg-white object-cover ring-1 ring-white/10 shadow-card transition-opacity duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
               n === activePage ? 'opacity-100' : 'opacity-0'
             }`}
           />

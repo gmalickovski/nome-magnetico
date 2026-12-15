@@ -6,6 +6,7 @@ import {
   ARCHETYPE_SUMMARIES,
   getArchetypeSummaryByExpressao,
 } from '../../../../shared/archetype-summary.js';
+import { ProductHarmonyStar, harmonyStarNumsFromPanel } from '../ProductResultFrame.js';
 import { RESULT_SCRIPTS } from './result-scripts.js';
 import type { MockupTheme } from './types.js';
 
@@ -67,16 +68,30 @@ export function AnalysisPanelContent({
 
   return (
     <div className="flex flex-col gap-4 text-left">
-      <ChatScorePanelCard
-        birth={{ nome: birth.nome, score: birth.score }}
-        harmonized={dual ? { nome: harmonized.nome, score: harmonized.score } : null}
-      />
+      {theme === 'social' ? (
+        <>
+          <ChatScorePanelCard
+            birth={{ nome: birth.nome, score: birth.score }}
+            harmonized={dual ? { nome: harmonized.nome, score: harmonized.score } : null}
+          />
 
-      <ChatHarmonyStarPanel
-        birthPanel={birth}
-        harmonizedPanel={dual ? harmonized : null}
-        isSuggestion={dual}
-      />
+          <ChatHarmonyStarPanel
+            birthPanel={birth}
+            harmonizedPanel={dual ? harmonized : null}
+            isSuggestion={dual}
+          />
+        </>
+      ) : (
+        <ReadingTopicCard eyebrow="Nome escolhido" title={active.nome}
+          subtitle={theme === 'bebe' ? `Nota ${active.score} · data prevista` :
+            `Nota ${active.score} · ${dual ? 'sem bloqueios' : 'bloqueio ' + RESULT_SCRIPTS[theme].birth.bloqueiosCodigos.join(', ')}`}>
+          {theme === 'bebe' && <p className="text-sm">Janela de datas · Sem dia escolhido</p>}
+          <ProductHarmonyStar play variant="birth-only" birthName={active.nome} birthScore={active.score}
+            birthNums={harmonyStarNumsFromPanel(active).map((n, i) =>
+              theme === 'bebe' && (i === 0 || i === 3) ? '—' : n)} />
+          {theme === 'bebe' && <p>Destino e Missão: depende do dia do nascimento.</p>}
+        </ReadingTopicCard>
+      )}
 
       {showArchetype && arq ? (
         <ReadingTopicCard

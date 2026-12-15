@@ -4,6 +4,8 @@ import { LandingHeader } from '../frontend/components/landing/LandingHeader';
 import { LandingFooter } from '../frontend/components/landing/LandingFooter';
 import { SCORE_CONFIG_V3 } from '../backend/numerology/score-config';
 import { NIVEIS_SCORE_V3 } from '../shared/score-v3';
+import { AVISO_JANELA, EXPLICACAO_JANELA } from '../shared/nome-bebe/calendario';
+import { NOTA_MINIMA_NOME_LIVRE, NOTA_MINIMA_NOME_NOVO } from '../backend/numerology/products/shared/avaliar-candidato';
 import { AVISO_AUTOCONHECIMENTO } from '../shared/legal';
 import { LetterNumberExample } from '../frontend/components/landing/LetterNumberExample';
 
@@ -89,11 +91,13 @@ const CAMINHOS = [
     intro: 'O nome é calculado **completo**, com o primeiro nome e os sobrenomes da família.',
     itens: [
       '**Sobrenomes:** vêm do nome da mãe e do pai (basta um) e você pode ajustá-los. Como a ordem muda o cálculo, o sistema testa as ordens possíveis e usa a que forma menos bloqueios.',
-      '**Janela de Datas:** sem a data exata do parto, cada nome é calculado em todos os dias de 14 antes até 14 depois da data prevista (29 dias). Só é sugerido se ficar bom (nota 80 ou mais, sem bloqueio) em pelo menos metade desses dias, e o cartão mostra, por exemplo, "bom em 26 de 29 dias".',
+      `**Janela de Datas:** ${EXPLICACAO_JANELA}`,
+      `**Como ler as cores:** a cor vale para o nome completo naquele dia. A nota mínima é ${NOTA_MINIMA_NOME_LIVRE} para os nomes que a família traz e ${NOTA_MINIMA_NOME_NOVO} para sugestões do sistema. O contorno dourado marca a data prevista. Escolher outro dia no painel permite consultar a leitura desse mesmo nome.`,
+      '**Exemplo:** se a data prevista for 5 de junho, a janela vai de 22 de maio a 19 de junho, incluindo as duas pontas. Para sugerir um nome novo, o sistema exige resultado bom em pelo menos metade dos dias da janela.',
       '**Perfil do filho:** sexo (ou "ainda não sei", que mostra menina, menino e neutros) e estilo (clássico, moderno, curto, bíblico, internacional). O estilo é preferência: escolhe quem entra primeiro, mas não elimina um nome bom do mapa.',
       '**Os nomes que vocês já pensaram** (até 5) são analisados do mesmo jeito e aparecem com o bloqueio, se houver.',
     ],
-    fecho: 'A Janela de Datas é uma referência simbólica: a data do parto segue sempre a orientação médica e o tempo natural do bebê.',
+    fecho: AVISO_JANELA,
   },
   {
     n: '13',

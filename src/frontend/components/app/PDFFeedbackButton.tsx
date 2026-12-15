@@ -117,7 +117,7 @@ export function PDFFeedbackButton({
           title={label ?? 'Baixar Análise'}
           aria-busy={isDownloading}
           disabled={isDownloading}
-          className="md:hidden fixed right-3 z-50 flex h-11 w-11 items-center justify-center rounded-full bg-[#D4AF37] text-[#131313] shadow-[0_4px_24px_rgba(0,0,0,0.4)] hover:bg-[#f2ca50] active:scale-95 transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF37]"
+          className="md:hidden fixed right-3 z-50 flex h-11 w-11 items-center justify-center rounded-full bg-[#D4AF37] text-[#131313] shadow-overlay hover:bg-[#f2ca50] active:scale-95 transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF37]"
           style={{
             opacity: 1,
             transition: 'opacity 0.4s ease, background-color 0.3s, box-shadow 0.3s, transform 0.1s',

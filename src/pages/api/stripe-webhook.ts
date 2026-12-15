@@ -220,6 +220,8 @@ export const POST: APIRoute = async ({ request }) => {
     }
   }
 
+  let accessPersistenceFailedSessionId: string | undefined;
+
   /**
    * Processa pagamento confirmado: cria subscription, notifica usuário e sistemas.
    * Reutilizado por checkout.session.completed (cartão) e async_payment_succeeded (PIX).
@@ -251,14 +253,14 @@ export const POST: APIRoute = async ({ request }) => {
       amountPaid: session.amount_total ?? undefined,
       currency: session.currency ?? 'brl',
       purchaseKind,
+    }).catch((err: unknown) => {
+      // Uma entrega aceita pelo Stripe não deve esconder uma falha antes do
+      // acesso durável. Não vincular esse retry à atribuição de marketing.
+      accessPersistenceFailedSessionId = session.id;
+      throw err;
     });
     invalidateUserSubscriptionsCache(userId);
-    // stripe_session_id é único. Retry do cartão ou do Pix não repete acesso nem purchase.
-    if (!created) {
-      console.log('[stripe-webhook] Sessão já processada:', session.id);
-      return;
-    }
-
+    // Repare a escolha e a confirmação de e-mail mesmo se a compra já existir.
     const chatChoice = parseChatCheckoutMetadata(session.metadata);
     if (chatChoice) {
       try {
@@ -282,7 +284,15 @@ export const POST: APIRoute = async ({ request }) => {
       }
     }
 
-    // Atributos do Brevo logo após a linha nova. Falha aqui não interrompe o resto.
+    await confirmEmailAfterPayment(userId);
+
+    // Não repita os efeitos reservados à primeira gravação da compra.
+    if (!created) {
+      console.log('[stripe-webhook] Sessão já processada:', session.id);
+      return;
+    }
+
+    // Falha no Brevo não interrompe o resto.
     try {
       await publishAccessAttributes({
         event: 'marketing.payment_confirmed',
@@ -294,8 +304,6 @@ export const POST: APIRoute = async ({ request }) => {
     } catch (err) {
       console.error('[stripe-webhook] Falha ao enviar atributos de acesso:', err);
     }
-
-    await confirmEmailAfterPayment(userId);
 
     if (!session.metadata?.coupon_reservation_id) {
       await recordAccessCouponUse({
@@ -737,12 +745,23 @@ export const POST: APIRoute = async ({ request }) => {
   } catch (err) {
     console.error('[stripe-webhook] Erro ao processar evento:', event.type, err);
     // Assinatura inválida já devolveu 400 acima. Aqui é falha de Stripe/Supabase/n8n.
+    if (accessPersistenceFailedSessionId !== undefined) {
+      captureFluxoException('stripe_webhook', err, {
+        tipo_evento: event.type,
+        etapa: 'gravar_acesso',
+        // Preserve apenas o identificador público da sessão, não segredos do Stripe.
+        ...(/^cs_(?:test|live)_[A-Za-z0-9]{1,150}$/.test(accessPersistenceFailedSessionId)
+          ? { checkout_session_id: accessPersistenceFailedSessionId }
+          : {}),
+      });
+      return new Response('Falha temporária ao registrar o acesso pago', { status: 503 });
+    }
     captureFluxoException('stripe_webhook', err, { tipo_evento: event.type });
     if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') &&
         event.data.object.payment_status === 'paid' && event.data.object.metadata?.paid_attribution_ref) {
       return new Response('Falha temporária ao registrar o pagamento', { status: 503 });
     }
-    // Retornar 200 para o Stripe não reenviar — logar o erro internamente
+    // Fora das etapas retriáveis acima, manter o aceite e registrar o erro.
   }
 
   return new Response(JSON.stringify({ received: true }), {

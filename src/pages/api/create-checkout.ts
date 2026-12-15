@@ -67,6 +67,8 @@ export async function createCheckoutResponse(args: {
   url: URL;
   renewal?: boolean;
   etapa?: string | null;
+  // Apenas a rota de renovação passa este contexto depois de validar assinatura e titularidade.
+  validatedRenewalToken?: string;
   productType?: ProductType;
 }): Promise<Response> {
   const { request, url } = args;
@@ -298,7 +300,14 @@ export async function createCheckoutResponse(args: {
     }
 
     const campaign = isRenewal && etapa ? renewalUtmCampaign(etapa) : undefined;
-    const renewalQuery = etapa ? `?etapa=${encodeURIComponent(etapa)}` : '';
+    const renewalParams = new URLSearchParams();
+    if (etapa) {
+      renewalParams.set('etapa', etapa);
+      if (args.renewal && args.validatedRenewalToken) {
+        renewalParams.set('r', args.validatedRenewalToken);
+      }
+    }
+    const renewalQuery = renewalParams.size ? `?${renewalParams}` : '';
     const isLegacyChatUtm = rawUtmSource === 'app_chat';
     const resolvedUtmCampaign = campaign ?? (isLegacyChatUtm ? undefined : rawUtmCampaign || undefined);
     const resolvedUtmSource = campaign ? 'brevo' : isLegacyChatUtm ? undefined : rawUtmSource || undefined;

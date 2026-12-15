@@ -27,7 +27,7 @@ export function ProductActiveNotice({
 
   return (
     <div className="min-h-[40vh] flex items-center justify-center px-4 py-12">
-      <div className="max-w-md w-full bg-[#1a1a1a] border border-[#D4AF37]/30 rounded-2xl p-8 text-center shadow-2xl">
+      <div className="max-w-md w-full bg-[#1a1a1a] border border-[#D4AF37]/30 rounded-2xl p-8 text-center shadow-card">
         <h2 className="font-cinzel text-2xl font-bold text-white mb-3">Produto Ativo</h2>
         <p className="text-gray-300 mb-2">
           Você já possui o produto <strong className="text-[#D4AF37]">{productName}</strong> ativo em sua

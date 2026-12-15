@@ -78,7 +78,7 @@ We reject the drop-shadows of 2014. Elevation in this system is achieved through
 
 * *Component Layer (Cards):* `surface-container-highest`.
 
-* **Ambient Shadows:** If an element must float (like a FAB), use an extra-diffused shadow: `box-shadow: 0 20px 50px rgba(0,0,0,0.6)`. The shadow should feel like a soft glow of darkness, never a harsh edge.
+* **Ambient Shadows:** One source only (DEV-411). Cards use `shadow-card` (`shadow-card-hover` on hover); modals, dropdowns, tooltips and FABs use `shadow-overlay`; sheets use `shadow-sheet-*`. Values live in the `--nm-*-shadow` tokens in `src/styles/global.css`: two soft layers, down and slightly right, never a harsh edge or a top halo. See `docs/architecture/sombras-cards.md`.
 
 * **The "Ghost Border" Fallback:** If accessibility requires a container edge, use the `outline-variant` token at **15% opacity**. It should be a whisper, not a statement.
 
