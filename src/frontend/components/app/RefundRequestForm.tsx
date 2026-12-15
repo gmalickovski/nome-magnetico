@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { PRODUCT_LABELS } from '../../../shared/product-labels';
-import { refundResult } from '../../../shared/refund-response';
+import { refundResult, requiresRefundSupport } from '../../../shared/refund-response';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 
@@ -20,8 +20,16 @@ const labelClass = 'block text-xs font-medium text-gray-400 uppercase tracking-w
 
 const statusMessages = {
   expired: {
+    icon: '⏰',
+    action: 'Abrir chamado de suporte',
     title: 'Janela de Reembolso Encerrada',
     description: 'O prazo de 7 dias para solicitação de reembolso já passou para todos os seus produtos. Se acredita que houve um erro, entre em contato com nosso suporte.',
+  },
+  support: {
+    icon: '💬',
+    action: 'Acessar suporte',
+    title: 'Solicite uma análise ao suporte',
+    description: 'Não foi possível enviar o pedido de reembolso por aqui. Acesse o suporte e informe qual compra deseja revisar.',
   },
   pending: {
     title: 'Pedido de reembolso recebido',
@@ -35,15 +43,15 @@ const statusMessages = {
 
 function RefundStatus({ status }: { status: keyof typeof statusMessages }) {
   const { title, description } = statusMessages[status];
-  const expired = status === 'expired';
-  const linkColor = expired ? 'text-[#D4AF37] hover:text-[#f2ca50]' : 'text-gray-500 hover:text-gray-300';
+  const needsSupport = status === 'expired' || status === 'support';
+  const linkColor = needsSupport ? 'text-[#D4AF37] hover:text-[#f2ca50]' : 'text-gray-500 hover:text-gray-300';
   return (
     <div className="bg-white/3 rounded-2xl p-8 text-center">
-      <div className="text-4xl mb-4">{expired ? '⏰' : '✅'}</div>
+      <div className="text-4xl mb-4">{needsSupport ? statusMessages[status].icon : '✅'}</div>
       <h2 className="font-cinzel text-xl font-bold text-white mb-3">{title}</h2>
       <p className={`${descriptionClass} max-w-md mx-auto`}>{description}</p>
-      <a href={expired ? '/app/suporte' : '/comprar'} className={`inline-block mt-6 text-sm transition-colors ${linkColor}`}>
-        {expired ? 'Abrir chamado de suporte' : 'Voltar para produtos'}
+      <a href={needsSupport ? '/app/suporte' : '/comprar'} className={`inline-block mt-6 text-sm transition-colors ${linkColor}`}>
+        {needsSupport ? statusMessages[status].action : 'Voltar para produtos'}
       </a>
     </div>
   );
@@ -68,7 +76,7 @@ export function RefundRequestForm({ subscriptions }: Props) {
   const [reason, setReason] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState<'pending' | 'confirmed' | null>(null);
+  const [done, setDone] = useState<'pending' | 'confirmed' | 'support' | null>(null);
   const [error, setError] = useState('');
 
   if (subscriptions.length === 0) return <RefundStatus status="expired" />;
@@ -87,7 +95,9 @@ export function RefundRequestForm({ subscriptions }: Props) {
         body: JSON.stringify({ subscriptionId: selected, reason: reason.trim() || undefined }),
       });
       const data = await res.json();
-      if (!res.ok) {
+      if (requiresRefundSupport(res.status, data)) {
+        setDone('support');
+      } else if (!res.ok) {
         setError(data.error ?? 'Erro inesperado. Tente novamente.');
       } else {
         const result = refundResult(res.status, data);
