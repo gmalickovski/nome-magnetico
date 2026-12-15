@@ -230,7 +230,7 @@ export function GlossaryManager() {
 
       {editando && (
         <form onSubmit={salvar} className="space-y-4 rounded-2xl bg-[#1c1c1c] p-5 shadow-card sm:p-6">
-          <h2 className="font-cinzel text-lg text-[#f2ca50]">{editando === 'novo' ? 'Novo termo' : `Editar: ${form.term}`}</h2>
+          <h2 className="font-cinzel text-lg [overflow-wrap:anywhere] text-[#f2ca50]">{editando === 'novo' ? 'Novo termo' : `Editar: ${form.term}`}</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-1 text-xs text-[#A0A0A0]">
               Slug (endereço)
@@ -319,7 +319,7 @@ export function GlossaryManager() {
         {termos.map((t) => (
           <div key={t.slug} className="flex flex-col gap-3 rounded-2xl bg-[#1c1c1c] p-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
-              <p className="font-medium text-[#e5e2e1]">
+              <p className="font-medium [overflow-wrap:anywhere] text-[#e5e2e1]">
                 {t.term}{' '}
                 {!t.is_published && <span className="ml-1 rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-[#A0A0A0]">despublicado</span>}
               </p>
