@@ -17,10 +17,7 @@ const maxCalls = Math.max(1, ...(data?.report.daily ?? []).map(d => d.calls));
 ---
 <AdminLayout title="Uso de IA">
   <section class="space-y-5">
-    <header>
-      <h1 class="font-cinzel text-2xl">Uso de IA</h1>
-      <p>Chamadas registradas pelo Nome Magnético, não todas as tentativas do provedor. Dia e mês civis em São Paulo.</p>
-    </header>
+    <p>Chamadas registradas pelo Nome Magnético, não todas as tentativas do provedor. Dia e mês civis em São Paulo.</p>
     {!data ? <p role="status">Dados temporariamente indisponíveis. Não foi possível consultar o consumo registrado.</p> :
       <>
         <dl class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
