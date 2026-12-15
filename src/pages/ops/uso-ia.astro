@@ -36,12 +36,15 @@ const maxCalls = Math.max(1, ...(data?.report.daily ?? []).map(d => d.calls));
           <div class="min-w-0 rounded-2xl bg-white/5 p-4">
             <dt>Estimativa do mês (parte precificada)</dt>
             <dd>{money(data.catalog ? data.report.total.knownUsd : null, 'USD')} · {brl(data.catalog ? data.report.total.knownBrl : null)}</dd>
-            <dd>Cobertura: {percent(data.report.total.estimatedCostCoverage)}</dd>
+            <dd>Chamadas registradas com preço: {percent(data.report.total.estimatedCostCoverage)}</dd>
             <dd>Fatura real: não integrada.</dd>
           </div>
-          <div class="min-w-0 rounded-2xl bg-white/5 p-4"><dt>Previsão até fechar o mês</dt>
+          <div class="min-w-0 rounded-2xl bg-white/5 p-4"><dt>Previsão mensal estimada pelos registros</dt>
             <dd>{money(data.report.forecast.knownUsd, 'USD')} · {brl(data.report.forecast.knownBrl)}</dd>
-            <dd>Cobertura dos dias fechados: {percent(data.report.forecast.coverage)}.</dd><dd>Utiliza dias encerrados, com ao menos três dias e cobertura completa dos registros encerrados. Não é fatura.</dd>
+            <dd>Dias encerrados com registros: {data.report.forecast.observedDays} de {data.report.forecast.closedDays}.</dd>
+            <dd>Chamadas precificadas nos dias encerrados: {percent(data.report.forecast.coverage)}.</dd>
+            <dd>A estimativa exige pelo menos três dias encerrados, com registros em cada dia e custo calculável para cada chamada registrada.</dd>
+            <dd>Mesmo com registros todos os dias, não há confirmação independente de que todas as chamadas foram registradas.</dd>
           </div>
         </dl>
         <p class="text-sm">Tarifas USD por milhão de tokens: {data.catalog ? <>{data.catalog.version} · {data.catalog.asOf} · <a class="underline" href={data.catalog.source}>Fonte</a></> : 'catálogo não configurado'}.

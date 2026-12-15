@@ -47,14 +47,42 @@ test('parcial soma tokens registrados mas não estima custo; sem câmbio ou hist
   assert.equal(r.forecast.daysInMonth, 28);
 });
 
-test('previsão só usa dias encerrados com custo integral e separa tarefas', () => {
+test('dia sem registros bloqueia a previsão mesmo com todas as chamadas encerradas precificadas', () => {
   const report = buildAiOpsMonthlyReport([
     row('2026-12-01', { tarefa: 'chat' }), row('2026-12-03', { tarefa: 'revisão' }),
     row('2026-12-04', { modelo: 'sem-preço', tarefa: 'chat' }),
-  ], book, new Date('2026-12-05T02:59:00Z'));
+  ], book, new Date('2026-12-05T02:59:00Z'), {
+    brlPerUsd: 5, asOf: '2026-12-04', source: 'cotação fictícia de teste',
+  });
   assert.equal(report.forecast.coverage, 1);
-  assert.equal(report.forecast.knownUsd, (0.5 / 3) * 31);
+  assert.equal(report.forecast.knownUsd, null);
+  assert.equal(report.forecast.knownBrl, null);
+  assert.equal(report.forecast.observedDays, 2);
+  assert.equal(report.forecast.closedDays, 3);
+  assert.equal(report.forecast.partial, true);
+  assert.equal(report.total.calls, 3);
+  assert.equal(report.total.knownUsd, 0.5);
+  assert.equal(report.total.knownBrl, 2.5);
   assert.equal(report.daily[1]?.knownUsd, null);
   assert.equal(report.total.estimatedCostCoverage, 2 / 3);
   assert.deepEqual(report.detail.map(x => x.task), ['chat', 'revisão', 'chat']);
+});
+
+test('três dias encerrados completos permitem previsão sem incluir o dia em curso', () => {
+  const days = [row('2026-12-01'), row('2026-12-02'), row('2026-12-03')];
+  const now = new Date('2026-12-05T02:59:59Z');
+  const { forecast } = buildAiOpsMonthlyReport([...days, row('2026-12-04', { modelo: 'sem-preço' })], book, now);
+  assert.equal(forecast.observedDays, 3);
+  assert.equal(forecast.knownUsd, 7.75);
+  assert.equal(forecast.knownBrl, null);
+  assert.equal(forecast.partial, false);
+  for (const incomplete of [
+    row('2026-12-02', { modelo: 'sem-preço' }),
+    row('2026-12-02', { tokens_parciais: 1, entrada_registrados: 0, chamadas_precificaveis: 0,
+      entrada_precificaveis: 0, saida_precificaveis: 0 }),
+  ]) {
+    const report = buildAiOpsMonthlyReport([...days, incomplete], book, now);
+    assert.equal(report.forecast.observedDays, 3);
+    assert.equal(report.forecast.knownUsd, null);
+  }
 });

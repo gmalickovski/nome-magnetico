@@ -108,7 +108,10 @@ export function buildAiOpsMonthlyReport(rows: readonly AiDayAggregate[], book: A
     detail.set(key, group);
   }
   const closedDays = day - 1;
-  const forecastUsd = closedDays >= 3 && closed.calls > 0 && closed.pricedCalls === closed.calls ? closed.knownCost / closedDays * daysInMonth : null;
+  // Sem fonte independente de cobertura, um dia sem chamadas não comprova custo zero.
+  const observedDays = daily.slice(0, closedDays).filter(t => t.calls > 0).length;
+  const partial = observedDays !== closedDays || closed.pricedCalls !== closed.calls;
+  const forecastUsd = closedDays >= 3 && !partial ? closed.knownCost / closedDays * daysInMonth : null;
   return {
     month, pricingVersion: book.version, quote,
     total: present(mtd, quote),
@@ -117,9 +120,9 @@ export function buildAiOpsMonthlyReport(rows: readonly AiDayAggregate[], book: A
     byProvider: [...byProvider.entries()].sort(([a], [b]) => a.localeCompare(b))
       .map(([provider, t]) => ({ provider, ...present(t, quote) })),
     forecast: {
-      closedDays, daysInMonth, coverage: closed.calls > 0 ? closed.pricedCalls / closed.calls : null, knownUsd: forecastUsd,
+      closedDays, observedDays, daysInMonth, coverage: closed.calls > 0 ? closed.pricedCalls / closed.calls : null, knownUsd: forecastUsd,
       knownBrl: quote && forecastUsd !== null ? forecastUsd * quote.brlPerUsd : null,
-      partial: closed.pricedCalls !== closed.calls,
+      partial,
     },
   };
 }
