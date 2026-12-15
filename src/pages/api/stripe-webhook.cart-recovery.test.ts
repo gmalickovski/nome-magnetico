@@ -840,6 +840,26 @@ describe('DEV-476 · integridade de acesso em reembolsos Stripe', () => {
     assert.equal(refundWrites, 0);
     assert.deepEqual(notifyCalls, []);
   });
+  it('recusa IDs repetidos e totais inconsistentes antes de alterar o integral', async () => {
+    refundStored = true;
+    constructedEvent = event('refund.failed');
+    const failed = { ...partial, status: 'failed' };
+    const pending = { ...partial, id: 're_novo', status: 'pending' };
+    for (const [amount, rows] of [
+      [9800, [failed, remaining, pending, failed]],
+      [9800, [failed, remaining, { ...pending, id: failed.id }]],
+      [6000, [pending, remaining, failed]],
+      [9800, [failed, remaining, { ...pending, amount: 4801 }]],
+    ] as const) {
+      refundAmount = amount;
+      refundRows = [...rows];
+      assert.equal((await dispatchWebhook()).status, 503);
+      assert.equal(refundStored, true);
+    }
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(notifyCalls, []);
+  });
+
   it('acumula dois estornos concluídos e confirma uma vez com atualização e replay concorrentes', async () => {
     refundAmount = 9800; refundRows = [remaining, partial]; constructedEvent = event('refund.updated');
     const results = await Promise.all([dispatchWebhook(), dispatchWebhook()]);

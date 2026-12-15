@@ -102,7 +102,10 @@ try {
   await db.query(
     'CREATE TABLE profiles(id uuid,role text,is_test boolean,test_ends_at timestamptz); CREATE TABLE subscriptions(id uuid primary key,user_id uuid,product_type text,payment_provider text,stripe_payment_intent_id text,renewed_from uuid,starts_at timestamptz default now(),ends_at timestamptz,refunded_at timestamptz)',
   );
-  for (const file of ['../../../supabase/migrations/20261214145129_dev476_refund_reconciliation_notices.sql', 'local-notice-sink.sql'])
+  for (const file of [
+    '../../../supabase/migrations/20261214145129_dev476_refund_reconciliation_notices.sql',
+    'local-notice-sink.sql',
+  ])
     await db.query(await readFile(new URL(file, import.meta.url), 'utf8'));
   await db.query("INSERT INTO profiles VALUES($1,'user',false,null)", [user]);
   await db.query(
@@ -135,11 +138,13 @@ try {
       currency: 'brl',
       amount_captured: row.captured,
       amount_refunded: row.returned,
-      refunded: row.returned === row.captured,
+      refunded: row.refunded ?? row.returned === row.captured,
     };
   };
   stripe.refunds.list = async function* ({ charge }) {
-    for (const [index, [status, amount]] of snapshot().refunds.entries()) {
+    const row = snapshot();
+    for (const index of row.order ?? row.refunds.keys()) {
+      const [status, amount] = row.refunds[index];
       yield {
         id: 're_local_' + method + index,
         charge,
@@ -194,7 +199,7 @@ try {
   };
   const drain = async () =>
     Number((await db.query('SELECT dev476_local_sink.drain() n')).rows[0].n);
-  async function send(type) {
+  async function send(type, expected = 200) {
     const body = JSON.stringify({
       id: 'evt_local',
       type,
@@ -219,7 +224,7 @@ try {
           headers: { 'stripe-signature': signature },
         })
       ).status,
-      200,
+      expected,
     );
   }
   assert.equal(await access(), true);
@@ -253,6 +258,107 @@ try {
   assert.equal(await access(), true);
   console.log(
     'HTTP handler + PostgreSQL: access true/false/true; sink 1/0/1/0',
+  );
+  // Synthetic only. A+B settled, A fails while replacement C is pending.
+  await db.query('UPDATE subscriptions SET refunded_at=now() WHERE id=$1', [
+    contract,
+  ]);
+  for (const independent of [false, true]) {
+    method = independent ? 'blocked' : 'eligible';
+    intent = 'pi_' + method;
+    const purchase = randomUUID();
+    const {
+      rows: [original],
+    } = await db.query(
+      "INSERT INTO subscriptions(id,user_id,product_type,payment_provider,stripe_payment_intent_id,ends_at) VALUES($1,$2,'nome_social','stripe',$3,now()+interval '1 day') RETURNING ends_at::text",
+      [purchase, user, intent],
+    );
+    const fixture = (step, returned, ...statuses) =>
+      records.push({
+        method,
+        step,
+        captured: 9800,
+        returned,
+        refunds: statuses.map((status) => [status, 4900]),
+      });
+    fixture('ab', 9800, 'succeeded', 'succeeded');
+    fixture('unrelated', 4900, 'pending', 'succeeded', 'failed');
+    fixture('invalid', 1000, 'failed', 'succeeded', 'pending');
+    fixture('mixed', 9800, 'failed', 'succeeded', 'pending');
+    fixture('partial-total', 4900, 'failed', 'succeeded', 'pending');
+    fixture('bc', 9800, 'failed', 'succeeded', 'succeeded');
+    const mixed = records.find(
+      (row) => row.method === method && row.step === 'mixed',
+    );
+    records.push(
+      { ...mixed, step: 'reversed', order: [2, 1, 0] },
+      { ...mixed, step: 'duplicate', order: [0, 1, 2, 0] },
+      { ...mixed, step: 'bad-flag', refunded: false },
+    );
+    fixture('over', 9800, 'failed', 'succeeded', 'pending', 'pending');
+    step = 'ab';
+    await send('refund.updated');
+    assert.equal(await access(), false);
+    assert.equal(await drain(), 1);
+    if (independent)
+      await db.query('UPDATE subscriptions SET refunded_at=now() WHERE id=$1', [
+        purchase,
+      ]);
+    for (step of ['unrelated', 'invalid', 'duplicate', 'bad-flag', 'over']) {
+      await send('refund.failed', 503);
+      assert.equal(await access(), false);
+      assert.equal(await drain(), 0);
+    }
+    step = 'reversed';
+    await send('refund.failed');
+    assert.equal(await access(), !independent);
+    assert.equal(await drain(), 1);
+    for (step of ['mixed', 'partial-total']) {
+      await send('refund.updated');
+      assert.equal(await drain(), 0);
+      assert.equal(await access(), !independent);
+    }
+    const current = (
+      await db.query(
+        'SELECT ends_at::text,refund_blocked,refunded_at IS NOT NULL AS revoked FROM subscriptions WHERE id=$1',
+        [purchase],
+      )
+    ).rows[0];
+    assert.deepEqual(current, {
+      ...original,
+      refund_blocked: false,
+      revoked: independent,
+    });
+    step = 'bc';
+    await send('refund.updated');
+    assert.equal(await access(), false);
+    assert.equal(await drain(), 1);
+    await send('refund.failed');
+    assert.equal(await drain(), 0);
+    // An obsolete A failure cannot undo B+C, even with a stale provider read.
+    step = 'mixed';
+    await send('refund.failed', 503);
+    assert.equal(await access(), false);
+    assert.equal(await drain(), 0);
+    step = 'bc';
+    await send('refund.updated');
+    assert.equal(await drain(), 0);
+    const episodes = await db.query(
+      'SELECT failure_revision IS NOT NULL AS failed FROM refund_status_notice WHERE contract_id=$1 ORDER BY revision',
+      [purchase],
+    );
+    assert.deepEqual(episodes.rows, [{ failed: true }, { failed: false }]);
+    const receipts = await db.query(
+      'SELECT kind FROM dev476_local_sink.receipts WHERE contract_id=$1 ORDER BY revision, kind',
+      [purchase],
+    );
+    assert.deepEqual(
+      receipts.rows.map((row) => row.kind),
+      ['confirmation', 'correction', 'confirmation'],
+    );
+  }
+  console.log(
+    'PASS mixed, unrelated, inconsistent, replay, independent revocation, new episode',
   );
 } finally {
   if (server) await new Promise((resolve) => server.close(resolve));

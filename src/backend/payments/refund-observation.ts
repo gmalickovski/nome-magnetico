@@ -12,7 +12,7 @@ async function observeRefund(provider: Pick<Stripe, 'charges' | 'refunds'>, char
   const succeeded: string[] = [];
   const failed: string[] = [];
   let total = 0;
-  let pending = false;
+  let pendingAmount = 0;
   for await (const refund of provider.refunds.list({ charge: chargeId, limit: 100 })) {
     if (!refund.id || seen.has(refund.id) || stripeObjectId(refund.charge) !== chargeId ||
         stripeObjectId(refund.payment_intent) !== intent || refund.currency !== charge.currency ||
@@ -29,17 +29,23 @@ async function observeRefund(provider: Pick<Stripe, 'charges' | 'refunds'>, char
         break;
       case 'pending':
       case 'requires_action':
-        pending = true;
+        pendingAmount += refund.amount;
         break;
       default:
         throw new Error('unknown_refund_status');
     }
   }
-  if (total > captured || pending && failed.length ||
-      !pending && (charge.amount_refunded !== total || charge.refunded !== (total === captured))) {
+  // A pending replacement may already count toward the charge aggregate.
+  // Only succeeded refunds prove coverage. Never infer a failure from a gap.
+  const reserved = total + pendingAmount;
+  if (!Number.isSafeInteger(reserved) || reserved > captured ||
+      (charge.amount_refunded !== total && charge.amount_refunded !== reserved) ||
+      charge.refunded !== (charge.amount_refunded === captured)) {
     throw new Error('inconsistent_refund_observation');
   }
-  const state = pending ? 'pending' : total === captured ? 'full' : failed.length ? 'failed' : total ? 'partial' : 'none';
+  // The RPC requires overlap with the previous full episode before unblocking.
+  const state = total === captured ? 'full' : failed.length ? 'failed' :
+    pendingAmount ? 'pending' : total ? 'partial' : 'none';
   return { state, succeeded, failed };
 }
 
