@@ -1,3 +1,4 @@
+import { LEGACY_REFUND_REVIEW } from '../../shared/refund-response';
 import { reportRouteError } from '../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
@@ -52,7 +53,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const stripePurchase = subscription.payment_provider === 'stripe';
   if (stripePurchase && (!subscription.stripe_payment_intent_id || subscription.refund_blocked !== false)) {
-    return Response.json({ error: 'Este pagamento precisa de revisão pelo suporte.' }, { status: 409 });
+    return Response.json({
+      error: 'Este pagamento precisa de revisão pelo suporte.',
+      code: subscription.refund_blocked === null ? LEGACY_REFUND_REVIEW : undefined,
+    }, { status: 409 });
   }
   if (!stripePurchase && (subscription.payment_provider !== 'test' || subscription.stripe_payment_intent_id)) {
     return Response.json({ error: 'Solicite a revisão deste pagamento pelo suporte.' }, { status: 409 });

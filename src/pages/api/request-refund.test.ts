@@ -1,3 +1,4 @@
+import { requiresRefundSupport } from '../../shared/refund-response';
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 
@@ -71,6 +72,7 @@ describe('request-refund · provider test', () => {
     stripeStatus = 'succeeded';
     winsWrite = true;
     subscription.payment_provider = 'test';
+    subscription.amount_paid = 0;
     subscription.refund_blocked = false;
     subscription.stripe_payment_intent_id = null;
   });
@@ -205,7 +207,24 @@ describe('request-refund · provider test', () => {
     subscription.payment_provider = 'stripe';
     subscription.stripe_payment_intent_id = 'pi_legacy';
     subscription.refund_blocked = null;
-    assert.equal((await requestRefund()).status, 409);
+    subscription.amount_paid = 9800;
+    const before = { ...subscription };
+    const response = await requestRefund();
+    const body = await response.json();
+    assert.equal(response.status, 409);
+    assert.equal(body.code, 'legacy_refund_review');
+    assert.equal(requiresRefundSupport(response.status, body), true);
+    assert.equal(requiresRefundSupport(400, body), false);
+    assert.deepEqual(subscription, before);
+    assert.deepEqual(notifyCalls, []);
+    assert.deepEqual(callOrder, []);
+  });
+
+  it('409 sem intenção em compra não legada não oferece o CTA de legado', async () => {
+    subscription.payment_provider = 'stripe';
+    const response = await requestRefund();
+    assert.equal(response.status, 409);
+    assert.equal(requiresRefundSupport(response.status, await response.json()), false);
     assert.deepEqual(callOrder, []);
   });
 
