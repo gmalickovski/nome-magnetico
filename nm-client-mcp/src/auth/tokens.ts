@@ -12,7 +12,6 @@ export type ClientAuthResult =
 
 export async function authenticateClientToken(
   authHeader: string | null | undefined,
-  cost: number = 1,
 ): Promise<ClientAuthResult> {
   if (!authHeader) {
     return { ok: false, error: 'Cabeçalho de autorização ausente', status: 401 };
@@ -28,8 +27,36 @@ export async function authenticateClientToken(
     return { ok: false, error: 'Token de cliente vazio', status: 401 };
   }
 
-  const tokenHash = hashToken(rawToken);
+  // Opening or reconnecting an SSE transport is not a tool invocation.
+  return checkAccess(hashToken(rawToken));
+}
 
+async function checkAccess(tokenHash: string): Promise<ClientAuthResult> {
+  const auth = await verifyAccess(tokenHash, 0);
+  if (auth.ok && auth.principal.remainingQuota === 0) {
+    return { ok: false, error: 'Cota de uso excedida para este plano', status: 429 };
+  }
+  return auth;
+}
+
+function requireSession(session: ClientPrincipal, auth: ClientAuthResult): void {
+  if (!auth.ok) throw new Error(auth.error);
+  if (auth.principal.userId !== session.userId ||
+      auth.principal.subscriptionId !== session.subscriptionId) {
+    throw new Error('Vínculo da sessão alterado. Reconecte-se.');
+  }
+}
+
+// Only for read-only tools. Never use this pattern for a paid or mutating operation.
+// A second replica may also compute a result, but only the RPC winner can return it.
+export async function withClientQuota<T>(session: ClientPrincipal, read: () => Promise<T>): Promise<T> {
+  requireSession(session, await checkAccess(session.tokenHash));
+  const result = await read();
+  requireSession(session, await verifyAccess(session.tokenHash, 1));
+  return result;
+}
+
+async function verifyAccess(tokenHash: string, cost: 0 | 1): Promise<ClientAuthResult> {
   try {
     const db = getClientMcpDbClient();
     const { data, error } = await db.rpc('verify_client_access', {
@@ -38,14 +65,19 @@ export async function authenticateClientToken(
     });
 
     if (error) {
-      return { ok: false, error: `Erro na verificação de acesso: ${error.message}`, status: 500 };
+      return { ok: false, error: 'Erro na verificação de acesso', status: 500 };
     }
 
     const res = typeof data === 'string' ? JSON.parse(data) : data;
-    if (!res || res.ok === false) {
+    if (res?.ok === false) {
       const errMessage = res?.error ?? 'Acesso não autorizado ou cota excedida';
       const status = errMessage.includes('Cota') ? 429 : 403;
       return { ok: false, error: errMessage, status };
+    }
+
+    if (res?.ok !== true || typeof res.user_id !== 'string' || !res.user_id ||
+        !Number.isSafeInteger(res.remaining_quota) || res.remaining_quota < 0) {
+      return { ok: false, error: 'Resposta inválida na verificação de acesso', status: 500 };
     }
 
     return {
@@ -57,8 +89,7 @@ export async function authenticateClientToken(
         remainingQuota: res.remaining_quota,
       },
     };
-  } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : String(err);
-    return { ok: false, error: `Falha interna de autenticação: ${message}`, status: 500 };
+  } catch {
+    return { ok: false, error: 'Falha interna de autenticação', status: 500 };
   }
 }
