@@ -23,7 +23,7 @@ export function OpsSidebarLogout() {
       type="button"
       onClick={handleLogout}
       disabled={loading}
-      className="flex h-12 w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold text-gray-500 transition-all hover:bg-red-500/10 hover:text-red-400 focus:outline-none disabled:opacity-50 cursor-pointer"
+      className="flex h-12 w-full items-center gap-3 rounded-2xl px-3 text-sm font-semibold nm-ops-muted transition-colors hover:bg-red-500/10 hover:text-red-400 disabled:opacity-50 cursor-pointer"
       aria-label="Sair da conta"
       title="Sair"
     >
@@ -41,7 +41,7 @@ export function OpsSidebarLogout() {
           d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
         />
       </svg>
-      <span className="whitespace-nowrap opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-within:opacity-100">
+      <span className="whitespace-nowrap opacity-0 xl:opacity-100">
         {loading ? 'Saindo...' : 'Sair'}
       </span>
     </button>

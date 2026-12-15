@@ -188,9 +188,7 @@ export function GlossaryManager() {
     <div className="space-y-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="text-xs uppercase tracking-[0.18em] text-[#f2ca50]">Conteúdo</p>
-          <h1 className="mt-2 font-cinzel text-2xl text-[#e5e2e1]">Glossário</h1>
-          <p className="mt-2 max-w-xl text-sm text-[#A0A0A0]">
+          <p className="nm-ops-muted max-w-xl">
             Os textos do glossário vêm desta tabela. Editar, publicar ou despublicar aqui muda o site na hora.
           </p>
         </div>
