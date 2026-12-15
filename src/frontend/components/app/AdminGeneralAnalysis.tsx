@@ -1262,7 +1262,7 @@ export default function AdminGeneralAnalysis() {
                     <p style={{ fontSize: '14px', fontWeight: 700, color: '#f87171', margin: 0, fontFamily: 'Inter, sans-serif' }}>Falha ao baixar PDF</p>
                     <p style={{ fontSize: '12px', color: '#9ca3af', margin: '2px 0 0', fontFamily: 'Inter, sans-serif' }}>{pdfModal.message}</p>
                     {pdfModal.retryUrl && (
-                      <a className="mt-2 inline-block text-xs font-semibold text-[#f2ca50] underline" href={pdfModal.retryUrl} target="_blank" rel="noopener noreferrer">
+                      <a className="mt-2 inline-block text-xs font-semibold text-[#f2ca50] underline" href={pdfModal.retryUrl} data-astro-prefetch="false" target="_blank" rel="noopener noreferrer">
                         Abrir PDF em outra aba
                       </a>
                     )}
