@@ -15,12 +15,9 @@ const { days, report } = await loadAnalysisUsage(Astro.url.searchParams.get('dia
 const number = new Intl.NumberFormat('pt-BR');
 const dayLabel = (day: string) => day.split('-').reverse().join('/');
 ---
-<AdminLayout title="Uso por caminho">
+<AdminLayout title="Análises concluídas por caminho">
   <section class="space-y-5">
-    <header>
-      <h1 class="font-cinzel text-2xl text-[#e5e2e1]">Análises concluídas por caminho</h1>
-      <p class="mt-2 text-sm text-[#bcb9af]">Análises salvas e concluídas por dia de São Paulo. Não mede tentativas, escolhas nem compras.</p>
-    </header>
+    <p class="mt-2 text-sm text-[#bcb9af]">Análises salvas e concluídas por dia de São Paulo. Não mede tentativas, escolhas nem compras.</p>
     <nav aria-label="Período das análises" class="flex flex-wrap gap-2">
       {[1, 7, 30].map(value => <a href={`?dias=${value}`} aria-current={days === value ? 'page' : undefined}
         class:list={['inline-flex min-h-11 items-center rounded-full px-5 text-sm', days === value ? 'bg-[#f2ca50] text-[#131313]' : 'bg-white/5 text-[#e5e2e1]']}>
