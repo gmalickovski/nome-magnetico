@@ -80,7 +80,7 @@ contentHtml = linkGlossaryTermsInHtml(contentHtml, blogGlossaryTerms, {
 // Artigos relacionados (mesma categoria ou mesmo produto, excluindo o atual)
 const { data: related } = await supabase
   .from('blog_posts')
-  .select('slug, title, description, category, produto_relacionado, published_at, content_markdown')
+  .select('slug, title, description, category, produto_relacionado, published_at, cover_image_url, cover_alt')
   .eq('is_published', true)
   .neq('slug', slug)
   .or(
@@ -387,24 +387,48 @@ const wasUpdated = Boolean(
             <div class="mt-10 sm:mt-14">
               <p class="blog-secondary-text text-[10px] sm:text-xs font-medium uppercase tracking-widest mb-4 sm:mb-5">Continue lendo</p>
               <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {related.map(rel => (
-                  <a
-                    href={`/blog/${rel.slug}`}
-                    class="blog-card group flex flex-col bg-white/3 border border-white/8 rounded-2xl p-5 shadow-card hover:shadow-card-hover hover:border-[#D4AF37]/25 hover:bg-white/4 transition-all duration-300"
-                  >
-                    {catLabel(rel) && (
-                      <span class={`text-xs font-medium px-2 py-0.5 rounded-full mb-3 w-fit ${catColor(rel)}`}>
-                        {catLabel(rel)}
-                      </span>
-                    )}
-                    <h3 class="font-cinzel text-sm font-bold text-white leading-snug line-clamp-3 group-hover:text-[#D4AF37] transition-colors mb-3 flex-1">
-                      {rel.title}
-                    </h3>
-                    <div class="flex items-center justify-between blog-secondary-text text-xs mt-auto pt-3 border-t border-white/5">
-                      <span>{formatDateShort(rel.published_at)}</span>
-                    </div>
-                  </a>
-                ))}
+                {related.map(rel => {
+                  const cover = rel.cover_image_url?.trim();
+                  const summary = rel.description?.trim();
+                  const editorialAlt = rel.cover_alt?.trim();
+                  const alt = editorialAlt && editorialAlt.toLocaleLowerCase('pt-BR') !== rel.title.trim().toLocaleLowerCase('pt-BR')
+                    ? coverAlt(rel)
+                    : '';
+                  return (
+                    <a
+                      href={`/blog/${rel.slug}`}
+                      class="blog-card group flex min-w-0 flex-col bg-white/3 border border-white/8 rounded-2xl p-5 shadow-card hover:shadow-card-hover hover:border-[#D4AF37]/25 hover:bg-white/4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blog-gold)] transition-all duration-300"
+                    >
+                      {cover && (
+                        <div class="mb-4 aspect-[16/9] overflow-hidden rounded-xl">
+                          <img
+                            src={cover}
+                            alt={alt}
+                            loading="lazy"
+                            decoding="async"
+                            class="h-full w-full object-cover object-center"
+                          />
+                        </div>
+                      )}
+                      {catLabel(rel) && (
+                        <span class={`text-xs font-medium px-2 py-0.5 rounded-full mb-3 w-fit ${catColor(rel)}`}>
+                          {catLabel(rel)}
+                        </span>
+                      )}
+                      <h3 class="font-cinzel text-sm font-bold text-white leading-snug line-clamp-3 group-hover:text-[#D4AF37] transition-colors mb-3 break-words">
+                        {rel.title}
+                      </h3>
+                      {summary && (
+                        <p class="blog-secondary-text text-sm leading-relaxed line-clamp-3 break-words mb-3">
+                          {summary}
+                        </p>
+                      )}
+                      <div class="flex items-center justify-between blog-secondary-text text-xs mt-auto pt-3 border-t border-white/5">
+                        <span>{formatDateShort(rel.published_at)}</span>
+                      </div>
+                    </a>
+                  );
+                })}
               </div>
             </div>
           )}
