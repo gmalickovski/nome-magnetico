@@ -12,10 +12,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 26daef70822105a2e79c7fbcdcfdf7e59958de56
+          ref: b6cf16f67379ac24c2af0fa0bfdc53fd13398bd7
           persist-credentials: false
       - name: Verify exact checkout
-        run: test "$(git rev-parse HEAD)" = 26daef70822105a2e79c7fbcdcfdf7e59958de56
+        run: test "$(git rev-parse HEAD)" = b6cf16f67379ac24c2af0fa0bfdc53fd13398bd7
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
