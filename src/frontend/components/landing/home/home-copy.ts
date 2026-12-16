@@ -113,7 +113,7 @@ export const HOME_COPY = {
         number: '02',
         title: 'Compare nomes já filtrados', // [TEXTO]
         description:
-          'Você recebe 3 sugestões sem bloqueio. A marcada como Principal é a que mais combina com o seu perfil e aparece primeiro. A marcada como Maior nota é a de pontuação mais alta no cálculo e pode ser outra. Quer mais opções? Gere novas ou teste os nomes que você imaginou.', // [TEXTO]
+          'Quando encontra nomes que passam pelos filtros, o chat mostra as sugestões para você comparar. Veja um exemplo com três opções. A marcada como Principal é a que mais combina com o seu perfil e aparece primeiro. A marcada como Maior nota é a de pontuação mais alta no cálculo e pode ser outra. Quer mais opções? Gere novas ou teste os nomes que você imaginou.', // [TEXTO]
       },
       {
         number: '03',
