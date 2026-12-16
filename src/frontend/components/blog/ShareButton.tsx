@@ -4,9 +4,10 @@ interface Props {
   title: string;
   description?: string;
   url?: string;
+  whatsAppHref?: string;
 }
 
-export function ShareButton({ title, description = '', url }: Props) {
+export function ShareButton({ title, description = '', url, whatsAppHref }: Props) {
   const [copied, setCopied] = useState(false);
   const [shared, setShared] = useState(false);
 
@@ -58,7 +59,7 @@ export function ShareButton({ title, description = '', url }: Props) {
   }
 
   return (
-    <div className="relative inline-flex">
+    <div className="relative flex flex-wrap items-center gap-2">
       <button
         onClick={handleShare}
         className={`flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-medium transition-all duration-300 ${
@@ -91,6 +92,18 @@ export function ShareButton({ title, description = '', url }: Props) {
           {shared ? 'Compartilhado!' : copied ? 'Link copiado!' : 'Compartilhar'}
         </span>
       </button>
+      {whatsAppHref && (
+        <a
+          href={whatsAppHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          referrerPolicy="no-referrer"
+          aria-label="Compartilhar no WhatsApp (abre em nova aba)"
+          className="blog-quick-link inline-flex min-h-11 items-center rounded-full border border-white/15 px-3 text-xs font-medium text-gray-500 transition-colors hover:border-[#D4AF37]/35 hover:text-[#D4AF37] focus-visible:outline focus-visible:outline-2"
+        >
+          WhatsApp
+        </a>
+      )}
     </div>
   );
 }

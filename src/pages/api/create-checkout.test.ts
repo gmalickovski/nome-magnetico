@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import { resolveCheckoutDistinctId, sanitizePostHogSessionId } from '../../backend/analytics/posthog-server';
+import { createRenewalIntent, resolveRenewalIntent } from '../../backend/payments/renewal-intent';
 import { COUPON_ACCOUNT_INELIGIBLE, type HqCouponValidation } from '../../backend/payments/promo-math';
 
 type ProfileRow = {
@@ -265,6 +266,47 @@ describe('create-checkout · DEV-239', () => {
     assert.equal((await post({ product_type: 'nome_social', renewal: true, couponCode: 'TESTE' })).status, 200);
     assert.equal(stripeSessionCalls[0].unitAmount, 9700);
     assert.equal(stripeSessionCalls[0].couponCode, undefined);
+  });
+
+  it('mantém o contexto validado no retorno do Stripe sem aceitar URL ou token da entrada', async () => {
+    allowStripeSession = true;
+    const secret = 'dev473-fixture-only';
+    const anchor = {
+      id: 'aaaaaaaa-1111-4444-9999-aaaaaaaaaaaa',
+      product_type: 'nome_social',
+      ends_at: '2026-12-23T12:00:00Z',
+      refunded_at: null,
+    };
+    const token = createRenewalIntent(anchor, 'd-7', secret)!;
+    // Um token da URL externa ao fluxo validado não substitui o contexto do servidor.
+    const url = new URL('https://example.test/app/renovar?etapa=d-7&r=descartar&next=https://fora.test');
+    const response = await createCheckoutResponse({
+      request: new Request(url, { method: 'POST' }),
+      user: { id: 'user-1', email: 'buyer@example.com', email_confirmed_at: '2026-10-01T00:00:00Z' },
+      url,
+      renewal: true,
+      productType: 'nome_social',
+      etapa: 'd-7',
+      validatedRenewalToken: token,
+    });
+    assert.equal(response.status, 200);
+    assert.equal(stripeSessionCalls[0].cancelUrl, `https://www.nomemagnetico.com.br/app/renovar?etapa=d-7&r=${token}`);
+    const query = new URL(String(stripeSessionCalls[0].cancelUrl)).searchParams;
+    const getOwnedAnchor = async (id: string) => id === anchor.id ? anchor : null;
+    const resolveReturn = (replaced: boolean) => resolveRenewalIntent({
+      query, getOwnedAnchor, hasReplacement: async () => replaced,
+    }, secret);
+    assert.deepEqual(await resolveReturn(false), { kind: 'eligible', productType: 'nome_social', etapa: 'd-7', token });
+    assert.deepEqual(await resolveReturn(true), { kind: 'renewed' });
+    assert.equal(stripeSessionCalls.length, 1);
+  });
+
+  it('mantém o retorno neutro de renovação sem contexto validado e não altera compra nova', async () => {
+    allowStripeSession = true;
+    assert.equal((await post({ product_type: 'nome_social', renewal: true, etapa: 'd-7', r: 'sem-validar', validatedRenewalToken: 'sem-validar' })).status, 200);
+    assert.equal(stripeSessionCalls[0].cancelUrl, 'https://www.nomemagnetico.com.br/app/renovar?etapa=d-7');
+    assert.equal((await post({ product_type: 'nome_social' })).status, 200);
+    assert.equal(stripeSessionCalls[1].cancelUrl, 'https://www.nomemagnetico.com.br/comprar?checkout=cancel');
   });
 
   it('comprador real com produto ativo retorna 409 already_active', async () => {

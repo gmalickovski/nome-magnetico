@@ -63,7 +63,7 @@ export async function resolveRenewalIntent(input: {
 }, secret = signingSecret()): Promise<
   | { kind: 'neutral' }
   | { kind: 'renewed' }
-  | { kind: 'eligible'; productType: ProductType; etapa: RenewalEtapa }
+  | { kind: 'eligible'; productType: ProductType; etapa: RenewalEtapa; token: string }
 > {
   const { query } = input;
   const etapa = parseRenewalEtapa(query.get('etapa'));
@@ -77,5 +77,5 @@ export async function resolveRenewalIntent(input: {
   const expected = signature(anchor, etapa, secret);
   if (!expected || !safeCompareSecrets(expected, match[2])) return { kind: 'neutral' };
   if (await input.hasReplacement(anchor)) return { kind: 'renewed' };
-  return { kind: 'eligible', productType: anchor.product_type as ProductType, etapa };
+  return { kind: 'eligible', productType: anchor.product_type as ProductType, etapa, token: match[0] };
 }

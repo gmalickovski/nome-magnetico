@@ -61,3 +61,10 @@ describe('DEV-392 · admin no celular', () => {
     }
   });
 });
+
+it('DEV-472 · o link de recuperação do PDF só solicita o arquivo ao clicar', () => {
+  const source = readFileSync(path.join(opsDir, '../app/AdminGeneralAnalysis.tsx'), 'utf8');
+  const retryLink = source.match(/<a\b[^>]*href=\{pdfModal\.retryUrl\}[^>]*>/)?.[0];
+  assert.ok(retryLink, 'O link deve reutilizar a URL da análise salva');
+  assert.match(retryLink, /\bdata-astro-prefetch="false"/);
+});
