@@ -15,7 +15,7 @@ import { listPublishedGlossaryTerms } from '../../backend/glossary/glossary-serv
 import { linkGlossaryTermsInHtml } from '../../shared/glossary/term-linker';
 import { createClient } from '@supabase/supabase-js';
 import { marked } from 'marked';
-import { resolveBlogAuthor } from '../../shared/blog-author';
+import { blogAuthorBioHref, resolveBlogAuthor } from '../../shared/blog-author';
 
 const supabase = createClient(
   import.meta.env.PUBLIC_SUPABASE_URL,
@@ -146,6 +146,7 @@ const readMins = readingTime(post.content_markdown);
 const seoKeywords = (post.keywords ?? post.meta_tags ?? []).join(', ');
 const categorySlug = post.category ?? null;
 const author = resolveBlogAuthor(post.author);
+const authorBioHref = blogAuthorBioHref(author);
 const wasUpdated = Boolean(
   post.updated_at
   && post.published_at
@@ -245,7 +246,11 @@ const wasUpdated = Boolean(
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
-                {author.name}
+                {authorBioHref ? (
+                  <a href={authorBioHref} class="blog-secondary-link underline underline-offset-2 focus-visible:outline focus-visible:outline-2">
+                    {author.name}
+                  </a>
+                ) : author.name}
               </span>
               {post.published_at && (
                 <span class="flex items-center gap-1.5">
