@@ -1,0 +1,32 @@
+name: DEV-475 TCP diagnostic
+on:
+  push:
+    branches: ['linear/dev-475-probe-tcp']
+    paths: ['.github/workflows/diag-dev475.yml']
+permissions: {}
+jobs:
+  tcp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check TCP reachability without SSH
+        run: |
+          python3 - <<'PY'
+          import socket
+          from datetime import datetime, timezone
+          utc = lambda: datetime.now(timezone.utc).isoformat()
+          print(f'start_utc={utc()}', flush=True)
+          try:
+              with socket.create_connection((socket.inet_ntoa(bytes.fromhex('67c7b998')), 2222), timeout=8):
+                  pass
+          except TimeoutError:
+              result = 'timeout'
+          except ConnectionRefusedError:
+              result = 'refused'
+          except OSError as exc:
+              result = f'network_error_errno_{exc.errno}'
+          else:
+              result = 'connected'
+          print(f'end_utc={utc()} result={result}', flush=True)
+          raise SystemExit(int(result != 'connected'))
+          PY
