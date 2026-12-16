@@ -261,6 +261,9 @@ const sentry = getSentryRuntimeConfig();
       <script is:inline>
         (() => {
           const key = 'nm-ad-measurement';
+          const revision = 'nm-adsense-revocation';
+          const grant = 'nm-adsense-grant';
+          const tabBlock = 'nm-adsense-tab-block';
           let started = false;
           let reloadRequested = false;
 
@@ -268,7 +271,9 @@ const sentry = getSentryRuntimeConfig();
             if (reloadRequested || document.documentElement.dataset.adsensePath !== location.pathname) return;
             let granted = false;
             try {
-              granted = localStorage.getItem(key) === 'granted';
+              granted = localStorage.getItem(key) === 'granted'
+                && localStorage.getItem(grant) === (localStorage.getItem(revision) ?? 'initial')
+                && sessionStorage.getItem(tabBlock) !== '1';
             } catch {
               // Indisponibilidade de armazenamento não equivale a consentimento.
             }
@@ -295,9 +300,9 @@ const sentry = getSentryRuntimeConfig();
           }
 
           syncAdSense();
-          window.addEventListener('nm-cookie-preferences-changed', syncAdSense);
+          window.addEventListener('nm-adsense-preference-settled', syncAdSense);
           window.addEventListener('storage', event => {
-            if (event.key === key || event.key === null) syncAdSense();
+            if ([key, revision, grant, null].includes(event.key)) syncAdSense();
           });
           window.addEventListener('pageshow', event => {
             if (event.persisted) syncAdSense();

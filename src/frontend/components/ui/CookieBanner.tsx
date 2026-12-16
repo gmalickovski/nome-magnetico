@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { readLocalStorage } from '../../../utils/browser-storage';
 import { PAID_ADS_PREFERENCE } from '../../../shared/paid-attribution';
 import { saveCookiePreferences } from '../../lib/paid-attribution';
+import { beginAdSensePreference, finishAdSensePreference, hasUnconfirmedAdSenseRevocation, takeAdSenseSaveNotice } from '../../lib/adsense-preference';
 import { Button } from './Button';
 
 const CONSENT_KEY = 'nm-cookie-consent';
@@ -18,10 +19,14 @@ export function CookieBanner() {
     function open(event?: Event) {
       if (event && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
       setAnalytics(readLocalStorage(CONSENT_KEY) === 'all');
-      setAds(readLocalStorage(PAID_ADS_PREFERENCE) === 'granted');
+      setAds(readLocalStorage(PAID_ADS_PREFERENCE) === 'granted' && !hasUnconfirmedAdSenseRevocation());
       setVisible(true);
     }
-    if (!readLocalStorage(CONSENT_KEY)) open();
+    if (takeAdSenseSaveNotice()) {
+      open();
+      setAds(false);
+      setError(true);
+    } else if (!readLocalStorage(CONSENT_KEY)) open();
     window.addEventListener('nm-open-cookie-settings', open);
     return () => window.removeEventListener('nm-open-cookie-settings', open);
   }, []);
@@ -43,8 +48,11 @@ export function CookieBanner() {
   async function accept(allowAnalytics: boolean, allowAds: boolean) {
     setPending(true);
     setError(false);
+    const revision = beginAdSensePreference(allowAnalytics && allowAds);
+    let saved = false;
     try {
       await saveCookiePreferences(allowAnalytics, allowAds);
+      saved = true;
       setVisible(false);
       opener.current?.focus({ preventScroll: true });
       opener.current = null;
@@ -52,6 +60,7 @@ export function CookieBanner() {
       setError(true);
     } finally {
       setPending(false);
+      finishAdSensePreference(revision, saved);
     }
   }
 

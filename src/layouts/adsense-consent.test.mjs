@@ -9,14 +9,15 @@ const bodies = [...source.matchAll(/<script is:inline>\s*([\s\S]*?)<\/script>/g)
 const script = bodies.find(([, body]) => body.includes("const key = 'nm-ad-measurement'"))?.[1];
 assert.ok(script);
 
-function fixture({ path = '/blog/article', allowed = '/blog/article', initial = null } = {}) {
+function fixture({ path = '/blog/article', allowed = '/blog/article', initial = null, grant = 'initial', revision = null, blocked = false } = {}) {
   let preference = initial;
   let unavailable = false;
   const scripts = [];
   const handlers = new Map();
   let reloads = 0;
   runInNewContext(script, {
-    localStorage: { getItem() { if (unavailable) throw Error('storage unavailable'); return preference; } },
+    localStorage: { getItem(key) { if (unavailable) throw Error('storage unavailable'); return { 'nm-ad-measurement': preference, 'nm-adsense-grant': grant, 'nm-adsense-revocation': revision }[key]; } },
+    sessionStorage: { getItem: () => blocked ? '1' : null },
     location: { pathname: path, reload() { reloads++; } },
     document: {
       documentElement: { dataset: { adsensePath: allowed } },
@@ -29,11 +30,12 @@ function fixture({ path = '/blog/article', allowed = '/blog/article', initial = 
     scripts, get reloads() { return reloads; },
     emit: (kind, event = {}) => handlers.get(kind)(event),
     prefer: value => { preference = value; },
+    revoke: () => { revision = 'revoked'; },
     denyStorage: () => { unavailable = true; },
   };
 }
 
-const preferencesEvent = 'nm-cookie-preferences-changed';
+const preferencesEvent = 'nm-adsense-preference-settled';
 
 test('no injection or reload on missing/denied/unknown consent', () => {
   for (const initial of [null, 'denied', '1', 'analytics']) {
@@ -118,4 +120,21 @@ test('only indexed public articles with an explicit server flag can host AdSense
     { routePattern: '/' }, { routePattern: '/blog' }, { routePattern: '/analise-gratuita' },
     { routePattern: '/admin' }, { ogType: 'website' }, { noIndex: true }, { opsShell: true },
   ]) assert.equal(evaluate({ flag: 'true', ...rest }), false);
+});
+
+test('existing measurement alone is insufficient, and stale grants never override revocation', () => {
+  for (const args of [{ grant: null }, { revision: 'newer' }, { blocked: true }]) {
+    const app = fixture({ initial: 'granted', ...args });
+    assert.equal(app.scripts.length, 0);
+  }
+  assert.equal(fixture({ initial: 'granted', revision: 'newer', grant: 'newer' }).scripts.length, 1);
+});
+
+test('independent revocation replaces documents even if the measurement preference did not change', () => {
+  for (const [kind, event] of [[preferencesEvent, {}], ['storage', { key: 'nm-adsense-revocation' }]]) {
+    const app = fixture({ initial: 'granted' });
+    app.revoke();
+    app.emit(kind, event);
+    assert.equal(app.reloads, 1);
+  }
 });
