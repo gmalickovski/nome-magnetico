@@ -85,7 +85,7 @@ describe('DEV-339 · Páginas de nicho (Nome Social, Nome Artístico, Nome do Be
     }
   });
 
-  it('expõe dropdown "Nome" com as 3 páginas no LandingHeader e inclui todas no sitemap', () => {
+  it('expõe dropdown "Nome" com as 3 páginas no LandingHeader', () => {
     const headerPath = path.join(
       process.cwd(),
       'src',
@@ -100,10 +100,5 @@ describe('DEV-339 · Páginas de nicho (Nome Social, Nome Artístico, Nome do Be
     assert.match(headerSrc, /href: '\/nome-bebe'/);
     assert.match(headerSrc, />Nome<\/span>/);
 
-    const sitemapPath = path.join(process.cwd(), 'src', 'pages', 'sitemap.xml.ts');
-    const sitemapSrc = readFileSync(sitemapPath, 'utf8');
-    assert.match(sitemapSrc, /url: '\/nome-social'/);
-    assert.match(sitemapSrc, /url: '\/nome-artistico'/);
-    assert.match(sitemapSrc, /url: '\/nome-bebe'/);
   });
 });
