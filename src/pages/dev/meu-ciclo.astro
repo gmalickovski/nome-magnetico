@@ -16,7 +16,12 @@ for (const [nome, valor] of Object.entries(headers)) Astro.response.headers.set(
 
 const agora = new Date(Astro.url.searchParams.get('virada') === 'antes'
   ? '2027-01-01T02:59:59Z' : '2027-01-01T03:00:00Z');
-const previa = montarPreviaMeuCiclo(Astro.url.searchParams.get('perfil'), agora);
+// Fonte exclusiva da rota privada de desenvolvimento. Não representa o catálogo do curso.
+const fonteFicticia = {
+  versao: 'fixture-previa-v1',
+  consultarPar: async (mes: number, dia: number) => mes === 1 && dia === 1 ? [2, 8] as const : null,
+};
+const previa = await montarPreviaMeuCiclo(Astro.url.searchParams.get('perfil'), agora, fonteFicticia);
 const leitura = previa.perfil === 'sem-analise' ? null : previa;
 const inicial = leitura?.nomes.find(nome => nome.id === leitura.idInicial);
 ---

@@ -1,4 +1,5 @@
-import { calcularDiasFavoraveis, calcularMeuCiclo } from './meu-ciclo';
+import { calcularMeuCiclo } from './meu-ciclo';
+import { lerCalendarioFavoravel, type FontePrivadaDiasFavoraveis } from './meu-ciclo-calendario';
 import { calcularExpressao } from './numbers';
 
 export const FUSO_MEU_CICLO = 'America/Sao_Paulo';
@@ -19,7 +20,11 @@ const nomesFicticios = [
   { id: 'artistico', tipo: 'Nome artístico', nome: 'Lia Lume' },
 ];
 
-export function montarPreviaMeuCiclo(caso: string | null, instante: Date) {
+export async function montarPreviaMeuCiclo(
+  caso: string | null,
+  instante: Date,
+  fonte: FontePrivadaDiasFavoraveis,
+) {
   const { chaveMes, dataCivil } = obterDataCivilMeuCiclo(instante);
   const tituloMes = new Intl.DateTimeFormat('pt-BR', {
     timeZone: FUSO_MEU_CICLO, year: 'numeric', month: 'long',
@@ -29,9 +34,13 @@ export function montarPreviaMeuCiclo(caso: string | null, instante: Date) {
   }
   const perfil = caso === 'gratuita' || caso === 'bissexto' ? caso : 'harmonizacao';
   const nomes = perfil === 'harmonizacao' ? nomesFicticios : nomesFicticios.slice(0, 1);
-  const ciclo = calcularMeuCiclo(perfil === 'bissexto' ? '2000-02-29' : '1990-01-01', dataCivil);
-  const calendario = perfil === 'harmonizacao'
-    ? { status: 'amostra_ficticia', dias: calcularDiasFavoraveis(dataCivil, [1, 7]).dias } as const
+  const nascimento = perfil === 'bissexto' ? '2000-02-29' : '1990-01-01';
+  const ciclo = calcularMeuCiclo(nascimento, dataCivil);
+  const catalogo = perfil === 'harmonizacao'
+    ? await lerCalendarioFavoravel(nascimento, dataCivil, fonte)
+    : null;
+  const calendario = catalogo?.status === 'disponivel'
+    ? { status: 'amostra_ficticia', dias: catalogo.dias } as const
     : { status: 'catalogo_pendente' } as const;
   return {
     perfil, chaveMes, tituloMes, ciclo, calendario,
