@@ -4,6 +4,7 @@ import PostHog from '../components/posthog.astro';
 import { getSentryRuntimeConfig } from '../sentry/env';
 import { paidAttributionEnabled } from '../backend/analytics/paid-attribution';
 import { readServerEnv } from '../backend/env/runtime';
+import { resolveCanonicalUrl } from './canonical-url';
 
 export interface Props {
   title: string;
@@ -19,6 +20,7 @@ export interface Props {
   opsShell?: boolean;
   scrollBody?: boolean;
   blogTheme?: 'light';
+  canonicalWithoutTrailingSlash?: boolean;
 }
 
 const {
@@ -35,10 +37,11 @@ const {
   opsShell = false,
   scrollBody = false,
   blogTheme,
+  canonicalWithoutTrailingSlash = false,
 } = Astro.props;
 
 const siteOrigin = (Astro.site ?? new URL('https://www.nomemagnetico.com.br')).origin;
-const canonicalURL = new URL(Astro.url.pathname, siteOrigin);
+const canonicalURL = resolveCanonicalUrl(Astro.url, siteOrigin, canonicalWithoutTrailingSlash);
 const ogImageAbsolute = ogImage.startsWith('http') ? ogImage : `${siteOrigin}${ogImage}`;
 // Somente a página de um post publicado usa a rota dinâmica com ogType de artigo.
 const adSensePage = !opsShell && !noIndex && (

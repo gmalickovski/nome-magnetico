@@ -5,6 +5,23 @@ import KarmicDebts from './KarmicDebts';
 import KarmicLessons from './KarmicLessons';
 import HiddenTendencies from './HiddenTendencies';
 
+import { IconAnalises } from './AppNavDockIcons';
+import { IconSparkles, IconX } from './chat/MobileChatDockIcons';
+
+const analystTab = 'shrink-0 flex items-center gap-1.5 lg:gap-2 px-3 sm:px-4 lg:px-6 rounded-full font-cinzel font-bold text-xs lg:text-sm tracking-wider transition-colors';
+const analystTabActive = 'bg-gradient-to-r from-[#D4AF37] to-[#f2ca50] text-[#131313]';
+const analystTabInactive = 'bg-white/5 ring-1 ring-inset ring-white/10 text-[#f2ca50] hover:text-white hover:bg-white/10';
+const analystIconPaths = {
+  baby: 'M9 10h.01M15 10h.01M9 14a3 3 0 0 0 6 0M12 3a9 9 0 1 0 9 9 9 9 0 0 0-9-9Zm0 0v3a2 2 0 0 0 2 2',
+  building: 'M4 21h16M6 21V8l6-4 6 4v13M10 21v-4h4v4M10 10h.01M14 10h.01M10 13h.01M14 13h.01',
+  clock: 'M12 8v5l3 2M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z',
+  bolt: 'm13 2-9 12h7l-1 8 10-12h-7l1-8Z',
+} as const;
+
+function AnalystIcon({ name, className = 'h-5 w-5 shrink-0' }: { name: keyof typeof analystIconPaths; className?: string }) {
+  return <svg aria-hidden="true" className={className} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24"><path d={analystIconPaths[name]} /></svg>;
+}
+
 const TABELA_CONVERSAO: Record<string, number> = {
   A: 1, I: 1, Q: 1, J: 1, Y: 1,
   B: 2, K: 2, R: 2,
@@ -79,7 +96,7 @@ export default function AdminGeneralAnalysis() {
   const [activeTab, setActiveTab] = useState<'social' | 'baby' | 'company'>('social');
   const [showInfoModal, setShowInfoModal] = useState(false);
   const [isForceOpen, setIsForceOpen] = useState(false);
-  const [pdfModal, setPdfModal] = useState<{ isOpen: boolean; status: 'loading' | 'success' | 'error'; message: string }>({
+  const [pdfModal, setPdfModal] = useState<{ isOpen: boolean; status: 'loading' | 'success' | 'error'; message: string; retryUrl?: string }>({
     isOpen: false,
     status: 'loading',
     message: '',
@@ -188,7 +205,7 @@ export default function AdminGeneralAnalysis() {
           .map(c => c.trim())
           .filter(c => c.length >= 2);
 
-        const res = await fetch('/api/admin/analyze-social-live', {
+        const res = await fetch('/api/ops/analise/social', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -233,7 +250,7 @@ export default function AdminGeneralAnalysis() {
       setBabyLoading(true);
       setBabyError(null);
       try {
-        const res = await fetch('/api/admin/analyze-baby-live', {
+        const res = await fetch('/api/ops/analise/bebe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -288,7 +305,7 @@ export default function AdminGeneralAnalysis() {
         if (companyArea) payload.ramo_atividade = companyArea;
         if (companyDesc) payload.descricao_negocio = companyDesc;
 
-        const res = await fetch('/api/admin/analyze-company-live', {
+        const res = await fetch('/api/ops/analise/empresa', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -376,7 +393,7 @@ export default function AdminGeneralAnalysis() {
     }
 
     try {
-      const res = await fetch('/api/admin/save-analysis', {
+      const res = await fetch('/api/ops/analise/salvar', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -394,6 +411,7 @@ export default function AdminGeneralAnalysis() {
         setSaveSuccess('Análise salva com sucesso!');
         
         if (data.analysisId) {
+          const pdfUrl = `/api/ops/analise/pdf?id=${encodeURIComponent(data.analysisId)}`;
           try {
             // Atualiza status do modal para baixar o PDF diretamente
             setPdfModal({
@@ -402,7 +420,6 @@ export default function AdminGeneralAnalysis() {
               message: 'Preparando o arquivo PDF...',
             });
 
-            const pdfUrl = `/api/generate-pdf?id=${data.analysisId}&t=${Date.now()}`;
             const pdfRes = await fetch(pdfUrl, {
               cache: 'no-store',
               credentials: 'same-origin',
@@ -412,7 +429,9 @@ export default function AdminGeneralAnalysis() {
               },
             });
             
-            if (!pdfRes.ok) throw new Error('pdf_error');
+            if (pdfRes.status !== 200 || !pdfRes.headers.get('content-type')?.startsWith('application/pdf')) {
+              throw new Error('pdf_error');
+            }
 
             const blob = await pdfRes.blob();
             const url = URL.createObjectURL(blob);
@@ -435,12 +454,11 @@ export default function AdminGeneralAnalysis() {
             });
           } catch (pdfErr) {
             console.error('Erro ao baixar PDF via Blob:', pdfErr);
-            // Fallback caso falhe: tenta abrir na aba nova
-            window.open(`/api/generate-pdf?id=${data.analysisId}&t=${Date.now()}`, '_blank');
             setPdfModal({
               isOpen: true,
-              status: 'success',
-              message: 'Salvo com sucesso! PDF aberto em nova aba.',
+              status: 'error',
+              message: 'A análise foi salva. Tente abrir apenas o PDF, sem salvar de novo.',
+              retryUrl: pdfUrl,
             });
           }
         } else {
@@ -490,72 +508,25 @@ export default function AdminGeneralAnalysis() {
       onScroll={handleScroll}
     >
       
-      {/* CONTAINER 1: HEADER — esconde suavemente ao rolar (só desktop lg+) */}
-      <div className={`flex-none bg-[#111111] lg:z-30 px-4 lg:px-10 py-4 border-b border-[#D4AF37]/10 lg:shadow-card lg:transition-all lg:duration-500 lg:ease-in-out lg:overflow-hidden ${
-        isScrollingDown
-          ? 'lg:max-h-0 lg:py-0 lg:border-transparent lg:opacity-0'
-          : 'lg:py-5 lg:max-h-40 lg:opacity-100'
-      }`}>
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 md:gap-3">
-              <h1 className="font-cinzel text-xl md:text-3xl font-bold text-white tracking-wide">Área do Analista</h1>
-              <span className="px-2 py-0.5 rounded-full text-[10px] sm:text-xs font-bold bg-[#bea5ff]/10 text-[#bea5ff] border border-[#bea5ff]/20 uppercase tracking-widest flex-shrink-0">
-                Admin
-              </span>
-              <button 
-                onClick={() => setShowInfoModal(true)} 
-                className="md:hidden ml-auto text-gray-400 p-1.5 bg-white/5 rounded-full border border-white/10"
-                title="Informações"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-              </button>
-            </div>
-            <p className="hidden md:block text-gray-400 text-xs md:text-sm mt-2 max-w-3xl leading-relaxed">
-              Crie análises personalizadas em tempo real para parceiros e clientes. Os cálculos de triangulação e bloqueios são executados localmente de forma instantânea.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* CONTAINER 2: SELETOR DE ABAS PRINCIPAL */}
-      <div 
-        className={`flex-none bg-[#111111]/95 backdrop-blur-sm lg:z-20 px-2 lg:px-10 border-b transition-all duration-500 ease-in-out lg:overflow-hidden flex justify-center w-full ${
-          isScrollingDown ? 'max-h-0 py-0 border-transparent opacity-0 overflow-hidden' : 'max-h-40 py-3 lg:py-4 border-[#D4AF37]/10 opacity-100'
-        }`}
+      <div
+        className={`flex flex-wrap items-center justify-center gap-2 overflow-hidden border-b border-[#D4AF37]/10 transition-all ${isScrollingDown ? 'max-h-0 py-0 border-transparent opacity-0' : 'max-h-64 py-3 lg:py-4 opacity-100'}`}
       >
-        <div className="flex flex-nowrap lg:flex-wrap gap-2 lg:gap-3 overflow-x-auto hide-scrollbar w-max max-w-full snap-x py-2 px-2">
-          <button
-            onClick={() => setActiveTab('social')}
-            className={`snap-start flex-shrink-0 flex items-center gap-1.5 lg:gap-2 px-4 lg:px-6 py-2 lg:py-2.5 rounded-full font-cinzel font-bold text-[11px] lg:text-sm tracking-wider transition-all duration-300 ${
-              activeTab === 'social'
-                ? 'bg-gradient-to-r from-[#D4AF37] to-[#f2ca50] text-[#131313]'
-                : 'bg-white/5 border border-white/5 text-gray-400 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            ✨ NOME SOCIAL
-          </button>
-          <button
-            onClick={() => setActiveTab('baby')}
-            className={`snap-start flex-shrink-0 flex items-center gap-1.5 lg:gap-2 px-4 lg:px-6 py-2 lg:py-2.5 rounded-full font-cinzel font-bold text-[11px] lg:text-sm tracking-wider transition-all duration-300 ${
-              activeTab === 'baby'
-                ? 'bg-gradient-to-r from-[#bea5ff] to-[#d7c6ff] text-[#131313]'
-                : 'bg-white/5 border border-white/5 text-gray-400 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            👶 NOME DE BEBÊ
-          </button>
-          <button
-            onClick={() => setActiveTab('company')}
-            className={`snap-start flex-shrink-0 flex items-center gap-1.5 lg:gap-2 px-4 lg:px-6 py-2 lg:py-2.5 rounded-full font-cinzel font-bold text-[11px] lg:text-sm tracking-wider transition-all duration-300 ${
-              activeTab === 'company'
-                ? 'bg-gradient-to-r from-[#bea5ff] to-[#d7c6ff] text-[#131313]'
-                : 'bg-white/5 border border-white/5 text-gray-400 hover:text-white hover:bg-white/10'
-            }`}
-          >
-            🏢 EMPRESARIAL
-          </button>
+        <div className="flex flex-wrap justify-center gap-2 lg:gap-3">
+          {([
+            { key: 'social', label: 'Nome Social', icon: <IconSparkles className="h-4 w-4 shrink-0" /> },
+            { key: 'baby', label: 'Nome de Bebê', icon: <AnalystIcon name="baby" className="h-4 w-4 shrink-0" /> },
+            { key: 'company', label: 'Empresarial', icon: <AnalystIcon name="building" className="h-4 w-4 shrink-0" /> },
+          ] as const).map(({ key, label, icon }) => (
+            <button key={key} type="button" onClick={() => setActiveTab(key)} aria-pressed={activeTab === key}
+              className={`${analystTab} ${activeTab === key ? analystTabActive : analystTabInactive}`}>
+              {icon}{label}
+            </button>
+          ))}
         </div>
+        <button type="button" onClick={() => setShowInfoModal(true)} aria-label="Informações sobre a Área do Analista"
+          className="grid size-12 place-items-center rounded-full bg-white/5 text-[#f2ca50] ring-1 ring-inset ring-white/10 md:hidden">
+          <svg aria-hidden="true" className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.6" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z" /></svg>
+        </button>
       </div>
 
       {/* CONTAINER 3 & 4: SPLIT AREA */}
@@ -569,7 +540,7 @@ export default function AdminGeneralAnalysis() {
               ? 'sticky top-0 max-h-[68px] overflow-hidden shadow-card border-b border-white/10 lg:relative lg:top-auto lg:max-h-none lg:shadow-none'
               : 'relative max-h-[1500px] lg:max-h-none'
             }
-            lg:w-[450px] xl:w-[500px] lg:flex-none border-b lg:border-b-0 lg:border-r border-white/10 lg:overflow-y-auto custom-scrollbar flex flex-col
+            min-w-0 lg:w-[min(42%,470px)] xl:w-[min(40%,500px)] lg:flex-none border-b lg:border-b-0 lg:border-r border-white/10 lg:overflow-y-auto custom-scrollbar flex flex-col
           `}
         >
           
@@ -585,7 +556,7 @@ export default function AdminGeneralAnalysis() {
             }}
           >
             <div className="flex-shrink-0">
-              <span className="text-xl">🔮</span>
+              <IconAnalises className="h-5 w-5 text-[#f2ca50]" />
             </div>
             <div className="flex flex-col min-w-0">
               <span className="text-[10px] text-[#D4AF37] font-bold uppercase tracking-widest leading-none mb-1">
@@ -598,7 +569,7 @@ export default function AdminGeneralAnalysis() {
             <div className="flex-shrink-0">
               <button 
                 onClick={() => setIsForceOpen(!isForceOpen)}
-                className="text-[11px] font-bold text-[#bea5ff] bg-[#bea5ff]/10 hover:bg-[#bea5ff]/20 px-3.5 py-1.5 rounded-xl transition-colors whitespace-nowrap"
+                className={`min-h-12 rounded-full px-4 text-xs font-bold text-[#f2ca50] bg-[#f2ca50]/10 hover:bg-[#f2ca50]/20 whitespace-nowrap`}
               >
                 {isForceOpen ? 'Fechar' : 'Editar'}
               </button>
@@ -607,7 +578,7 @@ export default function AdminGeneralAnalysis() {
 
           {/* CONTEÚDO REAL DO FORMULÁRIO */}
           <div 
-            className={`space-y-8 flex-1 transition-all duration-500 ease-in-out ${
+            className={`nm-ops-form flex-1 transition-all duration-500 ease-in-out ${
               activeTab !== 'social' && !isReduced ? 'pb-[50vh] lg:pb-10' : 'lg:pb-10'
             }`}
             style={mounted && isMobile ? {
@@ -618,11 +589,11 @@ export default function AdminGeneralAnalysis() {
               overflow: 'hidden',
               pointerEvents: isReduced ? 'none' : 'auto',
             } : {
-              padding: '2.5rem', // lg:p-10
+              padding: 'clamp(1.25rem, 3vw, 2.5rem)',
             }}
           >
             <h2 className="font-cinzel text-lg font-bold text-[#f2ca50] flex items-center gap-2 mb-2">
-              🔮 Parâmetros da Consulta
+              <IconAnalises className="h-5 w-5 shrink-0" /> Parâmetros da Consulta
             </h2>
 
             {activeTab === 'social' && (
@@ -633,7 +604,7 @@ export default function AdminGeneralAnalysis() {
                     type="text"
                     value={socialName}
                     onChange={e => setSocialName(e.target.value)}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#f2ca50] transition-colors"
+                    className="w-full"
                     placeholder="Nome completo de nascimento do cliente..."
                   />
                 </div>
@@ -645,7 +616,7 @@ export default function AdminGeneralAnalysis() {
                     maxLength={10}
                     value={socialBirthDate}
                     onChange={e => setSocialBirthDate(handleDateMask(e.target.value))}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#f2ca50] transition-colors"
+                    className="w-full"
                   />
                 </div>
                 <div>
@@ -656,10 +627,10 @@ export default function AdminGeneralAnalysis() {
                     value={socialCandidates}
                     onChange={e => setSocialCandidates(e.target.value)}
                     rows={4}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#f2ca50] transition-colors font-sans resize-none"
+                    className="w-full"
                     placeholder="Ex: Mari&#10;Maria Santos&#10;Mariana Santos..."
                   />
-                  <p className="text-[10px] text-gray-500 mt-1">
+                  <p className="text-[10px] nm-ops-muted mt-1">
                     Se você informar nomes candidatos, eles entram no ranking de avaliação. Se deixar vazio, o sistema gerará variações automaticamente ao salvar.
                   </p>
                 </div>
@@ -676,7 +647,7 @@ export default function AdminGeneralAnalysis() {
                     type="text"
                     value={babyLastName}
                     onChange={e => setBabyLastName(e.target.value)}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#bea5ff] transition-colors"
+                    className="w-full"
                     placeholder="Sobrenome a herdar..."
                   />
                 </div>
@@ -688,7 +659,7 @@ export default function AdminGeneralAnalysis() {
                     value={babyCandidates}
                     onChange={e => setBabyCandidates(e.target.value)}
                     rows={4}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#bea5ff] transition-colors font-sans"
+                    className="w-full"
                     placeholder="Arthur&#10;Gabriel&#10;Lucas..."
                   />
                 </div>
@@ -700,7 +671,7 @@ export default function AdminGeneralAnalysis() {
                     maxLength={10}
                     value={babyBirthDate}
                     onChange={e => setBabyBirthDate(handleDateMask(e.target.value))}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#bea5ff] transition-colors"
+                    className="w-full"
                   />
                 </div>
                 <div>
@@ -708,7 +679,7 @@ export default function AdminGeneralAnalysis() {
                   <select
                     value={babyGender}
                     onChange={e => setBabyGender(e.target.value)}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#bea5ff] transition-colors"
+                    className="w-full"
                   >
                     <option value="surpresa">Surpresa</option>
                     <option value="masculino">Masculino</option>
@@ -726,7 +697,7 @@ export default function AdminGeneralAnalysis() {
                     type="text"
                     value={partnerName}
                     onChange={e => setPartnerName(e.target.value)}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#bea5ff] transition-colors"
+                    className="w-full"
                     placeholder="Nome completo do sócio..."
                   />
                 </div>
@@ -738,7 +709,7 @@ export default function AdminGeneralAnalysis() {
                     maxLength={10}
                     value={partnerBirthDate}
                     onChange={e => setPartnerBirthDate(handleDateMask(e.target.value))}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#bea5ff] transition-colors"
+                    className="w-full"
                   />
                 </div>
                 <div>
@@ -749,7 +720,7 @@ export default function AdminGeneralAnalysis() {
                     value={companyCandidates}
                     onChange={e => setCompanyCandidates(e.target.value)}
                     rows={4}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#bea5ff] transition-colors"
+                    className="w-full"
                     placeholder="Alpha Tech&#10;Alquimia Digital&#10;Soluções Estelares..."
                   />
                 </div>
@@ -761,7 +732,7 @@ export default function AdminGeneralAnalysis() {
                     maxLength={10}
                     value={companyFoundDate}
                     onChange={e => setCompanyFoundDate(handleDateMask(e.target.value))}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#bea5ff] transition-colors"
+                    className="w-full"
                   />
                 </div>
                 <div>
@@ -770,7 +741,7 @@ export default function AdminGeneralAnalysis() {
                     type="text"
                     value={companyArea}
                     onChange={e => setCompanyArea(e.target.value)}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#bea5ff] transition-colors"
+                    className="w-full"
                     placeholder="Ex: Consultoria, E-commerce..."
                   />
                 </div>
@@ -780,7 +751,7 @@ export default function AdminGeneralAnalysis() {
                     value={companyDesc}
                     onChange={e => setCompanyDesc(e.target.value)}
                     rows={2}
-                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-[#bea5ff] transition-colors"
+                    className="w-full"
                     placeholder="Uma breve frase sobre o propósito da empresa..."
                   />
                 </div>
@@ -789,7 +760,7 @@ export default function AdminGeneralAnalysis() {
 
             {/* DICAS RÁPIDAS DE USO */}
             <div className="hidden md:block bg-gradient-to-b from-[#131313] to-black/40 rounded-xl p-3 sm:p-5 border border-white/[0.04] text-xs text-gray-400 leading-relaxed shadow-inner">
-              <span className="text-[#f2ca50] font-bold block mb-2">⚡ Modo Instantâneo</span>
+              <span className="text-[#f2ca50] font-bold block mb-2"><AnalystIcon name="bolt" className="mr-1.5 inline-block h-4 w-4 align-text-bottom" /> Modo Instantâneo</span>
               A Área do Analista executa todos os cálculos numerológicos e matemáticos localmente em frações de segundo. Ao salvar, as fórmulas estruturam o relatório no banco e geram o PDF oficial imediatamente.
             </div>
           </div>
@@ -819,9 +790,9 @@ export default function AdminGeneralAnalysis() {
           {/* ESTADO VAZIO: NOME SOCIAL */}
           {activeTab === 'social' && !hasResults && !socialLoading && !babyLoading && !companyLoading && (
             <div className="bg-white/[0.02] rounded-2xl p-4 sm:p-6 lg:p-12 border border-dashed border-white/10 text-center w-full flex flex-col items-center justify-center min-h-[150px] lg:min-h-full">
-              <span className="text-3xl lg:text-5xl block mb-2 lg:mb-4">🪐</span>
+              <IconAnalises className="mb-3 h-8 w-8 text-[#f2ca50] lg:h-12 lg:w-12" />
               <h3 className="font-cinzel text-base lg:text-lg font-bold text-gray-300 mb-1 lg:mb-2">Aguardando Parâmetros</h3>
-              <p className="text-gray-500 text-xs lg:text-sm max-w-md mx-auto hidden lg:block">
+              <p className="nm-ops-muted text-xs lg:text-sm max-w-md mx-auto hidden lg:block">
                 Digite um nome e data de nascimento no formulário ao lado para acionar os cálculos matemáticos em tempo real.
               </p>
             </div>
@@ -829,8 +800,8 @@ export default function AdminGeneralAnalysis() {
 
           {/* ESTADO VAZIO: BEBÊ / EMPRESA (APENAS DESKTOP) */}
           {activeTab !== 'social' && !hasResults && !socialLoading && !babyLoading && !companyLoading && (
-            <div className="hidden lg:flex flex-col items-center justify-center h-full text-gray-600 font-cinzel text-sm">
-              <span className="text-4xl mb-4 opacity-30">⏳</span>
+            <div className="hidden lg:flex flex-col items-center justify-center h-full nm-ops-muted font-cinzel text-sm">
+              <AnalystIcon name="clock" className="mb-4 h-9 w-9 text-[#f2ca50]" />
               Preencha o formulário ao lado para gerar a análise.
             </div>
           )}
@@ -862,7 +833,7 @@ export default function AdminGeneralAnalysis() {
                         >
                           <div className="min-w-0">
                             <p className="font-cinzel text-base font-bold text-white">{candidate.nomeCompleto}</p>
-                            <p className="text-xs text-gray-500 mt-1">Mot: {candidate.motivacao} · Exp: {candidate.expressao} · Imp: {candidate.impressao}</p>
+                            <p className="text-xs nm-ops-muted mt-1">Mot: {candidate.motivacao} · Exp: {candidate.expressao} · Imp: {candidate.impressao}</p>
                           </div>
                           <div className="flex flex-col items-end gap-1.5 shrink-0">
                             <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
@@ -885,14 +856,14 @@ export default function AdminGeneralAnalysis() {
                 const scoreVal: number = selectedCandidate.score ?? 0;
                 const scoreColor = scoreVal >= 90 ? 'text-emerald-400' : scoreVal >= 70 ? 'text-lime-400' : scoreVal >= 40 ? 'text-yellow-400' : scoreVal >= 20 ? 'text-orange-400' : 'text-red-500';
                 const scoreBg   = scoreVal >= 90 ? 'bg-emerald-500/10 border-emerald-500/20' : scoreVal >= 70 ? 'bg-lime-500/10 border-lime-500/20' : scoreVal >= 40 ? 'bg-yellow-500/10 border-yellow-500/20' : scoreVal >= 20 ? 'bg-orange-500/10 border-orange-500/20' : 'bg-red-500/10 border-red-500/20';
-                const scoreLabel = scoreVal >= 90 ? '⭐ Excelente' : scoreVal >= 70 ? '✅ Bom' : scoreVal >= 40 ? '〜 Aceitável' : scoreVal >= 20 ? '⚠ Não Recomendado' : '🔴 Crítico';
+                const scoreLabel = scoreVal >= 90 ? 'Excelente' : scoreVal >= 70 ? 'Bom' : scoreVal >= 40 ? 'Aceitável' : scoreVal >= 20 ? 'Não recomendado' : 'Crítico';
 
                 return (
                   <>
                     {/* SCORE */}
                     <div className={`rounded-2xl border p-4 sm:p-6 flex items-center justify-between gap-4 mb-8 ${scoreBg}`}>
                       <div>
-                        <p className="font-cinzel text-xs uppercase tracking-[0.15em] text-gray-500 mb-1">Score Vibracional</p>
+                        <p className="font-cinzel text-xs uppercase tracking-[0.15em] nm-ops-muted mb-1">Score Vibracional</p>
                         <p className={`font-cinzel text-4xl font-bold leading-none ${scoreColor}`}>
                           {scoreVal}<span className="text-base font-normal ml-1">pts</span>
                         </p>
@@ -987,8 +958,8 @@ export default function AdminGeneralAnalysis() {
                   <p className="text-gray-400 text-xs mt-0.5">Gera o PDF oficial e salva no banco.</p>
                 </div>
                 <div className="flex gap-2 w-full sm:w-auto">
-                  <button type="button" onClick={(e) => { e.preventDefault(); handleSaveAnalysis(true); }} disabled={saving} className="flex-1 sm:flex-initial px-4 py-2.5 rounded-full text-xs font-bold border border-[#d7c6ff]/40 bg-[#d7c6ff]/10 text-[#d7c6ff] hover:bg-[#d7c6ff]/20 transition-all">Versão Gratuita</button>
-                  <button type="button" onClick={(e) => { e.preventDefault(); handleSaveAnalysis(false); }} disabled={saving} className="flex-1 sm:flex-initial px-5 py-2.5 rounded-full text-xs font-bold bg-[#D4AF37] text-black hover:bg-[#f2ca50] transition-all flex items-center justify-center gap-2">
+                  <button type="button" onClick={(e) => { e.preventDefault(); handleSaveAnalysis(true); }} disabled={saving} className="min-h-12 flex-1 sm:flex-initial px-4 py-2.5 rounded-full text-xs font-bold border border-[#d7c6ff]/40 bg-[#d7c6ff]/10 text-[#d7c6ff] hover:bg-[#d7c6ff]/20 transition-all">Versão Gratuita</button>
+                  <button type="button" onClick={(e) => { e.preventDefault(); handleSaveAnalysis(false); }} disabled={saving} className="min-h-12 flex-1 sm:flex-initial px-5 py-2.5 rounded-full text-xs font-bold bg-[#D4AF37] text-black hover:bg-[#f2ca50] transition-all flex items-center justify-center gap-2">
                     {saving && <span className="w-3 h-3 border-2 border-black/30 border-t-black rounded-full animate-spin"></span>}
                     Versão Completa
                   </button>
@@ -1023,7 +994,7 @@ export default function AdminGeneralAnalysis() {
                     >
                       <div className="min-w-0">
                         <p className="font-cinzel text-base font-bold text-white">{candidate.nomeCompleto}</p>
-                        <p className="text-xs text-gray-500 mt-1">Mot: {candidate.motivacao} · Exp: {candidate.expressao} · Imp: {candidate.impressao}</p>
+                        <p className="text-xs nm-ops-muted mt-1">Mot: {candidate.motivacao} · Exp: {candidate.expressao} · Imp: {candidate.impressao}</p>
                       </div>
                       <div className="flex flex-col items-end gap-1.5 shrink-0">
                         <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
@@ -1065,7 +1036,7 @@ export default function AdminGeneralAnalysis() {
                   <h3 className="font-cinzel text-base font-bold text-white">Salvar Análise de Bebê</h3>
                   <p className="text-gray-400 text-xs mt-0.5">Gera o PDF oficial e salva no banco.</p>
                 </div>
-                <button type="button" onClick={(e) => { e.preventDefault(); handleSaveAnalysis(false); }} disabled={saving} className="w-full sm:w-auto px-6 py-2.5 rounded-full text-xs font-bold bg-[#bea5ff] text-black hover:bg-[#d7c6ff] transition-all flex items-center justify-center gap-2">
+                <button type="button" onClick={(e) => { e.preventDefault(); handleSaveAnalysis(false); }} disabled={saving} className="min-h-12 w-full sm:w-auto px-6 py-2.5 rounded-full text-xs font-bold bg-[#bea5ff] text-black hover:bg-[#d7c6ff] transition-all flex items-center justify-center gap-2">
                   {saving && <span className="w-3 h-3 border-2 border-black/30 border-t-black rounded-full animate-spin"></span>}
                   Salvar e Gerar PDF
                 </button>
@@ -1099,7 +1070,7 @@ export default function AdminGeneralAnalysis() {
                     >
                       <div className="min-w-0">
                         <p className="font-cinzel text-base font-bold text-white">{candidate.nomeEmpresa}</p>
-                        <p className="text-xs text-gray-500 mt-1">Exp: {candidate.expressao} · Missão: {candidate.missao} · Imp: {candidate.impressao}</p>
+                        <p className="text-xs nm-ops-muted mt-1">Exp: {candidate.expressao} · Missão: {candidate.missao} · Imp: {candidate.impressao}</p>
                       </div>
                       <div className="flex flex-col items-end gap-1.5 shrink-0">
                         <span className={`text-[9px] px-2 py-0.5 rounded-full font-bold uppercase tracking-wider ${
@@ -1141,7 +1112,7 @@ export default function AdminGeneralAnalysis() {
                   <h3 className="font-cinzel text-base font-bold text-white">Salvar Análise de Empresa</h3>
                   <p className="text-gray-400 text-xs mt-0.5">Gera o PDF oficial e salva no banco.</p>
                 </div>
-                <button type="button" onClick={(e) => { e.preventDefault(); handleSaveAnalysis(false); }} disabled={saving} className="w-full sm:w-auto px-6 py-2.5 rounded-full text-xs font-bold bg-[#bea5ff] text-black hover:bg-[#d7c6ff] transition-all flex items-center justify-center gap-2">
+                <button type="button" onClick={(e) => { e.preventDefault(); handleSaveAnalysis(false); }} disabled={saving} className="min-h-12 w-full sm:w-auto px-6 py-2.5 rounded-full text-xs font-bold bg-[#bea5ff] text-black hover:bg-[#d7c6ff] transition-all flex items-center justify-center gap-2">
                   {saving && <span className="w-3 h-3 border-2 border-black/30 border-t-black rounded-full animate-spin"></span>}
                   Salvar e Gerar PDF
                 </button>
@@ -1176,15 +1147,15 @@ export default function AdminGeneralAnalysis() {
           <div className="bg-[#171717] rounded-2xl p-4 sm:p-6 border border-white/10 max-w-sm w-full space-y-4 shadow-overlay relative animate-scale-up" onClick={e => e.stopPropagation()}>
             <div className="flex justify-between items-center mb-2">
               <h3 className="font-cinzel font-bold text-[#D4AF37] text-lg">Sobre a Área</h3>
-              <button onClick={() => setShowInfoModal(false)} className="text-gray-400 hover:text-white p-1">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+              <button onClick={() => setShowInfoModal(false)} aria-label="Fechar informações" className={`grid size-12 place-items-center rounded-full text-[#f2ca50] hover:bg-white/5`}>
+                <IconX className="h-5 w-5" />
               </button>
             </div>
             <p className="text-gray-300 text-sm leading-relaxed">
               Crie análises personalizadas em tempo real para parceiros e clientes. Os cálculos de triangulação e bloqueios são executados localmente de forma instantânea.
             </p>
             <div className="bg-[#D4AF37]/10 p-4 rounded-xl border border-[#D4AF37]/20 mt-4">
-               <span className="text-[#D4AF37] font-bold text-xs block mb-1">⚡ Modo Instantâneo</span>
+               <span className="text-[#D4AF37] font-bold text-xs block mb-1"><AnalystIcon name="bolt" className="mr-1.5 inline-block h-4 w-4 align-text-bottom" /> Modo Instantâneo</span>
                <p className="text-gray-400 text-xs leading-relaxed">Ao salvar, as fórmulas estruturam o relatório no banco e geram o PDF oficial imediatamente.</p>
             </div>
           </div>
@@ -1260,6 +1231,11 @@ export default function AdminGeneralAnalysis() {
                   <>
                     <p style={{ fontSize: '14px', fontWeight: 700, color: '#f87171', margin: 0, fontFamily: 'Inter, sans-serif' }}>Falha ao baixar PDF</p>
                     <p style={{ fontSize: '12px', color: '#9ca3af', margin: '2px 0 0', fontFamily: 'Inter, sans-serif' }}>{pdfModal.message}</p>
+                    {pdfModal.retryUrl && (
+                      <a className="mt-2 inline-block text-xs font-semibold text-[#f2ca50] underline" href={pdfModal.retryUrl} data-astro-prefetch="false" target="_blank" rel="noopener noreferrer">
+                        Abrir PDF em outra aba
+                      </a>
+                    )}
                   </>
                 )}
               </div>

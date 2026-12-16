@@ -1,4 +1,5 @@
 ---
+import { orderBlogPosts } from '../../shared/blog/order-posts';
 import { categoryLabels as CATEGORIA_LABEL } from '../../shared/blog/categories';
 import { resolveBlogAuthor } from '../../shared/blog-author';
 import { excerpt } from '../../shared/blog/excerpt';
@@ -32,7 +33,7 @@ if (error) return new Response('Blog indisponível', { status: 503 });
 const counts: Record<string, number> = Object.fromEntries(Object.keys(CATEGORIA_LABEL).map(slug => [slug, 0]));
 counts[''] = allPosts.length;
 for (const post of allPosts) counts[post.category] = (counts[post.category] ?? 0) + 1;
-const posts = allPosts.filter(p => !activeCategory || p.category === activeCategory);
+const posts = orderBlogPosts(allPosts.filter(p => !activeCategory || p.category === activeCategory));
 function byline(p: NonNullable<typeof allPosts>[number]) {
   const updated = p.updated_at && Date.parse(p.updated_at) !== Date.parse(p.published_at);
   return resolveBlogAuthor(p.author).name + ' · ' + (updated ? 'Atualizado em ' : '') + formatDate(updated ? p.updated_at : p.published_at);
@@ -74,7 +75,9 @@ function formatDate(dateStr?: string | null): string {
 }
 
 const hasPosts = posts && posts.length > 0;
-const [featured, ...rest] = hasPosts ? posts : [];
+const featured = posts.find(post => post.is_featured) ?? posts[0];
+const rest = posts.filter(post => post !== featured);
+const initialQuery = Astro.url.searchParams.get('q')?.trim() ?? '';
 
 const pageTitle = activeCategory
   ? `${CATEGORIA_LABEL[activeCategory] ?? activeCategory} — Blog`
@@ -87,11 +90,10 @@ const pageTitle = activeCategory
   keywords="blog numerologia cabalística, artigos numerologia, bloqueio energético nome, calcular número expressão, nome magnético"
   activeCategory={activeCategory}
 >
-  <BlogHeader client:load counts={counts} activeCategory={activeCategory} />
+  <BlogHeader client:load counts={counts} activeCategory={activeCategory} inFlow initialQuery={initialQuery} />
 
-  <main class="blog-main min-h-screen pt-[72px] pb-16 md:pb-20">
+  <main class="blog-main min-h-screen pb-16 md:pb-20">
 
-    {Astro.url.searchParams.get('q') && <p role="status" class="mx-auto max-w-6xl px-6">Buscando em todos os artigos</p>}
     {/* ── HERO ── */}
     <section class="max-w-[1440px] mx-auto px-6 md:px-10 lg:px-12 pt-5 pb-4 md:pt-6 md:pb-5">
       {activeCategory ? (
@@ -134,6 +136,18 @@ const pageTitle = activeCategory
 
     <div class="max-w-[1440px] mx-auto px-6 md:px-10 lg:px-12">
 
+      <nav aria-label="Filtrar artigos por categoria" class="flex flex-wrap gap-2 pb-5 md:hidden">
+        {Object.entries(counts).filter(([slug, count]) => !slug || (count > 0 && CATEGORIA_LABEL[slug])).map(([slug]) => (
+          <a href={slug ? `/blog?categoria=${slug}` : '/blog'}
+             aria-current={activeCategory === slug ? 'page' : undefined}
+             class:list={['blog-quick-link inline-flex min-h-11 items-center rounded-full border px-3 py-2 text-xs focus-visible:outline focus-visible:outline-2', activeCategory === slug ? 'border-[#D4AF37]/40 text-[var(--blog-gold)]' : 'border-white/15 blog-secondary-text']}>
+            {slug ? CATEGORIA_LABEL[slug] : 'Todas'}
+          </a>
+        ))}
+      </nav>
+      <h2 id="search-results-title" hidden={!initialQuery} class="font-cinzel text-xl font-bold mb-5">
+        Resultados da busca
+      </h2>
       {hasPosts ? (
         <div>
           {/* ── CARD DESTAQUE ── */}
@@ -296,16 +310,11 @@ const pageTitle = activeCategory
               </div>
             </div>
           )}
-          {/* ── Sem resultados na busca ── */}
-          <div id="no-results" class="hidden text-center py-12">
-            <p class="font-cinzel text-lg font-bold text-white mb-2">Nenhum artigo encontrado</p>
-            <p class="text-gray-500 text-sm">Tente outro termo ou <button onclick="window.dispatchEvent(new CustomEvent('blog:clear'))" class="text-[#D4AF37] hover:underline">limpe a busca</button>.</p>
-          </div>
         </div>
 
       ) : (
         /* ── EMPTY STATE ── */
-        <div class="text-center py-16 sm:py-24 max-w-sm sm:max-w-lg mx-auto">
+        <div id="blog-empty-catalog" hidden={Boolean(initialQuery)} class="text-center py-16 sm:py-24 max-w-sm sm:max-w-lg mx-auto">
           <div class="relative inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 mb-6 sm:mb-8">
             <div class="absolute inset-0 rounded-full bg-[#D4AF37]/8 blur-xl"></div>
             <span class="font-cinzel text-3xl sm:text-4xl text-[#D4AF37]/25 select-none relative">✦</span>
@@ -334,6 +343,11 @@ const pageTitle = activeCategory
           </div>
         </div>
       )}
+          {/* ── Sem resultados na busca ── */}
+          <div id="no-results" class="hidden text-center py-12">
+            <p class="font-cinzel text-lg font-bold text-white mb-2">Nenhum artigo encontrado</p>
+            <p class="text-gray-500 text-sm">Tente outro termo ou <button onclick="window.dispatchEvent(new CustomEvent('blog:clear'))" class="text-[#D4AF37] hover:underline">limpe a busca</button>.</p>
+          </div>
 
     </div>
   </main>
@@ -343,6 +357,8 @@ const pageTitle = activeCategory
   <script>
     function filterBlog(query: string) {
       const q = (query || '').toLowerCase().trim();
+      const title = document.getElementById('search-results-title');
+      if (title) title.hidden = !q;
       const cards = document.querySelectorAll<HTMLElement>('[data-searchable]');
       let visible = 0;
 
@@ -361,8 +377,10 @@ const pageTitle = activeCategory
         gridHeader.style.display = visibleGrid === 0 ? 'none' : '';
       }
 
+      const emptyCatalog = document.getElementById('blog-empty-catalog');
+      if (emptyCatalog) emptyCatalog.hidden = Boolean(q);
       const noResults = document.getElementById('no-results');
-      if (noResults) noResults.style.display = visible === 0 ? 'block' : 'none';
+      if (noResults) noResults.style.display = q && visible === 0 ? 'block' : 'none';
     }
 
     filterBlog(new URLSearchParams(window.location.search).get('q') ?? '');
