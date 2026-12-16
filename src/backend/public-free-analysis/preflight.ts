@@ -132,6 +132,6 @@ export async function runFreeAnalysisPreflight(
     utm_source,
     utm_medium,
     utm_campaign,
-    posthog_distinct_id,
+    posthog_distinct_id: parsed.data.analytics_consent === true ? posthog_distinct_id : undefined,
   };
 }

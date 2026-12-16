@@ -18,6 +18,8 @@ export interface ChatResumeChoicePayload {
 export interface ChatResumeState {
   paid: boolean;
   choice?: ChatResumeChoicePayload;
+  verificationUnavailable?: boolean;
+  choiceUnavailable?: boolean;
 }
 
 /** Delays entre tentativas após a 1ª checagem imediata (poll curto pós-checkout). */
@@ -103,40 +105,50 @@ export async function fetchChatResumeState(): Promise<ChatResumeState> {
       cache: 'no-store',
     });
     if (!res.ok) {
-      reportFrontError(httpError('chat_resume_failed', res.status), { fluxo: 'painel_analise', etapa: 'retomar_chat' });
-      return { paid: false };
+      const body = res.status === 503 ? await res.json().catch(() => null) : null;
+      // O código conhecido já foi registrado pelo servidor.
+      if (body?.code !== 'access_verification_unavailable') {
+        reportFrontError(httpError('chat_resume_failed', res.status), { fluxo: 'painel_analise', etapa: 'retomar_chat' });
+      }
+      return { paid: false, verificationUnavailable: true };
     }
     const data = (await res.json()) as ChatResumeState;
     if (data?.paid !== true) return { paid: false };
     return {
       paid: true,
       choice: data.choice,
+      ...(data.choiceUnavailable === true ? { choiceUnavailable: true } : {}),
     };
   } catch (err) {
     reportFrontError(err, { fluxo: 'painel_analise', etapa: 'retomar_chat' });
-    return { paid: false };
+    return { paid: false, verificationUnavailable: true };
   }
 }
 
 export async function pollChatResumePaid(
   checkResume: () => Promise<ChatResumeState> = fetchChatResumeState,
   delaysMs: readonly number[] = CHAT_RESUME_POLL_DELAYS_MS,
-  options?: { isVisible?: () => boolean; sleep?: (ms: number) => Promise<void> }
+  options?: { isVisible?: () => boolean; isActive?: () => boolean; sleep?: (ms: number) => Promise<void> }
 ): Promise<ChatResumeState> {
   const sleep = options?.sleep ?? defaultSleep;
   const isVisible = options?.isVisible ?? (() => true);
+  const isActive = options?.isActive ?? (() => true);
+  const waitUntilVisible = async () => {
+    while (isActive() && !isVisible()) await sleep(400);
+    return isActive();
+  };
 
+  if (!await waitUntilVisible()) return { paid: false };
   const initial = await checkResume();
-  if (initial.paid) return initial;
+  if (initial.paid || initial.verificationUnavailable) return initial;
 
   for (const delay of delaysMs) {
-    while (!isVisible()) {
-      await sleep(400);
-    }
+    if (!await waitUntilVisible()) break;
     await sleep(delay);
+    if (!isActive()) break;
     if (!isVisible()) continue;
     const next = await checkResume();
-    if (next.paid) return next;
+    if (next.paid || next.verificationUnavailable) return next;
   }
 
   return { paid: false };

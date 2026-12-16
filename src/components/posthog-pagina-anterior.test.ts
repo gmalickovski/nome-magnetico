@@ -8,17 +8,18 @@ const inicio = source.indexOf('  function nmNormalizeResultadoPath');
 const fim = source.indexOf('  function nmFlushIdentify');
 assert.ok(inicio > 0 && fim > inicio, 'funções do snippet não encontradas');
 
-function carregar(referrer: string, host = 'nomemagnetico.com.br') {
+function carregar(referrer: string, host = 'nomemagnetico.com.br', consentido = true) {
   const factory = new Function(
     'document',
     'window',
+    'hasConsent',
     `${source.slice(inicio, fim)}\nreturn nmSanitizePostHogEvent;`,
-  ) as (d: unknown, w: unknown) => (e: { event: string; properties: Record<string, unknown> }) => { properties: Record<string, unknown> };
-  return factory({ referrer }, { location: { hostname: host } });
+  ) as (d: unknown, w: unknown, hasConsent: () => boolean) => (e: { event: string; properties: Record<string, unknown> }) => { properties: Record<string, unknown> } | null;
+  return factory({ referrer }, { location: { hostname: host } }, () => consentido);
 }
 
 const pagina = (sanitize: ReturnType<typeof carregar>, props: Record<string, unknown> = {}) =>
-  sanitize({ event: '$pageview', properties: props }).properties.nm_pagina_anterior;
+  sanitize({ event: '$pageview', properties: props })?.properties.nm_pagina_anterior;
 
 test('sem referrer: acesso direto', () => {
   assert.equal(pagina(carregar('')), '(direto)');
@@ -40,5 +41,12 @@ test('página anterior do SDK tem ids trocados por :id', () => {
 
 test('só o $pageview recebe a propriedade', () => {
   const s = carregar('');
-  assert.equal(s({ event: 'cta_click', properties: {} }).properties.nm_pagina_anterior, undefined);
+  assert.equal(s({ event: 'cta_click', properties: {} })?.properties.nm_pagina_anterior, undefined);
+});
+
+test('sem aceite o SDK descarta inclusive eventos de navegação e CTA', () => {
+  const sanitize = carregar('', 'app.example.test', false);
+  for (const event of ['$pageview', 'cta_click']) {
+    assert.equal(sanitize({ event, properties: {} }), null);
+  }
 });

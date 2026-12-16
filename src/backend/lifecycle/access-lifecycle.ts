@@ -1,9 +1,11 @@
+import { runMonitoredCron } from '../../sentry/crons';
 import { PRODUCT_LABELS } from '../../shared/product-labels';
 import { captureServerEvent } from '../analytics/posthog-server';
 import { supabase } from '../db/supabase';
 import { authorizeInternalRequest } from '../env/internal-auth';
 import { readServerEnv } from '../env/runtime';
 import { notify } from '../notifications/notify';
+import { createRenewalIntent } from '../payments/renewal-intent';
 import { RENEWAL_ETAPAS, renewalUtmCampaign, type RenewalEtapa } from '../payments/renewal';
 
 /**
@@ -77,6 +79,7 @@ export interface LifecycleQueryWindow {
   column: 'starts_at' | 'ends_at';
   start: Date;
   end: Date;
+  endInclusive?: true;
 }
 
 export type LifecycleDecision =
@@ -84,6 +87,10 @@ export type LifecycleDecision =
   | { kind: 'skip_no_optin' }
   | { kind: 'error' }
   | { kind: 'send'; variant: LifecycleVariant };
+
+// Releitura sobreposta: cobre o cron do dia seguinte e até dois crons diários
+// perdidos, sem reenviar um histórico indefinido nem sobrepor o aviso D+7.
+const EXPIRY_LOOKBACK_CIVIL_DAYS = 3;
 
 const RENEWED_FILTER_ETAPAS = new Set<LifecycleEtapa>(['d-7', 'd-2', 'd0', 'd+7']);
 
@@ -131,8 +138,8 @@ export function daysLeftInSaoPaulo(now: Date, endsAt: Date): number {
   return diffCalendarDays(saoPauloISODate(now), saoPauloISODate(endsAt));
 }
 
-export function acessoStatus(daysLeft: number): 'ativo' | 'expirado' {
-  return daysLeft <= 0 ? 'expirado' : 'ativo';
+export function acessoStatus(endsAt: Date, now: Date): 'ativo' | 'expirado' {
+  return isSubscriptionActive(endsAt, now) ? 'ativo' : 'expirado';
 }
 
 function saoPauloParts(date: Date): ZonedParts {
@@ -187,8 +194,8 @@ export function saoPauloDayBounds(isoDate: string): { start: Date; end: Date } {
 }
 
 /**
- * Janelas do cron: um dia civil de SP por etapa.
- * d+1 / d+15 filtram starts_at. As demais filtram ends_at.
+ * d+1 / d+15 filtram starts_at; as demais filtram ends_at.
+ * Só D0 relê dias anteriores, até o instante exato da execução.
  */
 export function lifecycleQueryWindows(now: Date): LifecycleQueryWindow[] {
   const today = saoPauloISODate(now);
@@ -197,16 +204,19 @@ export function lifecycleQueryWindows(now: Date): LifecycleQueryWindow[] {
     { etapa: 'd+15', column: 'starts_at', day: addCalendarDays(today, -15) },
     { etapa: 'd-7', column: 'ends_at', day: addCalendarDays(today, 7) },
     { etapa: 'd-2', column: 'ends_at', day: addCalendarDays(today, 2) },
-    { etapa: 'd0', column: 'ends_at', day: today },
+    { etapa: 'd0', column: 'ends_at', day: addCalendarDays(today, -EXPIRY_LOOKBACK_CIVIL_DAYS) },
     { etapa: 'd+7', column: 'ends_at', day: addCalendarDays(today, -7) },
   ];
   return specs.map((spec) => {
     const bounds = saoPauloDayBounds(spec.day);
+    if (spec.etapa === 'd0') {
+      return { etapa: spec.etapa, column: spec.column, start: bounds.start, end: now, endInclusive: true };
+    }
     return { etapa: spec.etapa, column: spec.column, start: bounds.start, end: bounds.end };
   });
 }
 
-/** Etapas cujo dia civil de SP é hoje. Uma assinatura curta pode cair em mais de uma. */
+/** Etapas de calendário, mais D0 somente após o fim real (na janela de recuperação). */
 export function matchingEtapas(input: { now: Date; startsAt: Date; endsAt: Date }): LifecycleEtapa[] {
   const today = saoPauloISODate(input.now);
   const startDay = saoPauloISODate(input.startsAt);
@@ -216,7 +226,7 @@ export function matchingEtapas(input: { now: Date; startsAt: Date; endsAt: Date 
   if (today === addCalendarDays(startDay, 15)) found.push('d+15');
   if (today === addCalendarDays(endDay, -7)) found.push('d-7');
   if (today === addCalendarDays(endDay, -2)) found.push('d-2');
-  if (today === endDay) found.push('d0');
+  if (expiryNoticeDue(input.endsAt, input.now)) found.push('d0');
   if (today === addCalendarDays(endDay, 7)) found.push('d+7');
   return found;
 }
@@ -225,9 +235,16 @@ export function isSubscriptionActive(endsAt: Date, now: Date): boolean {
   return endsAt.getTime() > now.getTime();
 }
 
-/** d+1 e d+15 só seguem se o acesso ainda não acabou. */
+export function expiryNoticeDue(endsAt: Date, now: Date): boolean {
+  if (!Number.isFinite(endsAt.getTime()) || endsAt.getTime() > now.getTime()) return false;
+  const daysLeft = daysLeftInSaoPaulo(now, endsAt);
+  return daysLeft >= -EXPIRY_LOOKBACK_CIVIL_DAYS;
+}
+
+/** Boas-vindas só com acesso ativo; aviso de encerramento só a partir de ends_at. */
 export function passesStageActivityRule(etapa: LifecycleEtapa, endsAt: Date, now: Date): boolean {
   if (etapa === 'd+1' || etapa === 'd+15') return isSubscriptionActive(endsAt, now);
+  if (etapa === 'd0') return endsAt.getTime() <= now.getTime();
   return true;
 }
 
@@ -296,7 +313,7 @@ export function firstNameFromNome(nome: string | null | undefined): string {
   return trimmed.split(' ')[0] ?? '';
 }
 
-export function buildRenewUrl(appUrl: string, etapa: LifecycleEtapa): string {
+export function buildRenewUrl(appUrl: string, etapa: LifecycleEtapa, intent?: string | null): string {
   const base = appUrl.trim().replace(/\/+$/, '');
   const query = new URLSearchParams({
     etapa,
@@ -304,6 +321,7 @@ export function buildRenewUrl(appUrl: string, etapa: LifecycleEtapa): string {
     utm_medium: 'email',
     utm_campaign: renewalUtmCampaign(etapa),
   });
+  if (intent) query.set('r', intent);
   return `${base}/app/renovar?${query.toString()}`;
 }
 
@@ -336,10 +354,15 @@ export function buildAccessLifecyclePayload(input: {
     acessoFim,
     daysLeft,
     isTrialOrGift: input.isTrialOrGift,
-    renewUrl: buildRenewUrl(input.appUrl, input.etapa),
+    renewUrl: buildRenewUrl(input.appUrl, input.etapa, createRenewalIntent({
+      id: input.subscriptionId,
+      product_type: input.productType,
+      ends_at: input.endsAt,
+      refunded_at: null,
+    }, input.etapa)),
     subscriptionId: input.subscriptionId,
     attributes: {
-      STATUS_ACESSO: acessoStatus(daysLeft),
+      STATUS_ACESSO: acessoStatus(ends, input.now),
       ACESSO_FIM: acessoFim,
     },
   };
@@ -489,16 +512,17 @@ async function fetchPages<T>(
 }
 
 async function fetchSubscriptionWindow(window: LifecycleQueryWindow): Promise<SubscriptionWindowRow[]> {
-  return fetchPages((from, to) =>
-    supabase
+  return fetchPages<SubscriptionWindowRow>((from, to) => {
+    const query = supabase
       .from('subscriptions')
       .select('id, user_id, product_type, stripe_session_id, amount_paid, starts_at, ends_at')
       .is('refunded_at', null)
-      .gte(window.column, window.start.toISOString())
-      .lt(window.column, window.end.toISOString())
+      .gte(window.column, window.start.toISOString());
+    const end = window.end.toISOString();
+    return (window.endInclusive ? query.lte(window.column, end) : query.lt(window.column, end))
       .order('id', { ascending: true })
-      .range(from, to) as PromiseLike<{ data: SubscriptionWindowRow[] | null; error: { message: string } | null }>,
-  );
+      .range(from, to) as PromiseLike<{ data: SubscriptionWindowRow[] | null; error: { message: string } | null }>;
+  });
 }
 
 async function fetchLaterSubscriptions(userIds: string[], minEndsIso: string): Promise<LifecycleSubscriptionRef[]> {
@@ -525,6 +549,22 @@ async function fetchLaterSubscriptions(userIds: string[], minEndsIso: string): P
     }
   }
   return refs;
+}
+
+/** Revalida D0 perto do envio: o cliente pode ter renovado durante o lote. */
+async function expiryStillDue(candidate: Candidate, now: Date): Promise<boolean> {
+  const rows = await fetchPages<LaterSubscriptionRow>((from, to) =>
+    supabase.from('subscriptions')
+      .select('id, user_id, product_type, ends_at, refunded_at')
+      .eq('user_id', candidate.userId)
+      .is('refunded_at', null)
+      .gte('ends_at', candidate.endsAt)
+      .order('id', { ascending: true })
+      .range(from, to) as PromiseLike<{ data: LaterSubscriptionRow[] | null; error: { message: string } | null }>,
+  );
+  const sameProduct = rows.filter((row) => normalizeProductType(row.product_type) === candidate.productType);
+  return sameProduct.some((row) => row.id === candidate.id && row.ends_at === candidate.endsAt && Date.parse(row.ends_at) <= now.getTime()) &&
+    !sameProduct.some((row) => row.id !== candidate.id && Date.parse(row.ends_at) > Date.parse(candidate.endsAt));
 }
 
 async function fetchProfiles(userIds: string[]): Promise<Map<string, ProfileRow>> {
@@ -627,7 +667,7 @@ async function rollbackSend(subscriptionId: string, etapa: LifecycleEtapa): Prom
   }
 }
 
-export async function handleAccessLifecycle(request: Request, now = new Date()): Promise<Response> {
+export async function handleAccessLifecycle(request: Request, now = new Date(), scheduled = false): Promise<Response> {
   const auth = authorizeInternalRequest(request.headers.get('X-Internal-Secret'));
   if (!auth.ok) return json({ error: auth.error }, auth.status);
 
@@ -638,7 +678,12 @@ export async function handleAccessLifecycle(request: Request, now = new Date()):
   const appUrl = readServerEnv('APP_URL') ?? 'http://localhost:4321';
 
   try {
-    const result = await runAccessLifecycle({ now, dryRun, appUrl });
+    const run = () => runAccessLifecycle({ now, dryRun, appUrl });
+    const result = dryRun || !scheduled ? await run() : await runMonitoredCron(
+      'nm-access-lifecycle',
+      run,
+      (outcome) => Object.values(outcome.counts).some((etapa) => etapa.errors > 0),
+    );
     return json(result, 200);
   } catch (err) {
     console.error('[access-lifecycle]', err);
@@ -688,7 +733,8 @@ async function runAccessLifecycle(input: { now: Date; dryRun: boolean; appUrl: s
     .map((candidate) => candidate.userId);
   const flags = flagIds.length > 0 ? await fetchAnalysisFlags(flagIds) : new Map<string, { hasAnalysis: boolean; optIn: boolean }>();
   const profiles = await fetchProfiles(candidates.map((candidate) => candidate.userId));
-  const sentKeys = input.dryRun ? await fetchSentKeys(candidates.map((candidate) => candidate.id)) : new Set<string>();
+  const candidatesToCheck = input.dryRun ? candidates : candidates.filter((candidate) => candidate.etapa === 'd0');
+  const sentKeys = await fetchSentKeys(candidatesToCheck.map((candidate) => candidate.id));
 
   for (const candidate of candidates) {
     const profile = profiles.get(candidate.userId);
@@ -733,11 +779,12 @@ async function runAccessLifecycle(input: { now: Date; dryRun: boolean; appUrl: s
       amountPaid: candidate.amountPaid,
     });
 
+    if (sentKeys.has(`${candidate.id}:${candidate.etapa}`)) {
+      bucket.skipped_duplicate += 1;
+      continue;
+    }
+
     if (input.dryRun) {
-      if (sentKeys.has(`${candidate.id}:${candidate.etapa}`)) {
-        bucket.skipped_duplicate += 1;
-        continue;
-      }
       recipients.push({
         etapa: candidate.etapa,
         variant: decision.variant,
@@ -749,6 +796,7 @@ async function runAccessLifecycle(input: { now: Date; dryRun: boolean; appUrl: s
       continue;
     }
 
+    // A leitura dos envios é só uma otimização; UNIQUE decide concorrência.
     const { error: insertError } = await supabase.from('access_lifecycle_sends').insert({
       subscription_id: candidate.id,
       etapa: candidate.etapa,
@@ -760,6 +808,21 @@ async function runAccessLifecycle(input: { now: Date; dryRun: boolean; appUrl: s
         continue;
       }
       throw new Error(insertError.message || 'falha ao registrar envio');
+    }
+
+    if (candidate.etapa === 'd0') {
+      try {
+        if (!(await expiryStillDue(candidate, input.now))) {
+          await rollbackSend(candidate.id, candidate.etapa);
+          bucket.skipped_renewed += 1;
+          continue;
+        }
+      } catch {
+        // Sem confirmar o estado recente do acesso, não notifica e permite retry.
+        await rollbackSend(candidate.id, candidate.etapa);
+        bucket.errors += 1;
+        continue;
+      }
     }
 
     const payload = buildAccessLifecyclePayload({

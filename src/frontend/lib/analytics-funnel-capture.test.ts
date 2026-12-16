@@ -23,6 +23,7 @@ function fakeWindow(consent: string | null) {
     localStorage,
     sessionStorage: memoryStorage(),
     addEventListener: () => {},
+    nmWhenPostHogReady: (send: () => void) => { if (localStorage.getItem("nm-cookie-consent") === "all") send(); },
     posthog: { capture: (e: string, p?: Record<string, unknown>) => calls.push([e, p]) },
   });
 }

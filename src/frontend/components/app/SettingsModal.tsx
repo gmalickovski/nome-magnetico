@@ -269,7 +269,7 @@ export function SettingsModal({
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
       {/* Folha flutuante: vidro sobre o fundo, sem borda, sombra ambiente */}
-      <div className="flex h-full w-full flex-col overflow-hidden bg-[#131313]/90 shadow-[0_20px_50px_rgba(0,0,0,0.6)] backdrop-blur-[30px] sm:h-auto sm:max-h-[85vh] sm:max-w-4xl sm:rounded-2xl md:flex-row">
+      <div className="flex h-full w-full flex-col overflow-hidden bg-[#131313]/90 shadow-overlay backdrop-blur-[30px] sm:h-auto sm:max-h-[85vh] sm:max-w-4xl sm:rounded-2xl md:flex-row">
 
         {/* Navegação: pílulas (horizontal no celular, coluna no computador) */}
         <aside className="flex flex-shrink-0 flex-col bg-[#0e0e0e]/80 md:w-64">

@@ -17,7 +17,20 @@ npm run preview  # preview do build
 npx astro check  # type-check TypeScript + Astro
 ```
 
-Não há testes automatizados no projeto. Type-checking é feito via `npx astro check`.
+Testes: `npm test` (Node test runner via tsx). Type-check: `npx astro check`.
+
+## Subagentes (economia de tokens)
+
+Ficam em `.claude/agents/`. Delegue pelo nome (ex.: "use o nm-executor para rodar os testes") ou com `@agent-<nome>`.
+
+| Subagente | Modelo | Quando usar |
+|---|---|---|
+| `nm-planejador` | Opus | Ler a issue e planejar antes de codar; revisar o diff antes do PR. Não edita. |
+| `nm-implementador` | Sonnet | Escrever código e testes a partir do plano. |
+| `nm-executor` | Haiku | Rodar `npm test`, `npx astro check`, `npm run build`, `npm run lint:polling` e buscas. Não edita. |
+
+Fluxo padrão de uma issue: planejador → implementador → executor → planejador (revisão) → PR em rascunho.
+A sessão principal pode rodar em Sonnet; o Opus entra só pelo planejador. Alternativa documentada: `/model opusplan` (Opus no modo plano, Sonnet na execução).
 
 ## Segredos e Variáveis de Ambiente (1Password CLI `op`)
 
@@ -45,7 +58,7 @@ Regras completas em [`AGENTS.md`](./AGENTS.md#segredos-e-variáveis-de-ambiente-
 - **Tertiary (Mystical Purple):** `#d7c6ff` e `#bea5ff` (focus, espiritual).
 - **"NO-LINE" Rule:** É ESTRITAMENTE PROIBIDO o uso de `border: 1px solid` para sectioning. Tudo é feito via stacking de fundo ou whitespace. O fallback acessibilidade é uma outline com 15% opacity.
 - **Glassmorphism:** Apenas flutuantes. Opacity 60% e blur 20-40px deixando vazar cor de fundo.
-- **Sombras:** Ambientais, estilo glow de escuridão: `0 20px 50px rgba(0,0,0,0.6)`. Nunca drop-shadows padrão.
+- **Sombras:** fonte única (DEV-411). Card usa `shadow-card` (hover `shadow-card-hover`), modal, dropdown e tooltip usam `shadow-overlay`, sheets usam `shadow-sheet-*`. Valores nos tokens `--nm-*-shadow` do `src/styles/global.css`. Nunca `shadow-lg/xl/2xl/md` nem `shadow-[...]` escura em card. Detalhe em `docs/architecture/sombras-cards.md`.
 - **Animações (Micro-animations):** Lentas (800ms) para emular um ritmo meditativo.
 - **Radius:** `rounded-2xl` (cards) e `rounded-full` (botões/chips). NUNCA sharp corners.
 
@@ -306,7 +319,7 @@ Link com código criado no admin (`/promocoes`, aba códigos de acesso): `https:
 
 ### Checkout com cupom
 O `CheckoutFlow.tsx` possui campo de código promocional opcional.
-`/api/create-checkout` e `/api/validate-coupon` leem `promotions` e `access_codes` no banco do NM (service role). Falha no banco → preço Stripe sem promoção. Fallback Stripe de `promotion_code` manual permanece. `HQ_API_URL` não é lido.
+`/api/create-checkout` e `/api/validate-coupon` leem `promotions` e `access_codes` no banco do NM (service role). O servidor calcula o preço final e envia os centavos ao Stripe. Cupons ausentes do banco são recusados. `HQ_API_URL` não é lido.
 
 ### Trial Redemptions
 Tabela `trial_redemptions` registra cada resgate com `user_id`, `trial_code`, `source` ('link' | 'manual' | 'gift').

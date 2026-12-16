@@ -4,6 +4,7 @@ import { categoryLabels as CATEGORIA_LABEL } from '../../shared/blog/categories'
 import { coverAlt } from '../../shared/blog/cover-alt';
 import BlogLayout from '../../layouts/BlogLayout.astro';
 import { BlogHeader } from '../../frontend/components/blog/BlogHeader';
+import { blogWhatsAppShareHref } from '../../shared/blog/whatsapp-share';
 import { ShareButton } from '../../frontend/components/blog/ShareButton';
 import { ArticleReactions } from '../../frontend/components/blog/ArticleReactions';
 import { MobileTOC } from '../../frontend/components/blog/MobileTOC';
@@ -14,7 +15,7 @@ import { listPublishedGlossaryTerms } from '../../backend/glossary/glossary-serv
 import { linkGlossaryTermsInHtml } from '../../shared/glossary/term-linker';
 import { createClient } from '@supabase/supabase-js';
 import { marked } from 'marked';
-import { resolveBlogAuthor } from '../../shared/blog-author';
+import { blogAuthorBioHref, resolveBlogAuthor } from '../../shared/blog-author';
 
 const supabase = createClient(
   import.meta.env.PUBLIC_SUPABASE_URL,
@@ -79,7 +80,7 @@ contentHtml = linkGlossaryTermsInHtml(contentHtml, blogGlossaryTerms, {
 // Artigos relacionados (mesma categoria ou mesmo produto, excluindo o atual)
 const { data: related } = await supabase
   .from('blog_posts')
-  .select('slug, title, description, category, produto_relacionado, published_at, content_markdown')
+  .select('slug, title, description, category, produto_relacionado, published_at, cover_image_url, cover_alt')
   .eq('is_published', true)
   .neq('slug', slug)
   .or(
@@ -145,6 +146,7 @@ const readMins = readingTime(post.content_markdown);
 const seoKeywords = (post.keywords ?? post.meta_tags ?? []).join(', ');
 const categorySlug = post.category ?? null;
 const author = resolveBlogAuthor(post.author);
+const authorBioHref = blogAuthorBioHref(author);
 const wasUpdated = Boolean(
   post.updated_at
   && post.published_at
@@ -164,9 +166,9 @@ const wasUpdated = Boolean(
   articleModifiedTime={post.updated_at ?? post.published_at ?? post.created_at}
   articleAuthor={author}
 >
-  <BlogHeader client:load activeCategory={categorySlug ?? ''} />
+  <BlogHeader client:load activeCategory={categorySlug ?? ''} inFlow />
 
-  <main class="blog-main min-h-screen pt-[120px] sm:pt-[124px] lg:pt-[134px] pb-12 md:pb-20">
+  <main class="blog-main min-h-screen pt-5 sm:pt-6 pb-12 md:pb-20">
     <div class="max-w-[1440px] mx-auto px-6 md:px-10 lg:px-12">
 
       {/* ── LAYOUT: conteúdo + sidebar (quando há TOC) ── */}
@@ -221,6 +223,7 @@ const wasUpdated = Boolean(
                 client:load
                 title={post.title}
                 description={post.description ?? ''}
+                whatsAppHref={blogWhatsAppShareHref(post.slug, post.title)}
               />
             </div>
 
@@ -243,7 +246,11 @@ const wasUpdated = Boolean(
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                     d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                 </svg>
-                {author.name}
+                {authorBioHref ? (
+                  <a href={authorBioHref} class="blog-secondary-link underline underline-offset-2 focus-visible:outline focus-visible:outline-2">
+                    {author.name}
+                  </a>
+                ) : author.name}
               </span>
               {post.published_at && (
                 <span class="flex items-center gap-1.5">
@@ -380,24 +387,48 @@ const wasUpdated = Boolean(
             <div class="mt-10 sm:mt-14">
               <p class="blog-secondary-text text-[10px] sm:text-xs font-medium uppercase tracking-widest mb-4 sm:mb-5">Continue lendo</p>
               <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {related.map(rel => (
-                  <a
-                    href={`/blog/${rel.slug}`}
-                    class="blog-card group flex flex-col bg-white/3 border border-white/8 rounded-2xl p-5 hover:border-[#D4AF37]/25 hover:bg-white/4 transition-all duration-300"
-                  >
-                    {catLabel(rel) && (
-                      <span class={`text-xs font-medium px-2 py-0.5 rounded-full mb-3 w-fit ${catColor(rel)}`}>
-                        {catLabel(rel)}
-                      </span>
-                    )}
-                    <h3 class="font-cinzel text-sm font-bold text-white leading-snug line-clamp-3 group-hover:text-[#D4AF37] transition-colors mb-3 flex-1">
-                      {rel.title}
-                    </h3>
-                    <div class="flex items-center justify-between blog-secondary-text text-xs mt-auto pt-3 border-t border-white/5">
-                      <span>{formatDateShort(rel.published_at)}</span>
-                    </div>
-                  </a>
-                ))}
+                {related.map(rel => {
+                  const cover = rel.cover_image_url?.trim();
+                  const summary = rel.description?.trim();
+                  const editorialAlt = rel.cover_alt?.trim();
+                  const alt = editorialAlt && editorialAlt.toLocaleLowerCase('pt-BR') !== rel.title.trim().toLocaleLowerCase('pt-BR')
+                    ? coverAlt(rel)
+                    : '';
+                  return (
+                    <a
+                      href={`/blog/${rel.slug}`}
+                      class="blog-card group flex min-w-0 flex-col bg-white/3 border border-white/8 rounded-2xl p-5 shadow-card hover:shadow-card-hover hover:border-[#D4AF37]/25 hover:bg-white/4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blog-gold)] transition-all duration-300"
+                    >
+                      {cover && (
+                        <div class="mb-4 aspect-[16/9] overflow-hidden rounded-xl">
+                          <img
+                            src={cover}
+                            alt={alt}
+                            loading="lazy"
+                            decoding="async"
+                            class="h-full w-full object-cover object-center"
+                          />
+                        </div>
+                      )}
+                      {catLabel(rel) && (
+                        <span class={`text-xs font-medium px-2 py-0.5 rounded-full mb-3 w-fit ${catColor(rel)}`}>
+                          {catLabel(rel)}
+                        </span>
+                      )}
+                      <h3 class="font-cinzel text-sm font-bold text-white leading-snug line-clamp-3 group-hover:text-[#D4AF37] transition-colors mb-3 break-words">
+                        {rel.title}
+                      </h3>
+                      {summary && (
+                        <p class="blog-secondary-text text-sm leading-relaxed line-clamp-3 break-words mb-3">
+                          {summary}
+                        </p>
+                      )}
+                      <div class="flex items-center justify-between blog-secondary-text text-xs mt-auto pt-3 border-t border-white/5">
+                        <span>{formatDateShort(rel.published_at)}</span>
+                      </div>
+                    </a>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -412,6 +443,7 @@ const wasUpdated = Boolean(
                 client:load
                 title={post.title}
                 description={post.description ?? ''}
+                whatsAppHref={blogWhatsAppShareHref(post.slug, post.title)}
               />
             </div>
           </div>
@@ -438,42 +470,7 @@ const wasUpdated = Boolean(
   <LandingFooter client:visible />
 </BlogLayout>
 
-<script is:inline>
-  (() => {
-    const breadcrumb = document.querySelector('.blog-breadcrumb');
-    if (!breadcrumb) return;
 
-    let timer;
-    let touchActive = false;
-
-    const dim = () => breadcrumb.classList.add('is-dimmed');
-    const undim = () => {
-      touchActive = false;
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        if (!touchActive) breadcrumb.classList.remove('is-dimmed');
-      }, 1200);
-    };
-
-    const onTouchStart = () => {
-      touchActive = true;
-      dim();
-    };
-    const onTouchEnd = () => undim();
-    const onScroll = () => {
-      dim();
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
-        if (!touchActive) breadcrumb.classList.remove('is-dimmed');
-      }, 1200);
-    };
-
-    document.addEventListener('touchstart', onTouchStart, { passive: true });
-    document.addEventListener('touchend', onTouchEnd, { passive: true });
-    document.addEventListener('touchcancel', onTouchEnd, { passive: true });
-    window.addEventListener('scroll', onScroll, { passive: true });
-  })();
-</script>
 
 <style is:global>
   /* ── TOC Sidebar: scrollbar oculto por padrão ── */
@@ -492,34 +489,7 @@ const wasUpdated = Boolean(
   .toc-arrow-up   { animation: toc-arrow-up   2.4s ease-in-out infinite; }
   .toc-arrow-down { animation: toc-arrow-down 2.4s ease-in-out infinite; }
 
-  /* ── Ancora links: compensa o header fixo (72px) + respiro (18px) ── */
-  .blog-breadcrumb {
-    position: fixed;
-    top: 72px;
-    left: 1rem;
-    right: 1rem;
-    z-index: 40;
-    max-width: 72rem;
-    margin-inline: auto;
-    padding: 0.75rem 1rem;
-    border: 1px solid rgba(212, 175, 55, 0.15);
-    border-radius: 1rem;
-    background: rgba(17, 17, 17, 0.88);
-    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.30);
-    -webkit-backdrop-filter: blur(18px);
-    backdrop-filter: blur(18px);
-    color: #9ca3af;
-    font-size: 0.875rem;
-    font-weight: 400;
-    gap: 0.5rem;
-    margin-bottom: 0;
-    transition: opacity 500ms ease-in-out, color 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
-  }
-
-  .blog-breadcrumb.is-dimmed {
-    opacity: 0.25;
-  }
-
+  .blog-breadcrumb { overflow-wrap: anywhere; }
   .blog-breadcrumb > span {
     color: rgba(212, 175, 55, 0.55);
   }
@@ -527,7 +497,6 @@ const wasUpdated = Boolean(
   [data-blog-theme="light"] .blog-breadcrumb {
     background: rgba(250, 249, 247, 0.92);
     border-color: rgba(146, 112, 10, 0.20);
-    box-shadow: 0 12px 30px rgba(28, 25, 23, 0.10);
     color: #44403c !important;
   }
 
@@ -546,17 +515,7 @@ const wasUpdated = Boolean(
     }
   }
 
-  @media (min-width: 1024px) {
-    .blog-breadcrumb {
-      top: 86px;
-    }
-  }
-
-  html { scroll-padding-top: 140px; }
-
-  @media (min-width: 1024px) {
-    html { scroll-padding-top: 154px; }
-  }
+  html { scroll-padding-top: 1rem; }
 </style>
 
 <script define:vars={{ articleTitle: post.title, articleSlug: post.slug }}>

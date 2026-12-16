@@ -40,6 +40,15 @@ export default {
         'dark-gradient': 'linear-gradient(135deg, #1a1a1a 0%, #111111 100%)',
       },
       boxShadow: {
+        // DEV-411: sombras do sistema. Os valores ficam nos tokens de src/styles/global.css
+        // (bloco "SOMBRAS · FONTE ÚNICA"). Não adicionar sombra escura de card fora daqui.
+        card: 'var(--nm-card-shadow)',
+        'card-hover': 'var(--nm-card-shadow-hover)',
+        overlay: 'var(--nm-overlay-shadow)',
+        'sheet-up': 'var(--nm-sheet-shadow-up)',
+        'sheet-left': 'var(--nm-sheet-shadow-left)',
+        'sheet-right': 'var(--nm-sheet-shadow-right)',
+        // Brilhos dourados de destaque (não são sombra de card).
         gold: '0 0 20px rgba(212, 175, 55, 0.15)',
         'gold-sm': '0 0 10px rgba(212, 175, 55, 0.1)',
         error: '0 0 10px rgba(255, 107, 107, 0.2)',

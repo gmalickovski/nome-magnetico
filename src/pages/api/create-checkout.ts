@@ -1,6 +1,6 @@
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
-import { createCheckoutSession, stripe, type ProductType } from '../../backend/payments/stripe';
+import { createCheckoutSession, type ProductType } from '../../backend/payments/stripe';
 import { randomUUID } from 'node:crypto';
 import { releaseCouponReservation, reserveCouponUse } from '../../backend/payments/coupon-reservations';
 import { supabase } from '../../backend/db/supabase';
@@ -21,7 +21,7 @@ import {
 } from '../../backend/analytics/posthog-server';
 import { PRODUCT_TYPES, SELLABLE_PRODUCT_TYPES } from '../../shared/product-labels';
 import { logError } from '../../backend/utils/error-logger';
-import { captureFluxoException } from '../../sentry/fluxo';
+import { captureFluxoException, reportRouteError } from '../../sentry/fluxo';
 import { getPublicBaseUrl } from '../../utils/public-url';
 import { hasActiveProductSubscription } from '../../backend/db/subscriptions';
 import { processTestCheckoutSuccess } from '../../backend/payments/test-checkout-success';
@@ -67,6 +67,8 @@ export async function createCheckoutResponse(args: {
   url: URL;
   renewal?: boolean;
   etapa?: string | null;
+  // Apenas a rota de renovação passa este contexto depois de validar assinatura e titularidade.
+  validatedRenewalToken?: string;
   productType?: ProductType;
 }): Promise<Response> {
   const { request, url } = args;
@@ -164,10 +166,6 @@ export async function createCheckoutResponse(args: {
     );
   }
 
-  if (isRenewal && couponCode?.trim()) {
-    return json({ error: 'Cupom não se aplica à renovação.' }, 400);
-  }
-
   const phDistinctId = resolveCheckoutDistinctId({
     phDistinctId: parsed.data.ph_distinct_id,
     analyticsConsent: parsed.data.ph_analytics_consent,
@@ -244,6 +242,12 @@ export async function createCheckoutResponse(args: {
         userEmail: user.email,
       });
       if (!couponValidation) {
+        reportRouteError('checkout', new Error('checkout_coupon_validation_unavailable'), {
+          rota: '/api/create-checkout',
+          fase: 'validar_cupom',
+          produto: product_type,
+          status_http: 503,
+        });
         return json({ error: 'Não foi possível validar o cupom. Tente novamente.' }, 503);
       }
       if (!couponValidation.valid) {
@@ -257,10 +261,18 @@ export async function createCheckoutResponse(args: {
         productType: product_type,
         couponValidation,
         renewalTablePrice: isRenewal,
+        requireCatalog: true,
+        requirePromotion: !!couponValidation,
       });
     } catch (err) {
       console.error('[create-checkout] Falha ao calcular preço:', err);
-      return json({ error: 'Não foi possível calcular o preço. Tente novamente.' }, 503);
+      reportRouteError('checkout', new Error('checkout_price_calculation_failed'), {
+        rota: '/api/create-checkout',
+        fase: 'calcular_preco',
+        produto: product_type,
+        status_http: 503,
+      });
+      return json({ error: couponValidation ? 'Não foi possível validar o cupom. Tente novamente.' : 'Não foi possível calcular o preço. Tente novamente.' }, 503);
     }
 
     if (effectiveFinalBelowFloor(effective.final_cents, effective.min_cents)) {
@@ -283,37 +295,19 @@ export async function createCheckoutResponse(args: {
     }
 
     const unitAmount = effective.final_cents;
-    let couponHandled = effective.discountSource === 'coupon';
-    let couponId: string | undefined;
-    let promotionCodeId: string | undefined;
-
-    if (!isRenewal && couponCode && effective.discountSource === 'none') {
-      return json({ error: 'Cupom inválido ou expirado' }, 400);
-    }
-
-    if (!isRenewal && !couponHandled && couponCode && !couponValidation?.accessCodeId) {
-      try {
-        const promos = await stripe.promotionCodes.list({ code: couponCode, active: true, limit: 1 });
-        if (promos.data.length > 0) {
-          const promo = promos.data[0];
-          const appliesToProducts = promo.coupon.applies_to?.products ?? [];
-          const productId = process.env[`STRIPE_PRODUCT_${product_type.toUpperCase()}`];
-          if (appliesToProducts.length === 0 || (productId && appliesToProducts.includes(productId))) {
-            promotionCodeId = promo.id;
-            couponHandled = true;
-          }
-        }
-      } catch {
-        // ignore
-      }
-    }
-
-    if (couponCode && !couponHandled && !couponId && !promotionCodeId && effective.discountSource !== 'promotion') {
+    if (!isRenewal && couponCode?.trim() && effective.discountSource === 'none') {
       return json({ error: 'Cupom inválido ou expirado' }, 400);
     }
 
     const campaign = isRenewal && etapa ? renewalUtmCampaign(etapa) : undefined;
-    const renewalQuery = etapa ? `?etapa=${encodeURIComponent(etapa)}` : '';
+    const renewalParams = new URLSearchParams();
+    if (etapa) {
+      renewalParams.set('etapa', etapa);
+      if (args.renewal && args.validatedRenewalToken) {
+        renewalParams.set('r', args.validatedRenewalToken);
+      }
+    }
+    const renewalQuery = renewalParams.size ? `?${renewalParams}` : '';
     const isLegacyChatUtm = rawUtmSource === 'app_chat';
     const resolvedUtmCampaign = campaign ?? (isLegacyChatUtm ? undefined : rawUtmCampaign || undefined);
     const resolvedUtmSource = campaign ? 'brevo' : isLegacyChatUtm ? undefined : rawUtmSource || undefined;
@@ -350,11 +344,8 @@ export async function createCheckoutResponse(args: {
       cancelUrl: isRenewal
         ? `${baseUrl}/app/renovar${renewalQuery}`
         : `${baseUrl}/comprar?checkout=cancel`,
-      couponId,
-      promotionCodeId,
-      couponCode: couponReservationId
-        ? couponValidation?.code
-        : !isRenewal && !couponValidation?.accessCodeId ? couponCode?.trim() : undefined,
+      singleUseCheckout: couponValidation?.singleUseCheckout,
+      couponCode: couponReservationId ? couponValidation?.code : undefined,
       couponReservationId,
       gaClientId: paidAttributionEnabled() ? undefined : getGaClientIdFromRequest(request),
       paidAttributionRef: isRenewal ? undefined : await createPaidCheckoutReference(request),
@@ -385,7 +376,7 @@ export async function createCheckoutResponse(args: {
           base_cents: effective.base_cents,
           final_cents: effective.final_cents,
           promo_id: effective.promo_id ?? '',
-          promo_code: effective.promoCode ?? couponCode?.trim() ?? '',
+          promo_code: isRenewal ? '' : effective.promoCode ?? couponCode?.trim() ?? '',
           discount_source: effective.discountSource,
           currency: 'BRL',
           value: Number((effective.final_cents / 100).toFixed(2)),

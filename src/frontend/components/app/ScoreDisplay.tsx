@@ -112,7 +112,7 @@ export default function ScoreDisplay({
               <span className="
                 pointer-events-none absolute right-0 top-full mt-2 z-50
                 w-64 rounded-xl bg-[#1e1c1a] border border-white/10
-                shadow-2xl shadow-black/60 p-3 text-xs text-gray-300 leading-relaxed whitespace-normal
+                shadow-overlay p-3 text-xs text-gray-300 leading-relaxed whitespace-normal
                 opacity-0 group-hover/score:opacity-100
                 transition-opacity duration-200
               ">

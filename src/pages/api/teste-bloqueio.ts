@@ -23,6 +23,7 @@ import {
   getPostHogServer,
   posthogEventUuid,
 } from '../../backend/analytics/posthog-server';
+import { captureFreeAnalysisSubmit } from '../../backend/analytics/free-analysis-submit';
 
 function json(body: object, status = 200) {
   return new Response(JSON.stringify(body), {
@@ -90,13 +91,11 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     });
 
     const posthogSubmitQueued = Boolean(posthog_distinct_id && getPostHogServer());
-    if (posthog_distinct_id && posthogSubmitQueued) {
-      void captureServerEvent({
-        distinctId: posthog_distinct_id,
-        event: 'analise_gratis_submit',
-        uuid: posthogEventUuid('analise_gratis_submit', String(lead.id)),
+    if (posthogSubmitQueued) {
+      void captureFreeAnalysisSubmit({
+        leadId: lead.id,
+        consentedDistinctId: posthog_distinct_id,
         properties: {
-          $process_person_profile: false,
           product_type: 'analise_gratuita',
           analise_id: lead.id,
           score: preview.score,
@@ -113,7 +112,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
       });
     }
 
-    const paidCampaign = await readPaidCampaignProperties(request);
+    const paidCampaign = posthog_distinct_id ? await readPaidCampaignProperties(request) : {};
     if (paidCampaign.paid_campaign_id && posthog_distinct_id) {
       void captureServerEvent({
         distinctId: posthog_distinct_id,

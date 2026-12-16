@@ -4,24 +4,33 @@ import { CATEGORIES } from '../../../shared/blog/categories';
 
 interface Props {
   activeCategory?: string;
+  inFlow?: boolean;
+  initialQuery?: string;
   counts?: Record<string, number>;
 }
 
-export function BlogHeader({ activeCategory = '', counts }: Props) {
+export function BlogHeader({ activeCategory = '', counts, inFlow = false, initialQuery = '' }: Props) {
   const [scrolled, setScrolled] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(Boolean(initialQuery));
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const catRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (inFlow) return;
     const query = new URLSearchParams(window.location.search).get('q');
     if (query) {
       setSearchOpen(true);
       setSearchQuery(query);
     }
+  }, [inFlow]);
+
+  useEffect(() => {
+    const clear = () => setSearchQuery('');
+    window.addEventListener('blog:clear', clear);
+    return () => window.removeEventListener('blog:clear', clear);
   }, []);
 
   useEffect(() => {
@@ -70,7 +79,7 @@ export function BlogHeader({ activeCategory = '', counts }: Props) {
 
   return (
     <header
-      className={`blog-header fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b ${
+      className={`blog-header ${inFlow ? 'relative' : 'fixed top-0 left-0 right-0'} z-50 transition-all duration-300 border-b ${
         scrolled
           ? `bg-[#111111]/95 backdrop-blur-md ${menuOpen || searchOpen ? 'border-transparent' : 'border-[#D4AF37]/15'}`
           : 'bg-[#111111]/80 backdrop-blur-sm border-transparent'
@@ -99,6 +108,7 @@ export function BlogHeader({ activeCategory = '', counts }: Props) {
             </svg>
             <input
               type="search"
+              aria-label="Pesquisar artigos"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Pesquisar artigos..."
@@ -148,7 +158,7 @@ export function BlogHeader({ activeCategory = '', counts }: Props) {
             </button>
 
             {catOpen && (
-              <div className="blog-dropdown absolute top-full right-0 mt-2 w-56 bg-[#1a1a1a] border border-[#D4AF37]/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] overflow-hidden py-1.5 z-50">
+              <div className="blog-dropdown absolute top-full right-0 mt-2 w-56 bg-[#1a1a1a] border border-[#D4AF37]/15 rounded-2xl shadow-overlay overflow-hidden py-1.5 z-50">
                 {visibleCategories.map(cat => (
                   <a
                     key={cat.slug}
@@ -234,6 +244,7 @@ export function BlogHeader({ activeCategory = '', counts }: Props) {
             <input
               ref={mobileSearchRef}
               type="search"
+              aria-label="Pesquisar artigos"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Pesquisar artigos..."

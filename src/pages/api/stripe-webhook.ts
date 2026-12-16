@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro';
 import type Stripe from 'stripe';
+import { readServerEnv } from '../../backend/env/runtime';
 import { buildPaymentConfirmedPayload } from '../../backend/notifications/payment-confirmed-payload';
 import { constructWebhookEvent, createCheckoutSession, PRODUCT_NAMES, stripe } from '../../backend/payments/stripe';
-import { resolvePaidCheckoutMethod } from '../../backend/payments/checkout-payment-method';
+import { resolvePaidCheckoutMethods } from '../../backend/payments/checkout-payment-method';
 import { confirmCouponReservation, releaseCouponReservation } from '../../backend/payments/coupon-reservations';
 import { getEffectivePriceCore } from '../../backend/pricing/service';
 import {
@@ -147,6 +148,7 @@ export const POST: APIRoute = async ({ request }) => {
     currency?: string;
     customer_email?: string;
     customer_details?: { email?: string | null } | null;
+    status?: Stripe.Checkout.Session.Status | null;
     payment_status?: string;
     payment_method_types?: string[] | null;
   };
@@ -218,6 +220,8 @@ export const POST: APIRoute = async ({ request }) => {
     }
   }
 
+  let accessPersistenceFailedSessionId: string | undefined;
+
   /**
    * Processa pagamento confirmado: cria subscription, notifica usuário e sistemas.
    * Reutilizado por checkout.session.completed (cartão) e async_payment_succeeded (PIX).
@@ -225,6 +229,7 @@ export const POST: APIRoute = async ({ request }) => {
   async function processPaymentSuccess(
     session: CheckoutSession,
     paymentMethod: 'card' | 'pix' | null,
+    confirmedPaymentMethod: 'card' | 'pix' | null,
   ): Promise<void> {
     const userId = session.metadata?.user_id;
     const productType = session.metadata?.product_type as ProductType;
@@ -248,14 +253,14 @@ export const POST: APIRoute = async ({ request }) => {
       amountPaid: session.amount_total ?? undefined,
       currency: session.currency ?? 'brl',
       purchaseKind,
+    }).catch((err: unknown) => {
+      // Uma entrega aceita pelo Stripe não deve esconder uma falha antes do
+      // acesso durável. Não vincular esse retry à atribuição de marketing.
+      accessPersistenceFailedSessionId = session.id;
+      throw err;
     });
     invalidateUserSubscriptionsCache(userId);
-    // stripe_session_id é único. Retry do cartão ou do Pix não repete acesso nem purchase.
-    if (!created) {
-      console.log('[stripe-webhook] Sessão já processada:', session.id);
-      return;
-    }
-
+    // Repare a escolha e a confirmação de e-mail mesmo se a compra já existir.
     const chatChoice = parseChatCheckoutMetadata(session.metadata);
     if (chatChoice) {
       try {
@@ -279,7 +284,15 @@ export const POST: APIRoute = async ({ request }) => {
       }
     }
 
-    // Atributos do Brevo logo após a linha nova. Falha aqui não interrompe o resto.
+    await confirmEmailAfterPayment(userId);
+
+    // Não repita os efeitos reservados à primeira gravação da compra.
+    if (!created) {
+      console.log('[stripe-webhook] Sessão já processada:', session.id);
+      return;
+    }
+
+    // Falha no Brevo não interrompe o resto.
     try {
       await publishAccessAttributes({
         event: 'marketing.payment_confirmed',
@@ -291,8 +304,6 @@ export const POST: APIRoute = async ({ request }) => {
     } catch (err) {
       console.error('[stripe-webhook] Falha ao enviar atributos de acesso:', err);
     }
-
-    await confirmEmailAfterPayment(userId);
 
     if (!session.metadata?.coupon_reservation_id) {
       await recordAccessCouponUse({
@@ -338,6 +349,7 @@ export const POST: APIRoute = async ({ request }) => {
       productName: PRODUCT_NAMES[productType],
       accessUrl,
       paymentIntentId,
+      paymentMethod: confirmedPaymentMethod,
     });
 
     if (paymentPayload) {
@@ -425,14 +437,13 @@ export const POST: APIRoute = async ({ request }) => {
     if (
       event.type === 'checkout.session.completed' ||
       event.type === 'checkout.session.async_payment_succeeded' ||
-      event.type === 'checkout.session.async_payment_failed' ||
-      event.type === 'checkout.session.expired'
+      event.type === 'checkout.session.async_payment_failed'
     ) {
       const session = event.data.object as CheckoutSession;
       const reservationId = session.metadata?.coupon_reservation_id;
       if (reservationId) {
         try {
-          if (event.type === 'checkout.session.expired' || event.type === 'checkout.session.async_payment_failed') {
+          if (event.type === 'checkout.session.async_payment_failed') {
             await releaseCouponReservation(reservationId);
           } else if (event.type === 'checkout.session.async_payment_succeeded' || session.payment_status !== 'unpaid') {
             await confirmCouponReservation(reservationId, session.id);
@@ -460,11 +471,11 @@ export const POST: APIRoute = async ({ request }) => {
         // Outros status síncronos (ex.: no_payment_required) seguem liberando acesso,
         // mas o purchase só sai quando o pagamento está paid.
         const paidMethod = session.payment_status === 'paid'
-          ? await resolvePaidCheckoutMethod(session, (id) =>
+          ? await resolvePaidCheckoutMethods(session, (id) =>
               stripe.paymentIntents.retrieve(id, { expand: ['payment_method'] }))
           : null;
-        await processPaymentSuccess(session, paidMethod);
-        if (paidMethod) await recordPaidConversion(session, paidMethod);
+        await processPaymentSuccess(session, paidMethod?.analyticsMethod ?? null, paidMethod?.confirmedMethod ?? null);
+        if (paidMethod) await recordPaidConversion(session, paidMethod.analyticsMethod);
         break;
       }
 
@@ -472,7 +483,7 @@ export const POST: APIRoute = async ({ request }) => {
       case 'checkout.session.async_payment_succeeded': {
         const session = event.data.object as CheckoutSession;
         console.log('[stripe-webhook] PIX confirmado:', session.id);
-        await processPaymentSuccess(session, 'pix');
+        await processPaymentSuccess(session, 'pix', 'pix');
         await recordPaidConversion(session, 'pix');
         break;
       }
@@ -540,6 +551,21 @@ export const POST: APIRoute = async ({ request }) => {
       // Sessão expirou sem pagamento (cliente abandonou o Checkout).
       case 'checkout.session.expired': {
         const session = event.data.object as CheckoutSession;
+        if (session.status !== 'expired' || session.payment_status !== 'unpaid') break;
+        const reservationId = session.metadata?.coupon_reservation_id;
+        if (reservationId) {
+          try {
+            await releaseCouponReservation(reservationId);
+          } catch (err) {
+            captureFluxoException('stripe_webhook', err, { tipo_evento: event.type });
+            return new Response('Falha temporária ao atualizar reserva de cupom', { status: 503 });
+          }
+        }
+
+        // Habilitar a entrega de expiração no Stripe só libera reservas por padrão.
+        // Recuperação e analytics são uma operação separada, com consentimento próprio.
+        if (readServerEnv('STRIPE_EXPIRED_CART_RECOVERY_ENABLED') !== '1') break;
+
         if (isRecoveryCheckout(session.metadata)) {
           console.log(
             JSON.stringify({
@@ -719,12 +745,23 @@ export const POST: APIRoute = async ({ request }) => {
   } catch (err) {
     console.error('[stripe-webhook] Erro ao processar evento:', event.type, err);
     // Assinatura inválida já devolveu 400 acima. Aqui é falha de Stripe/Supabase/n8n.
+    if (accessPersistenceFailedSessionId !== undefined) {
+      captureFluxoException('stripe_webhook', err, {
+        tipo_evento: event.type,
+        etapa: 'gravar_acesso',
+        // Preserve apenas o identificador público da sessão, não segredos do Stripe.
+        ...(/^cs_(?:test|live)_[A-Za-z0-9]{1,150}$/.test(accessPersistenceFailedSessionId)
+          ? { checkout_session_id: accessPersistenceFailedSessionId }
+          : {}),
+      });
+      return new Response('Falha temporária ao registrar o acesso pago', { status: 503 });
+    }
     captureFluxoException('stripe_webhook', err, { tipo_evento: event.type });
     if ((event.type === 'checkout.session.completed' || event.type === 'checkout.session.async_payment_succeeded') &&
         event.data.object.payment_status === 'paid' && event.data.object.metadata?.paid_attribution_ref) {
       return new Response('Falha temporária ao registrar o pagamento', { status: 503 });
     }
-    // Retornar 200 para o Stripe não reenviar — logar o erro internamente
+    // Fora das etapas retriáveis acima, manter o aceite e registrar o erro.
   }
 
   return new Response(JSON.stringify({ received: true }), {

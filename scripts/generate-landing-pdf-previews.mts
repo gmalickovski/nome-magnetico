@@ -1,14 +1,21 @@
 /**
- * Gera PDFs reais de exemplo (fictícios) do Nome Artístico e do Nome do Bebê para as prévias da landing.
+ * Gera PDFs reais de exemplo (fictícios) do Nome Social, Nome Artístico, Nome do Bebê e do PDF gratuito
+ * para as prévias da landing (public/landing/pdf/*.webp).
  * Uso: NM_PDF_OUT=<pasta> npx tsx scripts/generate-landing-pdf-previews.mts
+ * Com NM_PDF_WEBP=1, também converte as páginas da tabela PAGES em public/landing/pdf/*.webp (precisa do pdftoppm).
  * Fixtures copiadas dos testes oficiais dos PDFs (nome-artistico-pdf.test.ts e nome-bebe-chat-pdf.test.ts).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import sharp from 'sharp';
 import React from 'react';
 import { renderToBuffer } from '@react-pdf/renderer';
 import { NomeArtisticoPDF } from '../src/frontend/components/pdf/NomeArtisticoPDF.tsx';
 import { NomeBebeChatPDF } from '../src/frontend/components/pdf/NomeBebeChatPDF.tsx';
 import { gerarNomesBebe } from '../src/backend/numerology/products/nome-bebe-chat/index.ts';
+import { NomeSocialPDF } from '../src/frontend/components/pdf/NomeSocialPDF.tsx';
+import { PDF_TOC_ANCHOR_IDS, renderProductPdfBuffer } from '../src/frontend/components/pdf/shared/pdfDynamicRender.ts';
+import { buildFreeLeadAnalysisRecord, renderFreeLeadPdfBase64 } from '../src/backend/public-free-analysis/generate-free-lead-pdf.ts';
 
 process.env.SCORE_VERSION = 'v3';
 const OUT = process.env.NM_PDF_OUT ?? 'tmp-pdf';
@@ -163,4 +170,67 @@ const bebe = await renderToBuffer(
   }) as any,
 );
 writeFileSync(`${OUT}/bebe.pdf`, bebe);
+
+const socialNascimento = 'Alexandra Mendes Vale';
+// Variação sem bloqueio, nota 77 e compatibilidade favorável (Destino 8).
+const socialEscolhido = 'Aléxandra M. Vale';
+const social = await renderProductPdfBuffer(NomeSocialPDF, {
+  analysis: {
+    id: 'social-1',
+    user_id: 'social-user-1',
+    nome_completo: socialNascimento,
+    data_nascimento: '1990-02-14',
+    created_at: '2026-12-01T12:00:00Z',
+    nome_harmonizado: socialEscolhido,
+    product_type: 'nome_social',
+    status: 'complete',
+    score_version: 'v3',
+    frequencias_numeros: {
+      selectedNomeSocial: socialEscolhido,
+      ranking: {
+        nomeNascimento: socialNascimento,
+        dataNascimento: '14/02/1990',
+        melhorNome: { nomeCompleto: socialEscolhido },
+        nomesCandidatos: [
+          { nomeCompleto: socialEscolhido, origemSugerida: 'ia' },
+          { nomeCompleto: 'Alexândra M. Vale', origemSugerida: 'ia' },
+          { nomeCompleto: 'Aléxandra Vále', origemSugerida: 'ia' },
+        ],
+      },
+    },
+  } as any,
+  magneticNames: [],
+  userName: 'Alexandra',
+} as any, PDF_TOC_ANCHOR_IDS.nome_social);
+writeFileSync(`${OUT}/social.pdf`, social);
+
+const { record: freeRecord } = buildFreeLeadAnalysisRecord({
+  nomeCompleto: 'Alexandra Mendes Vale',
+  dataNascimentoPt: '14/02/1990',
+  dataNascimentoDb: '1990-02-14',
+  createdAt: '2026-12-01T12:00:00.000Z',
+});
+writeFileSync(`${OUT}/free.pdf`, Buffer.from(await renderFreeLeadPdfBase64(freeRecord, 'Alexandra'), 'base64'));
+
+/** Página do PDF usada em cada prévia (confira com pdftotext se os templates mudarem). A ordem segue as legendas de PdfFlipScene e FreePdfPreviewScene. */
+const PAGES: Record<string, number[]> = {
+  social: [1, 4, 10, 18], // Capa, Resumo em 1 página, Triângulo da Vida, Seu nome novo
+  artistico: [1, 3, 4, 8], // Capa, Resumo em 1 página, Parte 1 · Seu perfil artístico, Triângulo da Vida
+  bebe: [1, 3, 6, 14], // Capa, Carta aos pais, Parte 2 · Janela de Datas, Parte 4 · Crescer juntos
+  free: [1, 3, 5], // Capa, Seu mapa em 1 página, Parte 1 · Você hoje
+};
+if (process.env.NM_PDF_WEBP === '1') {
+  mkdirSync('public/landing/pdf', { recursive: true });
+  for (const [tema, paginas] of Object.entries(PAGES)) {
+    for (const [i, pagina] of paginas.entries()) {
+      const base = `${OUT}/${tema}-p${pagina}`;
+      const r = spawnSync('pdftoppm', ['-r', '160', '-f', String(pagina), '-l', String(pagina), '-png', '-singlefile', `${OUT}/${tema}.pdf`, base]);
+      if (r.status !== 0) throw new Error(String(r.stderr));
+      await sharp(readFileSync(`${base}.png`))
+        .resize({ width: 909, height: 1286, fit: 'fill' })
+        .webp({ quality: 82 })
+        .toFile(`public/landing/pdf/${tema}-${i + 1}.webp`);
+    }
+  }
+}
 console.log('OK', OUT);

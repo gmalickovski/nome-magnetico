@@ -3,6 +3,7 @@ import { beforeEach, describe, it, mock } from 'node:test';
 import { failedPaymentDeduplicator } from '../../backend/payments/cart-recovery';
 import { clearCache } from '../../backend/cache/memo';
 import { resolveCheckoutDistinctId } from '../../backend/analytics/posthog-server';
+import { scrubSentryEvent } from '../../sentry/scrub';
 
 type StripeEvent = {
   id: string;
@@ -28,6 +29,13 @@ let chargebackStoreFailure: 'claim' | 'mark' | null = null;
 const couponChanges: string[][] = [];
 let reservationDbUnavailable = false;
 let conversionDbUnavailable = false;
+let subscriptionFailure: 'before-write' | 'after-write' | null = null;
+let confirmationPreparationFails = false;
+const fulfillmentAttempts: string[] = [];
+const sentryCalls: Array<{ flow: string; extra?: Record<string, unknown> }> = [];
+const chatChoiceWrites: Record<string, unknown>[] = [];
+const chatChoices = new Map<unknown, Record<string, unknown>>();
+const emailConfirmationCalls: string[] = [];
 const paidOrders = new Set<string>();
 const recordedOrders = new Map<string, Record<string, unknown>>();
 
@@ -71,8 +79,11 @@ mock.module('../../backend/db/subscriptions', {
   namedExports: {
     hasActiveSubscription: async () => hasActiveSubscription,
     createSubscription: async ({ stripeSessionId }: { stripeSessionId: string }) => {
+      fulfillmentAttempts.push(stripeSessionId);
+      if (subscriptionFailure === 'before-write') throw new Error('fixture DB unavailable');
       const created = !paidOrders.has(stripeSessionId);
       paidOrders.add(stripeSessionId);
+      if (subscriptionFailure === 'after-write') throw new Error('fixture result lost after write');
       return { subscription: {}, created };
     },
     refundSubscription: async () => {},
@@ -155,14 +166,23 @@ mock.module('../../backend/analytics/ga4', {
 
 mock.module('../../sentry/fluxo', {
   namedExports: {
-    captureFluxoException: () => {},
+    captureFluxoException: (flow: string, _error: unknown, extra?: Record<string, unknown>) => {
+      sentryCalls.push({ flow, extra });
+    },
   },
 });
 
 mock.module('../../backend/db/supabase', {
   namedExports: {
     supabase: {
-      from: () => ({ upsert: async () => ({ error: null }) }),
+      from: (table: string) => ({ upsert: async (record: Record<string, unknown>, options?: { onConflict: string; ignoreDuplicates: boolean }) => {
+        if (table === 'chat_checkout_choices') {
+          assert.deepEqual(options, { onConflict: 'stripe_session_id', ignoreDuplicates: true });
+          chatChoiceWrites.push(record);
+          if (!chatChoices.has(record.stripe_session_id)) chatChoices.set(record.stripe_session_id, record);
+        }
+        return { error: null };
+      } }),
       async rpc(name: string, args: Record<string, unknown>) {
         if (name === 'nm_enqueue_purchase') {
           if (conversionDbUnavailable) return { error: true };
@@ -193,13 +213,19 @@ mock.module('../../backend/payments/coupon-reservations', {
       if (reservationDbUnavailable) throw new Error('DB unavailable');
       couponChanges.push(['confirm', id, session]);
     },
-    releaseCouponReservation: async (id: string) => { couponChanges.push(['release', id]); },
+    releaseCouponReservation: async (id: string) => {
+      if (reservationDbUnavailable) throw new Error('DB unavailable');
+      couponChanges.push(['release', id]);
+    },
   },
 });
 
 mock.module('../../backend/auth/confirmEmail', {
   namedExports: {
-    confirmEmailAfterPayment: async () => {},
+    confirmEmailAfterPayment: async (userId: string) => {
+      emailConfirmationCalls.push(userId);
+      if (confirmationPreparationFails) throw new Error('fixture downstream unavailable');
+    },
   },
 });
 
@@ -215,22 +241,24 @@ mock.module('../../backend/payments/checkout-access', {
   },
 });
 
-mock.module('../../backend/notifications/payment-confirmed-payload', {
-  namedExports: {
-    buildPaymentConfirmedPayload: () => null,
-  },
-});
-
 const { POST } = await import('./stripe-webhook');
 
-async function dispatchWebhook() {
-  return POST({
-    request: new Request('http://localhost/api/stripe-webhook', {
-      method: 'POST',
-      headers: { 'stripe-signature': 't=1,v1=test' },
-      body: '{}',
-    }),
-  } as Parameters<typeof POST>[0]);
+async function dispatchWebhook(expiredMarketing = false) {
+  const previous = process.env.STRIPE_EXPIRED_CART_RECOVERY_ENABLED;
+  if (expiredMarketing) process.env.STRIPE_EXPIRED_CART_RECOVERY_ENABLED = '1';
+  else delete process.env.STRIPE_EXPIRED_CART_RECOVERY_ENABLED;
+  try {
+    return await POST({
+      request: new Request('http://localhost/api/stripe-webhook', {
+        method: 'POST',
+        headers: { 'stripe-signature': 't=1,v1=test' },
+        body: '{}',
+      }),
+    } as Parameters<typeof POST>[0]);
+  } finally {
+    if (previous === undefined) delete process.env.STRIPE_EXPIRED_CART_RECOVERY_ENABLED;
+    else process.env.STRIPE_EXPIRED_CART_RECOVERY_ENABLED = previous;
+  }
 }
 
 describe('stripe-webhook · cart recovery (DEV-278)', () => {
@@ -248,6 +276,13 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     couponChanges.length = 0;
     reservationDbUnavailable = false;
     conversionDbUnavailable = false;
+    subscriptionFailure = null;
+    confirmationPreparationFails = false;
+    fulfillmentAttempts.length = 0;
+    sentryCalls.length = 0;
+    chatChoiceWrites.length = 0;
+    chatChoices.clear();
+    emailConfirmationCalls.length = 0;
     paidOrders.clear();
     recordedOrders.clear();
     checkoutSessionUrl = 'https://checkout.stripe.com/pay/cs_recovery_new';
@@ -381,13 +416,17 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     assert.equal(purchase.properties.stripe_session_id, 'cs_test_posthog');
     assert.equal(purchase.properties.email, undefined);
     assert.equal(legacy.properties.replaced_by, 'purchase');
+    const confirmation = notifyCalls.find((call) => call.event === 'payment.confirmed');
+    assert.ok(confirmation);
+    assert.equal(Object.hasOwn(confirmation.payload, 'payment_method'), false);
   });
 
   it('DEV-353 registra cartão e Pix confirmado e recupera fila perdida na reentrega sem repetir acesso', async () => {
     const previous = process.env.PAID_ATTRIBUTION_ENABLED;
     process.env.PAID_ATTRIBUTION_ENABLED = '1';
     const card = {
-      id: 'cs_test_fixture_card', payment_status: 'paid', amount_total: 9700, currency: 'brl',
+      id: 'cs_test_fixture_card', customer_email: 'fixture@example.test', payment_status: 'paid', amount_total: 9700, currency: 'brl',
+      payment_method_types: ['card'],
       metadata: { user_id: 'user-1', product_type: 'nome_social', paid_attribution_ref: 'fixture' },
     };
     const created = Math.floor(Date.now() / 1000);
@@ -412,10 +451,102 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       assert.equal((await dispatchWebhook()).status, 200);
       assert.equal(recordedOrders.size, 2);
       assert.equal(recordedOrders.get(pix.id)?.paymentMethod, 'pix');
+      assert.deepEqual(notifyCalls.filter((call) => call.event === 'payment.confirmed')
+        .map((call) => call.payload.payment_method), ['card', 'pix']);
     } finally {
       if (previous === undefined) delete process.env.PAID_ATTRIBUTION_ENABLED;
       else process.env.PAID_ATTRIBUTION_ENABLED = previous;
     }
+  });
+
+  function fulfillmentEvent(type: string, metadata: Record<string, string> = {}, status = 'paid'): StripeEvent {
+    return {
+      id: 'evt_dev459', type, created: 1797073200,
+      data: { object: {
+        id: 'cs_test_dev459', customer_email: 'fixture@example.test',
+        payment_status: status, amount_total: 9800, currency: 'brl',
+        payment_method_types: type === 'checkout.session.completed' ? ['card'] : ['pix'],
+        metadata: { user_id: fixtureUserId, product_type: 'nome_social', ...metadata },
+      } },
+    };
+  }
+
+  for (const type of ['checkout.session.completed', 'checkout.session.async_payment_succeeded']) {
+    for (const attribution of [false, true]) {
+      it(`DEV-459: ${type} recupera acesso após falha no banco, atribuição ${attribution}`, async () => {
+        constructedEvent = fulfillmentEvent(type, {
+          ...(attribution ? { paid_attribution_ref: 'fixture' } : { purchase_kind: 'renewal' }),
+          chosen_signature: 'Nome de Teste',
+          analysis_id: 'abf00000-0000-4000-8000-000000000002',
+          source: 'paywall_free',
+        });
+        subscriptionFailure = 'before-write';
+        assert.equal((await dispatchWebhook()).status, 503);
+        assert.deepEqual(sentryCalls, [{
+          flow: 'stripe_webhook',
+          extra: { tipo_evento: type, etapa: 'gravar_acesso', checkout_session_id: 'cs_test_dev459' },
+        }]);
+        const scrubbed = scrubSentryEvent({ extra: sentryCalls[0].extra } as Parameters<typeof scrubSentryEvent>[0]);
+        assert.equal(scrubbed.extra?.checkout_session_id, 'cs_test_dev459');
+        assert.equal(paidOrders.size, 0);
+        assert.equal(notifyCalls.length, 0);
+        assert.equal(chatChoiceWrites.length, 0);
+
+        subscriptionFailure = null;
+        const replays = await Promise.all([dispatchWebhook(), dispatchWebhook()]);
+        assert.deepEqual(replays.map((response) => response.status), [200, 200]);
+        assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+        assert.equal(notifyCalls.filter((call) => call.event === 'payment.confirmed').length, 1);
+        assert.deepEqual(chatChoiceWrites.map((write) => write.stripe_session_id), ['cs_test_dev459', 'cs_test_dev459']);
+        assert.deepEqual([...chatChoices.keys()], ['cs_test_dev459']);
+        assert.deepEqual(emailConfirmationCalls, [fixtureUserId, fixtureUserId]);
+        assert.equal(createCheckoutCalls.length, 0);
+      });
+    }
+  }
+
+  it('DEV-459: replay após resposta de gravação perdida repara chat e e-mail sem estender o acesso', async () => {
+    constructedEvent = fulfillmentEvent('checkout.session.completed', {
+      purchase_kind: 'renewal',
+      chosen_signature: 'Nome de Teste',
+      analysis_id: 'abf00000-0000-4000-8000-000000000002',
+      source: 'paywall_free',
+    });
+    subscriptionFailure = 'after-write';
+    assert.equal((await dispatchWebhook()).status, 503);
+    assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.deepEqual(chatChoiceWrites, []);
+    assert.deepEqual(emailConfirmationCalls, []);
+
+    subscriptionFailure = null;
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.deepEqual(chatChoiceWrites.map((write) => write.stripe_session_id), ['cs_test_dev459']);
+    assert.deepEqual(emailConfirmationCalls, [fixtureUserId]);
+    assert.equal(notifyCalls.length, 0);
+    assert.equal(couponChanges.length, 0);
+    assert.equal(posthogCalls.length, 0);
+    assert.equal(createCheckoutCalls.length, 0);
+  });
+
+  it('DEV-459: Pix pendente não tenta gravar acesso', async () => {
+    constructedEvent = fulfillmentEvent('checkout.session.completed', {}, 'unpaid');
+    subscriptionFailure = 'before-write';
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual(fulfillmentAttempts, []);
+    assert.equal(paidOrders.size, 0);
+    assert.equal(notifyCalls.length, 0);
+  });
+
+  it('DEV-459: falha posterior ao acesso não vira falha de persistência', async () => {
+    constructedEvent = fulfillmentEvent('checkout.session.completed');
+    confirmationPreparationFails = true;
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.deepEqual(sentryCalls, [{
+      flow: 'stripe_webhook',
+      extra: { tipo_evento: 'checkout.session.completed' },
+    }]);
   });
 
   it('DEV-356 Pix pago já no checkout.session.completed registra pix, não cartão', async () => {
@@ -423,7 +554,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     process.env.PAID_ATTRIBUTION_ENABLED = '1';
     try {
       const pixPaid = {
-        id: 'cs_test_fixture_pix_inline', payment_status: 'paid', amount_total: 9800, currency: 'brl',
+        id: 'cs_test_fixture_pix_inline', customer_email: 'fixture@example.test', payment_status: 'paid', amount_total: 9800, currency: 'brl',
         payment_intent: 'pi_pix_paid', payment_method_types: ['card', 'pix'],
         metadata: { user_id: 'user-1', product_type: 'nome_social', paid_attribution_ref: 'fixture' },
       };
@@ -433,6 +564,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       };
       assert.equal((await dispatchWebhook()).status, 200);
       assert.equal(recordedOrders.get(pixPaid.id)?.paymentMethod, 'pix');
+      assert.equal(notifyCalls.find((call) => call.event === 'payment.confirmed')?.payload.payment_method, 'pix');
     } finally {
       if (previous === undefined) delete process.env.PAID_ATTRIBUTION_ENABLED;
       else process.env.PAID_ATTRIBUTION_ENABLED = previous;
@@ -466,19 +598,74 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       constructedEvent = {
         id: 'evt_coupon_release',
         type: eventType,
-        data: { object: { id: 'cs_coupon', metadata: { recovery: '1', coupon_reservation_id: 'reservation-1' } } },
+        data: { object: { id: 'cs_coupon', status: 'expired', payment_status: 'unpaid', metadata: { recovery: '1', coupon_reservation_id: 'reservation-1' } } },
       };
       assert.equal((await dispatchWebhook()).status, 200);
       assert.deepEqual(couponChanges, [['release', 'reservation-1']]);
     });
   }
 
+  it('DEV-393: expiração padrão entrega só a liberação e pode ser repetida sem marketing', async () => {
+    constructedEvent = {
+      id: 'evt_expired_reserved_coupon',
+      type: 'checkout.session.expired',
+      data: { object: {
+        id: 'cs_test_reserved_coupon', status: 'expired', payment_status: 'unpaid',
+        metadata: {
+          user_id: 'user-1', product_type: 'nome_social', coupon_reservation_id: 'reservation-1',
+          ph_analytics_consent: '1', ph_distinct_id: 'synthetic-distinct-id',
+        },
+      } },
+    };
+    reservationDbUnavailable = true;
+    assert.equal((await dispatchWebhook()).status, 503);
+    reservationDbUnavailable = false;
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual(couponChanges, [['release', 'reservation-1'], ['release', 'reservation-1']]);
+    assert.deepEqual(notifyCalls, []);
+    assert.deepEqual(createCheckoutCalls, []);
+    assert.deepEqual(posthogCalls, []);
+    assert.equal(paidOrders.size, 0);
+  });
+
+  it('DEV-393: expiração comum não ativa marketing por padrão', async () => {
+    constructedEvent = {
+      id: 'evt_ordinary_expiry', type: 'checkout.session.expired',
+      data: { object: { id: 'cs_test_ordinary', status: 'expired', payment_status: 'unpaid',
+        metadata: { user_id: 'user-1', product_type: 'nome_social',
+          ph_analytics_consent: '1', ph_distinct_id: 'synthetic-distinct-id' } } },
+    };
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual(couponChanges, []);
+    assert.deepEqual(notifyCalls, []);
+    assert.deepEqual(posthogCalls, []);
+    assert.deepEqual(createCheckoutCalls, []);
+    assert.equal(paidOrders.size, 0);
+  });
+
+  it('DEV-393: não libera reserva em expiração incoerente nem dispara recuperação', async () => {
+    for (const [status, payment_status] of [['complete', 'unpaid'], ['expired', 'paid'], ['open', 'unpaid']]) {
+      constructedEvent = {
+        id: 'evt_inconsistent_expiry', type: 'checkout.session.expired',
+        data: { object: { id: 'cs_test_coupon', status, payment_status,
+          metadata: { user_id: 'user-1', coupon_reservation_id: 'reservation-1' } } },
+      };
+      assert.equal((await dispatchWebhook(true)).status, 200);
+    }
+    assert.deepEqual(couponChanges, []);
+    assert.deepEqual(notifyCalls, []);
+    assert.deepEqual(posthogCalls, []);
+    assert.deepEqual(createCheckoutCalls, []);
+    assert.equal(paidOrders.size, 0);
+  });
+
   it('DEV-268: recuperação do carrinho usa o preço vigente sem repetir o cupom', async () => {
     constructedEvent = {
       id: 'evt_coupon_recovery',
       type: 'checkout.session.expired',
       data: { object: {
-        id: 'cs_coupon',
+        id: 'cs_coupon', status: 'expired', payment_status: 'unpaid',
         amount_total: 7700,
         metadata: {
           user_id: 'user-1', product_type: 'nome_social', final_cents: '7700',
@@ -486,7 +673,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
         },
       } },
     };
-    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal((await dispatchWebhook(true)).status, 200);
     assert.deepEqual(couponChanges, [['release', 'reservation-1']]);
     assert.equal(createCheckoutCalls[0]?.unitAmount, 9700);
     assert.equal(createCheckoutCalls[0]?.couponCode, undefined);
@@ -498,14 +685,14 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       type: 'checkout.session.expired',
       data: {
         object: {
-          id: 'cs_expired_1',
+          id: 'cs_expired_1', status: 'expired', payment_status: 'unpaid',
           metadata: { user_id: 'user-1', product_type: 'nome_social', final_cents: '9700' },
           amount_total: 9700,
         },
       },
     };
 
-    await dispatchWebhook();
+    await dispatchWebhook(true);
 
     const events = notifyCalls.map((c) => c.event);
     assert.equal(events.includes('payment.failed'), false);
@@ -520,13 +707,13 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       type: 'checkout.session.expired',
       data: {
         object: {
-          id: 'cs_expired_recovery',
+          id: 'cs_expired_recovery', status: 'expired', payment_status: 'unpaid',
           metadata: { user_id: 'user-1', product_type: 'nome_social', recovery: '1' },
         },
       },
     };
 
-    await dispatchWebhook();
+    await dispatchWebhook(true);
     assert.equal(notifyCalls.length, 0);
   });
 
@@ -591,14 +778,14 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       type: 'checkout.session.expired',
       data: {
         object: {
-          id: 'cs_expired_no_url',
+          id: 'cs_expired_no_url', status: 'expired', payment_status: 'unpaid',
           metadata: { user_id: 'user-1', product_type: 'nome_social', final_cents: '9700' },
           amount_total: 9700,
         },
       },
     };
 
-    await dispatchWebhook();
+    await dispatchWebhook(true);
     assert.equal(notifyCalls.some((c) => c.event === 'cart.abandoned'), false);
     assert.deepEqual(releaseCalls, [{ userId: 'user-1', productType: 'nome_social' }]);
   });

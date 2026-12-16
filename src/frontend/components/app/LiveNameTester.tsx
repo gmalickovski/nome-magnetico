@@ -134,7 +134,7 @@ export function LiveNameTester({ birthName, birthDate }: Props) {
       </div>
 
       {/* Input de Teste */}
-      <div className="bg-[#111111] border border-[#D4AF37]/30 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+      <div className="bg-[#111111] border border-[#D4AF37]/30 rounded-2xl p-6 shadow-card relative overflow-hidden">
         {/* Efeito Glow */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-full max-w-lg h-px bg-gradient-to-r from-transparent via-[#D4AF37] to-transparent opacity-50"></div>
         
