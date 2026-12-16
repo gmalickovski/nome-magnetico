@@ -33,16 +33,18 @@ function SuggestionExample() {
     <fieldset className="nm-how-frame nm-how-examples">
       <legend className="sr-only">Exemplos de sugestões por caminho</legend>
       {examples.map(({ theme, label }, index) => {
-        const candidates = RESULT_SCRIPTS[theme].suggestions;
-        const example = candidates.find(candidate => candidate.principal) ?? candidates[0]!;
+        // As 3 sugestões iniciais, na ordem do chat: Principal primeiro.
+        const cards = [...RESULT_SCRIPTS[theme].suggestions].sort((a, b) => Number(!!b.principal) - Number(!!a.principal));
         const id = `como-exemplo-${theme}`;
         return (
           <Fragment key={theme}>
             <input className="sr-only" type="radio" name="como-exemplo" id={id} defaultChecked={index === 0} />
             <label htmlFor={id}>{label}</label>
-            <div className="nm-how-example" aria-label={CHAT_SCRIPTS[theme].pathLabel}>
-              <ChatSuggestionCard card={example.card} principal={example.principal} maiorNota={example.maiorNota}
-                selected interactive={false} />
+            <div className="nm-how-example space-y-3" aria-label={CHAT_SCRIPTS[theme].pathLabel}>
+              {cards.map(example => (
+                <ChatSuggestionCard key={example.card.nome} card={example.card} principal={example.principal}
+                  maiorNota={example.maiorNota} selected={!!example.principal} interactive={false} />
+              ))}
             </div>
           </Fragment>
         );
@@ -54,10 +56,10 @@ function SuggestionExample() {
 function PdfExample() {
   return (
     <figure className="nm-how-frame">
-      <figcaption className="mb-3 font-cinzel font-bold text-gold">Resumo em 1 página</figcaption>
+      <figcaption className="mb-3 font-cinzel font-bold text-gold">Página de resumo do relatório</figcaption>
       <img src="/landing/pdf/social-2.webp" width={909} height={1286} loading="lazy" decoding="async"
-        alt="Trecho do relatório de exemplo do Nome Social com o resumo dos resultados"
-        className="block w-full rounded-lg object-cover object-top aspect-[3/2]" />
+        alt="Página de resumo do relatório de exemplo do Nome Social: nota, bloqueios e os 5 números antes e depois"
+        className="mx-auto block h-auto w-full max-w-[420px] rounded-lg" />
     </figure>
   );
 }
