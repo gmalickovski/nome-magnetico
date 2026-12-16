@@ -27,6 +27,7 @@ const createSchema = z.object({
   content_markdown: z.string().default(''),
   produto_relacionado: z.enum(['nome_social', 'nome_bebe', 'nome_empresa']).optional(),
   author: z.string().default('Nome Magnético'),
+  cover_alt: z.string().trim().max(200).nullable().optional(),
   cover_image_url: z.string().url().optional(),
   meta_title: z.string().optional(),
   meta_description: z.string().optional(),

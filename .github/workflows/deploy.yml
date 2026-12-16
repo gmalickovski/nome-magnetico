@@ -5,6 +5,10 @@ on:
     tags:
       - 'v*.*.*'
 
+concurrency:
+  group: nome-magnetico-vps
+  cancel-in-progress: false
+
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
@@ -12,6 +16,8 @@ jobs:
     steps:
       - name: Checkout do código
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Configurar Node.js
         uses: actions/setup-node@v4
@@ -66,7 +72,7 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           port: 2222
           # start.mjs adicionado na linha abaixo para ser enviado à VPS
-          source: "package.json,ecosystem.config.cjs,start.mjs"
+          source: "package.json,ecosystem.config.cjs,start.mjs,scripts/deploy/activate.mjs"
           target: "/var/www/webapp/nome-magnetico"
 
       - name: Reiniciar Serviço no Servidor
@@ -77,31 +83,27 @@ jobs:
           port: 2222
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
+            set -e
             cd /var/www/webapp/nome-magnetico
             npm install --omit=dev
             npm install dotenv
+            node scripts/deploy/activate.mjs
 
-            # DEV-381: troca o dist inteiro (o SCP não apaga arquivos antigos; dist/server/chunks
-            # já tinha ~3 mil arquivos velhos). O mv é instantâneo, então o app só fica fora
-            # do ar durante o restart, como antes. Cobre também o robots.txt velho do DEV-361.
-            test -f .deploy-staging/dist/server/entry.mjs || { echo "staging incompleto"; exit 1; }
-            rm -rf dist.old
-            [ -d dist ] && mv dist dist.old
-            mv .deploy-staging/dist dist
-            rmdir .deploy-staging
-
-            # Restart completo — reinicia todos os workers de uma vez (1-2s downtime).
-            # Garante que TODOS os workers carregam o novo código.
-            # Fallback para start se o processo ainda não existir (primeiro deploy).
-            # dotenv no start.mjs não sobrescreve variável já definida.
-            # O export é só reforço. A fonte da release é dist/RELEASE, lido pelo start.mjs (DEV-381).
-            export SENTRY_RELEASE="${{ github.ref_name }}"
-            pm2 restart ecosystem.config.cjs --update-env 2>/dev/null || pm2 start ecosystem.config.cjs
-            pm2 save
-
-            # Só apaga o dist anterior depois do restart. Se algo falhar acima, dist.old
-            # fica na VPS e permite voltar com: rm -rf dist && mv dist.old dist && pm2 restart ...
-            rm -rf dist.old
+      - name: Registrar deploy e commits no Sentry
+        continue-on-error: true
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: studio-mlk
+          SENTRY_PROJECT: nome-magnetico
+          SENTRY_URL: https://de.sentry.io
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ]; then
+            echo "::warning::Metadados do Sentry omitidos por falta de token."
+            exit 0
+          fi
+          cli=(npx --yes --package=@sentry/cli@2.58.4 sentry-cli)
+          "${cli[@]}" releases deploys "$GITHUB_REF_NAME" new -e production || echo "::warning::Deploy não registrado no Sentry."
+          "${cli[@]}" releases set-commits "$GITHUB_REF_NAME" --auto || echo "::warning::Commits não associados à release."
 
       - name: Exportar referência visual do commit implantado
         continue-on-error: true

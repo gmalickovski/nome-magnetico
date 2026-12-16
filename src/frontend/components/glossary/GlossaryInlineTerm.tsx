@@ -77,7 +77,7 @@ export function GlossaryInlineTerm({ slug, children }: { slug: string; children:
     >{children}</button>
     {open && createPortal(
       <div ref={popup} id={id} data-glossary-preview role="region" aria-label={`Significado de ${term.term}`}
-        className="nm-floating-card fixed z-[100] w-[340px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl bg-[#1c1c1c] p-5 text-sm leading-relaxed text-[#e5e2e1] shadow-[0_20px_50px_rgba(0,0,0,0.6)]"
+        className="nm-floating-card nm-floating-card--overlay fixed z-[100] w-[340px] max-w-[calc(100vw-24px)] max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl bg-[#1c1c1c] p-5 text-sm leading-relaxed text-[#e5e2e1]"
         style={{ ...position, position: 'fixed' }} onMouseEnter={cancelClose} onMouseLeave={closeLater}
         onFocus={cancelClose} onBlur={event => { if (!popup.current?.contains(event.relatedTarget) && event.relatedTarget !== trigger.current) closeLater(); }}>
         <p className="font-cinzel font-bold text-[#f2ca50]">{term.term}</p>

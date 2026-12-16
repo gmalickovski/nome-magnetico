@@ -9,13 +9,15 @@ import AppMobileHeader from '../frontend/components/app/AppMobileHeader';
 import AppMobileDock from '../frontend/components/app/AppMobileDock';
 import AppShellSidebar from '../frontend/components/app/AppShellSidebar.astro';
 import { OpsSidebarLogout } from '../frontend/components/ops/OpsSidebarLogout';
+import '../styles/admin-ops.css';
 
 export interface Props {
   title: string;
   description?: string;
+  intro?: string;
 }
 
-const { title, description = 'Painel operacional do Nome Magnético.' } = Astro.props;
+const { title, description = 'Painel operacional do Nome Magnético.', intro } = Astro.props;
 
 const user = Astro.locals.user;
 if (!user || !Astro.locals.isStaff) {
@@ -43,12 +45,14 @@ const siteHref = publicSiteOrigin();
 
 <BaseLayout title={title} description={description} noIndex={true} opsShell={true} scrollBody={true}>
   <ClientRouter slot="head" fallback="swap" />
-  <div class="min-h-screen bg-[#1a1a1a] nm-app-shell--with-mobile-dock text-[#e5e2e1]">
+  <div class="min-h-screen nm-app-shell--with-mobile-dock nm-ops-shell">
+    <a class="nm-ops-skip" href="#ops-main">Ir para o conteúdo</a>
     <AppShellSidebar
       id="ops-sidebar"
       ariaLabel="Painel operacional"
       iconSet="ops"
       items={items}
+      stableLabels={true}
       navClass="flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
     >
       <OpsSidebarLogout client:load slot="footer" />
@@ -86,22 +90,15 @@ const siteHref = publicSiteOrigin();
     />
     <div class="hidden lg:block h-14 shrink-0" aria-hidden="true"></div>
 
-    <main class="nm-app-main lg:ml-20 overflow-x-hidden lg:pb-10 px-3.5 sm:px-6 md:px-10 lg:px-14 py-6 sm:py-8 md:py-10">
-      <div class="max-w-[1440px] 2xl:max-w-[1600px] mx-auto w-full">
-        <div class="mb-6 sm:mb-8">
-          <p class="text-[11px] uppercase tracking-[0.16em] text-[#76746a]">Operação</p>
-          <h1 class="mt-2 font-cinzel text-2xl sm:text-3xl font-bold text-[#e5e2e1]">{title}</h1>
-        </div>
+    <main id="ops-main" class="nm-app-main nm-ops-main" tabindex="-1">
+      <div class="nm-ops-frame">
+        <header class="nm-ops-page-header">
+          <p class="nm-caption nm-ops-eyebrow">Operação</p>
+          <h1 class="nm-ops-page-title">{title}</h1>
+          {intro && <p class="nm-ops-intro">{intro}</p>}
+        </header>
         <slot />
       </div>
     </main>
   </div>
 </BaseLayout>
-
-<style is:global>
-  @media (min-width: 1024px) {
-    .app-fixed-header {
-      left: 5rem;
-    }
-  }
-</style>

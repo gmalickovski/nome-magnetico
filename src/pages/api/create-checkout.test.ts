@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, describe, it, mock } from 'node:test';
 import { resolveCheckoutDistinctId, sanitizePostHogSessionId } from '../../backend/analytics/posthog-server';
+import { createRenewalIntent, resolveRenewalIntent } from '../../backend/payments/renewal-intent';
 import { COUPON_ACCOUNT_INELIGIBLE, type HqCouponValidation } from '../../backend/payments/promo-math';
 
 type ProfileRow = {
@@ -17,7 +18,11 @@ const notifyCalls: { event: string; payload: Record<string, unknown> }[] = [];
 const stripeSessionCalls: Record<string, unknown>[] = [];
 let allowStripeSession = false;
 let couponValidation: HqCouponValidation | null = null;
-let discountSource: 'none' | 'coupon' | 'promotion' = 'none';
+const routeReports: { fluxo: string; message: string; extra: Record<string, unknown> }[] = [];
+const generalCaptures: unknown[] = [];
+let promotionActive = false;
+let promotionFailure = false;
+let catalogAvailable = true;
 let availableReservation: string | null = null;
 const releasedReservations: string[] = [];
 
@@ -70,6 +75,20 @@ mock.module('../../backend/db/supabase', {
   namedExports: {
     supabase: {
       from(table: string) {
+        if (table === 'promotions') {
+          const query = {
+            select() { return query; }, eq() { return query; }, lte() { return query; },
+            gt() { return query; }, order() { return query; }, limit() { return query; },
+            abortSignal(signal: AbortSignal) { assert.ok(signal); return query; },
+            async maybeSingle() {
+              if (promotionFailure) throw new DOMException('Tempo esgotado', 'TimeoutError');
+              return { error: null, data: promotionActive ? { id: 'promo', name: 'Teste',
+                product_types: ['nome_social'], discount_type: 'percent', discount_value: 40,
+                ends_at: '2099-12-31T00:00:00Z' } : null };
+            },
+          };
+          return query;
+        }
         if (table === 'profiles') return profileFrom();
         if (table === 'analyses') return analysesFrom();
         if (table === 'chat_checkout_choices') return chatChoicesFrom();
@@ -104,7 +123,6 @@ mock.module('../../backend/notifications/notify', {
 
 mock.module('../../backend/payments/stripe', {
   namedExports: {
-    stripe: { promotionCodes: { list: async () => ({ data: [] }) } },
     createCheckoutSession: async (params: Record<string, unknown>) => {
       if (!allowStripeSession) {
         throw new Error('stripe should not run in these tests');
@@ -115,14 +133,12 @@ mock.module('../../backend/payments/stripe', {
   },
 });
 
-mock.module('../../backend/pricing/service', {
+mock.module('../../backend/pricing/product-prices-db', {
   namedExports: {
-    getEffectivePriceCore: async () => ({
-      final_cents: 9700,
-      base_cents: 9700,
-      min_cents: 0,
-      discountSource,
-    }),
+    fetchProductPriceMap: async () => new Map(catalogAvailable ? [['nome_social', {
+      product_type: 'nome_social', base_cents: 9700, min_cents: 2000, is_active: true, label: 'Teste',
+    }]] : []),
+    fallbackRow: () => assert.fail('Checkout não deve usar preço de reserva'),
   },
 });
 
@@ -141,12 +157,6 @@ mock.module('../../backend/payments/prices', {
   namedExports: {
     effectiveResultToPriceInfo: (effective: unknown) => effective,
     validateAccessCoupon: async () => couponValidation,
-  },
-});
-
-mock.module('../../backend/pricing/effective-price', {
-  namedExports: {
-    effectiveFinalBelowFloor: () => false,
   },
 });
 
@@ -172,7 +182,10 @@ mock.module('../../backend/utils/error-logger', {
 
 mock.module('../../sentry/fluxo', {
   namedExports: {
-    captureFluxoException: () => {},
+    captureFluxoException: (...args: unknown[]) => { generalCaptures.push(args); },
+    reportRouteError: (fluxo: string, error: Error, extra: Record<string, unknown>) => {
+      routeReports.push({ fluxo, message: error.message, extra });
+    },
   },
 });
 
@@ -210,12 +223,90 @@ describe('create-checkout · DEV-239', () => {
     ownedAnalysisId = null;
     allowStripeSession = false;
     couponValidation = null;
-    discountSource = 'none';
+    routeReports.length = 0;
+    generalCaptures.length = 0;
+    promotionActive = false;
+    promotionFailure = false;
+    catalogAvailable = true;
     availableReservation = null;
     releasedReservations.length = 0;
     testCheckoutCalls.length = 0;
     notifyCalls.length = 0;
     stripeSessionCalls.length = 0;
+  });
+
+  it('falha de promoção sem cupom cobra a tabela confirmada', async () => {
+    promotionFailure = true;
+    allowStripeSession = true;
+    assert.equal((await post({ product_type: 'nome_social' })).status, 200);
+    assert.equal(stripeSessionCalls[0].unitAmount, 9700);
+    assert.deepEqual(routeReports, []);
+    assert.deepEqual(generalCaptures, []);
+  });
+
+  it('falha de promoção com cupom bloqueia a sessão', async () => {
+    promotionFailure = true;
+    allowStripeSession = true;
+    couponValidation = { valid: true, discountPercent: 10 };
+    const res = await post({ product_type: 'nome_social', couponCode: 'TESTE' });
+    assert.equal(res.status, 503);
+    assert.deepEqual(await res.json(), { error: 'Não foi possível validar o cupom. Tente novamente.' });
+    assert.equal(stripeSessionCalls.length, 0);
+    assert.deepEqual(generalCaptures, []);
+    assert.deepEqual(routeReports, [{
+      fluxo: 'checkout',
+      message: 'checkout_price_calculation_failed',
+      extra: { rota: '/api/create-checkout', fase: 'calcular_preco', produto: 'nome_social', status_http: 503 },
+    }]);
+  });
+
+  it('renovação com código ignora o desconto e usa a tabela', async () => {
+    promotionFailure = true;
+    allowStripeSession = true;
+    assert.equal((await post({ product_type: 'nome_social', renewal: true, couponCode: 'TESTE' })).status, 200);
+    assert.equal(stripeSessionCalls[0].unitAmount, 9700);
+    assert.equal(stripeSessionCalls[0].couponCode, undefined);
+  });
+
+  it('mantém o contexto validado no retorno do Stripe sem aceitar URL ou token da entrada', async () => {
+    allowStripeSession = true;
+    const secret = 'dev473-fixture-only';
+    const anchor = {
+      id: 'aaaaaaaa-1111-4444-9999-aaaaaaaaaaaa',
+      product_type: 'nome_social',
+      ends_at: '2026-12-23T12:00:00Z',
+      refunded_at: null,
+    };
+    const token = createRenewalIntent(anchor, 'd-7', secret)!;
+    // Um token da URL externa ao fluxo validado não substitui o contexto do servidor.
+    const url = new URL('https://example.test/app/renovar?etapa=d-7&r=descartar&next=https://fora.test');
+    const response = await createCheckoutResponse({
+      request: new Request(url, { method: 'POST' }),
+      user: { id: 'user-1', email: 'buyer@example.com', email_confirmed_at: '2026-10-01T00:00:00Z' },
+      url,
+      renewal: true,
+      productType: 'nome_social',
+      etapa: 'd-7',
+      validatedRenewalToken: token,
+    });
+    assert.equal(response.status, 200);
+    assert.equal(stripeSessionCalls[0].cancelUrl, `https://www.nomemagnetico.com.br/app/renovar?etapa=d-7&r=${token}`);
+    const query = new URL(String(stripeSessionCalls[0].cancelUrl)).searchParams;
+    const getOwnedAnchor = async (id: string) => id === anchor.id ? anchor : null;
+    const resolveReturn = (replaced: boolean) => resolveRenewalIntent({
+      query, getOwnedAnchor, hasReplacement: async () => replaced,
+    }, secret);
+    assert.deepEqual(await resolveReturn(false), { kind: 'eligible', productType: 'nome_social', etapa: 'd-7', token });
+    assert.deepEqual(await resolveReturn(true), { kind: 'renewed' });
+    assert.equal(stripeSessionCalls.length, 1);
+  });
+
+  it('mantém o retorno neutro de renovação sem contexto validado e não altera compra nova', async () => {
+    allowStripeSession = true;
+    assert.equal((await post({ product_type: 'nome_social', renewal: true, etapa: 'd-7', r: 'sem-validar', validatedRenewalToken: 'sem-validar' })).status, 200);
+    assert.equal(stripeSessionCalls[0].cancelUrl, 'https://www.nomemagnetico.com.br/app/renovar?etapa=d-7');
+    assert.equal((await post({ product_type: 'nome_social' })).status, 200);
+    assert.equal(stripeSessionCalls[1].cancelUrl, 'https://www.nomemagnetico.com.br/comprar?checkout=cancel');
   });
 
   it('comprador real com produto ativo retorna 409 already_active', async () => {
@@ -227,6 +318,8 @@ describe('create-checkout · DEV-239', () => {
     assert.equal(res.status, 409);
     assert.equal(data.code, 'already_active');
     assert.equal(testCheckoutCalls.length, 0);
+    assert.deepEqual(routeReports, []);
+    assert.deepEqual(generalCaptures, []);
   });
 
   it('DEV-276: só encaminha distinct_id e sessão ao Stripe com consentimento', async () => {
@@ -252,6 +345,8 @@ describe('create-checkout · DEV-239', () => {
     assert.equal(res.status, 400);
     assert.equal((await res.json()).error, COUPON_ACCOUNT_INELIGIBLE);
     assert.equal(stripeSessionCalls.length, 0);
+    assert.deepEqual(routeReports, []);
+    assert.deepEqual(generalCaptures, []);
   });
 
   it('impede criar checkout com cupom quando a validação fica indisponível', async () => {
@@ -260,12 +355,35 @@ describe('create-checkout · DEV-239', () => {
     const res = await post({ product_type: 'nome_social', couponCode: 'CUPOM-TESTE' });
 
     assert.equal(res.status, 503);
+    assert.deepEqual(await res.json(), { error: 'Não foi possível validar o cupom. Tente novamente.' });
     assert.equal(stripeSessionCalls.length, 0);
+    assert.deepEqual(generalCaptures, []);
+    assert.deepEqual(routeReports, [{
+      fluxo: 'checkout',
+      message: 'checkout_coupon_validation_unavailable',
+      extra: { rota: '/api/create-checkout', fase: 'validar_cupom', produto: 'nome_social', status_http: 503 },
+    }]);
+  });
+
+  it('DEV-447: reporta exatamente uma falha sanitizada de preço sem criar sessão', async () => {
+    allowStripeSession = true;
+    catalogAvailable = false;
+
+    const res = await post({ product_type: 'nome_social' });
+
+    assert.equal(res.status, 503);
+    assert.deepEqual(await res.json(), { error: 'Não foi possível calcular o preço. Tente novamente.' });
+    assert.equal(stripeSessionCalls.length, 0);
+    assert.deepEqual(generalCaptures, []);
+    assert.deepEqual(routeReports, [{
+      fluxo: 'checkout',
+      message: 'checkout_price_calculation_failed',
+      extra: { rota: '/api/create-checkout', fase: 'calcular_preco', produto: 'nome_social', status_http: 503 },
+    }]);
   });
 
   it('DEV-268: somente o pedido que reservou o cupom abre uma sessão Stripe', async () => {
-    couponValidation = { valid: true, accessCodeId: 'code-1', code: 'CUPOM-TESTE' };
-    discountSource = 'coupon';
+    couponValidation = { valid: true, discountPercent: 10, accessCodeId: 'code-1', code: 'CUPOM-TESTE' };
     availableReservation = 'reservation-1';
     allowStripeSession = true;
     const body = { product_type: 'nome_social', couponCode: 'CUPOM-TESTE' };
@@ -279,8 +397,7 @@ describe('create-checkout · DEV-239', () => {
   });
 
   it('DEV-268: libera a reserva quando a abertura da sessão falha', async () => {
-    couponValidation = { valid: true, accessCodeId: 'code-1', code: 'CUPOM-TESTE' };
-    discountSource = 'coupon';
+    couponValidation = { valid: true, discountPercent: 10, accessCodeId: 'code-1', code: 'CUPOM-TESTE' };
     availableReservation = 'reservation-1';
 
     const res = await post({ product_type: 'nome_social', couponCode: 'CUPOM-TESTE' });
@@ -290,8 +407,8 @@ describe('create-checkout · DEV-239', () => {
   });
 
   it('DEV-268: não reserva o cupom quando a promoção vence', async () => {
-    couponValidation = { valid: true, accessCodeId: 'code-1', code: 'CUPOM-TESTE' };
-    discountSource = 'promotion';
+    couponValidation = { valid: true, discountPercent: 10, accessCodeId: 'code-1', code: 'CUPOM-TESTE' };
+    promotionActive = true;
     availableReservation = 'reservation-1';
     allowStripeSession = true;
 

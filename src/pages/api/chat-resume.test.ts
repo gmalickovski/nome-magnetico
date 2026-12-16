@@ -14,6 +14,9 @@ interface StoredChoiceRow {
 
 let hasActive = false;
 let choiceRows: StoredChoiceRow[] = [];
+let subscriptionReadError = false;
+let choiceReadError = false;
+const reports: { fluxo: string; message: string }[] = [];
 
 function chatChoicesTable() {
   let filterUserId: string | null = null;
@@ -78,6 +81,7 @@ function chatChoicesTable() {
         return Promise.resolve({ data: { id: target.id }, error: null });
       }
 
+      if (choiceReadError) return Promise.resolve({ data: null, error: { message: 'fixture hidden DB details' } });
       const matching = choiceRows.filter((r) => !filterUserId || r.user_id === filterUserId);
       const latest = matching[matching.length - 1] ?? null;
       return Promise.resolve({ data: latest, error: null });
@@ -87,17 +91,38 @@ function chatChoicesTable() {
   return builder;
 }
 
-mock.module('../../backend/db/subscriptions', {
+mock.module('../../sentry/fluxo', {
   namedExports: {
-    hasActiveSubscription: async () => hasActive,
+    reportRouteError: (fluxo: string, err: Error) => reports.push({ fluxo, message: err.message }),
   },
 });
+
+function subscriptionLookup() {
+  const builder = {
+    select: () => builder,
+    eq: () => builder,
+    gt: () => builder,
+    limit: async () => subscriptionReadError
+      ? { data: null, error: { message: 'fixture hidden DB details' } }
+      : { data: hasActive ? [{ id: 'subscription-fixture' }] : [], error: null },
+  };
+  return builder;
+}
 
 mock.module('../../backend/db/supabase', {
   namedExports: {
     supabase: {
       from(table: string) {
         if (table === 'chat_checkout_choices') return chatChoicesTable();
+        if (table === 'subscriptions') return subscriptionLookup();
+        if (table === 'profiles') {
+          const builder = {
+            select: () => builder,
+            eq: () => builder,
+            single: async () => ({ data: { role: 'user', is_test: false }, error: null }),
+          };
+          return builder;
+        }
         throw new Error(`unexpected table ${table}`);
       },
     },
@@ -111,6 +136,9 @@ describe('chat-resume & mark-pdf · DEV-261', () => {
   beforeEach(() => {
     hasActive = false;
     choiceRows = [];
+    subscriptionReadError = false;
+    choiceReadError = false;
+    reports.length = 0;
   });
 
   it('GET /api/chat-resume exige autenticação (401)', async () => {
@@ -167,6 +195,30 @@ describe('chat-resume & mark-pdf · DEV-261', () => {
         pdf_generated: false,
       },
     });
+  });
+
+  it('DEV-451: falha de assinatura é 503 em vez de Pix pendente, com captura sanitizada', async () => {
+    subscriptionReadError = true;
+    const res = await getChatResume({ locals: { user: { id: 'user-1' } } } as Parameters<typeof getChatResume>[0]);
+    assert.equal(res.status, 503);
+    assert.equal(res.headers.get('Cache-Control'), 'no-store');
+    assert.deepEqual(await res.json(), {
+      error: 'Falha ao verificar retomada', code: 'access_verification_unavailable',
+    });
+    assert.deepEqual(reports, [{ fluxo: 'painel_analise', message: 'chat_resume_access_unavailable' }]);
+  });
+
+  it('DEV-451: erro de escolha mantém acesso confirmado, distinto de escolha ausente', async () => {
+    hasActive = true;
+    choiceReadError = true;
+    const ctx = { locals: { user: { id: 'user-1' } } } as Parameters<typeof getChatResume>[0];
+    const failed = await getChatResume(ctx);
+    assert.equal(failed.status, 200);
+    assert.deepEqual(await failed.json(), { paid: true, choiceUnavailable: true });
+    assert.deepEqual(reports, [{ fluxo: 'painel_analise', message: 'chat_resume_choice_unavailable' }]);
+    choiceReadError = false;
+    assert.deepEqual(await (await getChatResume(ctx)).json(), { paid: true });
+    assert.equal(reports.length, 1);
   });
 
   it('POST /api/chat-resume/mark-pdf marca pdf_generated_at apenas na 1ª chamada (idempotente)', async () => {

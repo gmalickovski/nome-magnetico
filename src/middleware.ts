@@ -204,6 +204,19 @@ async function handlePublicHost(context: APIContext, next: MiddlewareNext): Prom
     return context.redirect('https://admin.nomemagnetico.com.br/');
   }
 
+  // Links antigos de paginação e detalhe podem conter dados do chamado.
+  if ((pathname === '/app/suporte' || pathname === '/app/suporte/') &&
+      (context.url.searchParams.has('historico') || context.url.searchParams.has('chamado'))) {
+    return new Response(null, {
+      status: 302,
+      headers: {
+        Location: '/suporte#contato',
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
+      },
+    });
+  }
+
   const accessToken =
     context.cookies.get(AUTH_ACCESS_COOKIE)?.value ??
     context.cookies.get(LEGACY_ACCESS_COOKIE)?.value;

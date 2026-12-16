@@ -1,0 +1,211 @@
+/* Admin only. Share the app shell, Inter/Cinzel and dark/gold identity.
+ * Material 3-inspired roles: headline 24/32 → 28/36 → 32/40,
+ * title 22/28, body 16/24, label 14/20, caption 12/16. */
+.nm-ops-shell {
+  color-scheme: dark;
+  --ops-space-1: 0.25rem;
+  --ops-space-2: 0.5rem;
+  --ops-space-3: 0.75rem;
+  --ops-space-4: 1rem;
+  --ops-space-5: 1.5rem;
+  --ops-space-6: 2rem;
+  --ops-space-7: 2.5rem;
+  --ops-touch: 3rem;
+  --ops-radius-field: 0.875rem;
+  --ops-radius-panel: 1rem;
+  --ops-radius-pill: 999px;
+  --ops-gutter: var(--ops-space-4);
+  --ops-sidebar-width: 5rem;
+  --ops-panel-padding: var(--ops-space-4);
+  --ops-page-gap: var(--ops-space-5);
+  --ops-headline: 1.5rem;
+  --ops-headline-leading: 2rem;
+  --ops-surface: #1e1d1b;
+  --ops-field: #111111;
+  --ops-border: #42403a;
+  --ops-field-border: #6f6a5f;
+  --ops-fg: #f0ede6;
+  --ops-muted: #c4beb0;
+  --ops-accent: #f2ca50;
+  --nm-type-h1: var(--ops-headline);
+  --nm-type-h2: 1.375rem;
+  --nm-type-h3: 1.125rem;
+  --nm-type-h4: 1rem;
+  --nm-type-body: 1rem;
+  background: #181817;
+  color: var(--ops-fg);
+}
+
+.nm-ops-shell .nm-ops-main {
+  min-width: 0;
+  padding: var(--ops-page-gap) var(--ops-gutter);
+}
+
+.nm-ops-frame {
+  width: 100%;
+  max-width: 88rem;
+  margin-inline: auto;
+}
+
+.nm-ops-page-header {
+  display: grid;
+  gap: var(--ops-space-2);
+  margin-block-end: var(--ops-page-gap);
+}
+
+.nm-ops-shell .nm-ops-page-title {
+  margin: 0;
+  font-size: var(--ops-headline);
+  font-weight: 700;
+  line-height: var(--ops-headline-leading);
+  overflow-wrap: anywhere;
+}
+
+.nm-ops-shell .nm-ops-main h2 {
+  font-size: var(--nm-type-h2);
+  line-height: 1.75rem;
+}
+
+.nm-ops-shell .nm-ops-eyebrow.nm-caption {
+  margin: 0;
+  color: var(--ops-accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  line-height: 1rem;
+  text-transform: uppercase;
+}
+
+.nm-ops-shell .nm-ops-intro {
+  max-width: 65ch;
+  color: var(--ops-muted);
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+.nm-ops-shell .nm-ops-muted { color: var(--ops-muted); }
+
+.nm-ops-shell .nm-ops-main :where(.nm-ops-panel) {
+  min-width: 0;
+  padding: var(--ops-panel-padding);
+  border: 1px solid var(--ops-border);
+  border-radius: var(--ops-radius-panel);
+  background: var(--ops-surface);
+}
+
+.nm-ops-shell .nm-ops-main :where(.nm-ops-form, .nm-ops-field) {
+  min-width: 0;
+  display: grid;
+  gap: var(--ops-space-4);
+}
+
+.nm-ops-shell .nm-ops-main :where(.nm-ops-field) {
+  gap: var(--ops-space-2);
+  color: var(--ops-muted);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+}
+
+/* Limit the common field treatment to editable text/select elements. Preserve
+ * native checkboxes, sliders, uploads, inline editor tools and date affordances. */
+.nm-ops-shell .nm-ops-main :is(
+  input:not([type]), input[type="text"], input[type="search"], input[type="email"],
+  input[type="tel"], input[type="password"], input[type="url"], input[type="number"],
+  input[type="date"], input[type="month"], input[type="datetime-local"], input[type="time"],
+  select, textarea
+) {
+  min-width: 0;
+  max-width: 100%;
+  min-height: var(--ops-touch);
+  border: 1px solid var(--ops-field-border);
+  border-radius: var(--ops-radius-pill);
+  background-color: var(--ops-field);
+  color: var(--ops-fg);
+  font-family: inherit;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  padding: var(--ops-space-3) var(--ops-space-4);
+}
+
+.nm-ops-shell .nm-ops-main select {
+  padding-inline-end: var(--ops-space-6);
+}
+
+.nm-ops-shell .nm-ops-main :is(textarea, select[multiple]) {
+  border-radius: var(--ops-radius-field);
+}
+
+.nm-ops-shell .nm-ops-main :is(input, select, textarea):is([aria-invalid="true"], [class*="border-red-"]) {
+  border-color: #fda4af;
+}
+
+.nm-ops-shell .nm-ops-main textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.nm-ops-shell .nm-ops-main :is(input, textarea)::placeholder {
+  color: var(--ops-muted);
+  opacity: 1;
+}
+
+.nm-ops-shell #ops-sidebar :is(a, button):focus-visible,
+.nm-ops-shell .nm-ops-main :is(
+  a[href], button, input, select, textarea, summary, [tabindex="0"]
+):focus-visible {
+  outline: 2px solid var(--ops-accent);
+  outline-offset: 3px;
+}
+
+.nm-ops-shell #ops-sidebar :is(a, button):focus-visible { outline-offset: -2px; }
+
+.nm-ops-shell .nm-ops-main :is(button, [role="button"], summary) {
+  min-height: var(--ops-touch);
+}
+
+.nm-ops-skip {
+  position: fixed;
+  z-index: 100;
+  inset-inline-start: var(--ops-space-4);
+  inset-block-start: var(--ops-space-4);
+  clip-path: inset(50%);
+  border-radius: var(--ops-radius-field);
+  background: var(--ops-accent);
+  color: #111;
+  padding: var(--ops-space-3) var(--ops-space-4);
+}
+
+.nm-ops-skip:focus-visible { clip-path: none; }
+
+@media (min-width: 600px) {
+  .nm-ops-shell {
+    --ops-gutter: var(--ops-space-5);
+    --ops-panel-padding: var(--ops-space-5);
+    --ops-page-gap: var(--ops-space-6);
+    --ops-headline: 1.75rem;
+    --ops-headline-leading: 2.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .nm-ops-shell {
+    --ops-gutter: var(--ops-space-6);
+    --ops-panel-padding: var(--ops-space-6);
+    --ops-headline: 2rem;
+    --ops-headline-leading: 2.5rem;
+  }
+  .nm-ops-shell .app-fixed-header { left: var(--ops-sidebar-width); }
+  .nm-ops-shell #ops-sidebar { width: var(--ops-sidebar-width); }
+  .nm-ops-shell .nm-ops-main { margin-inline-start: var(--ops-sidebar-width); }
+}
+
+@media (min-width: 1280px) {
+  .nm-ops-shell { --ops-sidebar-width: 13rem; }
+}
+
+@media (max-width: 1023px) {
+  .nm-ops-shell.nm-app-shell--with-mobile-dock .nm-ops-main {
+    padding-bottom: calc(var(--nm-mobile-dock-clearance) + var(--ops-page-gap));
+  }
+}

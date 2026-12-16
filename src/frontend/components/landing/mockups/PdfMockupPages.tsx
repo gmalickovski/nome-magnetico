@@ -1,4 +1,4 @@
-import { COR_STATUS_DIA, montarCalendario } from '../../../../shared/nome-bebe/calendario.js';
+import { CalendarioDiasNome } from '../../shared/chat-ui/CalendarioDiasNome.js';
 import { CALENDARIO_EXEMPLO_BEBE, DATA_PREVISTA_EXEMPLO } from '../../../../shared/nome-bebe/calendario-exemplo.js';
 import type { MockupTheme } from './types.js';
 
@@ -543,25 +543,9 @@ export function PdfMockupPageSheet({ theme, pageNumber }: PdfPageRenderProps) {
       </div>
       <div className="rounded-xl bg-white p-2 space-y-1">
         <div className="text-[7px] font-semibold text-[#6B5A55]">Os dias possíveis do parto · Maio 2027</div>
-        {montarCalendario(CALENDARIO_EXEMPLO_BEBE, DATA_PREVISTA_EXEMPLO)[0]!.semanas.map((semana, si) => (
-          <div key={si} className="grid grid-cols-7 gap-1">
-            {semana.map((c, ci) =>
-              c ? (
-                <div
-                  key={c.data}
-                  className={`h-3 rounded text-[6.5px] font-bold flex items-center justify-center ${
-                    c.prevista ? 'ring-1 ring-[#9E4A5B]' : ''
-                  }`}
-                  style={{ backgroundColor: COR_STATUS_DIA[c.status].fundo, color: COR_STATUS_DIA[c.status].texto }}
-                >
-                  {c.dia}
-                </div>
-              ) : (
-                <div key={ci} />
-              ),
-            )}
-          </div>
-        ))}
+        <div className="rounded-lg bg-[#181818] p-1.5">
+          <CalendarioDiasNome dias={CALENDARIO_EXEMPLO_BEBE} dataPrevista={DATA_PREVISTA_EXEMPLO} compacto />
+        </div>
       </div>
       <div className="mt-auto flex justify-between text-[7px] text-[#8C7B76]">
         <span>Comparativo dos candidatos</span>

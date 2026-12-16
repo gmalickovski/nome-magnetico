@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import { resolveReducedMotionState } from '../mockups/mockup-timeline-core.js';
+import { RESULT_SCRIPTS } from '../mockups/result-scripts.js';
 import { HOME_COPY, HOME_PATH_URLS } from './home-copy.js';
 import { HOME_HERO_STEPS } from './home-hero-steps.js';
 
@@ -52,6 +53,17 @@ describe('DEV-338 · Nova Home: copy [TEXTO], links e linha do tempo do Hero', (
     ]);
   });
 
+  it('só mostra sugestões quando passam pelos filtros; três é o tamanho do exemplo', () => {
+    const step = HOME_COPY.howItWorks.steps.find(({ number }) => number === '02');
+    assert.ok(step);
+    assert.match(step.description, /Quando encontra nomes que passam pelos filtros/);
+    assert.match(step.description, /exemplo com três opções/);
+    assert.doesNotMatch(step.description, /você recebe (?:3|três) sugestões/i);
+    for (const theme of ['social', 'artistico', 'bebe'] as const) {
+      assert.equal(RESULT_SCRIPTS[theme].suggestions.length, 3);
+    }
+  });
+
   it('linha do tempo do Hero é monotônica e fecha na estrela em reduced-motion', () => {
     for (let i = 1; i < HOME_HERO_STEPS.length; i += 1) {
       assert.ok(
@@ -77,7 +89,7 @@ describe('DEV-338 · Ordem das 10 seções em src/pages/index.astro', () => {
       'id="inicio"',
       '<HomeHeroScene client:idle',
       '<HomeAudiencesSection client:visible',
-      '<HomeHowItWorksSection client:visible',
+      '<HomeHowItWorksSection />',
       '<HomeAnalysisSection client:visible',
       '<HomeQualityRuleSection client:visible',
       '<HomeDeliverablesSection client:visible',

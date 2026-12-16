@@ -103,7 +103,7 @@ export function VoteConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={descId}
-        className="relative z-10 w-full max-w-md rounded-2xl bg-[#131313] p-6 sm:p-8 text-left shadow-[0_20px_50px_rgba(0,0,0,0.6)] ring-1 ring-white/10"
+        className="relative z-10 w-full max-w-md rounded-2xl bg-[#131313] p-6 sm:p-8 text-left shadow-overlay ring-1 ring-white/10"
       >
         <p className="nm-eyebrow mb-2">Confirmar voto</p>
         <h3 id={titleId} className="font-cinzel text-xl font-bold text-[#D4AF37] mb-3 text-balance">

@@ -5,14 +5,14 @@ export type OpsFetchResult<T> =
 /** Chama `/api/ops/*`. 401 e 403 levam para login e sem-permissão como nas outras telas. */
 export async function opsFetch<T>(
   path: string,
-  init?: { method?: 'GET' | 'POST' | 'PATCH'; body?: unknown },
+  init?: { method?: 'GET' | 'POST' | 'PATCH' | 'DELETE'; body?: unknown },
 ): Promise<OpsFetchResult<T>> {
   try {
     const response = await fetch(path, {
       method: init?.method ?? 'GET',
       headers: {
         Accept: 'application/json',
-        ...(init?.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(init?.body !== undefined || init?.method === 'DELETE' ? { 'Content-Type': 'application/json' } : {}),
       },
       body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
     });

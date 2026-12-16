@@ -37,9 +37,6 @@ type Filters = {
   kind: string;
 };
 
-const fieldClass =
-  'w-full min-h-11 rounded-full bg-[#0c0c0c] px-4 py-2.5 text-sm text-[#e5e2e1] outline outline-1 outline-[#d7c6ff]/15 placeholder:text-[#76746a] focus:outline-[#d7c6ff]/40';
-
 function formatDate(iso: string | null): string {
   if (!iso) return '—';
   const date = new Date(iso);
@@ -60,7 +57,7 @@ function formatMoney(cents: number | null, currency: string | null): string {
 function statusLabel(row: SubscriptionRow): { label: string; className: string } {
   if (row.refunded_at) return { label: 'Reembolsada', className: 'bg-red-500/10 text-red-300' };
   if (row.is_active) return { label: 'Ativa', className: 'bg-emerald-500/10 text-emerald-300' };
-  return { label: 'Expirada', className: 'bg-white/5 text-[#76746a]' };
+  return { label: 'Expirada', className: 'bg-white/5 text-[#c5c1b6]' };
 }
 
 function originLabel(row: SubscriptionRow): string {
@@ -187,13 +184,13 @@ export function SubscriptionsList() {
       cell: (row) => (
         <>
           {row.user_id ? (
-            <a href={`/users/${row.user_id}`} className="text-[#f2ca50] transition-colors duration-700 hover:text-[#d4af37]">
+            <a href={`/users/${row.user_id}`} className="break-words text-[#f2ca50] [overflow-wrap:anywhere] transition-colors duration-700 hover:text-[#d4af37]">
               {row.user_email || 'Sem email'}
             </a>
           ) : (
-            <span className="text-[#76746a]">Conta removida</span>
+            <span className="text-[#c5c1b6]">Conta removida</span>
           )}
-          {row.user_nome && <p className="mt-1 text-xs text-[#76746a]">{row.user_nome}</p>}
+          {row.user_nome && <p className="mt-1 text-xs text-[#c5c1b6]">{row.user_nome}</p>}
         </>
       ),
     },
@@ -219,12 +216,12 @@ export function SubscriptionsList() {
         <>
           {originLabel(row)}
           {row.stripe_session_id && (
-            <p className="mt-1 max-w-[180px] truncate text-xs text-[#76746a]" title={row.stripe_session_id}>
+            <p className="mt-1 max-w-40 truncate text-xs text-[#c5c1b6]" title={row.stripe_session_id}>
               {row.stripe_session_id}
             </p>
           )}
           {row.asaas_payment_id && (
-            <p className="mt-1 max-w-[180px] truncate text-xs text-[#76746a]" title={row.asaas_payment_id}>
+            <p className="mt-1 max-w-40 truncate text-xs text-[#c5c1b6]" title={row.asaas_payment_id}>
               {row.asaas_payment_id}
             </p>
           )}
@@ -240,20 +237,20 @@ export function SubscriptionsList() {
     {
       key: 'starts',
       header: 'Início',
-      className: 'text-[#76746a]',
+      className: 'text-[#c5c1b6]',
       cell: (row) => formatDate(row.starts_at),
     },
     {
       key: 'ends',
       header: 'Até',
-      className: 'text-[#76746a]',
+      className: 'text-[#c5c1b6]',
       cell: (row) => formatDate(row.ends_at),
     },
   ];
 
   return (
-    <div className="space-y-8">
-      <p className="max-w-2xl text-sm leading-relaxed text-[#76746a]">
+    <div className="min-w-0 space-y-6">
+      <p className="max-w-2xl text-sm leading-relaxed text-[#c5c1b6]">
         Lista somente leitura das assinaturas gravadas no Nome Magnético. Reembolso e alteração de cobrança ficam fora desta tela.
       </p>
 
@@ -261,46 +258,45 @@ export function SubscriptionsList() {
         activeCount={activeFiltersCount}
         onSubmit={applyFilters}
         onClear={clearFilters}
-        desktopClassName="grid gap-4 rounded-2xl bg-[#1c1b1a] p-5 md:grid-cols-3 xl:grid-cols-6 xl:items-end"
+        desktopClassName="nm-ops-panel nm-ops-form lg:grid-cols-3 lg:items-end"
       >
-        <label className="block text-sm text-[#76746a] xl:col-span-2">
+        <label className="nm-ops-field">
           Busca
           <input
             value={q}
             onChange={(event) => setQ(event.target.value)}
             placeholder="Email, nome ou id"
-            className={`${fieldClass} mt-2`}
           />
         </label>
-        <label className="block text-sm text-[#76746a]">
+        <label className="nm-ops-field">
           Produto
-          <select value={product} onChange={(event) => setProduct(event.target.value)} className={`${fieldClass} mt-2`}>
+          <select value={product} onChange={(event) => setProduct(event.target.value)}>
             <option value="">Todos</option>
             <option value="nome_social">Nome Social</option>
             <option value="nome_bebe">Nome de Bebê</option>
             <option value="nome_empresa">Nome Empresarial</option>
           </select>
         </label>
-        <label className="block text-sm text-[#76746a]">
+        <label className="nm-ops-field">
           Situação
-          <select value={status} onChange={(event) => setStatus(event.target.value)} className={`${fieldClass} mt-2`}>
+          <select value={status} onChange={(event) => setStatus(event.target.value)}>
             <option value="">Todas</option>
             <option value="active">Ativa</option>
             <option value="expired">Expirada</option>
             <option value="refunded">Reembolsada</option>
           </select>
         </label>
-        <label className="block text-sm text-[#76746a]">
+        <label className="nm-ops-field">
           Provedor
-          <select value={provider} onChange={(event) => setProvider(event.target.value)} className={`${fieldClass} mt-2`}>
+          <select value={provider} onChange={(event) => setProvider(event.target.value)}>
             <option value="">Todos</option>
             <option value="stripe">Stripe</option>
             <option value="asaas">Asaas</option>
           </select>
         </label>
-        <label className="block text-sm text-[#76746a]">
+        <label className="nm-ops-field">
           Tipo
-          <select value={kind} onChange={(event) => setKind(event.target.value)} className={`${fieldClass} mt-2`}>
+          <select value={kind} onChange={(event) => setKind(event.target.value)}>
             <option value="">Todos</option>
             <option value="paid">Pago</option>
             <option value="trial">Teste</option>
@@ -310,6 +306,7 @@ export function SubscriptionsList() {
 
       {error && <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>}
 
+      <div className="min-w-0 [&_thead]:text-[#d2cec4] [&_th]:px-3 [&_td]:px-3 [&_td]:py-3 [&_th]:py-3">
       <OpsResponsiveList
         caption="Assinaturas do Nome Magnético"
         columns={columns}
@@ -323,8 +320,8 @@ export function SubscriptionsList() {
           const badge = statusLabel(row);
           const externalId = row.stripe_session_id || row.asaas_payment_id;
           return (
-            <div className="space-y-2.5">
-              <div className="flex items-start justify-between gap-2">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   {row.user_id ? (
                     <a
@@ -334,9 +331,9 @@ export function SubscriptionsList() {
                       {row.user_email || 'Sem email'}
                     </a>
                   ) : (
-                    <span className="text-sm text-[#76746a]">Conta removida</span>
+                    <span className="text-sm text-[#c5c1b6]">Conta removida</span>
                   )}
-                  {row.user_nome && <p className="text-xs text-[#76746a] break-words">{row.user_nome}</p>}
+                  {row.user_nome && <p className="text-xs text-[#c5c1b6] break-words">{row.user_nome}</p>}
                 </div>
                 <span className={`shrink-0 rounded-full px-3 py-1 text-xs ${badge.className}`}>{badge.label}</span>
               </div>
@@ -344,13 +341,13 @@ export function SubscriptionsList() {
                 <span>{PRODUCT_LABELS[row.product_type] ?? row.product_type}</span>
                 <span className="font-medium">{formatMoney(row.amount_paid, row.currency)}</span>
               </div>
-              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#76746a]">
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[#c5c1b6]">
                 <span>Origem: {originLabel(row)}</span>
                 <span>Início: {formatDate(row.starts_at)}</span>
                 <span>Até: {formatDate(row.ends_at)}</span>
               </div>
               {externalId && (
-                <p className="truncate text-xs text-[#76746a]" title={externalId}>
+                <p className="truncate text-xs text-[#c5c1b6]" title={externalId}>
                   {externalId}
                 </p>
               )}
@@ -358,8 +355,9 @@ export function SubscriptionsList() {
           );
         }}
       />
+      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-[#76746a]">
+      <div className="flex flex-wrap items-center justify-between gap-4 text-sm text-[#c5c1b6]">
         <p>{loaded ? `${from}–${to} de ${total}` : ' '}</p>
         <div className="flex gap-2">
           <button

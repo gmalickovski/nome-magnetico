@@ -47,7 +47,7 @@ describe('dia civil em America/Sao_Paulo', () => {
     assert.ok(spMidnight >= bounds.end);
   });
 
-  it('marca d0 pelo dia de ends_at em SP, inclusive quando o UTC já virou', () => {
+  it('marca d0 somente após ends_at e recupera no dia civil seguinte', () => {
     const endsAt = new Date('2026-01-16T02:00:00.000Z');
     const startsAt = new Date(endsAt.getTime() - 30 * DAY);
     assert.equal(saoPauloISODate(endsAt), '2026-01-15');
@@ -68,14 +68,16 @@ describe('dia civil em America/Sao_Paulo', () => {
       endsAt,
     });
 
-    assert.deepEqual(onEvening, ['d0']);
-    assert.deepEqual(afterUtcMidnight, ['d0']);
-    assert.deepEqual(nextSpDay, []);
+    assert.deepEqual(onEvening, []);
+    assert.deepEqual(afterUtcMidnight, []);
+    assert.deepEqual(matchingEtapas({ now: endsAt, startsAt, endsAt }), ['d0']);
+    assert.deepEqual(nextSpDay, ['d0']);
+    assert.deepEqual(matchingEtapas({ now: new Date('2026-01-19T03:00:00Z'), startsAt, endsAt }), []);
     assert.equal(daysLeftInSaoPaulo(new Date('2026-01-16T00:30:00.000Z'), endsAt), 0);
     assert.equal(daysLeftInSaoPaulo(new Date('2026-01-16T03:00:00.000Z'), endsAt), -1);
-    assert.equal(acessoStatus(0), 'expirado');
-    assert.equal(acessoStatus(-7), 'expirado');
-    assert.equal(acessoStatus(2), 'ativo');
+    assert.equal(acessoStatus(endsAt, new Date('2026-01-16T00:30:00Z')), 'ativo');
+    assert.equal(acessoStatus(endsAt, endsAt), 'expirado');
+    assert.equal(acessoStatus(endsAt, new Date('2026-01-16T03:00:00Z')), 'expirado');
   });
 
   it('marca d+1 no dia seguinte ao starts_at em SP, não no dia UTC', () => {
@@ -142,16 +144,17 @@ describe('dia civil em America/Sao_Paulo', () => {
     );
   });
 
-  it('a janela de busca de d0 é o dia civil de SP, não a tabela inteira', () => {
+  it('a janela de D0 começa três dias civis atrás e acaba no instante inclusivo', () => {
     const late = lifecycleQueryWindows(new Date('2026-01-16T00:30:00.000Z')).find((window) => window.etapa === 'd0');
     assert.ok(late);
     assert.equal(late.column, 'ends_at');
-    assert.equal(late.start.toISOString(), '2026-01-15T03:00:00.000Z');
-    assert.equal(late.end.toISOString(), '2026-01-16T03:00:00.000Z');
+    assert.equal(late.start.toISOString(), '2026-01-12T03:00:00.000Z');
+    assert.equal(late.end.toISOString(), '2026-01-16T00:30:00.000Z');
+    assert.equal(late.endInclusive, true);
 
     const next = lifecycleQueryWindows(new Date('2026-01-16T03:00:00.000Z')).find((window) => window.etapa === 'd0');
-    assert.equal(next?.start.toISOString(), '2026-01-16T03:00:00.000Z');
-    assert.equal(next?.end.toISOString(), '2026-01-17T03:00:00.000Z');
+    assert.equal(next?.start.toISOString(), '2026-01-13T03:00:00.000Z');
+    assert.equal(next?.end.toISOString(), '2026-01-16T03:00:00.000Z');
 
     const dPlus1 = lifecycleQueryWindows(new Date('2026-01-16T00:30:00.000Z')).find((window) => window.etapa === 'd+1');
     assert.equal(dPlus1?.column, 'starts_at');
@@ -167,6 +170,8 @@ describe('dia civil em America/Sao_Paulo', () => {
     assert.equal(passesStageActivityRule('d+15', activeEnd, now), true);
     assert.equal(passesStageActivityRule('d+1', ended, now), false);
     assert.equal(passesStageActivityRule('d+15', now, now), false);
+    assert.equal(passesStageActivityRule('d0', activeEnd, now), false);
+    assert.equal(passesStageActivityRule('d0', now, now), true);
     assert.equal(passesStageActivityRule('d0', ended, now), true);
     assert.equal(passesStageActivityRule('d+7', ended, now), true);
   });
@@ -322,7 +327,7 @@ describe('renewUrl', () => {
       etapa: 'd0',
       startsAt: payload.startsAt,
       endsAt: '2026-05-31T18:00:00.000Z',
-      now: new Date('2026-05-31T12:00:00.000Z'),
+      now: new Date('2026-06-01T12:00:00.000Z'),
       isTrialOrGift: false,
       appUrl: 'https://www.nomemagnetico.com.br',
       subscriptionId: 'sub-1',
@@ -332,7 +337,7 @@ describe('renewUrl', () => {
       productName: 'Nome Social',
       variant: null,
     });
-    assert.equal(expired.daysLeft, 0);
+    assert.equal(expired.daysLeft, -1);
     assert.equal(expired.attributes.STATUS_ACESSO, 'expirado');
     assert.match(expired.renewUrl, /etapa=d0/);
     assert.match(expired.renewUrl, /utm_campaign=nmrenovd0/);

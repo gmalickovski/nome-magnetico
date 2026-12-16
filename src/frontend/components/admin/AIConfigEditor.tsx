@@ -181,7 +181,7 @@ export default function AIConfigEditor({ currentConfigs }: Props) {
                 onClick={() => handleProviderChange(provider)}
                 className={`p-4 rounded-xl border text-center transition-all duration-200 ${
                   isActive
-                    ? `${s.activeBg} ${s.text} scale-[1.02] shadow-lg`
+                    ? `${s.activeBg} ${s.text} scale-[1.02] shadow-card`
                     : `${s.bg} ${s.border} text-gray-400 hover:${s.text}`
                 }`}
               >

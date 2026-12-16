@@ -2,10 +2,8 @@
 import AppLayout from '../../layouts/AppLayout.astro';
 import { FAQSection } from '../../frontend/components/landing/FAQSection';
 import type { FaqItemProps } from '../../frontend/components/landing/FAQSection';
-import { SupportForm } from '../../frontend/components/support/SupportForm';
-import { CustomerTicketHistory } from '../../frontend/components/support/CustomerTicketHistory';
+import ZohoSupportForm from '../../components/ZohoSupportForm.astro';
 import { getSupabaseFaqs } from '../../backend/faqs/getSupabaseFaqs';
-import { listCustomerSupportTickets } from '../../backend/support/read-tickets';
 
 const user = Astro.locals.user;
 if (!user) {
@@ -13,11 +11,7 @@ if (!user) {
 }
 Astro.response.headers.set('Cache-Control', 'private, no-store');
 
-const requestedPage = Number(Astro.url.searchParams.get('historico') ?? 1);
-const historyPage = Number.isInteger(requestedPage) && requestedPage >= 1 && requestedPage <= 10000
-  ? requestedPage
-  : 1;
-const history = await listCustomerSupportTickets(user.id, historyPage).catch(() => null);
+Astro.response.headers.set('Content-Security-Policy', 'frame-src https://desk.zoho.com');
 
 let faqItems: FaqItemProps[] = [];
 try {
@@ -36,21 +30,14 @@ try {
       <p class="text-[#e5e2e1]/70">Encontre respostas ou entre em contato com nossa equipe.</p>
     </div>
 
-    <div class="flex flex-col gap-6">
+    <div id="historico" class="flex flex-col gap-6">
       {/* Container Principal do Formulário */}
-      <SupportForm client:visible />
-
-      <CustomerTicketHistory
-        client:visible
-        initialTickets={history?.tickets ?? null}
-        initialHasNext={history?.hasNext ?? false}
-        initialPage={historyPage}
-      />
+      <ZohoSupportForm destino="studio-mlk" />
 
       <div class="bg-white/5 border border-[#D4AF37]/20 rounded-2xl p-6">
         <h3 class="font-cinzel text-lg font-bold text-[#e5e2e1] mb-2">Privacidade e exclusão de conta</h3>
         <p class="text-[#e5e2e1]/70 text-sm leading-relaxed">
-          Para solicitar exclusão da sua conta, análises e demais dados pessoais associados, selecione o assunto
+          Para solicitar exclusão da sua conta, análises e demais dados pessoais associados, escreva no assunto
           <strong class="text-[#e5e2e1]">Privacidade e Exclusão de Conta</strong> no formulário acima ou escreva para
           <a href="mailto:privacidade@nomemagnetico.com.br" class="text-[#D4AF37] hover:underline">privacidade@nomemagnetico.com.br</a>.
         </p>

@@ -70,7 +70,7 @@ export function MailWarning({ email }: { email: string }) {
 
       {showSentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 px-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-[#D4AF37]/30 bg-slate-900 p-6 shadow-2xl shadow-black/60">
+          <div className="w-full max-w-md rounded-2xl border border-[#D4AF37]/30 bg-slate-900 p-6 shadow-overlay">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
                 <p className="mb-2 font-inter text-xs font-bold uppercase tracking-[0.16em] text-[#D4AF37]">Confirmação enviada</p>

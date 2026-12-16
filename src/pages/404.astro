@@ -1,0 +1,21 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+Astro.response.status = 404;
+---
+<BaseLayout title="Página não encontrada" noIndex>
+  <main class="mx-auto min-h-screen max-w-2xl px-6 py-20 sm:py-28">
+    <p class="text-sm font-semibold tracking-wide text-[#D4AF37]">Erro 404</p>
+    <h1 class="my-4 font-cinzel text-3xl font-bold sm:text-4xl">Página não encontrada</h1>
+    <p>Confira o endereço ou procure outro artigo no blog.</p>
+    <form action="/blog" class="my-8 grid grid-cols-[minmax(0,1fr)_auto] gap-3">
+      <label class="col-span-2 font-medium" for="busca">Buscar no blog</label>
+      <input class="min-w-0 rounded-xl bg-white/10 px-4 py-3 text-white ring-1 ring-white/30 focus-visible:outline-[#D4AF37]" id="busca" type="search" name="q" required />
+      <button class="rounded-xl bg-[#D4AF37] px-5 py-3 font-semibold text-black" type="submit">Buscar</button>
+    </form>
+    <nav aria-label="Continuar navegando" class="flex flex-wrap gap-6 underline underline-offset-4">
+      <a href="/blog">Todos os artigos</a>
+      <a href="/analise-gratuita">Análise gratuita</a>
+    </nav>
+  </main>
+</BaseLayout>

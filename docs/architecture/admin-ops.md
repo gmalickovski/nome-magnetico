@@ -80,7 +80,7 @@ Situação ativa: `refunded_at` nulo e `ends_at` no futuro.
 
 Tela `/promocoes` com duas abas. Tudo passa por `/api/ops/*`: o browser só faz `fetch`, nunca grava no banco. As tabelas `promotions`, `access_codes` e `access_code_uses` (migrations `035_ops_promotions_access_codes.sql` e `036_promotions_access_codes_parity.sql`) têm RLS ligado, sem grant para `anon` nem `authenticated`; só a `service_role` do servidor lê e grava.
 
-O checkout, a landing e `/acesso/resgatar` leem esse registro. Falha no banco devolve preço Stripe sem promoção. `HQ_API_URL` não é mais lido.
+O checkout, a landing e `/acesso/resgatar` leem esse registro. O checkout valida códigos no Supabase e envia ao Stripe o preço final calculado no servidor. `HQ_API_URL` não é mais lido.
 
 | Rota | Método | Efeito |
 |------|--------|--------|

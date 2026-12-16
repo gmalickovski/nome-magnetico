@@ -1,3 +1,4 @@
+import { DiscountPreview } from './DiscountPreview';
 import React, { useCallback, useEffect, useId, useState } from 'react';
 import { opsFetch } from '../../ops/opsFetch';
 import {
@@ -23,6 +24,11 @@ type AccessCode = {
   id: string;
   code: string;
   kind: Kind;
+  coupon_type?: string | null;
+  starts_at?:string | null;
+  batch_id?:string | null;
+  reason?: string | null;
+  created_by?:string | null;
   product_types: string[];
   trial_days: number | null;
   discount_type: 'percent' | 'fixed' | null;
@@ -50,6 +56,7 @@ const EMPTY_ELIGIBILITY: EligibilityForm = { excludedUserIds: '', newCustomersOn
 const EMPTY_FORM = {
   code: '',
   kind: 'trial' as Kind,
+  couponType: 'trial', reason: 'teste', startsAt: '', boundEmail: '', quantity: '10',
   products: [] as string[],
   trialDays: '7',
   discountType: 'percent' as 'percent' | 'fixed',
@@ -116,6 +123,10 @@ export function AccessCodesPanel() {
   const [result, setResult] = useState<ListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [detail,setDetail] = useState<{code:string;reason?:string|null;creator?:string|null;totalCents:number;uses:{date:string;account:string;paid:number|null}[]}>();
+  const [retiring,setRetiring]=useState<{row:AccessCode;mode:"delete"|"archive"}>();
+  const [ruleId,setRuleId]=useState<string | null>(null);
+  const [batchCodes, setBatchCodes] = useState<string[]>([]);
   const [notice, setNotice] = useState('');
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
@@ -167,6 +178,11 @@ export function AccessCodesPanel() {
     const body: Record<string, unknown> = {
       code: form.code,
       kind: form.kind,
+      coupon_type: form.couponType,
+      reason: form.reason,
+      ...(form.couponType === 'lote' ? {quantity:Number(form.quantity)} : {}),
+      ...(form.startsAt ? { starts_at: localInputToIso(form.startsAt) } : {}),
+      ...(form.couponType === 'pessoal' ? { bound_email: form.boundEmail.trim() } : {}),
       product_types: form.products,
       note: form.note.trim() || null,
     };
@@ -209,9 +225,9 @@ export function AccessCodesPanel() {
     }
 
     setSaving(true);
-    const response = await opsFetch<{ access_code: AccessCode }>('/api/ops/access-codes', {
-      method: 'POST',
-      body,
+    const response = await opsFetch<{ access_code: AccessCode } | {codes:string[]}>(ruleId ? `/api/ops/access-codes/${ruleId}` : '/api/ops/access-codes', {
+      method: ruleId ? 'PATCH' : 'POST',
+      body: ruleId ? {reason:body.reason,note:body.note,expires_at:body.expires_at,max_uses:body.max_uses ?? null,product_types:body.product_types} : body,
     });
     setSaving(false);
 
@@ -221,8 +237,45 @@ export function AccessCodesPanel() {
     }
     setForm(EMPTY_FORM);
     setFormOpen(false);
-    setNotice(`Código ${response.data.access_code.code} criado.`);
+    if ('codes' in response.data) {
+      setBatchCodes(response.data.codes);
+      setNotice(`Lote criado com ${response.data.codes.length} códigos.`);
+    } else setNotice(ruleId ? "Regras atualizadas." : `Código ${response.data.access_code.code} criado.`);
     void load(1, applied);
+  }
+
+  function prepareRules(row:AccessCode, duplicate:boolean) {
+    const local=(iso?:string|null)=>{
+      if (!iso) return '';
+      const date=new Date(iso);
+      date.setMinutes(date.getMinutes()-date.getTimezoneOffset());
+      return date.toISOString().slice(0,16);
+    };
+    setRuleId(duplicate ? null : row.id);
+    setEditing(null);
+    setForm({...EMPTY_FORM,kind:row.kind,code:duplicate?'':row.code,
+      couponType:row.coupon_type ?? (row.kind==='coupon'?'campanha':'trial'),
+      products:row.product_types,discountType:row.discount_type??'percent',
+      discountValue:row.discount_value ? String(row.discount_type==='fixed'?row.discount_value/100:row.discount_value) : '',
+      startsAt:local(row.starts_at),expiresAt:local(row.expires_at),maxUses:String(row.max_uses??''),
+      trialDays:String(row.trial_days??7),note:row.note??'',reason:row.reason??'teste',
+      eligibility:{excludedUserIds:row.excluded_user_ids.join(' '),newCustomersOnly:row.new_customers_only}});
+    setFormError('');
+    setFormOpen(true);
+  }
+
+  async function showUsage(row:AccessCode) {
+    const response=await opsFetch<{totalCents:number;uses:{date:string;account:string;paid:number|null}[]}>(`/api/ops/access-codes/${row.id}`);
+    if (!response.ok) {setError(response.error);return;}
+    setDetail({...response.data,code:row.code,reason:row.reason,creator:row.created_by});
+  }
+
+  async function retire(row: AccessCode, mode:'delete'|'archive') {
+    setRetiring(undefined);
+    const response=await opsFetch<{action:string}>(`/api/ops/access-codes/${row.id}?mode=${mode}`,{method:'DELETE'});
+    if (!response.ok) {setError(response.error);return;}
+    setNotice(response.data.action === 'deleted' ? 'Código excluído.' : 'Código arquivado.');
+    void load(page, applied);
   }
 
   function editEligibility(row: AccessCode) {
@@ -292,6 +345,7 @@ export function AccessCodesPanel() {
         <>
           <p className="font-mono tracking-wider text-[#f2ca50]">{row.code}</p>
           <p className="mt-1 text-xs text-[#76746a]">{formatProducts(row.product_types)}</p>
+          {row.reason && <p>Motivo: {row.reason}</p>}
           {row.note && (
             <p className="mt-1 max-w-[260px] truncate text-xs text-[#76746a]" title={row.note}>
               {row.note}
@@ -304,7 +358,7 @@ export function AccessCodesPanel() {
       key: 'kind',
       header: 'Tipo',
       className: 'text-[#e5e2e1]',
-      cell: (row) => KIND_LABELS[row.kind] ?? row.kind,
+      cell: (row) => row.coupon_type ?? KIND_LABELS[row.kind] ?? row.kind,
     },
     {
       key: 'benefit',
@@ -340,6 +394,18 @@ export function AccessCodesPanel() {
 
   return (
     <div className="space-y-6">
+      {detail && <section><h3>Detalhe de {detail.code}</h3><p>Motivo: {detail.reason ?? 'Sem registro'} · Criado por: {detail.creator ?? 'Sem registro'}</p>
+        <p>Receita sem reembolsos: {(detail.totalCents/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>
+        <ul>{detail.uses.map((use,i)=><li key={i}>{formatDateTime(use.date)} · {use.account} · {use.paid===null?'Sem valor conciliado':(use.paid/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</li>)}</ul>
+        <button className={ghostButtonClass} onClick={()=>setDetail(undefined)}>Fechar detalhe</button></section>}
+      {batchCodes.length > 0 && <div className="space-y-2">
+        <label>Códigos do lote (CSV)<textarea readOnly className={fieldClass}
+          value={['codigo', ...batchCodes].join('\n')} onFocus={e => e.target.select()} /></label>
+        <a className={ghostButtonClass} download="cupons-lote.csv"
+          href={'data:text/csv;charset=utf-8,' + encodeURIComponent(['codigo', ...batchCodes].join('\r\n'))}>
+          Baixar CSV
+        </a>
+      </div>}
       <OpsFilters
         activeCount={activeFiltersCount}
         onSubmit={applyFilters}
@@ -351,6 +417,8 @@ export function AccessCodesPanel() {
             disabled={saving}
             onClick={() => {
               setEditing(null);
+              setRuleId(null);
+              setForm(EMPTY_FORM);
               setFormError('');
               setFormOpen(true);
             }}
@@ -389,8 +457,11 @@ export function AccessCodesPanel() {
             onChange={(event) => setFilters({ ...filters, state: event.target.value })}
             className={`${fieldClass} mt-2 min-h-11`}
           >
-            <option value="">Todas</option>
+            <option value="">Ativos e agendados</option>
             <option value="active">Ativos</option>
+            <option value="scheduled">Agendados</option>
+            <option value="closed">Encerrados</option>
+            <option value="archived">Arquivados</option>
             <option value="expired">Expirados</option>
             <option value="inactive">Desativados</option>
           </select>
@@ -403,7 +474,7 @@ export function AccessCodesPanel() {
           if (!saving) setFormOpen(false);
         }}
         closeDisabled={saving}
-        title="Novo código de acesso"
+        title={ruleId ? "Editar regras do código" : "Novo código de acesso"}
         footer={
           <div className="flex flex-wrap justify-end gap-3">
             <button
@@ -420,42 +491,60 @@ export function AccessCodesPanel() {
               disabled={saving}
               className={`${primaryButtonClass} min-h-11`}
             >
-              {saving ? 'Criando…' : 'Criar código'}
+              {saving ? 'Salvando…' : ruleId ? 'Salvar regras' : 'Criar código'}
             </button>
           </div>
         }
       >
         <form id={createFormId} onSubmit={onCreate} className="grid gap-4">
+          <label className="block text-sm">
+            Tipo
+            <select disabled={Boolean(ruleId)} value={form.couponType} className={fieldClass} onChange={(event) => {
+              const couponType = event.target.value;
+              const single = couponType === 'presente' || couponType === 'pessoal';
+              const end = new Date();
+              end.setDate(end.getDate() + 30);
+              end.setMinutes(end.getMinutes() - end.getTimezoneOffset());
+              setForm({ ...form, couponType, kind: couponType === 'trial' ? 'trial' : 'coupon',
+                expiresAt: single ? end.toISOString().slice(0, 16) : form.expiresAt,
+                maxUses: (single || couponType === 'lote') ? '1' : '', boundEmail: '' });
+            }}>
+              <option value="trial">Acesso grátis</option><option value="campanha">Campanha</option>
+              <option value="lote">Lote</option><option value="presente">Presente transferível</option><option value="pessoal">Pessoal</option>
+            </select>
+          </label>
+          {form.couponType === 'lote' && <label>Quantidade<input type="number" min={1} max={1000} required value={form.quantity}
+            className={fieldClass} onChange={e=>setForm({...form,quantity:e.target.value})}/></label>}
+          <label>Motivo<select className={fieldClass} value={form.reason} onChange={e => setForm({...form, reason:e.target.value})}>
+            <option value="campanha">Campanha</option><option value="desculpas">Desculpas</option>
+            <option value="parceiro">Parceiro</option><option value="retencao">Retenção</option><option value="teste">Teste</option>
+          </select></label>
+          {!ruleId && form.couponType === 'pessoal' && <label>E-mail autorizado<input type="email" required className={fieldClass}
+            value={form.boundEmail} onChange={e => setForm({...form,boundEmail:e.target.value})}/></label>}
+          <label>Início<input type="datetime-local" required={form.couponType === 'campanha'} className={fieldClass}
+            disabled={Boolean(ruleId)} value={form.startsAt} onChange={e => setForm({...form,startsAt:e.target.value})}/></label>
           <label className="block text-sm text-[#76746a]">
-            Código
+            {form.couponType === 'lote' ? 'Prefixo do lote' : 'Código'}
             <input
-              value={form.code}
+              disabled={Boolean(ruleId)} value={form.code}
               onChange={(event) => setForm({ ...form, code: event.target.value.toUpperCase() })}
-              maxLength={40}
+              minLength={4} maxLength={32} pattern="[A-Z0-9\-]{4,32}"
               required
               placeholder="BEMVINDO7"
               className={`${fieldClass} mt-2 min-h-11 font-mono tracking-wider`}
             />
           </label>
-          <label className="block text-sm text-[#76746a]">
-            Tipo
-            <select
-              value={form.kind}
-              onChange={(event) => setForm({ ...form, kind: event.target.value as Kind })}
-              className={`${fieldClass} mt-2 min-h-11`}
-            >
-              <option value="trial">Teste (acesso por dias)</option>
-              <option value="gift">Presente (acesso por dias)</option>
-              <option value="coupon">Cupom (desconto)</option>
-            </select>
-          </label>
-
+          {!ruleId && <button type="button" className={ghostButtonClass} onClick={()=>{
+            const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+            const bytes=crypto.getRandomValues(new Uint8Array(10));
+            setForm({...form,code:Array.from(bytes,b=>alphabet[b % alphabet.length]).join('')});
+          }}>Gerar código</button>}
           {form.kind === 'coupon' ? (
             <>
               <label className="block text-sm text-[#76746a]">
                 Tipo de desconto
                 <select
-                  value={form.discountType}
+                  disabled={Boolean(ruleId)} value={form.discountType}
                   onChange={(event) =>
                     setForm({ ...form, discountType: event.target.value as 'percent' | 'fixed', discountValue: '' })
                   }
@@ -468,7 +557,7 @@ export function AccessCodesPanel() {
               <label className="block text-sm text-[#76746a]">
                 {form.discountType === 'percent' ? 'Percentual (1 a 100)' : 'Valor em reais'}
                 <input
-                  value={form.discountValue}
+                  disabled={Boolean(ruleId)} value={form.discountValue}
                   onChange={(event) => setForm({ ...form, discountValue: event.target.value })}
                   inputMode={form.discountType === 'percent' ? 'numeric' : 'decimal'}
                   required
@@ -484,7 +573,7 @@ export function AccessCodesPanel() {
                 type="number"
                 min={1}
                 max={365}
-                value={form.trialDays}
+                disabled={Boolean(ruleId)} value={form.trialDays}
                 onChange={(event) => setForm({ ...form, trialDays: event.target.value })}
                 required
                 className={`${fieldClass} mt-2 min-h-11`}
@@ -493,10 +582,10 @@ export function AccessCodesPanel() {
           )}
 
           <label className="block text-sm text-[#76746a]">
-            Validade do código (opcional)
+            Validade do código
             <input
               type="datetime-local"
-              value={form.expiresAt}
+              required value={form.expiresAt}
               onChange={(event) => setForm({ ...form, expiresAt: event.target.value })}
               className={`${fieldClass} mt-2 min-h-11`}
             />
@@ -506,7 +595,7 @@ export function AccessCodesPanel() {
             <input
               type="number"
               min={1}
-              value={form.maxUses}
+              disabled={['presente','pessoal','lote'].includes(form.couponType)} value={form.maxUses}
               onChange={(event) => setForm({ ...form, maxUses: event.target.value })}
               placeholder="Ilimitado"
               className={`${fieldClass} mt-2 min-h-11`}
@@ -536,6 +625,7 @@ export function AccessCodesPanel() {
             />
           )}
 
+          {form.kind === 'coupon' && <DiscountPreview kind="coupon" type={form.discountType} value={form.discountValue} products={form.products}/>}
           {formError && (
             <p className="rounded-2xl bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert">
               {formError}
@@ -597,6 +687,11 @@ export function AccessCodesPanel() {
         emptyText="Nenhum código encontrado."
         rowActions={(row) => (
           <div className="flex flex-wrap justify-end gap-2">
+            <button type="button" className={ghostButtonClass} onClick={()=>void showUsage(row)}>Detalhe</button>
+            <button type="button" className={ghostButtonClass} onClick={()=>prepareRules(row,false)}>Editar regras</button>
+            <button type="button" className={ghostButtonClass} onClick={()=>prepareRules(row,true)}>Duplicar</button>
+            <button type="button" className={ghostButtonClass} onClick={()=>setRetiring({row,mode:'archive'})}>Arquivar</button>
+            <button type="button" className={ghostButtonClass} onClick={()=>setRetiring({row,mode:'delete'})}>Excluir</button>
             {row.kind === 'coupon' && (
               <button
                 type="button"
@@ -623,7 +718,7 @@ export function AccessCodesPanel() {
               <div className="min-w-0">
                 <p className="font-mono text-sm font-semibold tracking-wider text-[#f2ca50] break-all">{row.code}</p>
                 <p className="mt-0.5 text-xs text-[#76746a]">
-                  {KIND_LABELS[row.kind] ?? row.kind} · {formatProducts(row.product_types)}
+                  {row.coupon_type ?? KIND_LABELS[row.kind] ?? row.kind} · {formatProducts(row.product_types)}
                 </p>
               </div>
               <span className={`shrink-0 rounded-full px-3 py-1 text-xs ${STATE_CLASSES[row.state]}`}>
@@ -649,6 +744,10 @@ export function AccessCodesPanel() {
         onPage={(next) => void load(next, applied)}
       />
 
+      <OpsConfirmDialog open={Boolean(retiring)} title={retiring?.row.code ?? ''}
+        effect={retiring?.mode==='delete'?'O código será excluído. Se houver uso ou histórico legado, ele será arquivado.':'O código será arquivado e sairá de circulação.'}
+        confirmLabel={retiring?.mode==='delete'?'Excluir':'Arquivar'} tone="danger" onCancel={()=>setRetiring(undefined)}
+        onConfirm={()=>{if(retiring) void retire(retiring.row,retiring.mode);}}/>
       <OpsConfirmDialog
         open={Boolean(confirmRow)}
         title={

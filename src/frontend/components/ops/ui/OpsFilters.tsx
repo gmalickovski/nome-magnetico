@@ -1,4 +1,5 @@
 import React, { useId, useState } from 'react';
+import { Button } from '../../ui/Button';
 import { OpsSheet } from './OpsSheet';
 
 export interface OpsFiltersProps {
@@ -16,7 +17,7 @@ export function OpsFilters({
   activeCount,
   onSubmit,
   onClear,
-  desktopClassName = 'grid gap-4 rounded-2xl bg-[#1c1b1a] p-5 md:grid-cols-[1.4fr_0.8fr_0.8fr_auto] md:items-end',
+  desktopClassName = 'nm-ops-panel nm-ops-form md:grid-cols-[minmax(0,1.4fr)_minmax(0,.8fr)_minmax(0,.8fr)_auto] md:items-end',
   submitLabel = 'Filtrar',
   trailing,
   children,
@@ -35,21 +36,20 @@ export function OpsFilters({
           className={`flex-1 min-w-0 ${desktopClassName}`}
         >
           {children}
-          <button
-            type="submit"
-            className="min-h-11 rounded-full bg-[#f2ca50] px-6 py-2.5 text-sm font-medium text-[#131313] shadow-[0_0_24px_rgba(242,202,80,0.18)] transition-colors duration-300 hover:bg-[#d4af37]"
-          >
+          <Button type="submit" size="sm" pill>
             {submitLabel}
-          </button>
+          </Button>
         </form>
         {trailing ? <div className="shrink-0">{trailing}</div> : null}
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3 lg:hidden">
-        <button
+        <Button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#1c1b1a] px-5 text-sm font-medium text-[#e5e2e1] shadow-[0_8px_24px_rgba(0,0,0,0.35)] transition-colors hover:bg-white/10"
+          size="sm"
+          pill
+          variant="secondary"
         >
           <svg className="h-4 w-4 text-[#f2ca50]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M3 4h18l-7 8v6l-4 2v-8L3 4z" />
@@ -60,7 +60,7 @@ export function OpsFilters({
               {activeCount}
             </span>
           )}
-        </button>
+        </Button>
         {trailing ? <div className="shrink-0">{trailing}</div> : null}
       </div>
 
@@ -71,24 +71,27 @@ export function OpsFilters({
         footer={
           <div className="flex flex-wrap items-center justify-end gap-3">
             {onClear && (
-              <button
+              <Button
                 type="button"
                 onClick={() => {
                   onClear();
                   setOpen(false);
                 }}
-                className="min-h-11 rounded-full bg-white/5 px-5 text-sm font-medium text-[#e5e2e1] transition-colors hover:bg-white/10"
+                variant="secondary"
+                size="sm"
+                pill
               >
                 Limpar
-              </button>
+              </Button>
             )}
-            <button
+            <Button
               type="submit"
               form={mobileFormId}
-              className="min-h-11 rounded-full bg-[#f2ca50] px-6 text-sm font-medium text-[#131313] transition-colors hover:bg-[#d4af37]"
+              size="sm"
+              pill
             >
               Aplicar
-            </button>
+            </Button>
           </div>
         }
       >

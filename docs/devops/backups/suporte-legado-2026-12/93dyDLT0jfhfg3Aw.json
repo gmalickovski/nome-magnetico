@@ -1,0 +1,119 @@
+{
+  "name": "DEV-431 93dyDLT0jfhfg3Aw",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Etapa 1",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        96
+      ],
+      "disabled": true,
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Etapa 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        224,
+        96
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "POST"
+      }
+    },
+    {
+      "name": "Etapa 3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        192
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "POST"
+      }
+    },
+    {
+      "name": "Etapa 4",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        0
+      ],
+      "disabled": true,
+      "parameters": {}
+    },
+    {
+      "name": "Etapa 5",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        672,
+        0
+      ],
+      "disabled": true,
+      "parameters": {
+        "method": "POST"
+      }
+    }
+  ],
+  "connections": {
+    "Etapa 1": {
+      "main": [
+        [
+          {
+            "node": "Etapa 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 2": {
+      "main": [
+        [
+          {
+            "node": "Etapa 4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Etapa 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Etapa 4": {
+      "main": [
+        [
+          {
+            "node": "Etapa 5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {}
+}
