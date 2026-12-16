@@ -99,7 +99,25 @@ export interface GlossaryAnalysisSnapshot {
   bloqueios?: Array<{ codigo?: string | number; titulo?: string }> | null;
   licoes_carmicas?: Array<{ numero?: number } | number> | null;
   tendencias_ocultas?: Array<{ numero?: number } | number> | null;
-  debitos_karmicos?: Array<{ numero?: number } | number> | null;
+  debitos_carmicos?: Array<{ numero?: number } | number> | null;
+}
+
+export async function loadLatestGlossaryAnalysis(userId: string, client = supabase): Promise<GlossaryAnalysisSnapshot | null> {
+  try {
+    const { data, error } = await client
+      .from('analyses')
+      .select('id, nome_completo, numero_expressao, numero_destino, numero_motivacao, numero_missao, numero_personalidade, bloqueios, licoes_carmicas, tendencias_ocultas, debitos_carmicos')
+      .eq('user_id', userId)
+      .eq('status', 'complete')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!error) return data as GlossaryAnalysisSnapshot | null;
+  } catch {
+    // O catálogo continua utilizável sem personalização.
+  }
+  console.warn('[app/glossario] Falha ao carregar a análise para personalização.');
+  return null;
 }
 
 export interface MatchedUserGlossaryTerm {
@@ -316,7 +334,7 @@ export function matchUserGlossaryTerms(
   }
 
   // 2. Débitos Kármicos (13, 14, 16, 19)
-  const debitos = Array.isArray(analysis.debitos_karmicos) ? analysis.debitos_karmicos : [];
+  const debitos = Array.isArray(analysis.debitos_carmicos) ? analysis.debitos_carmicos : [];
   for (const debito of debitos) {
     const n = extractNumericValue(debito);
     if (n != null) {
