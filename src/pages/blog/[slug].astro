@@ -4,6 +4,7 @@ import { categoryLabels as CATEGORIA_LABEL } from '../../shared/blog/categories'
 import { coverAlt } from '../../shared/blog/cover-alt';
 import BlogLayout from '../../layouts/BlogLayout.astro';
 import { BlogHeader } from '../../frontend/components/blog/BlogHeader';
+import { blogWhatsAppShareHref } from '../../shared/blog/whatsapp-share';
 import { ShareButton } from '../../frontend/components/blog/ShareButton';
 import { ArticleReactions } from '../../frontend/components/blog/ArticleReactions';
 import { MobileTOC } from '../../frontend/components/blog/MobileTOC';
@@ -221,6 +222,7 @@ const wasUpdated = Boolean(
                 client:load
                 title={post.title}
                 description={post.description ?? ''}
+                whatsAppHref={blogWhatsAppShareHref(post.slug, post.title)}
               />
             </div>
 
@@ -412,6 +414,7 @@ const wasUpdated = Boolean(
                 client:load
                 title={post.title}
                 description={post.description ?? ''}
+                whatsAppHref={blogWhatsAppShareHref(post.slug, post.title)}
               />
             </div>
           </div>
