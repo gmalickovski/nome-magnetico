@@ -1,0 +1,28 @@
+name: DEV-436 Astro check exact PR SHA
+on:
+  push:
+    branches: ['linear/dev-436-astro-check-322']
+    paths: ['.github/workflows/diag-dev436-check.yml']
+permissions:
+  contents: read
+jobs:
+  astro-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 26daef70822105a2e79c7fbcdcfdf7e59958de56
+          persist-credentials: false
+      - name: Verify exact checkout
+        run: test "$(git rev-parse HEAD)" = 26daef70822105a2e79c7fbcdcfdf7e59958de56
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx astro check
+        env:
+          STRIPE_SECRET_KEY: sk_test_dummy
+          PUBLIC_SUPABASE_URL: https://kbqrkkltjvmxomrgsrbc.supabase.co
+          PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_TEST_ANON_KEY }}
