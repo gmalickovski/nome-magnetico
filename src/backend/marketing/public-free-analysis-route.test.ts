@@ -94,6 +94,7 @@ describe('marketing da rota pública /api/teste-bloqueio (preflight)', () => {
     );
     assert.ok(!('ok' in result));
     assert.equal(result.status, 200);
+    assert.equal(resolvePublicFreeAnalysisMarketingConsent(undefined).send, false);
   });
 
   it('409 already_requested não prossegue para insert/marketing', async () => {
@@ -126,7 +127,7 @@ describe('marketing da rota pública /api/teste-bloqueio (preflight)', () => {
     assert.equal(result.status, 429);
   });
 
-  it('preflight com campo ausente permite a análise sem consentimento', async () => {
+  it('preflight permite análise quando ausente, sem marketing', async () => {
     const result = await runFreeAnalysisPreflight(
       buildRequest({
         nome_completo: 'Maria Silva',
@@ -138,10 +139,10 @@ describe('marketing da rota pública /api/teste-bloqueio (preflight)', () => {
     );
     assert.ok('ok' in result && result.ok);
     const consent = resolvePublicFreeAnalysisMarketingConsent(result.opt_in);
-    assert.deepEqual(consent, { optIn: false, optInEm: null });
+    assert.deepEqual(consent, { send: false, optIn: false, optInEm: null });
   });
 
-  it('preflight com recusa permite a análise sem consentimento', async () => {
+  it('preflight permite análise com recusa explícita, sem marketing', async () => {
     const result = await runFreeAnalysisPreflight(
       buildRequest({
         nome_completo: 'Maria Silva',
@@ -154,6 +155,7 @@ describe('marketing da rota pública /api/teste-bloqueio (preflight)', () => {
     );
     assert.ok('ok' in result && result.ok);
     assert.deepEqual(resolvePublicFreeAnalysisMarketingConsent(result.opt_in), {
+      send: false,
       optIn: false,
       optInEm: null,
     });
@@ -172,7 +174,10 @@ describe('marketing da rota pública /api/teste-bloqueio (preflight)', () => {
     );
     assert.ok('ok' in result && result.ok);
     const consent = resolvePublicFreeAnalysisMarketingConsent(result.opt_in);
-    assert.equal(consent.optIn, true);
-    assert.ok(consent.optInEm);
+    assert.equal(consent.send, true);
+    if (consent.send) {
+      assert.equal(consent.optIn, true);
+      assert.ok(consent.optInEm);
+    }
   });
 });

@@ -177,7 +177,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
           downloadUrl: `${getPublicBaseUrl()}${signedDownloadPath}`,
         });
 
-        if (marketingConsent.optIn) {
+        if (marketingConsent.send) {
           const completedAt = new Date().toISOString();
           const appUrl = process.env.APP_URL ?? getPublicBaseUrl();
           const urls = buildDefaultFreeAnalysisMarketingUrls(appUrl, lead.id, {

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   buildDefaultFreeAnalysisMarketingUrls,
-  buildPublicFreeAnalysisMarketingRecord,
   createFireFreeAnalysisMarketingEvent,
   resolvePublicFreeAnalysisMarketingConsent,
+  buildPublicFreeAnalysisMarketingRecord,
 } from './free-analysis-completed';
 import type { FreeAnalysisMarketingNotifyInput } from './free-analysis-completed';
 
@@ -33,23 +33,31 @@ describe('registro de consentimento da análise pública', () => {
 });
 
 describe('resolvePublicFreeAnalysisMarketingConsent', () => {
-  it('campo ausente mantém marketing desabilitado e sem data', () => {
+  it('sem campo opt_in não envia marketing nem pedido de permissão', () => {
     const result = resolvePublicFreeAnalysisMarketingConsent(undefined);
-    assert.deepEqual(result, { optIn: false, optInEm: null });
+    assert.deepEqual(result, { send: false, optIn: false, optInEm: null });
   });
 
   it('opt_in true registra consentimento explícito', () => {
     const result = resolvePublicFreeAnalysisMarketingConsent(true);
-    assert.equal(result.optIn, true);
-    assert.match(result.optInEm ?? '', /^\d{4}-\d{2}-\d{2}T/);
+    assert.equal(result.send, true);
+    if (result.send) {
+      assert.equal(result.optIn, true);
+      assert.match(result.optInEm ?? '', /^\d{4}-\d{2}-\d{2}T/);
+    }
   });
 
-  it('recusa mantém marketing desabilitado e sem data', () => {
+  it('recusa não envia marketing nem pedido de permissão', () => {
     assert.deepEqual(resolvePublicFreeAnalysisMarketingConsent(false), {
+      send: false,
       optIn: false,
       optInEm: null,
     });
   });
+});
+
+it('não trata uma string como autorização de marketing', () => {
+  assert.equal(resolvePublicFreeAnalysisMarketingConsent('true').send, false);
 });
 
 describe('buildDefaultFreeAnalysisMarketingUrls', () => {

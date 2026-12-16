@@ -20,14 +20,14 @@ export interface FreeAnalysisMarketingNotifyInput {
   checkoutUrl: string;
 }
 
-/** Registra consentimento de marketing apenas quando a pessoa marca a opção. */
+/** Só libera marketing com aceite booleano explícito. O PDF segue no fluxo transacional. */
 export function resolvePublicFreeAnalysisMarketingConsent(
   optInField: unknown,
-): { optIn: boolean; optInEm: string | null } {
+): { send: true; optIn: true; optInEm: string } | { send: false; optIn: false; optInEm: null } {
   if (optInField === true) {
-    return { optIn: true, optInEm: new Date().toISOString() };
+    return { send: true, optIn: true, optInEm: new Date().toISOString() };
   }
-  return { optIn: false, optInEm: null };
+  return { send: false, optIn: false, optInEm: null };
 }
 
 // Update this version when the marketing checkbox copy changes in PublicAnalysisForm.
