@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { opsFetch } from '../../ops/opsFetch';
-import { fieldClass, ghostButtonClass, primaryButtonClass } from './promo-fields';
+import { ghostButtonClass, primaryButtonClass } from './promo-fields';
 import { OpsConfirmDialog } from './ui/OpsConfirmDialog';
 
 type Linha = { id: string; categoria: string; chave: string; publico: string; versao: number; publicado: boolean };
@@ -128,33 +128,37 @@ export function TextosManager() {
   }
 
   return (
-    <div className="space-y-6 text-sm">
-      <section className="space-y-3" aria-label="Lista de textos">
-        <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:items-end" onSubmit={(event) => {
+    <div className="min-w-0 space-y-6 text-sm text-[#e5e2e1]">
+      <section className="min-w-0 space-y-4" aria-label="Lista de textos">
+        <form className="nm-ops-panel nm-ops-form sm:grid-cols-2 xl:grid-cols-[repeat(3,minmax(0,1fr))_auto] xl:items-end" onSubmit={(event) => {
           event.preventDefault();
           setPagina(1);
           setFiltro({ publico: String(new FormData(event.currentTarget).get('publico') ?? ''),
             categoria: String(new FormData(event.currentTarget).get('categoria') ?? ''), chave: chave.trim() });
         }}>
-          <label className="space-y-1">Público<select name="publico" className={fieldClass} defaultValue="">
+          <label className="nm-ops-field">Público<select name="publico" defaultValue="">
             <option value="">Todos</option>{Object.entries(publics).map(([k, label]) => <option value={k} key={k}>{label}</option>)}
           </select></label>
-          <label className="space-y-1">Categoria<select name="categoria" className={fieldClass} defaultValue="">
+          <label className="nm-ops-field">Categoria<select name="categoria" defaultValue="">
             <option value="">Todas</option>{Object.entries(categories).map(([k, label]) => <option value={k} key={k}>{label}</option>)}
           </select></label>
-          <label className="space-y-1">Chave exata<input className={fieldClass} value={chave} maxLength={40}
+          <label className="nm-ops-field">Chave exata<input value={chave} maxLength={40}
             pattern="[a-z0-9_]*" onChange={(e) => setChave(e.target.value)} placeholder="Ex.: 7" /></label>
-          <button type="submit" className={ghostButtonClass}>Filtrar</button>
+          <button type="submit" className={primaryButtonClass}>Filtrar</button>
         </form>
         {erroLista && <p role="alert">{erroLista} <button type="button" className={ghostButtonClass} onClick={() => setRefresh((n) => n + 1)}>Tentar de novo</button></p>}
         {!lista && !erroLista && <p role="status">Carregando textos…</p>}
         {!!lista && !lista.linhas.length && <p>Nenhum texto encontrado.</p>}
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {lista?.linhas.map((t) => <li key={t.id}>
-            <button type="button" className={ghostButtonClass + ' w-full justify-start flex-wrap text-left disabled:opacity-50'}
+            <button type="button" className="grid min-h-16 w-full min-w-0 gap-2 rounded-xl bg-[#1c1b1a] p-4 text-left ring-1 ring-white/10 hover:ring-[#f2ca50]/45 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#f2ca50] aria-expanded:ring-[#f2ca50]/55 disabled:opacity-60"
               disabled={ocupado || alterado} aria-expanded={ficha?.id === t.id} aria-controls="editor-textos-numerologia"
               onClick={() => void abrir(t.id)}>
-              {categories[t.categoria] ?? t.categoria} {t.chave} · {publics[t.publico] ?? t.publico} · {t.publicado ? 'v' + t.versao : 'Não publicado'}
+              <span className="break-words font-semibold [overflow-wrap:anywhere]">{categories[t.categoria] ?? t.categoria} {t.chave}</span>
+              <span className="flex flex-wrap items-center gap-2 text-xs text-[#d2cec4]">
+                <span>{publics[t.publico] ?? t.publico}</span>
+                <span className={t.publicado ? 'rounded-full bg-emerald-500/10 px-2 py-1 text-emerald-300' : 'rounded-full bg-white/10 px-2 py-1'}>{t.publicado ? 'Versão ' + t.versao : 'Não publicado'}</span>
+              </span>
             </button>
           </li>)}
         </ul>
@@ -167,22 +171,22 @@ export function TextosManager() {
       {erro && <p className="text-red-300" role="alert">{erro}</p>}
       {status && <p className="text-green-300" role="status">{status}</p>}
       {ocupado && <p role="status">Aguarde…</p>}
-      {ficha && form && <section id="editor-textos-numerologia" className="space-y-4 rounded-xl bg-white/5 p-4" aria-label="Editor do texto">
+      {ficha && form && <section id="editor-textos-numerologia" className="nm-ops-panel space-y-4" aria-label="Editor do texto">
         <h2 ref={tituloEditor} tabIndex={-1} className="text-lg font-semibold">{categories[ficha.categoria]} {ficha.chave} · {publics[ficha.publico]}</h2>
         <p>{ficha.publicado ? 'Versão publicada: ' + ficha.versao : 'Fora de publicação'}{ficha.rascunho ? ' · Com rascunho' : ''}</p>
-        <fieldset disabled={ocupado} className="space-y-3">
-          <label className="block space-y-1">Título<input className={fieldClass} value={form.titulo} maxLength={300}
+        <fieldset disabled={ocupado} className="min-w-0 space-y-4">
+          <label className="nm-ops-field">Título<input value={form.titulo} maxLength={300}
             onChange={(e) => editar('titulo', e.target.value)} /></label>
-          <label className="block space-y-1">Resumo<textarea className={fieldClass} value={form.resumo} maxLength={5000} rows={3}
+          <label className="nm-ops-field">Resumo<textarea value={form.resumo} maxLength={5000} rows={3}
             onChange={(e) => editar('resumo', e.target.value)} /></label>
-          <label className="block space-y-1">Texto completo<textarea className={fieldClass} value={form.texto} maxLength={25000} rows={8}
+          <label className="nm-ops-field">Texto completo<textarea value={form.texto} maxLength={25000} rows={8}
             onChange={(e) => editar('texto', e.target.value)} /></label>
           <details>
             <summary className="cursor-pointer">Blocos avançados</summary>
-            <label className="mt-2 block space-y-1">Blocos (JSON)<textarea className={fieldClass + ' font-mono'} value={form.blocos}
+            <label className="nm-ops-field mt-3">Blocos (JSON)<textarea className="font-mono" value={form.blocos}
               spellCheck={false} rows={6} maxLength={30000} onChange={(e) => editar('blocos', e.target.value)} /></label>
           </details>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-3">
             <button type="button" className={primaryButtonClass} onClick={() => void executar('salvar')}>Salvar rascunho</button>
             <button type="button" className={ghostButtonClass} aria-expanded={previa} onClick={() => setPrevia((v) => !v)}>{previa ? 'Fechar prévia' : 'Ver prévia'}</button>
             {ficha.publicado && <button type="button" className={ghostButtonClass} disabled={alterado}
@@ -194,14 +198,14 @@ export function TextosManager() {
           {previa && <section className="space-y-2 rounded-lg bg-black/20 p-4" aria-label="Prévia editorial">
             <h3 className="font-semibold">Prévia editorial{alterado ? ' (alterações não salvas)' : ''}</h3>
             <p className="break-words font-semibold">{form.titulo}</p>
-            <p className="whitespace-pre-wrap break-words">{form.resumo}</p>
-            <p className="whitespace-pre-wrap break-words">{form.texto}</p>
-            {form.blocos !== '{}' && <details><summary>Ver blocos da prévia</summary><pre className="whitespace-pre-wrap break-words">{form.blocos}</pre></details>}
+            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{form.resumo}</p>
+            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{form.texto}</p>
+            {form.blocos !== '{}' && <details><summary>Ver blocos da prévia</summary><pre className="whitespace-pre-wrap [overflow-wrap:anywhere]">{form.blocos}</pre></details>}
             <p>Campos de texto vazios usam a reserva do produto, quando disponível.</p>
           </section>}
           {confirmar && <div className="space-y-2" role="group" aria-label="Confirmação de publicação">
             <p>Confirme que o rascunho foi aprovado. Publicar altera o texto usado no painel e nos PDFs deste ambiente.</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-3">
               <button className={primaryButtonClass} type="button" onClick={() => void executar('publicar')}>Publicar versão</button>
               <button className={ghostButtonClass} type="button" onClick={() => setConfirmar(false)}>Cancelar</button>
             </div>

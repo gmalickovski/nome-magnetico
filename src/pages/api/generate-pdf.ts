@@ -1,4 +1,4 @@
-import type { APIRoute } from 'astro';
+import type { APIContext, APIRoute } from 'astro';
 import { getAnalysis, getMagneticNames } from '../../backend/db/analyses';
 import { renderToBuffer } from '@react-pdf/renderer';
 import React from 'react';
@@ -23,7 +23,12 @@ const pdfCache = new Map<string, { buffer: Buffer; expiresAt: number }>();
 const CACHE_TTL = 5 * 60_000; // 5 minutos
 const MAX_PDF_CACHE_ENTRIES = 20;
 
-export const GET: APIRoute = async ({ url, locals }) => {
+export const GET: APIRoute = (context) => generateAnalysisPdf(context);
+
+export async function generateAnalysisPdf(
+  { url, locals }: APIContext,
+  { analystOnly = false }: { analystOnly?: boolean } = {},
+): Promise<Response> {
   const user = locals.user;
   if (!user) {
     // Redirect to login so the user can re-authenticate instead of seeing a blank error page
@@ -40,7 +45,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
   if (!analysisId) return new Response('ID ausente', { status: 400 });
 
   let analysis = await getAnalysis(analysisId);
-  if (!analysis || analysis.user_id !== user.id) {
+  if (!analysis || analysis.user_id !== user.id || (analystOnly && !analysis.is_analyst_generated)) {
     return new Response('Análise não encontrada', { status: 404 });
   }
 
@@ -49,7 +54,7 @@ export const GET: APIRoute = async ({ url, locals }) => {
     while (Date.now() < deadline && analysis.status !== 'complete') {
       await new Promise(resolve => setTimeout(resolve, 1500));
       const nextAnalysis = await getAnalysis(analysisId);
-      if (!nextAnalysis || nextAnalysis.user_id !== user.id) {
+      if (!nextAnalysis || nextAnalysis.user_id !== user.id || (analystOnly && !nextAnalysis.is_analyst_generated)) {
         return new Response('Análise não encontrada', { status: 404 });
       }
       analysis = nextAnalysis;
@@ -258,4 +263,4 @@ export const GET: APIRoute = async ({ url, locals }) => {
       'X-PDF-Variant': pdfResolution.variant,
     },
   });
-};
+}
