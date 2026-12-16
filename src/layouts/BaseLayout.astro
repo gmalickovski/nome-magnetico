@@ -45,8 +45,9 @@ const canonicalURL = resolveCanonicalUrl(Astro.url, siteOrigin, canonicalWithout
 const ogImageAbsolute = ogImage.startsWith('http') ? ogImage : `${siteOrigin}${ogImage}`;
 // Anúncios em piloto só em artigos publicados, sem formulários dos fluxos do app.
 // A flag é do servidor, desligada por padrão. Não ativar sem homologação.
-const adSensePage = !opsShell && !noIndex && Astro.routePattern === '/blog/[slug]'
-  && ogType === 'article' && readServerEnv('ADSENSE_ARTICLES_ENABLED') === 'true';
+const adSensePilotEnabled = readServerEnv('ADSENSE_ARTICLES_ENABLED') === 'true';
+const adSensePage = adSensePilotEnabled && !opsShell && !noIndex && Astro.routePattern === '/blog/[slug]'
+  && ogType === 'article';
 const robotsContent = noIndex || opsShell
   ? (noIndexFollow && !opsShell ? 'noindex, follow' : 'noindex, nofollow')
   : 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1';
@@ -326,7 +327,7 @@ const sentry = getSentryRuntimeConfig();
   </head>
   <body class:list={['bg-[#1a1a1a] text-gray-200 font-inter antialiased', opsShell && !scrollBody ? 'overflow-hidden' : 'min-h-screen']}>
     <slot />
-    {!opsShell && <CookieBanner client:only="react" />}
+    {!opsShell && <CookieBanner client:only="react" adSensePilotEnabled={adSensePilotEnabled} />}
   </body>
 </html>
 

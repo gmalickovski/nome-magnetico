@@ -105,12 +105,17 @@ test('ineligible paths stay unaffected even with consent', () => {
 });
 
 test('only indexed public articles with an explicit server flag can host AdSense', () => {
+  const pilot = source.match(/const adSensePilotEnabled = ([^;]+);/)?.[1];
+  assert.ok(pilot);
+  assert.match(source, /<CookieBanner client:only="react" adSensePilotEnabled=\{adSensePilotEnabled\}/);
   const eligible = source.match(/const adSensePage = ([\s\S]*?);\nconst robotsContent/)?.[1];
   assert.ok(eligible);
   function evaluate({ routePattern = '/blog/[slug]', ogType = 'article', noIndex = false, opsShell = false, flag } = {}) {
-    return runInNewContext(eligible, {
-      Astro: { routePattern }, ogType, noIndex, opsShell,
+    const adSensePilotEnabled = runInNewContext(pilot, {
       readServerEnv(name) { return name === 'ADSENSE_ARTICLES_ENABLED' ? flag : undefined; },
+    });
+    return runInNewContext(eligible, {
+      Astro: { routePattern }, ogType, noIndex, opsShell, adSensePilotEnabled,
     });
   }
   assert.equal(evaluate(), false);
