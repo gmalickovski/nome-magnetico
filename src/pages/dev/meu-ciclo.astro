@@ -1,0 +1,87 @@
+---
+import { montarPreviaMeuCiclo } from '../../backend/numerology/meu-ciclo-previa';
+import '../../styles/global.css';
+
+const headers = {
+  'Cache-Control': 'no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+};
+if (!import.meta.env.DEV || process.env.NM_CICLO_PREVIEW !== '1'
+  || !['localhost', '127.0.0.1', '[::1]'].includes(Astro.url.hostname)
+  || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(Astro.clientAddress)) {
+  return new Response('Not Found', { status: 404, headers });
+}
+for (const [nome, valor] of Object.entries(headers)) Astro.response.headers.set(nome, valor);
+
+const agora = new Date(Astro.url.searchParams.get('virada') === 'antes'
+  ? '2027-01-01T02:59:59Z' : '2027-01-01T03:00:00Z');
+// Fonte exclusiva da rota privada de desenvolvimento. Não representa o catálogo do curso.
+const fonteFicticia = {
+  versao: 'fixture-previa-v1',
+  consultarPar: async (mes: number, dia: number) => mes === 1 && dia === 1 ? [2, 8] as const : null,
+};
+const previa = await montarPreviaMeuCiclo(Astro.url.searchParams.get('perfil'), agora, fonteFicticia);
+const leitura = previa.perfil === 'sem-analise' ? null : previa;
+const inicial = leitura?.nomes.find(nome => nome.id === leitura.idInicial);
+---
+<!doctype html>
+<html lang="pt-BR" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Este mês · Prévia Meu Ciclo</title>
+  </head>
+  <body class="min-h-screen bg-zinc-950 text-zinc-100">
+    <main class="mx-auto max-w-5xl px-4 py-8 sm:p-8">
+      <header class="mb-6 space-y-2">
+        <p class="text-sm font-semibold text-amber-300">MEU CICLO · PRÉVIA COM DADOS FICTÍCIOS</p>
+        <h1 class="text-4xl font-semibold">Este mês</h1>
+        <p class="capitalize text-zinc-300" data-mes={previa.chaveMes}>{previa.tituloMes}</p>
+      </header>
+      {leitura ? (
+        <div class="grid gap-4 md:grid-cols-2">
+          <section class="space-y-4 rounded-2xl border border-zinc-700 p-5" aria-labelledby="ciclo">
+            <h2 id="ciclo" class="text-xl font-semibold">Seu ciclo</h2>
+            <p class="text-zinc-300">Os números do ciclo vêm da data de nascimento. Trocar de nome não muda essa leitura.</p>
+            {leitura.ciclo.status === 'calculado' ? (
+              <dl class="grid grid-cols-3 gap-2 rounded-xl bg-zinc-900 p-3" data-ciclo>
+                <div><dt class="text-sm">Ano pessoal</dt><dd class="text-2xl text-amber-300">{leitura.ciclo.anoPessoal}</dd></div>
+                <div><dt class="text-sm">Mês pessoal</dt><dd class="text-2xl text-amber-300">{leitura.ciclo.mesPessoal}</dd></div>
+                <div><dt class="text-sm">Dia pessoal</dt><dd class="text-2xl text-amber-300">{leitura.ciclo.diaPessoal}</dd></div>
+              </dl>
+            ) : <p>O cálculo para 29 de fevereiro ainda precisa de revisão.</p>}
+          </section>
+          <section class="space-y-4 rounded-2xl border border-zinc-700 p-5" aria-labelledby="nome">
+            <h2 id="nome" class="text-xl font-semibold">Nome acompanhado</h2>
+            <label for="nome-acompanhado" class="block">Escolha o nome</label>
+            <select id="nome-acompanhado" class="min-h-11 w-full rounded-xl border border-zinc-500 bg-zinc-900 px-3 focus-visible:outline-2 focus-visible:outline-amber-300">
+              {leitura.nomes.map(n => <option value={n.id} data-expressao={n.expressao} selected={n.id === leitura.idInicial}>{n.tipo}: {n.nome}</option>)}
+            </select>
+            <p aria-live="polite">Número de Expressão: <strong id="expressao" class="text-amber-300">{inicial?.expressao}</strong></p>
+            <p class="text-sm text-zinc-300">Leitura geral do nome, separada da leitura do mês.</p>
+          </section>
+          <section class="space-y-4 rounded-2xl border border-zinc-700 p-5 md:col-span-2" aria-labelledby="datas">
+            <h2 id="datas" class="text-xl font-semibold">Datas favoráveis</h2>
+            {leitura.calendario.status === 'amostra_ficticia' ? (
+              <>
+                <p class="text-zinc-300">Exemplo fictício de como as datas aparecem, não uma recomendação.</p>
+                <ul class="flex flex-wrap gap-2" data-calendario>
+                  {leitura.calendario.dias.map(dia => <li class="rounded-lg bg-zinc-900 px-3 py-2 text-amber-300">{dia}</li>)}
+                </ul>
+              </>
+            ) : <p>As datas ainda não estão disponíveis nesta prévia: o catálogo precisa ser revisado.</p>}
+          </section>
+        </div>
+      ) : <p class="rounded-2xl border border-zinc-700 p-5">Nesta prévia, este perfil ainda não tem uma análise de nascimento.</p>}
+    </main>
+    <script>
+      const seletor = document.querySelector<HTMLSelectElement>('#nome-acompanhado');
+      const saida = document.querySelector('#expressao');
+      seletor?.addEventListener('change', () => {
+        if (saida) saida.textContent = seletor.selectedOptions[0]?.dataset.expressao ?? '';
+      });
+    </script>
+  </body>
+</html>
