@@ -130,6 +130,7 @@ export const POST: APIRoute = async ({ request }) => {
       final_cents?: string;
       promo_id?: string;
       ga_client_id?: string;
+      ga_analytics_consent?: string;
       paid_attribution_ref?: string;
       ph_distinct_id?: string;
       ph_session_id?: string;
@@ -319,7 +320,8 @@ export const POST: APIRoute = async ({ request }) => {
       if (!session.metadata?.paid_attribution_ref || !paidAttributionEnabled()) {
         await captureCheckoutPostHog('purchase', session, paymentMethod);
         const legacyGaClientId = session.metadata?.ga_client_id;
-        if (legacyGaClientId && !paidAttributionEnabled()) {
+        const canSendLegacyGa = session.metadata?.ga_analytics_consent === '1' || !paidAttributionEnabled();
+        if (!session.metadata?.paid_attribution_ref && legacyGaClientId && canSendLegacyGa) {
           const value = session.amount_total / 100;
           await sendGa4Purchase({
             clientId: legacyGaClientId,
