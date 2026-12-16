@@ -183,6 +183,26 @@ export function mergeGlossaryTerms(dbRows: RawGlossaryDbRow[]): GlossaryTermEntr
   });
 }
 
+async function queryPublishedGlossary(signal: AbortSignal) {
+  const { data, error } = await supabase
+    .from('glossary_terms')
+    .select(
+      'slug, term, definition_markdown, summary, synonyms, exact_case_aliases, category, related_slugs, sort_order, related_number, tags, meta_title, meta_description',
+    )
+    .eq('is_published', true)
+    .order('term', { ascending: true })
+    .abortSignal(signal);
+  return { data, error };
+}
+
+/** Consulta sem cache ou fallback de erro para o sitemap não publicar uma lista incompleta. */
+export async function listPublishedGlossaryTermsForSitemap(signal: AbortSignal): Promise<GlossaryTermEntry[]> {
+  const { data, error } = await queryPublishedGlossary(signal);
+  if (error || !Array.isArray(data)) throw new Error('Glossário indisponível');
+  const rows = data as RawGlossaryDbRow[];
+  return rows.length ? glossaryTermsFromDb(rows) : mergeGlossaryTerms([]);
+}
+
 /**
  * Lista os termos publicados do glossário. Fonte: banco; catálogo do código só como reserva.
  */
@@ -192,14 +212,7 @@ export async function listPublishedGlossaryTerms(): Promise<GlossaryTermEntry[]>
     (terms) => (!terms || terms.length === 0 ? GLOSSARY_ERROR_TTL_MS : GLOSSARY_TTL_MS),
     async () => {
       try {
-        const { data, error } = await supabase
-          .from('glossary_terms')
-          .select(
-            'slug, term, definition_markdown, summary, synonyms, exact_case_aliases, category, related_slugs, sort_order, related_number, tags, meta_title, meta_description',
-          )
-          .eq('is_published', true)
-          .order('term', { ascending: true })
-          .abortSignal(AbortSignal.timeout(2000));
+        const { data, error } = await queryPublishedGlossary(AbortSignal.timeout(2000));
 
         if (error) {
           console.warn('[glossary] fallback para catálogo canônico:', error.message ?? error.code);
