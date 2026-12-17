@@ -1,4 +1,4 @@
-import { avisoEstimativaDataPrevista, AVISO_JANELA, EXPLICACAO_JANELA } from '../../../shared/nome-bebe/calendario';
+import { avisoEstimativaDataPrevista, AVISO_JANELA } from '../../../shared/nome-bebe/calendario';
 import { leituraComplementarBebe } from '../../../shared/nome-bebe/leitura-complementar';
 /**
  * NomeBebeChatPDF — manual em PDF para os pais do caminho do bebê (DEV-330).
@@ -588,6 +588,39 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     </View>
   );
 
+  const arquetipoDoNomeEscolhido = (
+    <View style={{ backgroundColor: paleta.suave, borderRadius: 16, padding: 14 }} wrap={false}>
+          <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 3 }}>
+            Arquétipo de {primeiro} · vem da Expressão {av.expressao}
+          </Text>
+          <Text style={{ fontFamily: TITLE_FONT, fontSize: 16, color: TINTA_BEBE, marginBottom: 2 }}>{arquetipoDoBebe.nome}</Text>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 10.5, color: paleta.texto, marginBottom: 6 }}>{arquetipoDoBebe.imagem}</Text>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 8 }}>
+            {adaptGeneroTextoBebe(arquetipoDoBebe.temperamento, sexo)}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+            <View style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10 }}>
+              <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: TINTA_BEBE, marginBottom: 3 }}>Quando floresce</Text>
+              {arquetipoDoBebe.floresce.map((x) => (
+                <Text key={x} style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE }}>• {x}</Text>
+              ))}
+            </View>
+            <View style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10 }}>
+              <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: TINTA_BEBE, marginBottom: 3 }}>Pede um olhar carinhoso</Text>
+              {arquetipoDoBebe.carinho.map((x) => (
+                <Text key={x} style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE }}>• {x}</Text>
+              ))}
+            </View>
+          </View>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 3 }}>
+            Para brincar: {arquetipoDoBebe.brincar}
+          </Text>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE }}>
+            Como apoiar: {adaptGeneroTextoBebe(arquetipoDoBebe.comoApoiar, sexo)}
+          </Text>
+        </View>
+  );
+
   const arcanoDoNomeEscolhido = arcanoRegente && arcanoLeitura && (
     <View style={{ backgroundColor: paleta.suave2, borderRadius: 16, padding: 14, marginBottom: 10 }} wrap={false}>
       <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 3 }}>
@@ -975,6 +1008,13 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               : 'A leitura do nome escolhido. Se houver bloqueio, avisamos com transparência.'}
         </Text>
 
+        {isDataPrevista && linhasTabela.some((linha) => linha.bloqueios.length > 0) && (
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.4, color: '#78350F', marginBottom: 8 }}>
+            Bloqueio é uma sequência no Triângulo da Vida e um ponto de atenção simbólico, não uma sentença.
+            Só as sequências da Vida descontam pontos. O nome continua podendo ser usado; os outros triângulos ficam nos Anexos.
+          </Text>
+        )}
+
         <View style={{ marginBottom: 14, gap: 5 }}>
           <View style={{ flexDirection: 'row', paddingHorizontal: 12, marginBottom: 2 }}>
             <Text style={{ flex: 1, fontFamily: BODY_FONT_BOLD, fontSize: 7.5, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.apagado }}>Nome</Text>
@@ -1034,7 +1074,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               Os dias possíveis do parto
             </Text>
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.35, color: CORPO_BEBE, marginBottom: 8 }}>
-              A janela usa a data prevista de {janelaDatas?.centro} e os 14 dias de cada lado. Cada célula usa dia, mês e ano. Um dia favorável atende à nota mínima de {notaMinimaStrip}, sem bloqueio nos triângulos nem Tensão Vibracional. Para sugerir, o nome precisa atender aos critérios em pelo menos metade da janela. Esta tabela avalia o nome. Depois do nascimento, recalculem com a data real.
+              A janela usa a data prevista de {janelaDatas?.centro} e os 14 dias de cada lado. Cada célula usa dia, mês e ano. Para este nome, um dia favorável exige nota {notaMinimaStrip} ou mais, sem bloqueio nem Tensão Vibracional. Sugestões do sistema exigem nota {NOTA_MINIMA_NOME_NOVO} ou mais e dias favoráveis em pelo menos metade da janela. {AVISO_JANELA} Depois do nascimento, recalculem com a data real.
             </Text>
             <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas!.centro} corTexto={TINTA_BEBE} />
           </View>
@@ -1056,7 +1096,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             A nota é uma das referências. O nome escolhido está sem bloqueio no Triângulo da Vida. A decisão é da família.
           </Text>
         )}
-        {(linhasTabela.some((linha) => linha.bloqueios.length > 0) || (registrado && av.temBloqueio)) && (
+        {!isDataPrevista && (linhasTabela.some((linha) => linha.bloqueios.length > 0) || (registrado && av.temBloqueio)) && (
           <View style={{ backgroundColor: '#FEF3C7', borderRadius: 16, padding: 14, marginTop: 10 }} wrap={false}>
             <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10.5, color: '#92400E', marginBottom: 3 }}>
               O que significa o aviso de bloqueio
@@ -1140,6 +1180,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         </View>
 
         {!harmonizado && arcanoDoNomeEscolhido}
+        {isDataPrevista && arquetipoDoNomeEscolhido}
 
         {arcanoRegente && arcanoLeitura && (
           <View break style={{ marginBottom: 12 }}>
@@ -1173,36 +1214,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           </View>
         )}
 
-        <View style={{ backgroundColor: paleta.suave, borderRadius: 16, padding: 14 }} wrap={false}>
-          <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 3 }}>
-            Arquétipo de {primeiro} · vem da Expressão {av.expressao}
-          </Text>
-          <Text style={{ fontFamily: TITLE_FONT, fontSize: 16, color: TINTA_BEBE, marginBottom: 2 }}>{arquetipoDoBebe.nome}</Text>
-          <Text style={{ fontFamily: BODY_FONT, fontSize: 10.5, color: paleta.texto, marginBottom: 6 }}>{arquetipoDoBebe.imagem}</Text>
-          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 8 }}>
-            {adaptGeneroTextoBebe(arquetipoDoBebe.temperamento, sexo)}
-          </Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-            <View style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10 }}>
-              <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: TINTA_BEBE, marginBottom: 3 }}>Quando floresce</Text>
-              {arquetipoDoBebe.floresce.map((x) => (
-                <Text key={x} style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE }}>• {x}</Text>
-              ))}
-            </View>
-            <View style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10 }}>
-              <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: TINTA_BEBE, marginBottom: 3 }}>Pede um olhar carinhoso</Text>
-              {arquetipoDoBebe.carinho.map((x) => (
-                <Text key={x} style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE }}>• {x}</Text>
-              ))}
-            </View>
-          </View>
-          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 3 }}>
-            Para brincar: {arquetipoDoBebe.brincar}
-          </Text>
-          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE }}>
-            Como apoiar: {adaptGeneroTextoBebe(arquetipoDoBebe.comoApoiar, sexo)}
-          </Text>
-        </View>
+        {!isDataPrevista && arquetipoDoNomeEscolhido}
 
         <RodapePastel paleta={paleta} notaRodape="Tendências, nunca rótulos." />
       </Page>
@@ -1578,15 +1590,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         } : undefined}
       >
         {janelaDatas && (
-          <View wrap={false}>
-            <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 11 }}>Janela de Datas · {diasBonsContados} de {diasTotaisContados} dias favoráveis</Text>
-            <Text style={{ fontSize: 10, lineHeight: 1.2, marginTop: 4 }}>
-              {EXPLICACAO_JANELA} {AVISO_JANELA}
-            </Text>
-            <Link src="#pdf-bebe-dias" style={{ fontSize: 10, color: TINTA_BEBE, marginTop: 4 }}>
-              Consulte a tabela dos dias na Parte 2.
-            </Link>
-          </View>
+          <Link src="#pdf-bebe-dias" style={{ fontSize: 9, color: TINTA_BEBE }}>
+            Janela de Datas: consulte a tabela dos dias na Parte 2.
+          </Link>
         )}
       </PDFComoCalculamosNome>
     </Document>
