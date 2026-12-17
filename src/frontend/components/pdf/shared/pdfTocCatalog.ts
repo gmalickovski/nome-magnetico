@@ -144,7 +144,7 @@ export function buildArtisticoTocEntries(): PdfTocEntry[] {
 
 /** DEV-359 · Sumário do manual do bebê. */
 export function buildBebeChatTocEntries(
-  options: { dataPrevista?: boolean; jaNasceu?: boolean; harmonizado?: boolean; manual?: boolean } = {},
+  options: { dataPrevista?: boolean; jaNasceu?: boolean; harmonizado?: boolean; manual?: boolean; familia?: boolean } = {},
 ): PdfTocEntry[] {
   const entry = (id: string, title: string, level: 0 | 1 | 2 | 3): PdfTocEntry => ({ id, title, level });
   return [
@@ -153,7 +153,7 @@ export function buildBebeChatTocEntries(
     entry('pdf-bebe-estrela', 'A estrela do nome', 1),
     entry('pdf-bebe-parte2', 'Parte 2 · O nome', 0),
     ...(options.dataPrevista ? [entry('pdf-bebe-dias', 'Os dias possíveis do parto', 1)] : []),
-    entry('pdf-bebe-familia', 'A família e o nome', 1),
+    ...(options.familia === false ? [] : [entry('pdf-bebe-familia', 'A família e o nome', 1)]),
     ...(!options.harmonizado ? [entry('pdf-bebe-triangulo', 'Triângulo da Vida do nome', 1)] : []),
     entry('pdf-bebe-temperamento', 'Arcano e arquétipo: o lado emocional', 2),
     entry('pdf-bebe-arcano-numeros', 'O arcano e os números do bebê', 2),

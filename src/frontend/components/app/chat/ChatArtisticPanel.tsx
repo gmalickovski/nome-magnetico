@@ -49,7 +49,14 @@ function ComoLerEstrela({ numeros }: { numeros: LeituraNomeArtistico['numeros'] 
   );
 }
 
-function NomeEscolhido({ leitura, personagem }: { leitura: LeituraNomeArtistico; personagem: boolean }) {
+function NomeEscolhido({ leitura, personagem, referencia }: {
+  leitura: LeituraNomeArtistico; personagem: boolean; referencia?: NascimentoArtistico | null;
+}) {
+  const nums = leitura.numeros.map(n => n.numero);
+  const base = referencia?.numeros;
+  const comparar = Boolean(base && base.length === nums.length && base[0] === nums[0] &&
+    [...base, ...nums].every(n => Number.isInteger(n) && n > 0) &&
+    referencia?.nome.toLocaleLowerCase('pt-BR') !== leitura.nome.toLocaleLowerCase('pt-BR'));
   return (
     <>
       <ReadingTopicCard
@@ -57,8 +64,16 @@ function NomeEscolhido({ leitura, personagem }: { leitura: LeituraNomeArtistico;
         title={leitura.nome}
         subtitle={`Nota ${leitura.nota} · ${leitura.bloqueios.length === 0 ? 'sem bloqueios' : `bloqueio ${leitura.bloqueios.join(', ')}`}`}
       >
-        <ProductHarmonyStar play variant="birth-only" birthName={leitura.nome}
-          birthScore={leitura.nota} birthNums={leitura.numeros.map(n => n.numero)} />
+        {comparar && referencia && base ? (
+          <>
+            <p className="nm-caption text-gray-300">A estrela compara o nome de nascimento com o nome artístico escolhido. “Era” mostra o valor no nome de nascimento.</p>
+            <ProductHarmonyStar play variant="dual" birthName={referencia.nome} birthScore={referencia.score} birthNums={base}
+              harmonizedName={leitura.nome} harmonizedScore={leitura.nota} harmonizedNums={nums}
+              comparativeLabel="Estrela comparativa entre nome de nascimento e nome artístico escolhido" />
+          </>
+        ) : (
+          <ProductHarmonyStar play variant="birth-only" birthName={leitura.nome} birthScore={leitura.nota} birthNums={nums} />
+        )}
         <ComoLerEstrela numeros={leitura.numeros} />
         <p className={`text-xs ${COR_SINTONIA[leitura.sintonia]}`}>{rotuloRelacaoComDestino(leitura.sintonia)}</p>
       </ReadingTopicCard>
@@ -83,6 +98,20 @@ function NomeEscolhido({ leitura, personagem }: { leitura: LeituraNomeArtistico;
           </p>
         )}
       </ReadingTopicCard>
+
+      {leitura.fasesCarreira.length > 0 && (
+        <ReadingTopicCard eyebrow="Leitura complementar" title="Fases da carreira">
+          <p className="nm-caption text-gray-300">Idades aproximadas do Triângulo da Vida do nome escolhido. É uma leitura simbólica, sem prever acontecimentos nem mudar a nota.</p>
+          <ol className="space-y-2 nm-caption text-gray-300">
+            {leitura.fasesCarreira.map((fase) => (
+              <li key={fase.indice}>
+                <span className="font-semibold text-gray-100">{fase.atual ? 'Fase atual' : 'Próxima fase'} · dos {fase.idadeInicio} aos {fase.idadeFim} anos</span>
+                <p>Arcano de trânsito {fase.numero}{fase.titulo !== `Arcano ${fase.numero}` ? ` · ${fase.titulo}` : ''} · {fase.tema}</p>
+              </li>
+            ))}
+          </ol>
+        </ReadingTopicCard>
+      )}
 
       <ReadingTopicCard eyebrow="Nome escolhido" title="Leituras complementares">
         <div className="space-y-3">
@@ -136,15 +165,17 @@ export function ChatArtisticPanel({
   mapa,
   nascimento = null,
   selecionado = null,
+  compararNascimento = true,
 }: {
   mapa: MapaArtistico;
   nascimento?: NascimentoArtistico | null;
   selecionado?: LeituraNomeArtistico | null;
+  compararNascimento?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-4" data-nm-artistic-map="true">
-      {nascimento && <PontoDePartida nascimento={nascimento} notaEscolhida={selecionado?.nota} />}
-      {selecionado && <NomeEscolhido leitura={selecionado} personagem={mapa.personagem} />}
+      {nascimento && <PontoDePartida nascimento={nascimento} notaEscolhida={compararNascimento ? selecionado?.nota : undefined} />}
+      {selecionado && <NomeEscolhido leitura={selecionado} personagem={mapa.personagem} referencia={compararNascimento ? nascimento : null} />}
       {mapa.linhas.length > 0 && (
         <ReadingTopicCard
           eyebrow={mapa.personagem ? 'O personagem' : 'Seu perfil artístico'}
