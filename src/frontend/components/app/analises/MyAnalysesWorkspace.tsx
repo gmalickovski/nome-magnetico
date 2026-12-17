@@ -142,7 +142,7 @@ function painelComplementar(p: SavedAnalysisItem['panelData']) {
 function painelArtistico(p: SavedAnalysisItem['panelData']) {
   return p.artisticMap ? (
     <FluxoErrorBoundary fluxo="nomes_artistico" caminho="artistico" ilha="ChatArtisticPanel" compacto>
-      <ChatArtisticPanel mapa={p.artisticMap} selecionado={p.artisticSelected ?? null} />
+      <ChatArtisticPanel mapa={p.artisticMap} nascimento={p.artisticBirth ?? null} selecionado={p.artisticSelected ?? null} />
     </FluxoErrorBoundary>
   ) : null;
 }
