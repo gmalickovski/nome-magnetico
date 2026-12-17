@@ -2775,7 +2775,7 @@ function NomeSocialChatInner({
 
   return (
     <div ref={molduraRef} className="w-full h-full min-h-0 flex flex-col overflow-hidden">
-      <div className="md:hidden">
+      <div className="lg:hidden">
         <ChatProgress
           currentStep={progress.currentStep}
           totalSteps={progress.totalSteps}
@@ -2810,7 +2810,7 @@ function NomeSocialChatInner({
           }
         />
       </div>
-      <div className="hidden md:block h-14 shrink-0" aria-hidden="true" />
+      <div className="hidden lg:block h-14 shrink-0" aria-hidden="true" />
 
       <div
         className={`flex-1 min-h-0 w-full mx-auto grid min-h-0 ${
