@@ -171,6 +171,11 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     const paginas = text.split('\f').map((p) => p.replace(/\s+/g, ' '));
     const comparativo = paginas.find((p) => p.includes('Bloqueio é uma sequência no Triângulo da Vida'));
     assert.ok(comparativo?.includes('Laura Silva'), 'o aviso fica na página dos nomes comparados');
+    assert.match(comparativo!, /Nota prevista/i);
+    assert.match(comparativo!, /A nota da data prevista é a do dia central/i);
+    assert.match(comparativo!, /Dias favoráveis/i);
+    assert.match(comparativo!, /Média [\d,]+ · faixa [\d–]+/i);
+    assert.match(comparativo!, /\d+ sem bloqueio/i);
     const visaoEmocional = paginas.find((p) => p.includes('No campo das emoções'));
     assert.ok(visaoEmocional && /Arquétipo de /i.test(visaoEmocional), 'arcano e arquétipo ocupam a mesma página');
     assert.equal((text.match(/Não prevê a data real nem orienta o parto/g) ?? []).length, 1);

@@ -8,6 +8,8 @@ import type {
 } from '../chat/chat-types.js';
 import type { HarmonySuggestionCardData } from '../../landing/ProductResultFrame.js';
 
+import type { NomeComparadoNaJanela } from '../../../../backend/numerology/products/nome-bebe-chat/comparacao-janela.js';
+
 export interface SavedAnalysisCandidateRow {
   nome: string;
   score: number;
@@ -40,6 +42,7 @@ export interface SavedAnalysisPanelData {
   /** Análise do bebê: mesmo painel do chat, no lugar dos blocos do nome de adulto. */
   babyMap?: MapaBebe | null;
   babySelected?: NomeBebeSelecionado | null;
+  babyWindowCandidates?: NomeComparadoNaJanela[];
   /** Nome artístico: mesmo painel do chat, sem comparar com o nome civil. */
   artisticMap?: MapaArtistico | null;
   artisticSelected?: LeituraNomeArtistico | null;

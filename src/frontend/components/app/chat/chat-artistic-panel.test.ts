@@ -174,3 +174,57 @@ it('DEV-505: compara na mesma janela nomes sugeridos e digitados, mesmo com nota
   const marcada = renderToStaticMarkup(createElement(ChatBabyWindowComparison, { mapa: { ...mapa, modoJanela: false }, candidatos }));
   assert.equal(marcada, '');
 });
+
+it('DEV-505: reabre somente nomes da mesma janela persistida, preservando origens sem supor como a lista foi preenchida', async () => {
+  const { montarMapaBebe } = await import('../../../../shared/interactive-engine/ramos/bebe-mapa');
+  const { gerarJanelaDatas } = await import('../../../../backend/numerology/products/nome-bebe-chat/janela');
+  const { nomesSalvosNaJanela, metricasComparacaoJanela } = await import('../../../../backend/numerology/products/nome-bebe-chat/comparacao-janela');
+  const { ChatBabyWindowComparison, LinhasComparacaoBebe } = await import('./ChatBabyWindowComparison');
+  const janela = gerarJanelaDatas('10/08/2027')!;
+  const mapa = montarMapaBebe({ bebeSituacao: 'nao_nasceu', bebeDataTipo: 'prevista', bebeData: janela.centro });
+  const item = (nome: string, grupo: 'seu' | 'menina') => ({ nome, grupo, nota: 50, expressao: 1, bloqueios: [] });
+  const persistido = {
+    escolhido: 'Lua Brisa Teste',
+    janela: { centro: janela.centro, dias: janela.datas.length },
+    seusNomes: [item('Lua Brisa Teste', 'seu')],
+    sugestoes: [item(' LUA BRISA  TESTE ', 'menina'), item('Lia Prado', 'menina')],
+  };
+  const salvos = nomesSalvosNaJanela(persistido, janela);
+  assert.deepEqual(salvos, [{ nome: 'Lua Brisa Teste', fonte: 'lista' }, { nome: 'Lia Prado', fonte: 'sistema' }]);
+  assert.deepEqual(nomesSalvosNaJanela({ ...persistido, janela: { centro: '11/08/2027', dias: 29 } }, janela), []);
+  assert.deepEqual(nomesSalvosNaJanela(null, janela), []);
+  const aberto = renderToStaticMarkup(createElement(LinhasComparacaoBebe, { candidatos: salvos, datas: janela.datas }));
+  assert.match(aberto, /Lua Brisa Teste.+Da lista de vocês/);
+  assert.match(aberto, /Lia Prado.+Sugestão do sistema/);
+  assert.match(aberto, /dias sem bloqueio.+dias favoráveis/);
+  const metricas = metricasComparacaoJanela(salvos[0]!, janela.datas);
+  assert.equal(metricas.total, 29);
+  assert.equal(metricas.favoraveis, 0);
+  assert.equal(metricas.livres, 0);
+  const outraJanela = gerarJanelaDatas('15/06/2027')!;
+  const testeSemBloqueio = metricasComparacaoJanela({ nome: 'Ingrid Silva', fonte: 'sistema' }, outraJanela.datas);
+  assert.ok(testeSemBloqueio.livres > testeSemBloqueio.favoraveis);
+  assert.ok(metricas.menor <= metricas.media && metricas.media <= metricas.maior);
+  assert.match(renderToStaticMarkup(createElement(ChatBabyWindowComparison, { mapa, candidatosSalvos: salvos })), /Comparar os nomes salvos/);
+  assert.equal(renderToStaticMarkup(createElement(ChatBabyWindowComparison, { mapa, candidatosSalvos: salvos.slice(0, 1) })), '');
+});
+
+it('DEV-505: a legenda da estrela artística usa os números do nome escolhido e explica a origem no chat e ao reabrir', () => {
+  const mapa = montarMapaArtistico({ areaArtistica: 'cantor' });
+  const leitura = montarLeituraNomeArtistico('Tália Luar', '14/02/1990', {})!;
+  const render = (origem: typeof mapa.origem, selecionado = leitura) =>
+    renderToStaticMarkup(createElement(ChatArtisticPanel, { mapa: { ...mapa, origem }, selecionado }));
+  for (const html of [render(mapa.origem), render('salva')]) {
+    const legenda = html.match(/<details[^>]*>.*?Como ler a estrela.*?<\/details>/s)?.[0];
+    assert.ok(legenda);
+    for (const { rotulo, numero } of leitura.numeros) {
+      assert.ok(legenda.includes(`${rotulo} ${numero}</dt>`), rotulo);
+    }
+    for (const texto of ['data de nascimento', 'todas as letras', 'vogais', 'Combina Destino e Expressão', 'consoantes']) {
+      assert.ok(legenda.includes(texto), texto);
+    }
+    assert.doesNotMatch(legenda, /<details[^>]+open(?:=|>)/);
+  }
+  const semEscolha = renderToStaticMarkup(createElement(ChatArtisticPanel, { mapa }));
+  assert.doesNotMatch(semEscolha, /Como ler a estrela/);
+});
