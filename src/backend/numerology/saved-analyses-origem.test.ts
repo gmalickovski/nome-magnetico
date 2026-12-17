@@ -78,9 +78,9 @@ describe('DEV-505 · referência civil no resultado artístico salvo', () => {
 
   it('reusa a nota e os números do mesmo cálculo do chat e o nome original da análise', async () => {
     const { buildClientBirthNamePanel } = await import('./birth-name-panel');
-    const { nome, score, expressao, destino } = buildClientBirthNamePanel(civil, '14/02/1990');
+    const { nome, score, expressao, destino, motivacao, missao, impressao } = buildClientBirthNamePanel(civil, '14/02/1990');
     const saved = await panel('proximo');
-    assert.deepEqual(saved.artisticBirth, { nome, score, expressao, destino });
+    assert.deepEqual(saved.artisticBirth, { nome, score, expressao, destino, numeros: [destino, expressao, motivacao, missao, impressao] });
     assert.equal(saved.baseScore, score);
     assert.equal(saved.artisticSelected?.nome, novo);
     assert.equal(saved.artisticSelected?.numeros.find(n => n.rotulo === 'Destino')?.numero, destino);
