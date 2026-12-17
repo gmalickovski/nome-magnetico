@@ -14,6 +14,8 @@ export type PassoChatId =
   | 'subfoco'
   | 'abertura_mudanca'
   | 'preferencias_assinatura'
+  | 'preferencias_manter_social'
+  | 'preferencias_evitar_social'
   | 'prioridade_conflito'
   // DEV-320
   | 'motivo_harmonizacao'

@@ -50,6 +50,8 @@ function percorrer(r: { motivo: string; area?: string; fluxo?: boolean }): Quest
       case 'subfoco': s.subfocoDecidido = true; break;
       case 'abertura_mudanca': s.aberturaMudanca = 'acento_ou_letra'; break;
       case 'preferencias_assinatura': s.preferenciasDecididas = true; break;
+      case 'preferencias_manter_social': s.preferenciasSociais = { manter: true, evitar: false }; break;
+      case 'preferencias_evitar_social': s.preferenciasSociais = { manter: true, evitar: true }; break;
       case 'prioridade_conflito': s.prioridadeConflito = 'nota_mais_alta'; break;
       case 'outros_usos': s.outrosUsosDecididos = true; break;
       default: return feitas;
@@ -72,7 +74,8 @@ describe('DEV-320 · roteiro com motivo', () => {
     const feitas = percorrer({ motivo: 'dia_a_dia' });
     assert.equal(feitas[0], 'motivo_harmonizacao');
     assert.equal(feitas.at(-1), 'outros_usos');
-    assert.equal(feitas.length, 12);
+    assert.equal(feitas.length, 13);
+    assert.deepEqual(feitas.filter((s) => s.startsWith('preferencias_')), ['preferencias_manter_social', 'preferencias_evitar_social']);
     assert.ok(!feitas.some((s) => s.includes('artistic') || s === 'genero_persona'));
   });
 
