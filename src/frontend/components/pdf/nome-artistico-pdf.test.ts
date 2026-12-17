@@ -157,6 +157,11 @@ describe('DEV-329 · NomeArtisticoPDF', () => {
     assert.match(text.split('\f').filter(page => page.trim()).at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
     assert.match(text, /Triângulos? Pessoal/);
     assert.match(text, /Fases da carreira/);
+    const folhas = text.split('\f').map((p) => p.replace(/\s+/g, ' '));
+    const autografo = folhas.find((page) => page.includes('Isso vale para autógrafos.'));
+    assert.ok(autografo);
+    assert.match(autografo, /conjunto visualmente equilibrado.*Em capas e redes, mantenha a mesma grafia/);
+    assert.doesNotMatch(folhas.find((page) => page.includes('Assinatura de e-mail')) ?? '', /conjunto visualmente equilibrado/);
     const corrido = text.replace(/\s+/g, ' ');
     assert.match(corrido, /no Triângulo da Vida.*?reúne as letras do nome artístico.*?L U N A V A L E.*?O Mago · Vontade e Iniciativa/i);
 

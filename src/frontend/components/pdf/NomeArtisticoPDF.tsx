@@ -63,6 +63,7 @@ import {
   type PdfLayoutTheme,
 } from './layout/pdfLayoutTheme';
 import { Card, Chip, H1, H2, H3, H4, Nota, P, SeloParte } from './layout/PDFLayoutBlocks';
+import { PDFChecklistTracado } from './layout/PDFChecklistTracado';
 import { PDFEstrelaNome, PDFEstrelaLegenda } from './shared/PDFEstrelaNome';
 import { PDFAnexosNome } from './shared/PDFAnexosNome';
 import { TrianguloPiramideInline } from './shared/PDFMarkdownRenderer';
@@ -803,9 +804,10 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
             </Text>
             <View style={{ height: 0.8, backgroundColor: '#E2DCCD', marginBottom: 22 }} />
             <View style={{ height: 0.8, backgroundColor: '#E2DCCD', marginBottom: 12 }} />
-            <Nota theme={theme}>
-              Legível, levemente ascendente e sem traços cortantes. Use a mesma forma em autógrafos, capas e redes.
-            </Nota>
+            <PDFChecklistTracado theme={theme} />
+            <P theme={theme} size={9}>
+              Isso vale para autógrafos. Em capas e redes, mantenha a mesma grafia; o desenho à mão não precisa virar a arte digital.
+            </P>
           </Card>
         </View>
 
