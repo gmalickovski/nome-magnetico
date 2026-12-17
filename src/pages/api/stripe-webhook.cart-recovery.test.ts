@@ -25,6 +25,7 @@ const fixtureUserId = 'abf00000-0000-4000-8000-000000000001';
 let notifyOk = true;
 let disputeSubscription: Record<string, unknown> | null = null;
 let refundAmount = 0;
+let capturedAmount = 9800;
 let refundRows: { id: string; amount: number; status: string; charge: string; currency: string }[] = [];
 let refundStored = false;
 let legacy = false;
@@ -33,6 +34,7 @@ let refundWrites = 0;
 const chargebackDeliveries = new Map<string, { token: string; sent: boolean }>();
 let chargebackStoreFailure: 'claim' | 'mark' | null = null;
 const couponChanges: string[][] = [];
+const accessEventCalls: string[] = [];
 let reservationDbUnavailable = false;
 let conversionDbUnavailable = false;
 let subscriptionFailure: 'before-write' | 'after-write' | null = null;
@@ -57,7 +59,7 @@ mock.module('../../backend/payments/stripe', {
     stripe: {
       charges: { retrieve: async (id: string) => id === 'ch_dev476' ? ({
         id, payment_intent: 'pi_dev476', status: 'succeeded', currency: 'brl',
-        amount_captured: 9800, amount_refunded: refundAmount, refunded: refundAmount === 9800,
+        amount: 9800, amount_captured: capturedAmount, amount_refunded: refundAmount, refunded: refundAmount === capturedAmount,
       }) : ({ metadata: { product_type: 'nome_bebe', user_id: fixtureUserId } }) },
       refunds: { retrieve: async (id: string) => ({ ...refundRows.find(r => r.id === id), payment_intent: 'pi_dev476' }), async *list() { if (refundsUnavailable) throw new Error('fixture Stripe read failed'); for (const row of refundRows) yield { ...row, payment_intent: 'pi_dev476' }; } },
       paymentIntents: {
@@ -149,7 +151,7 @@ mock.module('../../backend/notifications/notify', {
       notifyCalls.push({ event, payload });
       return notifyOk;
     },
-    publishAccessAttributes: async () => true,
+    publishAccessAttributes: async ({event}: {event: string}) => { accessEventCalls.push(event); return true; },
   },
 });
 
@@ -296,6 +298,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     chargebackDeliveries.clear();
     chargebackStoreFailure = null;
     couponChanges.length = 0;
+    accessEventCalls.length = 0;
     reservationDbUnavailable = false;
     conversionDbUnavailable = false;
     subscriptionFailure = null;
@@ -822,14 +825,26 @@ describe('DEV-476 · integridade de acesso em reembolsos Stripe', () => {
       : { object: 'refund', id: 're_resto', charge: 'ch_dev476', payment_intent: 'pi_dev476' } },
   });
   beforeEach(() => {
-    refundAmount = 0; refundRows = []; refundStored = false; legacy = false;
-    refundsUnavailable = false; refundWrites = 0; notifyCalls.length = 0; sentryCalls.length = 0;
+    refundAmount = 0; capturedAmount = 9800; refundRows = []; refundStored = false; legacy = false;
+    refundsUnavailable = false; refundWrites = 0; notifyCalls.length = 0; accessEventCalls.length = 0; sentryCalls.length = 0;
   });
   it('um reembolso parcial não revoga acesso ou envia confirmação', async () => {
     refundAmount = 4800; refundRows = [partial]; constructedEvent = event('charge.refunded');
-    assert.equal((await dispatchWebhook()).status, 200);
+    for (let i = 0; i < 2; i++) assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal(refundStored, false);
     assert.equal(refundWrites, 0);
     assert.deepEqual(notifyCalls, []);
+    assert.deepEqual(accessEventCalls, []);
+  });
+  it('usa o total capturado, não o valor autorizado, sem confiar no snapshot', async () => {
+    capturedAmount = 8000; refundAmount = 8000;
+    refundRows = [{ ...partial, amount: 8000 }];
+    constructedEvent = event('charge.refunded'); // snapshot antigo continua parcial
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal(refundStored, true);
+    assert.equal(refundWrites, 1);
+    assert.deepEqual(notifyCalls, []);
+    assert.deepEqual(accessEventCalls, []);
   });
   it('um total aparente com parte pendente, requerendo ação, falha ou cancelada preserva acesso', async () => {
     refundAmount = 9800; constructedEvent = event('charge.refunded');

@@ -1,10 +1,13 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
+import { BlogHeader } from '../frontend/components/blog/BlogHeader';
+import { LandingFooter } from '../frontend/components/landing/LandingFooter';
 
 Astro.response.status = 404;
 ---
 <BaseLayout title="Página não encontrada" noIndex>
-  <main class="mx-auto min-h-screen max-w-2xl px-6 py-20 sm:py-28">
+  <BlogHeader client:load />
+  <main class="mx-auto max-w-2xl px-6 pt-[120px] pb-16 sm:pt-[124px] lg:pt-[134px]">
     <p class="text-sm font-semibold tracking-wide text-[#D4AF37]">Erro 404</p>
     <h1 class="my-4 font-cinzel text-3xl font-bold sm:text-4xl">Página não encontrada</h1>
     <p>Confira o endereço ou procure outro artigo no blog.</p>
@@ -18,4 +21,5 @@ Astro.response.status = 404;
       <a href="/analise-gratuita">Análise gratuita</a>
     </nav>
   </main>
+  <LandingFooter />
 </BaseLayout>
