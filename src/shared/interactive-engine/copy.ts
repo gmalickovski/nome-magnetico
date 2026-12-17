@@ -135,8 +135,8 @@ export const NOME_MAGNETICO_COPY = {
   },
   ctaFormulario: 'Ver sugestões para o meu nome',
   vitrineSugestoes: {
-    eyebrow: 'SUAS OPÇÕES DE ASSINATURA',
-    titulo: 'Escolha a Assinatura Que Mais Combina Com Você',
+    eyebrow: 'SUAS OPÇÕES DE NOME',
+    titulo: 'Escolha o Nome Que Mais Combina Com Você',
     subtituloTemplate:
       'Toque em cada opção abaixo para comparar a nota alcançada, a Expressão alinhada ao seu Destino {{destino}} e como ela apoia o seu momento atual.',
     selosMetodo: {
@@ -154,8 +154,8 @@ export const NOME_MAGNETICO_COPY = {
       autoestima_expressao:
         'Destrava uma presença firme e natural para você se posicionar todos os dias.',
     } satisfies Record<AreaFocoNomeMagnetico, string>,
-    botaoEscolherPadrao: 'Escolher Esta Assinatura',
-    botaoEscolherAtivo: 'Assinatura Escolhida Para o Meu Guia',
+    botaoEscolherPadrao: 'Escolher Este Nome',
+    botaoEscolherAtivo: 'Nome Escolhido Para o Meu Guia',
   },
   drawerRefinamento: {
     gatilho: 'Quero ver outras sugestões de nome',

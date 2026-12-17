@@ -107,17 +107,17 @@ export const NOME_SOCIAL_COPY: NichePageCopy = {
     {
       question: 'Quantos nomes posso avaliar?', // [TEXTO]
       answer:
-        'Você recebe 3 sugestões iniciais, pode pedir até 6 novas ao sistema e testar até 5 nomes seus. O acesso vale por 30 dias, com pagamento único e sem renovação automática, e você faz as análises por conta própria, na hora que quiser.', // [TEXTO]
+        'O sistema pode mostrar até 3 sugestões iniciais. Você pode pedir até 6 novas e testar até 5 nomes seus. O acesso vale por 30 dias, com pagamento único e sem renovação automática, e você faz as análises por conta própria, na hora que quiser.', // [TEXTO]
     },
     {
       question: 'As sugestões têm bloqueios?', // [TEXTO]
       answer:
-        'Sim. Toda sugestão gerada pelo sistema passa pela verificação de zero sequências repetidas (3 ou mais números iguais) no Triângulo da Vida, o cálculo principal. Os triângulos Pessoal, Social e Destino entram como leitura complementar no PDF. Os nomes que você digita mostram a análise completa, inclusive se houver bloqueio.', // [TEXTO]
+        'Não. Quando encontra opções que passam pelos filtros, o sistema só mostra sugestões sem bloqueios no Triângulo da Vida, o cálculo principal. Os triângulos Pessoal, Social e Destino entram como leitura complementar no PDF. Os nomes que você digita mostram a análise completa, inclusive se houver bloqueio.', // [TEXTO]
     },
   ],
   finalCta: {
     eyebrow: 'Comece Agora', // [TEXTO]
-    title: 'Sua nova assinatura começa com uma conversa', // [TEXTO]
+    title: 'Seu nome harmonizado começa com uma conversa', // [TEXTO]
     description:
       'Abra o chat já no caminho do Nome Social, confirme seus dados de nascimento e compare na hora as versões do seu nome, cada uma com nota de 0 a 100.', // [TEXTO]
     ctaLabel: 'Harmonizar Meu Nome Agora', // [TEXTO]

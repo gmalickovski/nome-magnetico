@@ -102,3 +102,13 @@ describe('DEV-339 · Páginas de nicho (Nome Social, Nome Artístico, Nome do Be
 
   });
 });
+
+it('DEV-373 · FAQ social não inverte a resposta nem promete sempre três opções', () => {
+  const bloqueios = NOME_SOCIAL_COPY.faq.find(({ question }) => question === 'As sugestões têm bloqueios?');
+  assert.match(bloqueios?.answer ?? '', /^Não\..*Triângulo da Vida/);
+  assert.match(bloqueios?.answer ?? '', /Pessoal, Social e Destino.*leitura complementar/);
+  assert.match(bloqueios?.answer ?? '', /nomes que você digita.*se houver bloqueio/);
+  const quantidade = NOME_SOCIAL_COPY.faq.find(({ question }) => question === 'Quantos nomes posso avaliar?');
+  assert.match(quantidade?.answer ?? '', /até 3 sugestões iniciais.*até 6 novas.*até 5 nomes/);
+  assert.equal(NOME_SOCIAL_COPY.finalCta.title, 'Seu nome harmonizado começa com uma conversa');
+});

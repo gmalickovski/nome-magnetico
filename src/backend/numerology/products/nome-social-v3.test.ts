@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   gerarCandidatosComNivel,
   gerarCorteNoMeio,
+  gerarExplicacaoSugestao,
   analisarNomesSocial,
   analisarNomeSocial,
   etapaDoNivel,
@@ -147,5 +148,25 @@ describe('DEV-186 · Gerador em 3 Etapas e Regras v3', () => {
         assert.notEqual(item.etapa, 3, `Candidato ${item.nomeCompleto} não deve ser da Etapa 3`);
       }
     });
+  });
+});
+
+describe('DEV-373 · nome e assinatura têm sentidos distintos', () => {
+  it('usa nome na explicação da grafia, sem remover a menção ao ato de assinar', () => {
+    const explicacao = gerarExplicacaoSugestao('Lidia Nuvem', 'Lidia Neblina', 1);
+    assert.match(explicacao, /grafia do nome/);
+    assert.match(explicacao, /vale para a assinatura e o uso diário/);
+    const grafiaUnica = gerarExplicacaoSugestao('Áâéêí Óôõú', 'Lidia Neblina', 1);
+    assert.match(grafiaUnica, /deixa seu nome mais pessoal/);
+  });
+
+  it('chama de nome atual a linha de base que vem da grafia informada', () => {
+    const resultado = analisarNomesSocial(['Lidia Nuvem'], 'Lidia Ficticia Neblina', '17/03/1994', {
+      assinaturaAtual: 'Lidia Nuvem',
+      somenteCandidatosInformados: true,
+    });
+    const base = [...resultado.nomesCandidatos, ...(resultado.comparacao ?? [])]
+      .find((candidato) => candidato.nomeCompleto === 'Lidia Nuvem');
+    assert.equal(base?.explicacao, 'Seu nome atual (linha de base para comparação).');
   });
 });

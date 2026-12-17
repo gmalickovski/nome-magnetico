@@ -791,11 +791,11 @@ export function gerarExplicacaoSugestao(
   } else if (sugPartes.length < origPartes.length) {
     texto = `Adotamos a forma encurtada "${sugestao}", eliminando sequências no Triângulo da Vida e alinhando sua Expressão com seu Destino.`;
   } else {
-    texto = `Ajustamos a estrutura da assinatura para eliminar bloqueios e harmonizar sua Expressão com seu Destino.`;
+    texto = `Ajustamos a grafia do nome para eliminar bloqueios e harmonizar sua Expressão com seu Destino.`;
   }
 
   if (ortografia < 80) {
-    texto += ' Grafia propositalmente única: deixa sua assinatura mais pessoal e mais difícil de imitar.';
+    texto += ' Grafia propositalmente única: deixa seu nome mais pessoal.';
   } else {
     texto += ' A grafia vale para a assinatura e o uso diário; seus documentos não mudam.';
   }
@@ -1555,7 +1555,7 @@ export function analisarNomesSocial(
         temAcentoAdicionado: contarAcentos(n) > acentosNascimento,
         quantidadeSobrenomes: contarSobrenomesSignificativos(n),
         explicacao: isAssinaturaAtual
-          ? 'Sua assinatura atual (linha de base para comparação).'
+          ? 'Seu nome atual (linha de base para comparação).'
           : 'Nome sugerido por você.',
       };
     });

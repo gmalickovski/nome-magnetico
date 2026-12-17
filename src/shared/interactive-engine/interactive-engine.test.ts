@@ -320,3 +320,11 @@ describe('DEV-235 · Motor Interativo JEV (@typesafe-ai/sdk) + Filtros Mobile-Fi
     }
   });
 });
+
+it('DEV-373 · o explorador nomeia o que a pessoa está escolhendo para o guia', () => {
+  const copy = NOME_MAGNETICO_COPY.vitrineSugestoes;
+  assert.equal(copy.eyebrow, 'SUAS OPÇÕES DE NOME');
+  assert.equal(copy.titulo, 'Escolha o Nome Que Mais Combina Com Você');
+  assert.equal(copy.botaoEscolherPadrao, 'Escolher Este Nome');
+  assert.equal(copy.botaoEscolherAtivo, 'Nome Escolhido Para o Meu Guia');
+});
