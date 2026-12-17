@@ -314,3 +314,35 @@ it('DEV-505: PDF usa blocos reais sem prometer disponibilidade do nome', async (
   assert.match(kit, /Cartão para compartilhar/);
   assert.match(paginas.join(' '), /Onde usar: Redes sociais · Documentos/);
 });
+
+it('DEV-505: omite imagem não respondida e distingue opções com mesma Expressão pela técnica salva', async () => {
+  assertPdfOfflineHarnessReady();
+  const civil = 'Ana Vale Silva';
+  const perfil = { motivo: 'artistico', tipoNomeArtistico: 'proximo', areaArtistica: 'cantor' };
+  const opcoes = gerarNomesArtisticos({ nomeNascimento: civil, dataNascimento: '14/02/1990', perfil });
+  const proximos = opcoes.proximos.filter(({ nomeCompleto }) => ['Vale', 'Wale'].includes(nomeCompleto));
+  assert.deepEqual(proximos.map(({ expressao, tecnica }) => [expressao, tecnica]), [[6, 'prenome'], [6, 'grafia']]);
+  const text = pdfToText(await renderToBuffer(React.createElement(NomeArtisticoPDF, {
+    analysis: {
+      nome_completo: civil, data_nascimento: '1990-02-14', product_type: 'nome_social',
+      nome_harmonizado: 'Vale', created_at: '2026-12-07T12:00:00Z',
+      frequencias_numeros: { perfilChat: perfil, nomesArtisticos: {
+        escolhido: 'Vale', proximos: proximos.map(({ nomeCompleto, tecnica, expressao, score }) => ({
+          nome: nomeCompleto, nota: score, expressao, tecnica, secao: 'proximo',
+        })), novos: [],
+      } },
+    } as any,
+  }) as any));
+  const paginas = text.split('\f').map(p => p.replace(/\s+/g, ' '));
+  const resumo = paginas.find(p => p.includes('O nome escolhido para o palco'));
+  assert.ok(resumo);
+  assert.doesNotMatch(resumo, /\bautêntica\b|com imagem/i);
+  const ficha = paginas.find(p => p.includes('O artista por trás do nome'));
+  assert.ok(ficha);
+  assert.doesNotMatch(ficha, /\bImagem\b/i);
+  const parte4 = paginas.find(p => p.includes('Prenome isolado'));
+  assert.ok(parte4);
+  assert.match(parte4, /Vale.{0,70}Técnica: Prenome isolado/);
+  assert.match(parte4, /Wale.{0,70}Técnica: Grafia artística/);
+  assert.equal((parte4.match(/Referência do método: Expressão 6/g) ?? []).length, 2);
+});
