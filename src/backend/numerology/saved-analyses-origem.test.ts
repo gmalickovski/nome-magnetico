@@ -47,3 +47,56 @@ describe('DEV-317 · card do nome de nascimento', () => {
     assert.equal(nasc[0]!.canDelete, false);
   });
 });
+
+describe('DEV-505 · referência civil no resultado artístico salvo', () => {
+  const civil = 'Tália Monteverde';
+  const novo = 'Tália Luar';
+  async function panel(
+    tipoNomeArtistico?: string,
+    options: { data?: string; nome?: string; proximos?: string[]; novos?: string[] } = {},
+  ) {
+    const { buildSavedAnalysesItems } = await import('./saved-analyses-view');
+    const escolhido = options.nome ?? novo;
+    const analysis = {
+      id: 'artistico-505', user_id: 'u', product_type: 'nome_social' as const, is_free: false,
+      status: 'complete', nome_completo: civil, data_nascimento: options.data ?? '1990-02-14',
+      created_at: '2026-12-17T12:00:00Z', score_version: 'v3', bloqueios: [],
+      frequencias_numeros: {
+        selectedNomeSocial: escolhido,
+        perfilChat: { motivo: 'artistico', areaArtistica: 'cantor', tipoNomeArtistico },
+        nomesArtisticos: {
+          escolhido, proximos: options.proximos?.map(nome => ({ nome, secao: 'proximo' })) ?? [],
+          novos: options.novos?.map(nome => ({ nome, secao: 'novo' })) ?? [],
+        },
+      },
+    };
+    const itens = buildSavedAnalysesItems([analysis as unknown as Parameters<typeof buildSavedAnalysesItems>[0][number]], {
+      isAdmin: false, profileBirthName: 'Perfil Alterado Depois', profileBirthDate: '1980-03-17',
+    });
+    return itens.find(i => i.id === analysis.id)!.panelData;
+  }
+
+  it('reusa a nota e os números do mesmo cálculo do chat e o nome original da análise', async () => {
+    const { buildClientBirthNamePanel } = await import('./birth-name-panel');
+    const { nome, score, expressao, destino } = buildClientBirthNamePanel(civil, '14/02/1990');
+    const saved = await panel('proximo');
+    assert.deepEqual(saved.artisticBirth, { nome, score, expressao, destino });
+    assert.equal(saved.baseScore, score);
+    assert.equal(saved.artisticSelected?.nome, novo);
+    assert.equal(saved.artisticSelected?.numeros.find(n => n.rotulo === 'Destino')?.numero, destino);
+  });
+
+  it('em “ambos”, só restaura o comparativo se o escolhido veio da seção de nomes próximos', async () => {
+    assert.equal((await panel('ambos', { proximos: ['  TÁLIA   LUAR  '] })).artisticBirth?.nome, civil);
+    assert.equal((await panel('ambos', { novos: [novo] })).artisticBirth, null);
+    assert.equal((await panel('ambos')).artisticBirth, null);
+  });
+
+  it('não infere comparação para o nome novo, legado ambíguo, data inválida ou mesma grafia', async () => {
+    assert.equal((await panel('diferente', { proximos: [novo] })).artisticBirth, null);
+    assert.equal((await panel('proximo', { novos: [novo] })).artisticBirth, null);
+    assert.equal((await panel()).artisticBirth, null);
+    assert.equal((await panel('proximo', { data: '1990-02-31' })).artisticBirth, null);
+    assert.equal((await panel('proximo', { nome: civil })).artisticBirth, null);
+  });
+});

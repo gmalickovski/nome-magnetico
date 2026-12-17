@@ -8,6 +8,7 @@ import { resolveRadarContext as extractSocialContext } from '../../shared/intera
 
 import type { Analysis } from '../db/analyses';
 import { avaliarNome } from './score';
+import { calcularCincoNumeros } from './numbers';
 import { getScoreVersion } from './score-version';
 import { notaV3Atual } from './score-atual';
 import { avaliarCompatibilidade } from './harmonization';
@@ -18,6 +19,7 @@ import { analisarNomeRegistradoBebe } from './products/nome-bebe-chat';
 import { montarLeituraNomeBebe, montarMapaBebe } from '../../shared/interactive-engine/ramos/bebe-mapa';
 import { perfilBebeSalvo } from '../../shared/nome-bebe/analise-salva';
 import { nomeBebeFoiDigitado, nomeBebeFoiSugerido } from '../../shared/nome-bebe/origem-no-calendario';
+import { dataPtValida } from '../../shared/interactive-engine/ramos/bebe';
 import type { NomesBebePersistidos } from '../../shared/chat-analysis-persist';
 import { calendarioDoNome } from './products/nome-bebe-chat';
 import { gerarJanelaDatas } from './products/nome-bebe-chat/janela';
@@ -305,17 +307,51 @@ function buildBabyPanel(
   };
 }
 
+/**
+ * A referência civil deve vir da linha original, nunca do perfil atual.
+ * Nome novo ou legado ambíguo não ganha uma comparação por inferência.
+ */
+function buildSavedArtisticBirthReference(
+  perfil: EntradaMapaArtistico,
+  civil: string | null,
+  nomeEscolhido: string,
+  dataPt: string,
+  nomesSalvos: unknown,
+): SavedAnalysisPanelData['artisticBirth'] {
+  if (!civil || !dataPtValida(dataPt) || perfil.tipoNomeArtistico === 'diferente') return null;
+  const chave = (nome: string) => nome.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+  const escolhido = chave(nomeEscolhido);
+  if (!escolhido || chave(civil) === escolhido) return null;
+  const nomes = nomesSalvos && typeof nomesSalvos === 'object'
+    ? nomesSalvos as { proximos?: unknown; novos?: unknown }
+    : null;
+  const incluiEscolhido = (lista: unknown) => Array.isArray(lista) && lista.some(item =>
+    item && typeof item.nome === 'string' && chave(item.nome) === escolhido);
+  if (incluiEscolhido(nomes?.novos) ||
+      (perfil.tipoNomeArtistico !== 'proximo' && !incluiEscolhido(nomes?.proximos))) return null;
+  // As mesmas fontes da referência do chat, sem recalcular o potencial de cada análise salva.
+  const { score_v3: score } = avaliarNome(civil, dataPt);
+  const { expressao, destino } = calcularCincoNumeros(civil, dataPt);
+  if (!Number.isFinite(score) || score < 0 || score > 100 ||
+      expressao == null || !Number.isInteger(expressao) || expressao < 1 ||
+      destino == null || !Number.isInteger(destino) || destino < 1) return null;
+  return { nome: civil, score, expressao, destino };
+}
+
 /** Nome artístico: o mesmo painel do chat (perfil artístico e leitura do nome escolhido). */
 function buildArtisticPanel(
   perfil: EntradaMapaArtistico,
   nome: string,
   dataPt: string,
   score: number | null,
+  nomeCivil: string | null,
+  nomesSalvos: unknown,
 ): { cardData: HarmonySuggestionCardData; panelData: SavedAnalysisPanelData } | null {
   const leitura = montarLeituraNomeArtistico(nome, dataPt, perfil);
   if (!leitura) return null;
   const numero = (rotulo: string) => leitura.numeros.find((n) => n.rotulo === rotulo)!.numero;
   const nota = score ?? leitura.nota;
+  const artisticBirth = buildSavedArtisticBirthReference(perfil, nomeCivil, nome, dataPt, nomesSalvos);
   return {
     cardData: {
       nome,
@@ -347,7 +383,8 @@ function buildArtisticPanel(
       readingSummary: null,
       showReadingSummary: false,
       chosenScore: nota,
-      baseScore: nota,
+      baseScore: artisticBirth?.score ?? nota,
+      artisticBirth,
       artisticMap: { ...montarMapaArtistico(perfil), origem: 'salva' },
       artisticSelected: { ...leitura, nota },
     },
@@ -571,7 +608,7 @@ export function buildSavedAnalysesItems(
       }
     } else if (a.status === 'complete' && perfilArtistico && dataPt) {
       try {
-        const painel = buildArtisticPanel(perfilArtistico, nomeExibido, dataPt, score);
+        const painel = buildArtisticPanel(perfilArtistico, nomeExibido, dataPt, score, a.nome_completo?.trim() || null, freqData?.nomesArtisticos);
         if (painel) ({ cardData, panelData } = painel);
       } catch (err) {
         console.warn('[saved-analyses-view] Erro ao montar o painel artístico:', a.id, err);
