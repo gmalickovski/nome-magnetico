@@ -64,6 +64,7 @@ export interface DashboardHeroSlide {
   dateLabel: string;
   resultadoHrefOverride?: string;
   pdfAnalysisId?: string;
+  pdfPath?: 'artistico';
   checklistAnalysisId?: string;
   birthRadarAxes?: RadarAxesData;
   harmonizedRadarAxes?: RadarAxesData | null;
@@ -708,7 +709,7 @@ export function AppDashboard(props: AppDashboardProps) {
                     analysisId={pdfAnalysisId}
                     productType={activeSlide.productType}
                     isFree={activeSlide.isFree}
-                    forceFreePdf={Boolean(activeSlide.isFree || !hasDistinctHarmonizedName)}
+                    forceFreePdf={Boolean(activeSlide.isFree || (!hasDistinctHarmonizedName && activeSlide.pdfPath !== 'artistico'))}
                     label="Baixar PDF"
                     showLabel
                     showFab={false}

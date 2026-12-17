@@ -348,3 +348,33 @@ describe('DEV-359 · bebê registrado: harmonização com a lógica do Nome Soci
     assert.deepEqual(harmonizarNomeRegistradoBebe(REGISTRADO, '31/02/2026'), []);
   });
 });
+
+describe('DEV-505 · nome digitado após sugestões', () => {
+  it('analisa a grafia exata e devolve nota baixa e bloqueios nos dois modos', async () => {
+    const { POST } = await import('../../../../pages/api/baby-names.ts');
+    const post = (body: unknown) => POST({
+      request: new Request('http://127.0.0.1/api/baby-names', { method: 'POST', body: JSON.stringify(body) }),
+      clientAddress: '127.0.0.1',
+    } as Parameters<typeof POST>[0]);
+    for (const [situacao, data, data_tipo, dias] of [
+      ['nasceu_registrado', '10/08/2026', undefined, 1],
+      ['nao_nasceu', '10/08/2027', 'prevista', 29],
+    ] as const) {
+      const nome = 'Lua Brisa';
+      const resposta = await post({ situacao, data, data_tipo, nome_manual: nome, sobrenomes: ['Monte Vale'] });
+      assert.equal(resposta.status, 200);
+      const result = await resposta.json();
+      const [item] = result.seusNomes;
+      assert.equal(item.nomeCompleto, nome);
+      assert.equal(item.origem, 'manual');
+      assert.equal(item.score, avaliarCandidatoLivre(nome, data).score);
+      assert.ok(item.score < 70);
+      assert.ok(item.bloqueios.some((b: { codigo: string }) => b.codigo === '777'));
+      assert.equal(item.diasTotal, dias);
+      assert.equal(item.calendario?.length, dias === 29 ? dias : undefined);
+      assert.deepEqual(result.sugestoes, []);
+    }
+    const invalid = await post({ situacao: 'nao_nasceu', data: '31/02/2027', nome_manual: 'Lua Brisa' });
+    assert.equal(invalid.status, 400);
+  });
+});

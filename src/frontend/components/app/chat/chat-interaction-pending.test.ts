@@ -40,3 +40,21 @@ describe('isInteractionPending', () => {
     assert.equal(isInteractionPending(m, 'nome_nascimento', {}, false), true);
   });
 });
+
+import { canToggleChatChoice, toggleChatChoice } from './chat-interaction-pending.js';
+
+it('opção exclusiva substitui incompatíveis sem bloquear a troca no limite', () => {
+  for (const exclusive of ['sob_nenhum', 'tanto_faz', 'nenhum_outro']) {
+    assert.equal(canToggleChatChoice(['x', 'y'], exclusive, 2), true);
+    assert.deepEqual(toggleChatChoice(['x', 'y'], exclusive, 2), [exclusive]);
+    assert.deepEqual(toggleChatChoice([exclusive], 'x', 2), ['x']);
+    assert.deepEqual(toggleChatChoice([exclusive], exclusive, 2), []);
+  }
+});
+
+it('só limita novas escolhas compatíveis e permite desmarcar no limite', () => {
+  const current = ['a', 'b'];
+  assert.equal(toggleChatChoice(current, 'c', 2), current);
+  assert.equal(canToggleChatChoice(current, 'c', 2), false);
+  assert.deepEqual(toggleChatChoice(current, 'a', 2), ['b']);
+});

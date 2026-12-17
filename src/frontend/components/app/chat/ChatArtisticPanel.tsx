@@ -1,3 +1,4 @@
+import { rotuloRelacaoComDestino } from '../../../../shared/interactive-engine/ramos/artistico-rotulos';
 import { ChatPathTriangle } from './ChatPathTriangle';
 import { ProductHarmonyStar } from '../../landing/ProductResultFrame';
 import React from 'react';
@@ -10,10 +11,8 @@ import type { LeituraNomeArtistico, MapaArtistico } from '../../../../shared/int
  * a leitura do nome escolhido continua voltada ao palco.
  */
 
-const SINTONIA: Record<LeituraNomeArtistico['sintonia'], { rotulo: string; cor: string }> = {
-  favoravel: { rotulo: 'Em harmonia com o seu Destino', cor: 'text-emerald-400' },
-  neutro: { rotulo: 'Relação neutra com o seu Destino', cor: 'text-amber-300' },
-  desfavoravel: { rotulo: 'Tensão Vibracional com o seu Destino', cor: 'text-red-400' },
+const COR_SINTONIA: Record<LeituraNomeArtistico['sintonia'], string> = {
+  favoravel: 'text-emerald-400', neutro: 'text-amber-300', desfavoravel: 'text-red-400',
 };
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: React.ReactNode }) {
@@ -35,7 +34,7 @@ function NomeEscolhido({ leitura, personagem }: { leitura: LeituraNomeArtistico;
       >
         <ProductHarmonyStar play variant="birth-only" birthName={leitura.nome}
           birthScore={leitura.nota} birthNums={leitura.numeros.map(n => n.numero)} />
-        <p className={`text-xs ${SINTONIA[leitura.sintonia].cor}`}>{SINTONIA[leitura.sintonia].rotulo}</p>
+        <p className={`text-xs ${COR_SINTONIA[leitura.sintonia]}`}>{rotuloRelacaoComDestino(leitura.sintonia)}</p>
       </ReadingTopicCard>
 
       <ChatPathTriangle nome={leitura.nome} />

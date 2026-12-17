@@ -4,6 +4,7 @@ interface CompatibilityBadgeProps {
   compatibilidade: Compat;
   size?: 'sm' | 'md';
   showTooltip?: boolean;
+  rotulo?: string;
 }
 
 interface CompatConfig {
@@ -47,6 +48,7 @@ export default function CompatibilityBadge({
   compatibilidade,
   size = 'md',
   showTooltip = false,
+  rotulo,
 }: CompatibilityBadgeProps) {
   const { label, className, title, description } = CONFIG[compatibilidade] ?? CONFIG.neutro;
   const padding = size === 'sm' ? 'px-2 py-0.5 text-xs' : 'px-3 py-1 text-sm';
@@ -55,7 +57,7 @@ export default function CompatibilityBadge({
   return (
     <span className="relative group/compat inline-block">
       <span className={`inline-flex items-center gap-1 rounded-full font-medium ${padding} ${className} ${showTooltip ? 'cursor-default' : ''}`}>
-        {label}
+        {rotulo ?? label}
         {showTooltip && <span className="opacity-50 text-[10px]">ⓘ</span>}
       </span>
 

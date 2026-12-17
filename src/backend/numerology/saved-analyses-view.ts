@@ -1,3 +1,4 @@
+import { rotuloRelacaoComDestino } from '../../shared/interactive-engine/ramos/artistico-rotulos';
 import { resolveRadarContext as extractSocialContext } from '../../shared/interactive-engine/radar-context';
 /**
  * Helper SSR que prepara a lista ordenada (mais recente primeiro) de análises
@@ -16,6 +17,8 @@ import { analisarNomeSocial } from './products/nome-social';
 import { analisarNomeRegistradoBebe } from './products/nome-bebe-chat';
 import { montarLeituraNomeBebe, montarMapaBebe } from '../../shared/interactive-engine/ramos/bebe-mapa';
 import { perfilBebeSalvo } from '../../shared/nome-bebe/analise-salva';
+import { nomeBebeFoiDigitado, nomeBebeFoiSugerido } from '../../shared/nome-bebe/origem-no-calendario';
+import type { NomesBebePersistidos } from '../../shared/chat-analysis-persist';
 import { calendarioDoNome } from './products/nome-bebe-chat';
 import { gerarJanelaDatas } from './products/nome-bebe-chat/janela';
 import { NOTA_MINIMA_NOME_LIVRE, NOTA_MINIMA_NOME_NOVO } from './products/shared/avaliar-candidato';
@@ -226,6 +229,7 @@ function buildBabyPanel(
   perfil: NonNullable<ReturnType<typeof perfilBebeSalvo>>,
   nome: string,
   score: number | null,
+  nomesBebe?: NomesBebePersistidos | null,
 ): { cardData: HarmonySuggestionCardData; panelData: SavedAnalysisPanelData } | null {
   const chave = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
   const registrado = perfil.bebeSituacao === 'nasceu_registrado';
@@ -243,9 +247,9 @@ function buildBabyPanel(
   // Data prevista: o mesmo calendário dos dias possíveis do parto que o chat mostra.
   const janela =
     perfil.bebeSituacao === 'nao_nasceu' && perfil.bebeDataTipo === 'prevista' ? gerarJanelaDatas(data) : null;
-  const dosPais = (perfil.bebeNomesPais ?? []).some((n) => chave(n) === chave(nome.split(/\s+/)[0] ?? ''));
+  const pisoJanela = nomeBebeFoiSugerido(nome, nomesBebe) ? NOTA_MINIMA_NOME_NOVO : NOTA_MINIMA_NOME_LIVRE;
   const calendario = janela
-    ? calendarioDoNome(nome, janela.datas, dosPais ? NOTA_MINIMA_NOME_LIVRE : NOTA_MINIMA_NOME_NOVO)
+    ? calendarioDoNome(nome, janela.datas, pisoJanela)
     : undefined;
 
   return {
@@ -288,7 +292,7 @@ function buildBabyPanel(
         registrado: base && leituraBase ? { leitura: leituraBase, nota: base.score } : undefined,
         rotulo: registrado
           ? harmonizado
-            ? 'Forma harmonizada'
+            ? nomeBebeFoiDigitado(nome, nomesBebe) ? 'Nome testado por você' : 'Forma harmonizada'
             : 'Nome registrado'
           : perfil.bebeSituacao === 'nao_nasceu'
             ? 'Nome escolhido para o bebê'
@@ -313,7 +317,9 @@ function buildArtisticPanel(
     cardData: {
       nome,
       score: nota,
-      compatibilidade: mapCompat(leitura.sintonia),
+      compatibilidade: leitura.sintonia,
+      rotuloCompatibilidade: rotuloRelacaoComDestino(leitura.sintonia),
+      afinidadeArea: leitura.afinidade.nivel,
       expressao: numero('Expressão'),
       destino: numero('Destino'),
       motivacao: numero('Motivação'),
@@ -554,7 +560,7 @@ export function buildSavedAnalysesItems(
 
     if (a.status === 'complete' && perfilBebe) {
       try {
-        const painel = buildBabyPanel(perfilBebe, nomeExibido, score);
+        const painel = buildBabyPanel(perfilBebe, nomeExibido, score, freqData?.nomesBebe);
         if (painel) ({ cardData, panelData } = painel);
       } catch (err) {
         // Sem leitura do bebê o card fica sem painel: nunca cai no painel de adulto.

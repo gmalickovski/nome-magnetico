@@ -52,3 +52,19 @@ export function chatProgressSteps(state: {
   }
   return { currentStep: completed, totalSteps: completed + Math.max(0, questionsLeft) + 1 };
 }
+
+const EXCLUSIVE_CHOICES = new Set(['sob_nenhum', 'tanto_faz', 'nenhum_outro']);
+
+export function toggleChatChoice(
+  current: string[], id: string, maxSelect?: number,
+): string[] {
+  if (current.includes(id)) return current.filter((selection) => selection !== id);
+  if (EXCLUSIVE_CHOICES.has(id)) return [id];
+  const compatible = current.filter((selection) => !EXCLUSIVE_CHOICES.has(selection));
+  if (maxSelect !== undefined && compatible.length >= maxSelect) return current;
+  return [...compatible, id];
+}
+
+export function canToggleChatChoice(current: string[], id: string, maxSelect?: number): boolean {
+  return toggleChatChoice(current, id, maxSelect) !== current;
+}

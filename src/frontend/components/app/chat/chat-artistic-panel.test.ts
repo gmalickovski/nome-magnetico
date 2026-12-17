@@ -95,3 +95,22 @@ it('distingue previsão e simulação temporária, sem chamar resultado salvo de
   assert.ok(!semData.includes('harmony-star-svg'));
   for (const html of [unico, janela, semData]) assert.ok(html.includes('data-nm-zoom-triangulo'));
 });
+
+it('DEV-505: cores do Bebê são atribuídas à grafia certa quando existe harmonização', async () => {
+  const { montarMapaBebe, montarLeituraNomeBebe } = await import('../../../../shared/interactive-engine/ramos/bebe-mapa');
+  const { harmonizarNomeRegistradoBebe } = await import('../../../../backend/numerology/products/nome-bebe-chat');
+  const { ChatBabyMapPanel } = await import('./ChatBabyMapPanel');
+  const data = '08/09/2026';
+  const nome = 'Lucas Rocha Prado';
+  const harmonizado = harmonizarNomeRegistradoBebe(nome, data)[0]!;
+  const perfil = { bebeSituacao: 'nasceu_registrado', bebeData: data, bebeNomeRegistrado: nome };
+  const leituraRg = montarLeituraNomeBebe(nome, perfil)!;
+  const leitura = montarLeituraNomeBebe(harmonizado.nomeCompleto, perfil)!;
+  const html = renderToStaticMarkup(createElement(ChatBabyMapPanel, { mapa: montarMapaBebe(perfil),
+    selecionado: { leitura, nota: harmonizado.score, registrado: { leitura: leituraRg, nota: 54 } } }));
+  const rgIndex = html.indexOf(`Nome de registro · ${nome}`);
+  const hIndex = html.indexOf(`Nome harmonizado · ${harmonizado.nomeCompleto}`);
+  assert.ok(rgIndex >= 0 && hIndex > rgIndex);
+  for (const c of leituraRg.cores) assert.ok(html.slice(rgIndex, hIndex).includes(c.nome));
+  for (const c of leitura.cores) assert.ok(html.slice(hIndex).includes(c.nome));
+});

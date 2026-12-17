@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import { Button } from '../../ui/Button.js';
 import { ChatBackButton } from './ChatBackButton.js';
 import {
@@ -44,20 +44,19 @@ export function BabyDataForm({
   const [nomesPais, setNomesPais] = useState(initialValues?.nomesPais.join(', ') ?? '');
   const [nomeRegistrado, setNomeRegistrado] = useState(initialValues?.nomeRegistrado ?? '');
   const [erro, setErro] = useState('');
+  const [validou, setValidou] = useState(false);
+  const dataErrorId = useId();
+  const nomeErrorId = useId();
+  const nome = nomeRegistrado.replace(/\s+/g, ' ').trim();
+  const dataInvalida = !dataPtValida(data);
+  const nomeInvalido = registrado && (!/^[A-Za-zÀ-ÖØ-öø-ÿ' ]{4,80}$/.test(nome) || !nome.includes(' '));
 
   const enviar = (e: React.FormEvent) => {
     e.preventDefault();
     if (disabled) return;
-    if (!dataPtValida(data)) {
-      setErro('Confira a data: use dia, mês e ano, por exemplo 12/05/2027.');
-      return;
-    }
+    setValidou(true);
+    if (dataInvalida || nomeInvalido) return;
     if (registrado) {
-      const nome = nomeRegistrado.replace(/\s+/g, ' ').trim();
-      if (!/^[A-Za-zÀ-ÖØ-öø-ÿ' ]{4,80}$/.test(nome) || !nome.includes(' ')) {
-        setErro('Escreva o nome completo do bebê, com nome e sobrenome, só com letras.');
-        return;
-      }
       setErro('');
       onSubmit({ data, sobrenomes: [], nomesPais: [], nomeRegistrado: nome });
       return;
@@ -94,11 +93,16 @@ export function BabyDataForm({
           autoComplete="off"
           placeholder="dd/mm/aaaa"
           value={data}
+          aria-invalid={validou && dataInvalida}
+          aria-describedby={validou && dataInvalida ? dataErrorId : undefined}
           maxLength={10}
           disabled={disabled}
           onChange={(e) => { setData(mascararDataPt(e.target.value)); setErro(''); }}
           className={campoClasse}
         />
+        {validou && dataInvalida && <span id={dataErrorId} role="alert" className="text-xs text-brand-error">
+          Confira a data: use dia, mês e ano, por exemplo 12/05/2027.
+        </span>}
       </label>
 
       {registrado ? (
@@ -109,10 +113,15 @@ export function BabyDataForm({
             autoComplete="off"
             maxLength={80}
             value={nomeRegistrado}
+            aria-invalid={validou && nomeInvalido}
+            aria-describedby={validou && nomeInvalido ? nomeErrorId : undefined}
             disabled={disabled}
             onChange={(e) => { setNomeRegistrado(e.target.value); setErro(''); }}
             className={campoClasse}
           />
+          {validou && nomeInvalido && <span id={nomeErrorId} role="alert" className="text-xs text-brand-error">
+            Escreva o nome completo do bebê, com nome e sobrenome, só com letras.
+          </span>}
         </label>
       ) : (
         <>
@@ -129,6 +138,9 @@ export function BabyDataForm({
               className={campoClasse}
             />
           </label>
+          {sobrenomesSugeridos.length > 0 && <p className="nm-caption text-chat-muted">
+            Sugerimos sobrenomes a partir dos nomes dos pais. Você pode editar antes de continuar.
+          </p>}
           <label className="flex flex-col gap-1.5">
             <span className="nm-caption text-chat-muted">
               Nomes que vocês já estão pensando (opcional, até {BEBE_MAX_NOMES_PAIS}, separados por vírgula)

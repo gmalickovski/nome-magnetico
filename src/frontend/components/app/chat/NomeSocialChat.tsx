@@ -99,6 +99,8 @@ import {
   NOTICE_CALCULANDO_NOMES_BEBE,
   babyNamesNotice,
   buildBabyNamesBody,
+  buildManualBabyNameBody,
+  mapManualBabyName,
   isRamoBebeCollect,
   mapBabyNamesToCandidates,
   type RawBabyNamesResponse,
@@ -1427,7 +1429,7 @@ function NomeSocialChatInner({
         stepId: 'onboarding_nome',
         eyebrow: 'CERTIDÃO DE NASCIMENTO',
         wide: true,
-        content: 'Sem problemas. Digite novamente seu nome completo de certidão.',
+        content: 'Digite seu nome completo de certidão. Ao confirmar os novos dados, eles serão salvos no cadastro da sua conta e usados nesta análise.',
       },
     ]);
   };
@@ -1973,10 +1975,12 @@ function NomeSocialChatInner({
 
   const handleEvaluateManual = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (manualLock.current || isRegenerating) return;
-    const invalid = validarNomeManual(manualDraft);
+    if (manualLock.current || isRegenerating || manualUsed >= NOME_SOCIAL_MAX_MANUAIS) return;
+    const isBaby = isRamoBebeCollect(collectState);
+    const typedName = isBaby ? manualDraft.trim().replace(/\s+/g, ' ') : manualDraft;
+    const invalid = validarNomeManual(typedName);
     if (invalid) { setManualNotice(invalid); return; }
-    const existing = suggestions.find(s => normalizarChaveNome(s.nome) === normalizarChaveNome(manualDraft));
+    const existing = suggestions.find(s => normalizarChaveNome(s.nome) === normalizarChaveNome(typedName));
     if (existing) {
       setManualNotice('Este nome já está na comparação. Veja o resultado existente, sem consumir avaliação.');
       // Duplicata não substitui o nome já selecionado.
@@ -1988,6 +1992,28 @@ function NomeSocialChatInner({
     const abort = new AbortController(); manualAbort.current = abort;
     capturePostHogEvent('manual_name_started', {});
     try {
+      if (isBaby) {
+        const res = await fetchWithAuth('/api/baby-names', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: abort.signal,
+          body: JSON.stringify(buildManualBabyNameBody(collectState, typedName)),
+        });
+        const data = await res.json() as RawBabyNamesResponse;
+        if (!res.ok) throw httpError(data.error || 'Não foi possível avaliar o nome.', res.status);
+        const candidate = mapManualBabyName(data);
+        if (!candidate) throw new Error('Não foi possível mostrar a leitura desse nome. Tente novamente.');
+        const next = mergeChatSuggestionsCumulative(suggestions, [candidate]);
+        const used = manualUsed + 1;
+        setSuggestions(next);
+        setManualUsed(used);
+        flushChatSessionToStorage({ suggestions: next, manualUsed: used });
+        setScrollCandidato({ id: candidate.id, n: Date.now() });
+        setManualDraft('');
+        capturePostHogEvent('manual_name_succeeded', { used });
+        return;
+      }
+
       const iniciarSessao = async (): Promise<string> => {
         const context = resolveRadarContext(collectState);
         const start = await fetchWithAuth('/api/evaluate-name', {
@@ -2297,15 +2323,16 @@ function NomeSocialChatInner({
     const registradoSemEscolha = collectState.bebeSituacao === 'nasceu_registrado' && !activeSuggestion;
     // DEV-359: bebê registrado já mostra a leitura do nome do registro antes de escolher uma forma.
     if (registradoSemEscolha) {
-      const doRegistro = suggestions.find((s) => s.grupoBebe === 'seu');
+      const doRegistro = suggestions.find((s) => s.grupoBebe === 'seu' && s.origem !== 'manual');
       const leituraRegistro = doRegistro ? montarLeituraNomeBebe(doRegistro.nome, collectState) : null;
       return leituraRegistro ? { leitura: leituraRegistro, nota: doRegistro!.score, rotulo: 'Nome registrado' } : null;
     }
     if (!activeSuggestion) return null;
     // DEV-359: no bebê registrado, a harmonização é comparada com o nome do registro.
     const base =
-      collectState.bebeSituacao === 'nasceu_registrado' && activeSuggestion.grupoBebe === 'harmonizado'
-        ? suggestions.find((s) => s.grupoBebe === 'seu')
+      collectState.bebeSituacao === 'nasceu_registrado'
+        && (activeSuggestion.grupoBebe === 'harmonizado' || activeSuggestion.origem === 'manual')
+        ? suggestions.find((s) => s.grupoBebe === 'seu' && s.origem !== 'manual')
         : undefined;
     const leitura = montarLeituraNomeBebe(activeSuggestion.nome, collectState, base?.nome.split(' ')[0]);
     if (!leitura) return null;
@@ -2316,7 +2343,9 @@ function NomeSocialChatInner({
       calendario: activeSuggestion.calendario,
       registrado: base && leituraBase ? { leitura: leituraBase, nota: base.score } : undefined,
       rotulo:
-        collectState.bebeSituacao === 'nasceu_registrado'
+        activeSuggestion.origem === 'manual'
+          ? 'Nome testado por você'
+          : collectState.bebeSituacao === 'nasceu_registrado'
           ? activeSuggestion.grupoBebe === 'harmonizado'
             ? 'Forma harmonizada'
             : 'Nome registrado'
@@ -2900,7 +2929,6 @@ function NomeSocialChatInner({
                       onRegenerate={handleRegenerate}
                       onBack={previousStepFor('fim_coleta') ? handleGoBack : undefined}
                       backLabel={isRamoBebeCollect(collectState) ? 'Voltar à pergunta anterior' : undefined}
-                      semTesteManual={isRamoBebeCollect(collectState)}
                       bebeRegistrado={collectState.bebeSituacao === 'nasceu_registrado'}
                       isRegenerating={isRegenerating}
                       regenerateNotice={regenerateNotice}
@@ -2920,7 +2948,7 @@ function NomeSocialChatInner({
                             type="text"
                             value={manualDraft}
                             onChange={e => setManualDraft(e.target.value)}
-                            maxLength={150}
+                            maxLength={isRamoBebeCollect(collectState) ? 80 : 150}
                             autoComplete="off"
                             disabled={manualLoading || isRegenerating}
                             aria-label="Avaliar um nome que você escolheu (opcional)"
@@ -3006,7 +3034,9 @@ function NomeSocialChatInner({
                           (JSON.parse(msg.hypotheticalText || '{}') as { mode?: 'single' | 'multi' })
                             .mode ?? 'single'
                         }
-                        options={msg.options}
+                        options={msg.stepId === 'preferencias_assinatura' && collectState.tipoNomeArtistico === 'diferente'
+                          ? msg.options.filter(({ id }) => id !== 'manter_primeiro_nome')
+                          : msg.options}
                         initialChoice={inputDrafts.choices[msg.stepId]}
                         maxSelect={
                           (JSON.parse(msg.hypotheticalText || '{}') as { maxSelect?: number })
