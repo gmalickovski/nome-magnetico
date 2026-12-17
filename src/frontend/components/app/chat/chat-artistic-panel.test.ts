@@ -228,3 +228,54 @@ it('DEV-505: a legenda da estrela artística usa os números do nome escolhido e
   const semEscolha = renderToStaticMarkup(createElement(ChatArtisticPanel, { mapa }));
   assert.doesNotMatch(semEscolha, /Como ler a estrela/);
 });
+
+it('DEV-505: usa estrela dupla somente para nome próximo e referência civil completa da mesma data', async () => {
+  const { buildClientBirthNamePanel } = await import('../../../../backend/numerology/birth-name-panel');
+  const mapa = montarMapaArtistico({ areaArtistica: 'cantor', tipoNomeArtistico: 'proximo' });
+  const data = '14/02/1990';
+  const selecionado = montarLeituraNomeArtistico('Tália Luar', data, {})!;
+  const base = buildClientBirthNamePanel('Tália Monteverde', data);
+  const nascimento = artisticoNascimentoDoPainel(base)!;
+  assert.deepEqual(nascimento.numeros, [base.destino, base.expressao, base.motivacao, base.missao, base.impressao]);
+  const render = (compararNascimento: boolean, referencia = nascimento, origem = mapa.origem) =>
+    renderToStaticMarkup(createElement(ChatArtisticPanel, { mapa: { ...mapa, origem }, selecionado, nascimento: referencia, compararNascimento }));
+  for (const html of [render(true), render(true, nascimento, 'salva')]) {
+    assert.match(html, /Estrela comparativa entre nome de nascimento e nome artístico escolhido/);
+    assert.match(html, /“Era” mostra o valor no nome de nascimento/);
+    assert.match(html, /· igual/); // Destino permanece
+    assert.match(html, /· era \d+/); // Pelo menos uma ponta depende da grafia.
+    assert.doesNotMatch(html, /nome harmonizado/);
+  }
+  for (const html of [
+    render(false), render(true, { ...nascimento, numeros: undefined }),
+    render(true, { ...nascimento, numeros: [99, 1, 2, 3, 4] }),
+  ]) {
+    assert.match(html, /Estrela Cabalística de Tália Luar/);
+    assert.doesNotMatch(html, /Estrela comparativa/);
+  }
+});
+
+it('DEV-505: fases do painel repetem a projeção do Triângulo da Vida usada no PDF', async () => {
+  const { calcularTrianguloVida } = await import('../../../../backend/numerology/triangle');
+  const { montarFasesDoTrianguloVida, selecionarFasesDaCarreira } = await import('../../../../shared/fases-triangulo-vida');
+  const nome = 'Tália Luar';
+  const data = '14/02/1990';
+  const leitura = montarLeituraNomeArtistico(nome, data, {})!;
+  const tri = calcularTrianguloVida(nome, data);
+  const atual = tri.arcanoAtual!.indice;
+  const pares = tri.arcanosDePassagem;
+  const periodos = pares.slice(atual, atual + 3).map((numero, deslocamento) => ({
+    numero, idadeInicio: Math.round((atual + deslocamento) * 90 / pares.length),
+    idadeFim: Math.round((atual + deslocamento + 1) * 90 / pares.length), atual: deslocamento === 0,
+  }));
+  assert.deepEqual(leitura.fasesCarreira.map(({ numero, idadeInicio, idadeFim, atual: corrente }) =>
+    ({ numero, idadeInicio, idadeFim, atual: corrente })), periodos);
+  const fases = montarFasesDoTrianguloVida(pares, atual);
+  assert.equal(selecionarFasesDaCarreira(fases, atual).length, periodos.length);
+  const html = renderToStaticMarkup(createElement(ChatArtisticPanel, { mapa: montarMapaArtistico({}), selecionado: leitura }));
+  assert.match(html, /Fases da carreira/);
+  assert.match(html, /sem prever acontecimentos nem mudar a nota/);
+  for (const fase of periodos) assert.match(html, new RegExp(`dos ${fase.idadeInicio} aos ${fase.idadeFim} anos`));
+  assert.equal(montarLeituraNomeArtistico('A', data, {})?.fasesCarreira.length, 0);
+  assert.equal(montarLeituraNomeArtistico(nome, '31/02/1990', {})?.fasesCarreira.length, 0);
+});
