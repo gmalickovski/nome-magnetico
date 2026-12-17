@@ -57,6 +57,7 @@ import {
   NOTA_MINIMA_NOME_NOVO,
 } from '../../../backend/numerology/products/shared/avaliar-candidato';
 import { gerarJanelaDatas } from '../../../backend/numerology/products/nome-bebe-chat/janela';
+import { chaveNomeNaJanela, formatoNotaJanela, metricasComparacaoJanela, nomesSalvosNaJanela } from '../../../backend/numerology/products/nome-bebe-chat/comparacao-janela';
 import { calendarioDoNome, sobrenomesComSequencia, textoSobrenomeComSequencia } from '../../../backend/numerology/products/nome-bebe-chat/index';
 import { calcularImpressao, calcularMotivacao } from '../../../backend/numerology/numbers';
 import { calcularTodosTriangulos, calcularTrianguloVida } from '../../../backend/numerology/triangle';
@@ -388,6 +389,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   const diasBonsContados = tiraDias.filter((d) => d.status === 'bom').length;
   const diasTotaisContados = tiraDias.length;
 
+  const candidatosJanela = janelaDatas ? nomesSalvosNaJanela(nomesSalvos, janelaDatas) : [];
+  const mostrarMetricasComparativas = candidatosJanela.length >= 2;
+
   // Tabela comparativa (Parte 2 · O nome)
   interface LinhaComparativaBebe {
     nome: string;
@@ -395,6 +399,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     nota: number;
     bloqueios: string[];
     diasTexto: string;
+    metricas?: ReturnType<typeof metricasComparacaoJanela>;
   }
 
   const linhasTabela: LinhaComparativaBebe[] = [];
@@ -405,17 +410,25 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     vistosTabela.add(k);
     const avLinha = avaliarCandidatoLivre(item.nome, dataRaw);
     const vida = avLinha.bloqueios.filter((b) => b.triangulos.includes('vida')).map((b) => b.codigo);
-    const calendario = janelaDatas ? calendarioDoNome(item.nome, janelaDatas.datas,
+    const candidatoJanela = mostrarMetricasComparativas
+      ? candidatosJanela.find(c => chaveNomeNaJanela(c.nome) === chaveNomeNaJanela(item.nome)) : undefined;
+    const metricas = candidatoJanela && janelaDatas
+      ? metricasComparacaoJanela(candidatoJanela, janelaDatas.datas) : undefined;
+    const calendario = janelaDatas && !metricas ? calendarioDoNome(item.nome, janelaDatas.datas,
       nomeBebeFoiSugerido(item.nome, nomesSalvos) ? NOTA_MINIMA_NOME_NOVO : NOTA_MINIMA_NOME_LIVRE) : null;
-    const diasText = calendario
-      ? `Bom em ${calendario.filter((d) => d.status === 'bom').length} de ${calendario.length}`
+    const diasText = metricas
+      ? `${metricas.favoraveis} de ${metricas.total}`
+      : calendario ? `${calendario.filter((d) => d.status === 'bom').length} de ${calendario.length}`
       : vida.length ? 'Com atenção' : 'Sem bloqueios na Vida';
     linhasTabela.push({
       nome: item.nome,
-      origem: k === normalizar(nomeEscolhido) ? (registrado ? 'Registrado' : 'Escolhido') : origemPadrao,
+      origem: k === normalizar(nomeEscolhido)
+        ? (registrado ? 'Registrado' : isDataPrevista ? `Escolhido · ${nomeBebeFoiSugerido(item.nome, nomesSalvos) ? 'sugestão' : 'lista de vocês'}` : 'Escolhido')
+        : origemPadrao,
       nota: avLinha.score,
       bloqueios: vida,
       diasTexto: diasText,
+      metricas,
     });
   };
 
@@ -432,7 +445,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       nota: av.score,
       bloqueios: sequenciasVida,
       diasTexto: isDataPrevista
-        ? `Bom em ${diasBonsContados} de ${diasTotaisContados}`
+        ? `${diasBonsContados} de ${diasTotaisContados}`
         : sequenciasVida.length > 0
           ? 'Com atenção'
           : 'Sem bloqueios',
@@ -445,6 +458,11 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     for (const s of seusSalvos.slice(0, 4)) adicionaLinha(s, 'Vocês pensaram');
     for (const s of sugestoesSalvas.slice(0, 4)) adicionaLinha(s, 'Sugestão');
   }
+
+  const linhasVisiveis = linhasTabela.slice(0, 6);
+  const nomesVisiveis = new Set(linhasVisiveis.map(linha => chaveNomeNaJanela(linha.nome)));
+  const listaParcial = mostrarMetricasComparativas
+    && candidatosJanela.some(candidato => !nomesVisiveis.has(chaveNomeNaJanela(candidato.nome)));
 
   const pageStyle = {
     backgroundColor: paleta.fundo,
@@ -1016,16 +1034,26 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         )}
 
         <View style={{ marginBottom: 14, gap: 5 }}>
+          {mostrarMetricasComparativas && (
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 9, color: CORPO_BEBE, marginBottom: 2 }}>
+              A nota da data prevista é a do dia central. A média e a faixa cobrem toda a janela. Um dia sem bloqueio só é favorável quando também atinge a nota mínima e não tem Tensão Vibracional.
+            </Text>
+          )}
           <View style={{ flexDirection: 'row', paddingHorizontal: 12, marginBottom: 2 }}>
             <Text style={{ flex: 1, fontFamily: BODY_FONT_BOLD, fontSize: 7.5, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.apagado }}>Nome</Text>
             <Text style={{ width: 92, fontFamily: BODY_FONT_BOLD, fontSize: 7.5, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.apagado }}>Origem</Text>
-            <Text style={{ width: 66, fontFamily: BODY_FONT_BOLD, fontSize: 7.5, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.apagado }}>Nota</Text>
-            <Text style={{ width: 102, fontFamily: BODY_FONT_BOLD, fontSize: 7.5, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.apagado }}>
-              {isDataPrevista ? 'Dias bons' : 'Leitura'}
+            <Text style={{ width: 66, fontFamily: BODY_FONT_BOLD, fontSize: 8, color: paleta.apagado }}>{isDataPrevista ? 'Nota prevista' : 'Nota'}</Text>
+            <Text style={{ width: 102, fontFamily: BODY_FONT_BOLD, fontSize: 8, color: paleta.apagado }}>
+              {isDataPrevista ? 'Dias favoráveis' : 'Leitura'}
             </Text>
           </View>
 
-          {linhasTabela.slice(0, 6).map((linha) => {
+          {listaParcial && (
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 9, color: CORPO_BEBE, marginBottom: 2 }}>
+              O PDF mostra até seis nomes e começa pelo escolhido. A lista salva completa fica em Minhas análises.
+            </Text>
+          )}
+          {linhasVisiveis.map((linha) => {
             const faixaL = faixaNotaPapel(linha.nota);
             const temBloqueio = linha.bloqueios.length > 0;
             return (
@@ -1048,6 +1076,11 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
                   <Text style={{ fontFamily: BODY_FONT, fontSize: 8.5, color: temBloqueio ? COR_FIXA.bloqueioTexto : '#6B5A55', marginTop: 1 }}>
                     {temBloqueio ? `Bloqueio na Vida: ${linha.bloqueios.join(', ')}` : `${faixaL.rotulo} · sem bloqueio na Vida`}
                   </Text>
+                  {linha.metricas && (
+                    <Text style={{ fontFamily: BODY_FONT, fontSize: 8.5, color: CORPO_BEBE, marginTop: 2 }}>
+                      Média {formatoNotaJanela.format(linha.metricas.media)} · faixa {linha.metricas.menor}–{linha.metricas.maior}
+                    </Text>
+                  )}
                 </View>
                 <Text style={{ width: 92, fontFamily: BODY_FONT, fontSize: 8.5, color: '#6B5A55' }}>
                   {linha.origem}
@@ -1060,7 +1093,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
                   </View>
                 </View>
                 <Text style={{ width: 102, fontFamily: BODY_FONT, fontSize: 8.5, color: CORPO_BEBE }}>
-                  {linha.diasTexto}
+                  {linha.diasTexto}{linha.metricas ? `\n${linha.metricas.livres} sem bloqueio` : ''}
                 </Text>
               </View>
             );

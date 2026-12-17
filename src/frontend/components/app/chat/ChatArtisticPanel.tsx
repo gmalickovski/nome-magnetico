@@ -25,6 +25,30 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: React.ReactNode }) {
   );
 }
 
+const ORIGEM_NUMEROS_ARTISTICOS = new Map([
+  ['Destino', 'Vem da data de nascimento e não muda com o nome artístico.'],
+  ['Expressão', 'Vem de todas as letras do nome escolhido. Descreve como esse nome se apresenta.'],
+  ['Motivação', 'Vem das vogais do nome escolhido. É a leitura do que move por dentro.'],
+  ['Missão', 'Combina Destino e Expressão. É a leitura dos talentos que o nome convida a usar.'],
+  ['Impressão', 'Vem das consoantes do nome escolhido. É a leitura da primeira impressão.'],
+]);
+
+function ComoLerEstrela({ numeros }: { numeros: LeituraNomeArtistico['numeros'] }) {
+  return (
+    <details className="rounded-xl bg-white/[0.04] px-3 py-1">
+      <summary className="min-h-11 cursor-pointer py-2 font-semibold text-[#f2ca50]">Como ler a estrela</summary>
+      <dl className="space-y-2 pb-2 nm-caption text-gray-300">
+        {numeros.map(({ rotulo, numero }) => (
+          <div key={rotulo}>
+            <dt className="font-semibold text-gray-100">{rotulo} {numero}</dt>
+            <dd>{ORIGEM_NUMEROS_ARTISTICOS.get(rotulo)}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  );
+}
+
 function NomeEscolhido({ leitura, personagem }: { leitura: LeituraNomeArtistico; personagem: boolean }) {
   return (
     <>
@@ -35,6 +59,7 @@ function NomeEscolhido({ leitura, personagem }: { leitura: LeituraNomeArtistico;
       >
         <ProductHarmonyStar play variant="birth-only" birthName={leitura.nome}
           birthScore={leitura.nota} birthNums={leitura.numeros.map(n => n.numero)} />
+        <ComoLerEstrela numeros={leitura.numeros} />
         <p className={`text-xs ${COR_SINTONIA[leitura.sintonia]}`}>{rotuloRelacaoComDestino(leitura.sintonia)}</p>
       </ReadingTopicCard>
 

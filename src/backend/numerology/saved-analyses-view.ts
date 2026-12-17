@@ -21,6 +21,7 @@ import { nomeBebeFoiDigitado, nomeBebeFoiSugerido } from '../../shared/nome-bebe
 import type { NomesBebePersistidos } from '../../shared/chat-analysis-persist';
 import { calendarioDoNome } from './products/nome-bebe-chat';
 import { gerarJanelaDatas } from './products/nome-bebe-chat/janela';
+import { nomesSalvosNaJanela } from './products/nome-bebe-chat/comparacao-janela';
 import { NOTA_MINIMA_NOME_LIVRE, NOTA_MINIMA_NOME_NOVO } from './products/shared/avaliar-candidato';
 import {
   montarLeituraNomeArtistico,
@@ -252,6 +253,7 @@ function buildBabyPanel(
     ? calendarioDoNome(nome, janela.datas, pisoJanela)
     : undefined;
 
+  const comparacao = janela ? nomesSalvosNaJanela(nomesBebe, janela) : [];
   return {
     cardData: {
       nome,
@@ -285,6 +287,7 @@ function buildBabyPanel(
       chosenScore: nota,
       baseScore: base?.score ?? nota,
       babyMap: { ...montarMapaBebe(perfil), origem: 'salva' },
+      ...(comparacao.length >= 2 ? { babyWindowCandidates: comparacao } : {}),
       babySelected: {
         leitura,
         nota,

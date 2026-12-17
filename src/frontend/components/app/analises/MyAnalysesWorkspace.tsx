@@ -1,3 +1,4 @@
+import { ChatBabyWindowComparison } from '../chat/ChatBabyWindowComparison.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FluxoErrorBoundary } from '../FluxoErrorBoundary.js';
 import { httpError, reportFrontError } from '../../../lib/report-front-error.js';
@@ -129,6 +130,13 @@ function ChipScroller({ children, label }: { children: React.ReactNode; label: s
       {seta(1, lados.dir)}
     </div>
   );
+}
+
+function painelComplementar(p: SavedAnalysisItem['panelData']) {
+  if (p.babyMap && p.babyWindowCandidates) {
+    return <ChatBabyWindowComparison key={`${p.babyMap.data}:${p.babyWindowCandidates.map(c => c.nome).join("|")}`} mapa={p.babyMap} candidatosSalvos={p.babyWindowCandidates} />;
+  }
+  return painelArtistico(p);
 }
 
 function painelArtistico(p: SavedAnalysisItem['panelData']) {
@@ -550,7 +558,7 @@ function MyAnalysesWorkspaceInner({
           showReadingSummary={p.showReadingSummary}
           babyMap={p.babyMap}
           babySelected={p.babySelected}
-          extraPanel={painelArtistico(p)}
+          extraPanel={painelComplementar(p)}
         />
         <CandidateSummaryBlock item={analysis} />
       </div>
@@ -972,7 +980,7 @@ function MyAnalysesWorkspaceInner({
           showReadingSummary={selectedAnalysis.panelData.showReadingSummary}
           babyMap={selectedAnalysis.panelData.babyMap}
           babySelected={selectedAnalysis.panelData.babySelected}
-          extraPanel={painelArtistico(selectedAnalysis.panelData)}
+          extraPanel={painelComplementar(selectedAnalysis.panelData)}
           scrollToHarmonizedOnEnter={Boolean(selectedAnalysis.panelData.harmonizedPanel)}
           headerFromCard={{
             suggestedName: selectedAnalysis.nomeExibido,
