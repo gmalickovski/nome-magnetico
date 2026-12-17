@@ -270,13 +270,17 @@ it('DEV-505: afere nota 78, relação neutra com Destino e boa afinidade com a �
     assert.match(html, /78/);
   }
 
-  const texto = pdfToText(await renderToBuffer(React.createElement(NomeArtisticoPDF, {
+  const pdfText = pdfToText(await renderToBuffer(React.createElement(NomeArtisticoPDF, {
     analysis: {
       nome_completo: 'Cláudio Monte Vale', data_nascimento: '1989-02-14', product_type: 'nome_social',
       nome_harmonizado: nome, created_at: '2026-12-07T12:00:00Z',
       frequencias_numeros: { perfilChat: perfil, nomesArtisticos: { escolhido: nome, proximos: [], novos: [] } },
     } as any,
-  }) as any)).replace(/\s+/g, ' ');
+  }) as any));
+  const dataPage = pdfText.split('\f').find(pagina => pagina.includes('O nome e a sua data'));
+  assert.match(dataPage ?? '', /Nome avaliado/);
+  assert.match(dataPage ?? '', /Veja o significado do Destino na estrela do nome/);
+  const texto = pdfText.replace(/\s+/g, ' ');
   assert.match(texto, /NOTA DO NOME 78/);
   assert.match(texto.replace(/\s+/g, ''), /AFINIDADECOMAÁREA·REFERÊNCIADOMÉTODOBoaafinidade/);
   assert.match(texto, /Expressão 1 · Relação neutra com o seu Destino/);
