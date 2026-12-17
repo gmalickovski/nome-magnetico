@@ -331,11 +331,15 @@ function buildSavedArtisticBirthReference(
       (perfil.tipoNomeArtistico !== 'proximo' && !incluiEscolhido(nomes?.proximos))) return null;
   // As mesmas fontes da referência do chat, sem recalcular o potencial de cada análise salva.
   const { score_v3: score } = avaliarNome(civil, dataPt);
-  const { expressao, destino } = calcularCincoNumeros(civil, dataPt);
+  const { expressao, destino, motivacao, missao, impressao } = calcularCincoNumeros(civil, dataPt);
   if (!Number.isFinite(score) || score < 0 || score > 100 ||
       expressao == null || !Number.isInteger(expressao) || expressao < 1 ||
       destino == null || !Number.isInteger(destino) || destino < 1) return null;
-  return { nome: civil, score, expressao, destino };
+  const numeros: NonNullable<SavedAnalysisPanelData['artisticBirth']>['numeros'] =
+    motivacao != null && missao != null && impressao != null &&
+    [motivacao, missao, impressao].every(n => Number.isInteger(n) && n > 0)
+      ? [destino, expressao, motivacao, missao, impressao] : undefined;
+  return { nome: civil, score, expressao, destino, ...(numeros ? { numeros } : {}) };
 }
 
 /** Nome artístico: o mesmo painel do chat (perfil artístico e leitura do nome escolhido). */
