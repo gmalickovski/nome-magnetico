@@ -22,7 +22,7 @@ import { rotuloAfinidadeArtistica, rotuloRelacaoComDestino } from '../../../shar
 import { rotuloTecnicaProxima } from '../../../shared/tecnica-nome-artistico';
 import { textoArcanoNoPdf } from './shared/pdfTextoArcano';
 import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
-import { Document, Page, View, Text, Svg, Circle } from '@react-pdf/renderer';
+import { Document, Page, View, Text, Svg, Circle, Link } from '@react-pdf/renderer';
 import { PDFPageHeader } from './shared/PDFPageHeader';
 import { PDFFooter } from './shared/PDFFooter';
 import { PDFSectionAnchor } from './shared/PDFSectionAnchor';
@@ -259,6 +259,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
   ];
   const mostrarProximos = tipoPedido !== 'diferente' && proximosExibicao.length > 0;
   const mostrarNovos = tipoPedido !== 'proximo' && novosExibicao.length > 0;
+  const temOpcoes = mostrarProximos || mostrarNovos;
 
   const pagePaperStyle = {
     backgroundColor: theme.paginaFundo,
@@ -684,7 +685,11 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <Card theme={theme} style={{ padding: 14, marginBottom: 12 }}>
           <H3 theme={theme}>Destino {cincoArt.destino ?? '—'} · vem da sua data e não muda com o nome</H3>
           <H4 theme={theme}>{cincoArt.destino ? (NUMERO_NOMES[cincoArt.destino] ?? '') : ''}</H4>
-          <P theme={theme} size={10}>{cincoArt.destino ? textoNoPalco('destino', cincoArt.destino, DESTINO_DESC[cincoArt.destino]) : ''}</P>
+          {cincoArt.destino && (
+            <Link src="#pdf-artistico-estrela" style={{ fontFamily: theme.fonteTexto, fontSize: 9.5, color: theme.tinta }}>
+              Veja o significado do Destino na estrela do nome.
+            </Link>
+          )}
           <View style={{ marginTop: 8 }}>
             <Chip
               theme={theme}
@@ -707,25 +712,34 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
           </P>
         </Card>
 
+        {!temOpcoes && (
+          <View style={{ marginTop: 16 }} wrap={false}>
+            <PDFSectionAnchor id="pdf-artistico-opcoes" bookmark={{ title: 'Parte 4 · Nome avaliado', fit: true }} />
+            <SeloParte theme={theme}>Parte 4 · Nome avaliado</SeloParte>
+            <H2 theme={theme}>Nome avaliado</H2>
+            <P theme={theme} size={9.5}>
+              Este relatório traz a avaliação de {nomeArtistico}{escolhidoTestado ? ', um nome que você testou' : ''}: nota {scoreArt}
+              {bloqueiosArt.length > 0 ? `, com bloqueio (${bloqueiosArt.map((b) => b.codigo).join(', ')})` : ', sem bloqueio'}.
+            </P>
+          </View>
+        )}
         <PDFFooter />
       </Page>
 
       {/* PARTE 4 · AS OPÇÕES */}
-      <Page size="A4" style={pagePaperStyle}>
+      {temOpcoes && <Page size="A4" style={pagePaperStyle}>
         <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Parte 4`} />
 
         <PDFSectionAnchor id="pdf-artistico-opcoes" bookmark={{ title: 'Parte 4 · As opções que você viu', fit: true }} />
         <SeloParte theme={theme}>Parte 4 · As opções que você viu</SeloParte>
-        <H1 theme={theme}>{mostrarProximos && mostrarNovos ? 'Próximos e totalmente novos' : mostrarProximos ? 'Próximos do seu nome' : mostrarNovos ? 'Totalmente novos' : 'Nome avaliado'}</H1>
+        <H1 theme={theme}>{mostrarProximos && mostrarNovos ? 'Próximos e totalmente novos' : mostrarProximos ? 'Próximos do seu nome' : 'Totalmente novos'}</H1>
         <View style={{ marginBottom: 10 }}>
           <P theme={theme} size={9.5}>
             {mostrarProximos && mostrarNovos
               ? 'Todas as sugestões são sem bloqueio. Os próximos partem do seu nome civil (nota mínima 70). Os novos são criados para o seu perfil e só entram com nota 80 ou mais.'
               : mostrarProximos
                 ? 'Todas as sugestões são sem bloqueio e partem do seu nome civil, com nota mínima 70.'
-                : mostrarNovos
-                  ? 'Todas as sugestões são sem bloqueio, criadas para o seu perfil, com nota 80 ou mais.'
-                  : 'Este relatório traz a avaliação do nome escolhido.'}
+                : 'Todas as sugestões são sem bloqueio, criadas para o seu perfil, com nota 80 ou mais.'}
           </P>
         </View>
 
@@ -788,7 +802,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
           ))}
 
         <PDFFooter />
-      </Page>
+      </Page>}
 
       {/* PARTE 5 · NO PALCO */}
       <Page size="A4" style={pagePaperStyle}>
