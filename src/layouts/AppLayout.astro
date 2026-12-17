@@ -3,7 +3,6 @@ import SatisfactionSurvey from '../components/SatisfactionSurvey.astro';
 import BaseLayout from './BaseLayout.astro';
 import { ClientRouter } from 'astro:transitions';
 import { createUserClient } from '../backend/db/supabase';
-import { memoize } from '../backend/cache/memo';
 import AppDesktopHeader from '../frontend/components/app/AppDesktopHeader';
 import AppSidebarLogout from '../frontend/components/app/AppSidebarLogout';
 import AppMobileHeader from '../frontend/components/app/AppMobileHeader';
@@ -59,14 +58,13 @@ try {
       .select('role, nome, is_test, test_ends_at')
       .eq('id', user.id)
       .single(),
-    memoize<{ data: { product_type: string }[] | null }>(`user_subs:${user.id}`, 60 * 1000, async () => {
-      const res = await client
-        .from('subscriptions')
-        .select('product_type')
-        .eq('user_id', user.id)
-        .gt('ends_at', new Date().toISOString());
-      return { data: (res.data ?? []) as { product_type: string }[] };
-    }),
+    client
+      .from('subscriptions')
+      .select('product_type')
+      .not('refund_blocked', 'is', true)
+      .eq('user_id', user.id)
+      .is('refunded_at', null)
+      .gt('ends_at', new Date().toISOString()),
     client
       .from('analyses')
       .select('id')

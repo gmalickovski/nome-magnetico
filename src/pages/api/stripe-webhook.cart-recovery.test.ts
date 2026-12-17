@@ -24,11 +24,16 @@ const releaseCalls: Array<{ userId: string; productType: string }> = [];
 const fixtureUserId = 'abf00000-0000-4000-8000-000000000001';
 let notifyOk = true;
 let disputeSubscription: Record<string, unknown> | null = null;
+let refundAmount = 0;
+let capturedAmount = 9800;
+let refundRows: { id: string; amount: number; status: string; charge: string; currency: string }[] = [];
+let refundStored = false;
+let legacy = false;
+let refundsUnavailable = false;
+let refundWrites = 0;
 const chargebackDeliveries = new Map<string, { token: string; sent: boolean }>();
 let chargebackStoreFailure: 'claim' | 'mark' | null = null;
 const couponChanges: string[][] = [];
-const refundLookupCalls: string[] = [];
-const refundWrites: unknown[][] = [];
 const accessEventCalls: string[] = [];
 let reservationDbUnavailable = false;
 let conversionDbUnavailable = false;
@@ -52,7 +57,11 @@ mock.module('../../backend/payments/stripe', {
   namedExports: {
     constructWebhookEvent: () => constructedEvent,
     stripe: {
-      charges: { retrieve: async () => ({ metadata: { product_type: 'nome_bebe', user_id: fixtureUserId } }) },
+      charges: { retrieve: async (id: string) => id === 'ch_dev476' ? ({
+        id, payment_intent: 'pi_dev476', status: 'succeeded', currency: 'brl',
+        amount: 9800, amount_captured: capturedAmount, amount_refunded: refundAmount, refunded: refundAmount === capturedAmount,
+      }) : ({ metadata: { product_type: 'nome_bebe', user_id: fixtureUserId } }) },
+      refunds: { retrieve: async (id: string) => ({ ...refundRows.find(r => r.id === id), payment_intent: 'pi_dev476' }), async *list() { if (refundsUnavailable) throw new Error('fixture Stripe read failed'); for (const row of refundRows) yield { ...row, payment_intent: 'pi_dev476' }; } },
       paymentIntents: {
         retrieve: async (id: string) => ({
           metadata: { product_type: 'nome_empresa', user_id: fixtureUserId },
@@ -89,11 +98,9 @@ mock.module('../../backend/db/subscriptions', {
       if (subscriptionFailure === 'after-write') throw new Error('fixture result lost after write');
       return { subscription: {}, created };
     },
-    refundSubscription: async (...args: unknown[]) => { refundWrites.push(args); },
-    getSubscriptionByPaymentIntent: async (id: string) => {
-      refundLookupCalls.push(id);
-      return disputeSubscription;
-    },
+    getSubscriptionByPaymentIntent: async (id: string) => id === 'pi_dev476'
+      ? (refundStored ? null : { id: 'sub_dev476', user_id: fixtureUserId, product_type: 'nome_social', payment_provider: 'stripe' })
+      : disputeSubscription,
   },
 });
 
@@ -181,7 +188,11 @@ mock.module('../../sentry/fluxo', {
 mock.module('../../backend/db/supabase', {
   namedExports: {
     supabase: {
-      from: (table: string) => ({ upsert: async (record: Record<string, unknown>, options?: { onConflict: string; ignoreDuplicates: boolean }) => {
+      from: (table: string) => ({
+        select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: legacy ? null : {
+          contract_id: 'sub_dev476', revision: 0, subscriptions: { user_id: fixtureUserId },
+        } }) }) }),
+        upsert: async (record: Record<string, unknown>, options?: { onConflict: string; ignoreDuplicates: boolean }) => {
         if (table === 'chat_checkout_choices') {
           assert.deepEqual(options, { onConflict: 'stripe_session_id', ignoreDuplicates: true });
           chatChoiceWrites.push(record);
@@ -190,6 +201,13 @@ mock.module('../../backend/db/supabase', {
         return { error: null };
       } }),
       async rpc(name: string, args: Record<string, unknown>) {
+        if (name === 'apply_refund_observation') {
+          const full = args.observed === 'full';
+          if (full === refundStored) return { data: 'unchanged' };
+          refundStored = full;
+          refundWrites++;
+          return { data: 'changed' };
+        }
         if (name === 'nm_enqueue_purchase') {
           if (conversionDbUnavailable) return { error: true };
           const id = String(args.p_order_id);
@@ -280,8 +298,6 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     chargebackDeliveries.clear();
     chargebackStoreFailure = null;
     couponChanges.length = 0;
-    refundLookupCalls.length = 0;
-    refundWrites.length = 0;
     accessEventCalls.length = 0;
     reservationDbUnavailable = false;
     conversionDbUnavailable = false;
@@ -298,55 +314,6 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     hasActiveSubscription = false;
     claimResult = 'claimed';
     profile.nome = null;
-  });
-
-  function refundFixture(overrides: Record<string, unknown> = {}): StripeEvent {
-    disputeSubscription = {
-      id: 'sub_local_partial', user_id: fixtureUserId, product_type: 'nome_social',
-      amount_paid: 9800, payment_provider: 'stripe',
-    };
-    return {
-      type: 'charge.refunded', id: 'evt_local_refund', livemode: false,
-      data: {object: {
-        object: 'charge', payment_intent: 'pi_local_partial', amount: 9800,
-        captured: true, amount_captured: 9800, amount_refunded: 4900, refunded: false,
-        refunds: {data: [{id: 're_local_partial', metadata: {}}]},
-        ...overrides,
-      }},
-    };
-  }
-
-  it('DEV-476: ignora reembolso inequivocamente parcial antes de consulta, revogação ou aviso', async () => {
-    constructedEvent = refundFixture();
-    for (let i = 0; i < 2; i++) assert.equal((await dispatchWebhook()).status, 200);
-    assert.deepEqual(refundLookupCalls, []);
-    assert.deepEqual(refundWrites, []);
-    assert.deepEqual(notifyCalls, []);
-    assert.deepEqual(accessEventCalls, []);
-  });
-
-  it('DEV-476: mantém o integral relativo à captura, mesmo abaixo da autorização', async () => {
-    constructedEvent = refundFixture({amount_captured: 8000, amount_refunded: 8000, refunded: true});
-    assert.equal((await dispatchWebhook()).status, 200);
-    assert.deepEqual(refundLookupCalls, ['pi_local_partial']);
-    assert.deepEqual(refundWrites, [['sub_local_partial', 're_local_partial', 'Reembolso via Stripe Dashboard']]);
-    assert.deepEqual(notifyCalls.map(({event}) => event), ['payment.refunded']);
-    assert.deepEqual(accessEventCalls, ['marketing.access_refunded']);
-  });
-
-  it('DEV-476: não suprime snapshots incompletos, inconsistentes ou ambíguos', async () => {
-    for (const snapshot of [
-      {amount_captured: undefined}, {captured: undefined}, {refunded: undefined},
-      {refunded: true}, {amount_refunded: 0}, {amount_refunded: 1.5},
-      {amount_refunded: '4900'}, {amount_captured: 4900},
-    ]) {
-      constructedEvent = refundFixture(snapshot);
-      assert.equal((await dispatchWebhook()).status, 200);
-    }
-    assert.equal(refundWrites.length, 8);
-    // O formatador legado rejeita o valor de reembolso enviado como string.
-    assert.equal(notifyCalls.length, 7);
-    assert.equal(accessEventCalls.length, 8);
   });
 
   function disputeEvent(overrides: Partial<StripeEvent> = {}, dispute: Record<string, unknown> = {}): StripeEvent {
@@ -846,5 +813,106 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     await dispatchWebhook(true);
     assert.equal(notifyCalls.some((c) => c.event === 'cart.abandoned'), false);
     assert.deepEqual(releaseCalls, [{ userId: 'user-1', productType: 'nome_social' }]);
+  });
+});
+
+describe('DEV-476 · integridade de acesso em reembolsos Stripe', () => {
+  const partial = { id: 're_parcial', amount: 4800, status: 'succeeded', charge: 'ch_dev476', currency: 'brl' };
+  const remaining = { id: 're_resto', amount: 5000, status: 'succeeded', charge: 'ch_dev476', currency: 'brl' };
+  const event = (type: string, id = 'evt_dev476') => ({
+    id, type, livemode: false, data: { object: type === 'charge.refunded'
+      ? { object: 'charge', id: 'ch_dev476', payment_intent: 'pi_dev476', amount_refunded: 4800 }
+      : { object: 'refund', id: 're_resto', charge: 'ch_dev476', payment_intent: 'pi_dev476' } },
+  });
+  beforeEach(() => {
+    refundAmount = 0; capturedAmount = 9800; refundRows = []; refundStored = false; legacy = false;
+    refundsUnavailable = false; refundWrites = 0; notifyCalls.length = 0; accessEventCalls.length = 0; sentryCalls.length = 0;
+  });
+  it('um reembolso parcial não revoga acesso ou envia confirmação', async () => {
+    refundAmount = 4800; refundRows = [partial]; constructedEvent = event('charge.refunded');
+    for (let i = 0; i < 2; i++) assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal(refundStored, false);
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(notifyCalls, []);
+    assert.deepEqual(accessEventCalls, []);
+  });
+  it('usa o total capturado, não o valor autorizado, sem confiar no snapshot', async () => {
+    capturedAmount = 8000; refundAmount = 8000;
+    refundRows = [{ ...partial, amount: 8000 }];
+    constructedEvent = event('charge.refunded'); // snapshot antigo continua parcial
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal(refundStored, true);
+    assert.equal(refundWrites, 1);
+    assert.deepEqual(notifyCalls, []);
+    assert.deepEqual(accessEventCalls, []);
+  });
+  it('um total aparente com parte pendente, requerendo ação, falha ou cancelada preserva acesso', async () => {
+    refundAmount = 9800; constructedEvent = event('charge.refunded');
+    for (const status of ['pending', 'requires_action', 'failed', 'canceled', 'unknown']) {
+      refundRows = [partial, { ...remaining, status }];
+      assert.equal((await dispatchWebhook()).status, ['pending', 'requires_action'].includes(status) ? 200 : 503);
+    }
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(notifyCalls, []);
+  });
+  it('recusa IDs repetidos e totais inconsistentes antes de alterar o integral', async () => {
+    refundStored = true;
+    constructedEvent = event('refund.failed');
+    const failed = { ...partial, status: 'failed' };
+    const pending = { ...partial, id: 're_novo', status: 'pending' };
+    for (const [amount, rows] of [
+      [9800, [failed, remaining, pending, failed]],
+      [9800, [failed, remaining, { ...pending, id: failed.id }]],
+      [6000, [pending, remaining, failed]],
+      [9800, [failed, remaining, { ...pending, amount: 4801 }]],
+    ] as const) {
+      refundAmount = amount;
+      refundRows = [...rows];
+      assert.equal((await dispatchWebhook()).status, 503);
+      assert.equal(refundStored, true);
+    }
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(notifyCalls, []);
+  });
+
+  it('acumula dois estornos concluídos e confirma uma vez com atualização e replay concorrentes', async () => {
+    refundAmount = 9800; refundRows = [remaining, partial]; constructedEvent = event('refund.updated');
+    const results = await Promise.all([dispatchWebhook(), dispatchWebhook()]);
+    assert.ok(results.every(r => r.status === 200));
+    constructedEvent = event('charge.refunded', 'evt_antigo_fora_de_ordem');
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal(refundWrites, 1);
+    assert.deepEqual(notifyCalls, []);
+  });
+  it('mantém falha tardia pendente de revisão em linha sem proveniência, inclusive após replay', async () => {
+    refundStored = true;
+    legacy = true;
+    refundRows = [{ ...remaining, status: 'failed' }];
+    constructedEvent = event('refund.failed');
+    for (let i = 0; i < 2; i++) {
+      const response = await dispatchWebhook();
+      assert.equal(response.status, 503);
+      assert.equal(sentryCalls.at(-1)?.extra?.etapa, 'reconciliar_reembolso');
+    }
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(notifyCalls, []);
+  });
+  it('uma falha antiga não desfaz outro reembolso integral liquidado', async () => {
+    refundStored = true;
+    refundAmount = 9800;
+    refundRows = [{ ...remaining, status: 'failed' }, { ...partial, amount: 9800 }];
+    constructedEvent = event('refund.failed');
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(notifyCalls, []);
+  });
+  it('pede nova entrega se o Stripe está indisponível, sem revogar antes da prova', async () => {
+    refundAmount = 9800; refundsUnavailable = true; constructedEvent = event('refund.updated');
+    assert.equal((await dispatchWebhook()).status, 503);
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(sentryCalls.at(-1)?.extra, { tipo_evento: 'refund.updated', etapa: 'reconciliar_reembolso' });
+    refundsUnavailable = false; refundRows = [remaining, partial];
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.equal(refundWrites, 1);
   });
 });
