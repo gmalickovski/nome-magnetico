@@ -325,6 +325,8 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     const { text } = inspectPdf(buf);
     assertCleanBabyText(text);
     assert.match(text, /Alex Oliveira/);
+    assert.doesNotMatch(text, /A família e o nome|O que liga Alex a vocês/i);
+    assert.match(text, /Os cinco números da estrela/i);
     assert.match(text, /Para a família/);
     // Registrado: leitura do nome do registro, sem falar em sugestões nem em escolha.
     assert.match(text, /como ele está no registro/);
@@ -381,6 +383,8 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     const { text } = inspectPdf(buf);
     // A quebra de linha muda conforme a versão do pdftotext: compara o texto corrido.
     const corrido = text.replace(/\s+/g, ' ');
+    const ladoEmocional = text.split('\f').find(pagina => /O lado emocional de Lucas/i.test(pagina));
+    assert.match(ladoEmocional ?? '', /Para brincar:/i);
     assertCleanBabyText(corrido);
     assert.match(corrido, /Do registrado ao harmonizado/i);
     assert.match(corrido, /é um ponto de atenção, e não uma sentença sobre a criança/i);
