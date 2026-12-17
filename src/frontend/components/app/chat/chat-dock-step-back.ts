@@ -112,7 +112,16 @@ function clearStepFields(state: ChatCollectState, stepId: string): void {
       state.aberturaMudanca = null;
       state.estiloPreferido = null;
       break;
+    case 'preferencias_manter_social':
+      state.preferenciasAssinatura = [];
+      state.preferenciasSociais = { manter: false, evitar: false };
+      break;
+    case 'preferencias_evitar_social':
+      state.preferenciasSociais = { manter: state.preferenciasSociais?.manter ?? Boolean(state.preferenciasAssinatura.length), evitar: false };
+      state.preferenciasAssinatura = state.preferenciasAssinatura.filter((v) => v === 'manter_primeiro_nome');
+      break;
     case 'preferencias_assinatura':
+      state.preferenciasSociais = undefined;
       state.preferenciasAssinatura = [];
       break;
     case 'prioridade_conflito':

@@ -8,6 +8,7 @@ import { BEBE_PROMPTS } from './ramos/bebe';
 import {
   getQuestionSpec,
   QUESTIONNAIRE_STEP_ORDER,
+  PREFERENCIAS_SOCIAL_PROMPTS,
   isQuestionnaireStepSkipped,
   type QuestionnaireStepId,
 } from './questionnaire-adaptive';
@@ -30,6 +31,7 @@ export interface RouterState {
   /** DEV-303 */
   ondeAssinaRaw?: string[];
   preferenciasDecididas?: boolean;
+  preferenciasSociais?: { manter: boolean; evitar: boolean };
   prioridadeConflito?: string | null;
   /** DEV-320 */
   fluxoMotivoAtivo?: boolean;
@@ -93,6 +95,10 @@ function isStepAnswered(step: QuestionnaireStepId, state: RouterState): boolean 
       return Boolean(state.subfocoDecidido);
     case 'abertura_mudanca':
       return Boolean(state.aberturaMudanca);
+    case 'preferencias_manter_social':
+      return state.preferenciasSociais?.manter ?? Boolean(state.preferenciasDecididas);
+    case 'preferencias_evitar_social':
+      return state.preferenciasSociais?.evitar ?? Boolean(state.preferenciasDecididas);
     case 'preferencias_assinatura':
       return Boolean(state.preferenciasDecididas);
     case 'prioridade_conflito':
@@ -136,6 +142,7 @@ const PROMPTS: Record<QuestionnaireStepId, string> = {
   area_foco: 'O que mais pede a sua atenção agora?',
   subfoco: 'O que mais combina com esse foco agora?',
   abertura_mudanca: 'Quanto você topa mudar na assinatura?',
+  ...PREFERENCIAS_SOCIAL_PROMPTS,
   preferencias_assinatura: 'Tem algo que você quer manter ou evitar na assinatura?',
   prioridade_conflito: 'Se for preciso escolher, o que pesa mais para você?',
 };

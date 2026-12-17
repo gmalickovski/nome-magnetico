@@ -55,6 +55,7 @@ export interface ChatCollectState {
   objetivoTexto: string;
   /** DEV-303 */
   preferenciasAssinatura: string[];
+  preferenciasSociais?: { manter: boolean; evitar: boolean };
   prioridadeConflito: string | null;
   areaFocoOutro: string | null;
   /** DEV-320 (o servidor diz se o fluxo com motivo está ligado). */
@@ -402,6 +403,7 @@ export function buildDecideLiveBody(
     preferencias_assinatura: collect.preferenciasAssinatura?.length
       ? collect.preferenciasAssinatura
       : undefined,
+    preferencias_sociais: collect.preferenciasSociais,
     prioridade_conflito: collect.prioridadeConflito ?? undefined,
     area_foco_outro: collect.areaFocoOutro ?? undefined,
     // DEV-320
@@ -501,7 +503,19 @@ export function applyQuestionnaireStep(
     return next;
   }
 
+  if (stepId === 'preferencias_manter_social' || stepId === 'preferencias_evitar_social') {
+    const manter = stepId === 'preferencias_manter_social';
+    const id = manter ? 'manter_primeiro_nome' : 'sem_acento';
+    const previous = next.preferenciasSociais ?? { manter: Boolean(next.preferenciasAssinatura.length), evitar: Boolean(next.preferenciasAssinatura.length) };
+    const kept = next.preferenciasAssinatura.filter((v) => v !== id && v !== 'tanto_faz');
+    if (ids.includes(id)) kept.push(id);
+    next.preferenciasAssinatura = kept;
+    next.preferenciasSociais = { ...previous, [manter ? 'manter' : 'evitar']: true };
+    return next;
+  }
+
   if (stepId === 'preferencias_assinatura') {
+    next.preferenciasSociais = undefined;
     // "Tanto faz" sozinho vale como resposta; junto de outra escolha, vale a escolha.
     const escolhidas = ids.filter((id) => id !== 'tanto_faz');
     next.preferenciasAssinatura = escolhidas.length > 0 ? escolhidas : ['tanto_faz'];

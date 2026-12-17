@@ -106,6 +106,7 @@ const decideLiveSchema = z.object({
     .array(z.enum(['manter_primeiro_nome', 'sem_acento', 'tanto_faz']))
     .max(3)
     .optional(),
+  preferencias_sociais: z.object({ manter: z.boolean(), evitar: z.boolean() }).optional(),
   prioridade_conflito: z.enum(['nota_mais_alta', 'mudar_o_minimo']).optional(),
   area_foco_outro: z.string().max(60).optional(),
   // DEV-320: motivo, ramo artístico e outros usos
@@ -213,6 +214,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     nome_artistico,
     contexto_leitura,
     preferencias_assinatura,
+    preferencias_sociais,
     prioridade_conflito,
     area_foco_outro,
     motivo_harmonizacao,
@@ -301,6 +303,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       aberturaMudanca: abertura_mudanca ?? null,
       ondeAssinaRaw: onde_assina_raw ?? [],
       preferenciasDecididas: Boolean(preferencias_assinatura?.length),
+      preferenciasSociais: preferencias_sociais,
       prioridadeConflito: prioridade_conflito ?? null,
       fluxoMotivoAtivo,
       motivoHarmonizacao: motivo,
