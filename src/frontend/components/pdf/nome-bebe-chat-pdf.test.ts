@@ -139,7 +139,7 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assertCleanBabyText(text);
     assert.equal(escolhidoReal.grupo, 'menina');
     assert.ok(text.includes(escolhidoReal.nomeCompleto));
-    assert.match(text.replace(/\s+/g, ' '), /compreensão universal e compaixão \(9\)/);
+    assert.match(text.replace(/\s+/g, ' '), /compreensão e empatia pelo que os outros sentem \(9\)/);
     assert.match(text, /Mariana/);
     assert.match(text, /Rafael/);
     assert.match(text, /Dias possíveis do parto/i);
@@ -262,6 +262,8 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.doesNotMatch(text, /Estimativa pela data prevista de/);
     assert.match(text, /Camila/);
     assert.match(text, /Querido Theo/);
+    assert.match(text.replace(/\s+/g, ' '), /compreensão e empatia pelo que os outros sentem \(9\)/);
+    assert.doesNotMatch(text, /conjunto visualmente equilibrado|Folha de treino de assinatura/i);
     // Já nasceu, sem registro: texto de quem chegou.
     assert.match(text, /Quem chegou/i);
     assert.match(text, /As cores de Theo/i);

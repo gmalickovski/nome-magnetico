@@ -60,6 +60,7 @@ import {
   rotuloCompatibilidade,
 } from './layout/pdfLayoutTheme';
 import { Card, Chip, H1, H2, H3, H4, Nota, P, SeloParte } from './layout/PDFLayoutBlocks';
+import { PDFChecklistTracado } from './layout/PDFChecklistTracado';
 import {
   PDFAnexoCiclosDoNome,
   PDFAnexoTriangulos,
@@ -666,7 +667,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
           </Card>
           <Card theme={layoutTheme} style={{ flex: 1 }}>
             <H3 theme={layoutTheme}>A assinatura</H3>
-            <P theme={layoutTheme} size={8.5}>Traço legível, levemente ascendente, sem riscos cortando as letras.</P>
+            <P theme={layoutTheme} size={8.5}>Se for assinar à mão, veja as orientações na Folha de treino. Para redes e cartões, mantenha a grafia escolhida.</P>
           </Card>
           <Card theme={layoutTheme} style={{ flex: 1 }}>
             <H3 theme={layoutTheme}>Documentos</H3>
@@ -694,9 +695,7 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
 
         <SeloParte theme={layoutTheme}>Parte 4 · Prática de escrita</SeloParte>
         <H1 theme={layoutTheme}>Folha de treino de assinatura</H1>
-        <P theme={layoutTheme} size={9}>
-          Use este espaço para praticar a escrita escolhida com movimentos confortáveis, legíveis e sem traços cortantes.
-        </P>
+        <PDFChecklistTracado theme={layoutTheme} />
 
         <Card theme={layoutTheme} style={{ marginTop: 8, padding: 18 }}>
           <Text style={{ fontFamily: TITLE_FONT, fontSize: 20, color: layoutTheme.destaqueTexto, textAlign: 'center', marginBottom: 18, letterSpacing: 1 }}>

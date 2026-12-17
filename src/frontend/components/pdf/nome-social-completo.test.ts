@@ -96,6 +96,10 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
     previous = page;
   }
 
+  const pratica = pages[anchors['pdf-treino'] - 1];
+  assert.match(pratica, /não muda a nota/);
+  assert.match(pratica, /acentos da grafia.*linha reta ou levemente ascendente.*conjunto visualmente equilibrado/);
+  assert.doesNotMatch(pages[anchors['pdf-guia'] - 1], /conjunto visualmente equilibrado/);
   assert.doesNotMatch(pages.join(' '), /Vida e complementares|\bo homem\b|O arcado do Carro/i);
   assert.match(pages[anchors['pdf-ranking'] - 1], /A nota é uma referência. As opções são válidas/);
   const principal = pages.slice(anchors['pdf-ranking'] - 1, anchors['pdf-anexos'] - 1).join(' ');
