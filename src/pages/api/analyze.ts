@@ -1,5 +1,5 @@
 import { CONTEXTUAL_RADAR_VERSION } from '../../shared/interactive-engine/radar-context';
-import { normalizarChaveNome, validarNomeManual } from '../../shared/nome-social/manual-name-limits';
+import { NOME_SOCIAL_MAX_MANUAIS, normalizarChaveNome, validarNomeManual } from '../../shared/nome-social/manual-name-limits';
 import { computeContextualRadarAxes } from '../../shared/interactive-engine/motor-radar';
 import {
   chaveNomesCaminho,
@@ -50,6 +50,10 @@ import {
 import { failStaleAnalysesForUser, markAnalysisFailed, STALE_ERROR_MESSAGE } from '../../backend/db/analysis-processing';
 import { notifyPaidAnalysisComplete } from '../../backend/notifications/analysis-complete';
 
+import { BEBE_MAX_NOMES_PAIS } from '../../shared/interactive-engine/ramos/bebe';
+
+const MAX_NOMES_MANUAIS_BEBE = BEBE_MAX_NOMES_PAIS + NOME_SOCIAL_MAX_MANUAIS;
+
 const utmSchema = z
   .string()
   .trim()
@@ -64,7 +68,7 @@ const schema = z.object({
     .enum(['nome_social', 'analise_gratuita'], { errorMap: () => ({ message: 'Produto indisponível.' }) })
     .default('nome_social'),
   nomes_candidatos: z.array(z.string().min(2)).optional(),
-  nomes_manuais: z.array(z.string().min(2).max(150).refine(n => !validarNomeManual(n))).max(5).optional(),
+  nomes_manuais: z.array(z.string().min(2).max(150).refine(n => !validarNomeManual(n))).max(MAX_NOMES_MANUAIS_BEBE).optional(),
   // campos específicos nome_social (DEV-190 §6: sem genero_preferido e sem estilo_preferido)
   objetivo_apresentacao: z.string().max(500).optional(),
   vibracoes_desejadas: z.string().max(300).optional(),
@@ -92,6 +96,19 @@ const schema = z.object({
   utm_source: utmSchema,
   utm_medium: utmSchema,
   utm_campaign: utmSchema,
+}).superRefine((data, ctx) => {
+  const nomes = data.nomes_manuais ?? [];
+  if (nomes.length <= NOME_SOCIAL_MAX_MANUAIS) return;
+  // O Bebê exporta até cinco nomes da coleta e mais cinco do campo adicional.
+  // Só estende o limite para nomes marcados como da família no próprio resultado do Bebê.
+  const nomesDaFamilia = new Set(data.nomes_bebe?.seusNomes
+    .filter(item => item.grupo === 'seu').map(item => normalizarChaveNome(item.nome)));
+  const permiteColetaBebe = data.product_type === 'nome_social'
+    && !data.is_free && data.nome_ja_escolhido && data.ranking_somente_chat
+    && data.perfil_chat?.motivo === 'bebe' && nomes.every(nome => nomesDaFamilia.has(normalizarChaveNome(nome)));
+  if (!permiteColetaBebe) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['nomes_manuais'], message: 'O limite é de 5 nomes testados.' });
+  }
 });
 
 const AI_TIMEOUT_MS = 75_000;
