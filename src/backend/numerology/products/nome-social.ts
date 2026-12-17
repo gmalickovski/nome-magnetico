@@ -137,6 +137,13 @@ function candidatoContemSobrenome(nomeCandidato: string, sobrenome: string): boo
   return partes.slice(1).some(p => normalizarToken(p) === alvo);
 }
 
+/** Restrições explícitas da pergunta de sobrenomes, não preferências de estilo. */
+function respeitaSobrenomesEscolhidos(nome: string, opcoes?: OpcoesRankingNomeSocial): boolean {
+  const tokens = nome.trim().split(/\s+/).map(normalizarToken);
+  return (opcoes?.sobrenomesObrigatorios ?? []).every((s) => tokens.includes(normalizarToken(s)))
+    && !(opcoes?.sobrenomesExcluidos ?? []).some((s) => tokens.includes(normalizarToken(s)));
+}
+
 // ── Helpers de variação ───────────────────────────────────────────────────────
 
 /** Acentua vogais em TODAS as palavras, uma substituição por variação. */
@@ -1293,13 +1300,13 @@ function gerarSugestoesAutoSocialV4ComReserva(
   function avaliar(lista: { nome: string; nivel: number }[]): AnaliseNomeSocial[] {
     const out: AnaliseNomeSocial[] = [];
     for (const { nome, nivel } of lista) {
-      if (nomesExcluidosSet.has(nome.toLowerCase())) continue;
+      if (nomesExcluidosSet.has(nome.toLowerCase()) || !respeitaSobrenomesEscolhidos(nome, opcoes)) continue;
       // Uso em contratos/documentos: só nome com primeiro nome e sobrenome, sem apelido nem letra dobrada.
       if (opcoes?.restricaoDocumentosLegais && nivel > 55) continue;
       const grafia = classificarGrafia(nome, nomeNascimento);
       if (grafia === 'proibida') continue;
       const analise = analisarNomeSocial(nome, dataNascimento, 'ia');
-      if (analise.temBloqueio) continue;
+      if (analise.temBloqueio || analise.score < SUGESTAO_CONFIG_V4.pisoAbsoluto) continue;
       if (analise.score < minimoSemPiso && analise.score < pisoForte) continue;
       const etapa = etapaDoNivel(nivel);
       const a: AnaliseNomeSocial = {
@@ -1627,7 +1634,9 @@ export function analisarNomesSocial(
           nomesExcluidos: [],
         })
       : gerarSugestoesAutoSocial(nomeNascimento, dataNascimento, 10, resolvedOpcoes)
-  ).filter(s => !usuariosSet.has(s.nomeCompleto.toLowerCase()));
+  ).filter(s => !usuariosSet.has(s.nomeCompleto.toLowerCase())
+    && !s.temBloqueio && s.score >= SUGESTAO_CONFIG_V4.pisoAbsoluto
+    && respeitaSobrenomesEscolhidos(s.nomeCompleto, resolvedOpcoes));
 
   const usuarios = separarOfertaveis(analisesUsuario);
   analisesUsuario = usuarios.ofertaveis;
@@ -1639,6 +1648,14 @@ export function analisarNomesSocial(
       a.aderenciaPerfil = pontuarAderenciaPerfil(numeros, resolvedOpcoes!.afinidades);
       a.explicacaoPerfil = explicarAderenciaPerfil(numeros, resolvedOpcoes!.afinidades);
     }
+  }
+
+  // O card prioriza explicacaoPerfil sobre explicacao. Preserve a ressalva mesmo com afinidades.
+  for (const a of sugestoesIA) {
+    if (a.atendePerfil !== false) continue;
+    const aviso = 'Fora de pelo menos uma preferência de estilo ou grafia que você indicou.';
+    a.explicacaoPerfil = [aviso, a.explicacaoPerfil || a.explicacao].filter(Boolean).join(' ');
+    a.explicacao = [aviso, a.explicacao].filter(Boolean).join(' ');
   }
 
   const scoreMaximoValidas = [...analisesUsuario, ...sugestoesIA].reduce((m, a) => Math.max(m, a.score), 0);

@@ -23,6 +23,14 @@ export const ONDE_LABEL: Record<string, string> = {
   marca_autoria: 'marca pessoal e projetos autorais',
 };
 
+const ONDE_RESPOSTA_LABEL: Record<string, string> = {
+  contratos_documentos: 'contratos e documentos',
+  redes_sociais: 'redes sociais',
+  email_cartao: 'e-mails e cartões',
+  marca_negocio: 'marca ou negócio',
+  arte_criativo: 'arte ou projetos criativos',
+};
+
 function primeiroNome(nome: string): string {
   const t = nome.trim().split(/\s+/).filter(Boolean);
   return t[0] ?? nome.trim();
@@ -40,6 +48,7 @@ export interface ProfilePalpiteInput {
   areaFoco: AreaFocoNomeMagnetico | null;
   subfocoMomento?: SubfocoMomento | string | null;
   ondeAssina?: string[];
+  ondeAssinaRaw?: string[];
   sobrenomesObrigatorios?: string[];
   sobrenomesExcluidos?: string[];
   relatoUsuario?: string;
@@ -128,7 +137,9 @@ function linhasNomeSocial(input: ProfilePalpiteInput): string[] {
   else if (apelido) parts.push(`No dia a dia te chamam de ${apelido}.`);
   else if (relacao) parts.push(`Hoje você ${relacao}.`);
 
-  const onde = (input.ondeAssina ?? []).map((id) => ONDE_LABEL[id]).filter(Boolean);
+  // Os grupos dos cálculos são mais amplos que as opções exibidas no questionário.
+  const onde = (input.ondeAssinaRaw ?? []).map((id) => ONDE_RESPOSTA_LABEL[id]).filter(Boolean);
+  if (!input.ondeAssinaRaw) onde.push(...(input.ondeAssina ?? []).map((id) => ONDE_LABEL[id]).filter(Boolean));
   if (onde.length > 0) parts.push(`A sua assinatura aparece principalmente em ${listaComposta(onde)}.`);
 
   const outro = limparTextoLivre(input.areaFocoOutro);

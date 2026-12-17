@@ -475,11 +475,16 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
     );
 
     for (const x of ordenados) {
-      const foraDoEstilo = estilos.length > 0 && aderenciaEstilo(x.p, estilos) === 0;
+      const aderencia = aderenciaEstilo(x.p, estilos);
+      const notaEstilo = estilos.length === 0 || aderencia >= estilos.length
+        ? ''
+        : aderencia === 0
+          ? 'Fora do estilo escolhido, mas combina com o mapa do bebê.'
+          : 'Combina com parte dos estilos escolhidos.';
       const notas = [
         avisoOrdemSobrenomes(sobrenomes.filter((sobrenome) => !x.omitidos.includes(sobrenome)), x.ordem.sobrenomes),
         x.omitidos.length > 0 ? `Sem ${x.omitidos.join(' e ')} no nome, para ficar livre de sequências.` : '',
-        foraDoEstilo ? 'Fora do estilo escolhido, mas combina com o mapa do bebê.' : '',
+        notaEstilo,
       ]
         .filter(Boolean)
         .join(' ');
@@ -512,8 +517,8 @@ export const MAX_HARMONIZACOES_REGISTRADO = 9;
 /**
  * Bebê já registrado (DEV-359): harmonização do nome registrado com a mesma lógica do Nome Social
  * (nome de nascimento x nome harmonizado). Usa o motor do Nome Social sem alterá-lo, então valem as
- * regras dele: nenhuma opção com bloqueio e nota acima da do nome registrado. O primeiro nome é
- * sempre mantido (acento ou grafia podem mudar).
+ * regras dele: nenhuma opção com bloqueio e nota acima da do nome registrado. A ordem e todas
+ * as partes do nome registrado são mantidas; só acentos ou duplicação de letra podem mudar.
  */
 export function harmonizarNomeRegistradoBebe(
   nomeRegistrado: string,
@@ -528,16 +533,21 @@ export function harmonizarNomeRegistradoBebe(
   if (restam <= 0) return [];
 
   const base = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/(.)\1+/g, '$1');
-  const primeiro = base(registrado.primeiroNome);
+  const palavrasRegistro = registrado.nomeCompleto.trim().split(/\s+/).map(base);
+  const preservarGrafiaBase = (nome: string) => {
+    const palavras = nome.trim().split(/\s+/).map(base);
+    return palavras.length === palavrasRegistro.length && palavras.every((p, i) => p === palavrasRegistro[i]);
+  };
   const resultado = analisarNomesSocial([], registrado.nomeCompleto, dataPt, {
     manterPrimeiroNome: true,
+    sobrenomesObrigatorios: registrado.nomeCompleto.trim().split(/\s+/).slice(1).filter((s) => !/^(de|da|do|dos|das|e)$/i.test(s)),
     nomesExcluidos: [...jaVistos],
   });
 
   return resultado.nomesCandidatos
-    .filter((c) => !c.temBloqueio && c.score > registrado.score)
+    .filter((c) => !c.temBloqueio && c.score >= NOTA_MINIMA_NOME_LIVRE && c.score > registrado.score)
     .filter((c) => chave(c.nomeCompleto) !== chave(registrado.nomeCompleto) && !jaVistos.has(chave(c.nomeCompleto)))
-    .filter((c) => base(c.nomeCompleto.trim().split(/\s+/)[0]!) === primeiro)
+    .filter((c) => preservarGrafiaBase(c.nomeCompleto))
     .slice(0, restam)
     .map((c) => {
       const avaliacao = avaliarCandidatoLivre(c.nomeCompleto, dataPt);
@@ -548,7 +558,7 @@ export function harmonizarNomeRegistradoBebe(
         primeiroNome: avaliacao.nomeCompleto.split(' ')[0]!,
         diasBons: 1,
         diasTotal: 1,
-        explicacao: `Sem bloqueios, e a nota vai de ${registrado.score} para ${avaliacao.score}.`,
+        explicacao: `Sem bloqueios, e a nota vai de ${registrado.score} para ${avaliacao.score}. Opção de uso no dia a dia; não muda o nome registrado.`,
       };
     });
 }

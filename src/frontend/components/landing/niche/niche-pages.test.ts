@@ -44,8 +44,8 @@ describe('DEV-339 · Páginas de nicho (Nome Social, Nome Artístico, Nome do Be
     }
 
     assert.equal(NOME_SOCIAL_COPY.ctaHref, '/app/analise/nome-social?caminho=dia_a_dia');
-    assert.equal(NOME_ARTISTICO_COPY.ctaHref, '/app/analise/nome-social?caminho=artistico');
-    assert.equal(NOME_BEBE_COPY.ctaHref, '/app/analise/nome-social?caminho=bebe');
+    assert.equal(NOME_ARTISTICO_COPY.ctaHref, '/app/analise/nome-artistico');
+    assert.equal(NOME_BEBE_COPY.ctaHref, '/app/analise/nome-bebe');
 
     assert.equal(NOME_SOCIAL_COPY.notice, null);
     assert.ok(NOME_ARTISTICO_COPY.notice && /contrato/i.test(collectStrings(NOME_ARTISTICO_COPY.notice).join(' ')));

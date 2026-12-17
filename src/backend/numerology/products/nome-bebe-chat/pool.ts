@@ -122,7 +122,7 @@ const MENINOS: NomeComEstilo[] = [
 const NEUTROS: NomeComEstilo[] = [
   n('Ariel', 'biblico', 'internacional'), n('Alex', 'curto', 'internacional'), n('Sasha', 'curto', 'internacional'),
   n('Kai', 'curto', 'internacional'), n('Sol', 'curto', 'moderno'), n('Noa', 'curto', 'biblico'),
-  n('Gael', 'curto', 'moderno'), n('Yuri', 'curto', 'internacional'), n('Dani', 'curto'), n('Lou', 'curto', 'internacional'),
+  n('Yuri', 'curto', 'internacional'), n('Dani', 'curto'), n('Lou', 'curto', 'internacional'),
   n('Jordan', 'internacional'), n('Dominique', 'internacional'), n('Eden', 'biblico', 'curto'), n('Maru', 'curto', 'moderno'),
 ];
 

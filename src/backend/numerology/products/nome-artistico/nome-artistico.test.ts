@@ -44,9 +44,19 @@ describe('DEV-321 · nomes próximos', () => {
       .some(c => c.nome === 'Clara' && c.tecnica === 'prenome'));
   });
 
-  it('manter primeiro nome tira o sobrenome sozinho', () => {
-    const lista = gerarCandidatosProximos('Guilherme Malickovski Correa', { manterPrimeiroNome: true });
-    assert.ok(!lista.some((c) => c.tecnica === 'sobrenome'));
+  it('DEV-505: manter prenome e sobrenome é restrição, não permissão para apelidos ou outro sobrenome', () => {
+    const lista = gerarCandidatosProximos('Cláudia Monte Vale', {
+      manterPrimeiroNome: true, sobrenomesObrigatorios: ['Monte'], sobrenomesExcluidos: ['Vale'], semAcento: true,
+    });
+    assert.deepEqual(lista.map((c) => c.nome), ['Claudia Monte']);
+  });
+
+  it('DEV-505: novas rodadas nunca relaxam restrições explícitas nem sugerem quando elas são impossíveis', () => {
+    const perfil = { tipoNomeArtistico: 'proximo', manterPrimeiroNome: true, semAcento: true,
+      sobrenomesObrigatorios: ['Monte'], sobrenomesExcluidos: ['Monte'] };
+    const resultado = gerarNomesArtisticos({ nomeNascimento: 'Cláudia Monte Vale', dataNascimento: DATA, perfil });
+    assert.deepEqual(resultado.proximos, []);
+    assert.equal(resultado.semProximos, true);
   });
 });
 

@@ -57,7 +57,7 @@ export function mapBabyNamesToCandidates(raw: RawBabyNamesResponse): CandidateSu
 export function babyNamesNotice(raw: RawBabyNamesResponse, situacao: string | null | undefined): string | null {
   if (situacao === 'nasceu_registrado') {
     return raw.semSugestoes
-      ? 'Não encontrei uma forma harmonizada sem bloqueios e com nota maior que a do nome registrado, mantendo o primeiro nome. Vejam abaixo a leitura do nome registrado.'
+      ? 'Não encontrei uma forma harmonizada que preserve todos os nomes do registro, sem bloqueios e com nota de pelo menos 70, acima da nota atual. Vejam abaixo a leitura do nome registrado.'
       : null;
   }
   const partes: string[] = [];

@@ -44,6 +44,7 @@ export function buildArtisticNamesBody(
     genero_persona: collect.generoPersona ?? undefined,
     imagem_artistica: collect.imagemArtistica?.length ? collect.imagemArtistica : undefined,
     tipo_nome_artistico: collect.tipoNomeArtistico ?? 'ambos',
+    sobrenomes_obrigatorios: collect.sobrenomesObrigatorios.length > 0 ? collect.sobrenomesObrigatorios : undefined,
     sobrenomes_excluidos: collect.sobrenomesExcluidos.length > 0 ? collect.sobrenomesExcluidos : undefined,
     manter_primeiro_nome: prefs.includes('manter_primeiro_nome') || undefined,
     sem_acento: prefs.includes('sem_acento') || undefined,
@@ -78,7 +79,9 @@ export function artisticNamesNotice(raw: RawArtisticNamesResponse, tipo: string 
     return 'Não encontramos nomes totalmente novos que combinem com o seu mapa e com o que você pediu. Tente outro tom ou outra imagem.';
   }
   if (faltaProximos && tipo !== 'diferente') {
-    return 'Não encontramos nomes próximos do seu que combinem com o seu mapa. Veja os nomes novos ou ajuste suas preferências.';
+    return tipo === 'proximo'
+      ? 'Não encontramos um nome próximo que respeite suas escolhas e fique sem bloqueios, com nota de 70 ou mais. Você pode ajustar as preferências ou testar outro nome.'
+      : 'Não encontramos nomes próximos do seu que respeitem suas escolhas e combinem com seu mapa. Veja os nomes novos ou ajuste suas preferências.';
   }
   return null;
 }

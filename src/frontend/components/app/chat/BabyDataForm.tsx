@@ -17,6 +17,7 @@ export interface BabyDataFormProps {
   /** Sobrenomes sugeridos a partir dos nomes da mãe e do pai (editáveis). */
   sobrenomesSugeridos?: string[];
   disabled?: boolean;
+  initialValues?: DadosBebe;
   onSubmit: (dados: DadosBebe) => void;
   onBack?: () => void;
 }
@@ -32,15 +33,16 @@ export function BabyDataForm({
   situacao,
   dataTipo,
   sobrenomesSugeridos = [],
+  initialValues,
   disabled = false,
   onSubmit,
   onBack,
 }: BabyDataFormProps) {
   const registrado = situacao === 'nasceu_registrado';
-  const [data, setData] = useState('');
-  const [sobrenomes, setSobrenomes] = useState(sobrenomesSugeridos.join(', '));
-  const [nomesPais, setNomesPais] = useState('');
-  const [nomeRegistrado, setNomeRegistrado] = useState('');
+  const [data, setData] = useState(initialValues?.data ?? '');
+  const [sobrenomes, setSobrenomes] = useState((initialValues?.sobrenomes.length ? initialValues.sobrenomes : sobrenomesSugeridos).join(', '));
+  const [nomesPais, setNomesPais] = useState(initialValues?.nomesPais.join(', ') ?? '');
+  const [nomeRegistrado, setNomeRegistrado] = useState(initialValues?.nomeRegistrado ?? '');
   const [erro, setErro] = useState('');
 
   const enviar = (e: React.FormEvent) => {
@@ -94,7 +96,7 @@ export function BabyDataForm({
           value={data}
           maxLength={10}
           disabled={disabled}
-          onChange={(e) => setData(mascararDataPt(e.target.value))}
+          onChange={(e) => { setData(mascararDataPt(e.target.value)); setErro(''); }}
           className={campoClasse}
         />
       </label>
@@ -108,7 +110,7 @@ export function BabyDataForm({
             maxLength={80}
             value={nomeRegistrado}
             disabled={disabled}
-            onChange={(e) => setNomeRegistrado(e.target.value)}
+            onChange={(e) => { setNomeRegistrado(e.target.value); setErro(''); }}
             className={campoClasse}
           />
         </label>
@@ -123,7 +125,7 @@ export function BabyDataForm({
               maxLength={80}
               value={sobrenomes}
               disabled={disabled}
-              onChange={(e) => setSobrenomes(e.target.value)}
+              onChange={(e) => { setSobrenomes(e.target.value); setErro(''); }}
               className={campoClasse}
             />
           </label>
@@ -138,7 +140,7 @@ export function BabyDataForm({
               maxLength={120}
               value={nomesPais}
               disabled={disabled}
-              onChange={(e) => setNomesPais(e.target.value)}
+              onChange={(e) => { setNomesPais(e.target.value); setErro(''); }}
               className={campoClasse}
             />
           </label>
