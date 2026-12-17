@@ -9,6 +9,10 @@ import {
   detectShownBlockTransitions,
   type QuestionnaireStepId,
 } from './questionnaire-adaptive.ts';
+import { labelDetalheArtistico, profissaoArtistica } from './ramos/artistico.ts';
+import { montarMapaArtistico } from './ramos/artistico-mapa.ts';
+import { perfilChatSchema } from '../chat-analysis-persist.ts';
+import { buildArtisticNamesPrompt } from '../../backend/ai/prompts/artistic-prompt.ts';
 import { determineNextStep, type RouterState } from './router.ts';
 import { buildProfilePalpiteText } from './chat-profile-copy.ts';
 import { profileToPerfilChat, profileToRankingOpcoes, type QuestionnaireProfile } from './questionnaire-map.ts';
@@ -106,6 +110,28 @@ describe('DEV-320 · roteiro com motivo', () => {
     });
     assert.equal(decisao.nextStep, 'detalhe_artistico');
     assert.match(decisao.promptSugestao, /atua/);
+  });
+
+  it('separa MPB, samba e pagode na coleta e preserva o gênero agrupado nos perfis antigos', () => {
+    const areaArtistica = 'cantor';
+    const spec = getQuestionSpec('detalhe_artistico', { nomeCompleto: '', sobrenomes: [], areaFoco: null, areaArtistica });
+    assert.equal(spec.maxSelect, 2);
+    assert.ok(!spec.staticOptions?.some((option) => option.id === 'mpb_samba'));
+    for (const [id, label] of [
+      ['mpb', 'MPB'], ['samba', 'Samba'], ['pagode', 'Pagode'], ['mpb_samba', 'MPB, samba ou pagode'],
+    ]) {
+      if (id !== 'mpb_samba') assert.equal(spec.staticOptions?.find((option) => option.id === id)?.label, label);
+      const perfil = perfilChatSchema.parse({ motivo: 'artistico', areaArtistica, detalheArtistico: [id] });
+      assert.deepEqual(perfil.detalheArtistico, [id]);
+      assert.equal(labelDetalheArtistico(areaArtistica, id), label);
+      assert.equal(labelDetalheArtistico('ator', id), null);
+      assert.equal(montarMapaArtistico(perfil).linhas.find((linha) => linha.rotulo === 'Estilo')?.valor, label);
+      assert.ok(profissaoArtistica(perfil).endsWith(label.replace(/^(Samba|Pagode)$/, (v) => v.toLowerCase())));
+    }
+    const detalhes = ['samba', 'pagode'].map((id) => labelDetalheArtistico(areaArtistica, id)!.toLowerCase());
+    assert.match(buildArtisticNamesPrompt({
+      areaArtistica, detalhes, generoPersona: null, imagens: [], partesNascimento: [], quantidade: 3,
+    }), /Estilo: samba, pagode\n/);
   });
 
   it('isQuestionnaireStepSkipped respeita o fluxo e o ramo', () => {
