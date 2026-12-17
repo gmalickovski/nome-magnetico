@@ -51,7 +51,8 @@ function inspectPdf(buf: Buffer): { text: string } {
   assert.equal((run.stdout.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
   if (/Dias possíveis do parto/i.test(run.stdout)) {
     assert.match(calcPages[0], /Janela de Datas/);
-    assert.match(calcPages[0], /Consulte a tabela dos dias na Parte 2/);
+    assert.match(calcPages[0], /consulte a tabela dos dias na Parte 2/i);
+    assert.doesNotMatch(calcPages[0], /14 dias anteriores|Não prevê a data real/i);
     assert.doesNotMatch(calcPages[0], /Junho 2027/);
     assert.equal((run.stdout.match(/Junho 2027/g) ?? []).length, 1);
   }
@@ -151,6 +152,8 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.match(text, /Laura Silva\s+Bloqueio na Vida: 444/);
     assert.doesNotMatch(text, /Bloqueio na Vida:.*(?:111|777)/);
     assert.match(text.replace(/\s+/g, ' '), /15\/06\/2027 e os 14 dias de cada lado. Cada célula usa dia, mês e ano/);
+    assert.match(text.replace(/\s+/g, ' '), /Para este nome, um dia favorável exige nota 80 ou mais/);
+    assert.match(text.replace(/\s+/g, ' '), /Sugestões do sistema exigem nota 80 ou mais/);
     assert.match(text, /Para guardar/);
     // DEV-359: calendário com dias reais, convivência à parte da estrela, arcano e arquétipo.
     assert.match(text, /Junho 2027/);
@@ -165,6 +168,13 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.doesNotMatch(text, /depress|tentaç|ciclo doloroso|apetite|libido/i);
     assert.match(text, /O arcano e os números/i);
     assert.match(text, /vida íntima e afetiva/);
+    const paginas = text.split('\f').map((p) => p.replace(/\s+/g, ' '));
+    const comparativo = paginas.find((p) => p.includes('Bloqueio é uma sequência no Triângulo da Vida'));
+    assert.ok(comparativo?.includes('Laura Silva'), 'o aviso fica na página dos nomes comparados');
+    const visaoEmocional = paginas.find((p) => p.includes('No campo das emoções'));
+    assert.ok(visaoEmocional && /Arquétipo de /i.test(visaoEmocional), 'arcano e arquétipo ocupam a mesma página');
+    assert.equal((text.match(/Não prevê a data real nem orienta o parto/g) ?? []).length, 1);
+    assert.match(paginas.filter(Boolean).at(-1) ?? '', /letra por letra/i);
     assert.match(text, /As cores de /i);
     assert.match(text, /Ideias para usar/i);
     // Nada interno na tela do cliente: fonte do material, método ou conta.
