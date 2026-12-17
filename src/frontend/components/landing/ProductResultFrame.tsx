@@ -458,6 +458,7 @@ export interface ProductHarmonyStarProps {
   harmonizedName?: string;
   harmonizedScore?: number;
   harmonizedNums?: number[];
+  comparativeLabel?: string;
 }
 
 /** Ordem: Destino, Expressão, Motivação, Missão, Impressão (cabalísticos 1–9 / 11 / 22 — nunca score/potencial). */
@@ -485,6 +486,7 @@ export function ProductHarmonyStar({
   harmonizedName: harmonizedNameProp,
   harmonizedScore: harmonizedScoreProp,
   harmonizedNums: harmonizedNumsProp,
+  comparativeLabel,
 }: ProductHarmonyStarProps = {}) {
   const auraId = useId().replace(/:/g, '');
   const rootRef = useRef<HTMLDivElement>(null);
@@ -593,7 +595,7 @@ export function ProductHarmonyStar({
           className="harmony-star-svg w-full overflow-visible"
           viewBox={starViewBox}
           role="img"
-          aria-label={isBirthOnly ? `Estrela Cabalística de ${birthName}` : "Estrela comparativa entre nome de nascimento e nome harmonizado"}
+          aria-label={isBirthOnly ? `Estrela Cabalística de ${birthName}` : (comparativeLabel ?? "Estrela comparativa entre nome de nascimento e nome harmonizado")}
         >
           <defs>
             <radialGradient id={`harmony-star-aura-${auraId}`} cx="50%" cy="50%" r="50%">
