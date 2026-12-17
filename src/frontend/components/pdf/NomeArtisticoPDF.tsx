@@ -187,7 +187,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
   const imagensLista = (perfilChat.imagemArtistica ?? [])
     .map((id) => labelImagemArtistica(id))
     .filter((v): v is string => Boolean(v));
-  const imagemTexto = imagensLista.length > 0 ? listaPt(imagensLista) : 'Autêntica';
+  const imagemTexto = imagensLista.length > 0 ? listaPt(imagensLista) : null;
   const personaTexto = perfilChat.generoPersona
     ? GENERO_LABEL[perfilChat.generoPersona] ?? perfilChat.generoPersona
     : 'Livre';
@@ -237,7 +237,6 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         : 'escolha do perfil artístico';
   const tipoPedido = perfilChat.tipoNomeArtistico ?? null;
   const ehPersonagem = areaId === 'personagem';
-  const quem = ehPersonagem ? 'o personagem' : 'você';
 
   const niveisTabela = agrupamentoTabelaArea(areaId);
   const qualidadeExp = QUALIDADE_ARTISTICA_POR_EXPRESSAO[expArtChave] ?? 'presença e expressão no palco';
@@ -273,7 +272,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
   const capaSubtitulo = [
     areaRotulo,
     detalhesLista.length > 0 ? detalhesLista.join(' · ') : null,
-    imagensLista.length > 0 ? `Imagem ${imagemTexto.toLowerCase()}` : null,
+    imagemTexto ? `Imagem ${imagemTexto.toLowerCase()}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -378,7 +377,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
           <H3 theme={theme}>Seu nome artístico em 1 página</H3>
           <H1 theme={theme}>{nomeArtistico}</H1>
           <P theme={theme} size={9.5}>
-            O nome escolhido para o palco, calculado com a sua data de nascimento e pensado para a sua área: {areaRotulo.toLowerCase()}, com imagem {imagemTexto.toLowerCase()}.
+            O nome escolhido para o palco, calculado com a sua data de nascimento e pensado para a sua área: {areaRotulo.toLowerCase()}{imagemTexto ? `, com imagem ${imagemTexto.toLowerCase()}` : ''}.
           </P>
         </View>
 
@@ -464,7 +463,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <H1 theme={theme}>{ehPersonagem ? 'Quem é o personagem' : 'O artista por trás do nome'}</H1>
         <View style={{ marginBottom: 12 }}>
           <P theme={theme} size={9.5}>
-            O que você contou no chat. É a referência para escolher o nome: ele precisa combinar com a área, o estilo e a imagem que {quem} quer passar.
+            As respostas do chat ajudam a orientar a escolha do nome. Aqui aparecem as referências de perfil usadas na análise.
           </P>
         </View>
 
@@ -473,7 +472,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
             { titulo: 'Área', valor: areaRotulo },
             { titulo: 'Estilo', valor: detalhesTexto },
             { titulo: 'Persona', valor: personaTexto },
-            { titulo: 'Imagem', valor: imagemTexto },
+            ...(imagemTexto ? [{ titulo: 'Imagem', valor: imagemTexto }] : []),
           ].map((item) => (
             <Card key={item.titulo} theme={theme} style={{ flex: 1, padding: 10 }}>
               <H3 theme={theme}>{item.titulo}</H3>
@@ -752,7 +751,6 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
                   const ehEscolhido = normalizarNome(item.nome) === escolhidoNorm;
                   const expItem = chaveExpressao(item.expressao);
                   const pesoItem = afinidadeExpressaoArea(expItem, areaId);
-                  const textoCard = explicarAfinidade(expItem, areaId, areaLower);
                   return (
                     <Card key={`${grupo.titulo}-${item.nome}`} theme={theme} style={{ padding: 10 }}>
                       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
@@ -768,7 +766,6 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
                             )}
                           </View>
                           {item.tecnica && <P theme={theme} size={9}>Técnica: {item.tecnica}</P>}
-                          {textoCard ? <P theme={theme} size={8.5}>{textoCard}</P> : null}
                         </View>
 
                         <View style={{ width: 92, alignItems: 'flex-start' }}>
