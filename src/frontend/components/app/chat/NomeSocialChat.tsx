@@ -95,6 +95,7 @@ import { ChatAdaptivePills } from './ChatAdaptivePills.js';
 import { BabyDataForm } from './BabyDataForm.js';
 import { BabyParentsForm } from './BabyParentsForm.js';
 import { ChatBabyMapIntro } from './ChatBabyMapPanel.js';
+import { ChatBabyWindowComparison } from './ChatBabyWindowComparison.js';
 import {
   NOTICE_CALCULANDO_NOMES_BEBE,
   babyNamesNotice,
@@ -2320,7 +2321,10 @@ function NomeSocialChatInner({
     [collectState, activeSuggestion?.nome, versaoTextos],
   );
   const babyMapPanel = mapaBebe && (mapaBebe.etapas > 0 || mapaBebe.nomeParaTriangulo) ? mapaBebe : null;
-  const extraReadingPanel = mapaBebe?.etapas === 0 ? <ChatBabyMapIntro /> : artisticPanel;
+  const extraReadingPanel = mapaBebe?.etapas === 0 ? <ChatBabyMapIntro />
+    : mapaBebe?.modoJanela && mapaBebe.data
+      ? <ChatBabyWindowComparison key={mapaBebe.data} mapa={mapaBebe} candidatos={suggestions} />
+      : artisticPanel;
   const babySelected = React.useMemo(() => {
     if (!isRamoBebeCollect(collectState)) return null;
     const registradoSemEscolha = collectState.bebeSituacao === 'nasceu_registrado' && !activeSuggestion;

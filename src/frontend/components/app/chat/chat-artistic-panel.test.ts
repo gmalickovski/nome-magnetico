@@ -141,3 +141,36 @@ it('DEV-505: painel detalha a leitura do motor e mostra somente escolhas informa
   assert.match(salvo, /Respostas registradas nesta análise/);
   assert.doesNotMatch(salvo, /atualiza a cada resposta/);
 });
+
+it('DEV-505: compara na mesma janela nomes sugeridos e digitados, mesmo com nota baixa', async () => {
+  const { montarMapaBebe } = await import('../../../../shared/interactive-engine/ramos/bebe-mapa');
+  const { gerarJanelaDatas } = await import('../../../../backend/numerology/products/nome-bebe-chat/janela');
+  const { avaliarNomeManualBebe, gerarNomesBebe } = await import('../../../../backend/numerology/products/nome-bebe-chat');
+  const { nomesNaMesmaJanela, ChatBabyWindowComparison, LinhasComparacaoBebe } = await import('./ChatBabyWindowComparison');
+  const data = '10/08/2027';
+  const mapa = montarMapaBebe({ bebeSituacao: 'nao_nasceu', bebeDataTipo: 'prevista', bebeData: data, bebeSexo: 'menina', bebeEstilos: ['curto'] });
+  const { datas } = gerarJanelaDatas(data)!;
+  const manual = avaliarNomeManualBebe('Lua Brisa Teste', data, true)!.item;
+  const sugestao = gerarNomesBebe({
+    data, modoData: 'janela', sobrenomes: ['Prado'], sexo: 'menina', estilos: ['curto'],
+  }).sugestoes[0]!;
+  const candidatos = [
+    { nome: manual.nomeCompleto, grupoBebe: manual.grupo, origem: 'manual', calendario: manual.calendario, explicacao: manual.explicacao },
+    { nome: sugestao.nomeCompleto, grupoBebe: sugestao.grupo, origem: 'gerado', calendario: sugestao.calendario, explicacao: sugestao.explicacao },
+  ] as const;
+  assert.ok(manual.score < 70 && sugestao.score >= 80);
+  const selecionados = nomesNaMesmaJanela([...candidatos, candidatos[0], { ...candidatos[1], nome: 'Outro', calendario: manual.calendario?.slice(1) }], datas);
+  assert.equal(selecionados.length, 2);
+  const fechado = renderToStaticMarkup(createElement(ChatBabyWindowComparison, { mapa, candidatos }));
+  assert.match(fechado, /29 dias · 27\/07\/2027 a 24\/08\/2027/);
+  assert.match(fechado, /Sexo informado: Menina/);
+  assert.match(fechado, /Estilo escolhido: Curto/);
+  assert.match(fechado, /Não prevê a data real nem orienta o parto/);
+  assert.doesNotMatch(fechado, /Lua Brisa Teste/);
+  const aberto = renderToStaticMarkup(createElement(LinhasComparacaoBebe, { candidatos: selecionados, datas }));
+  assert.match(aberto, /teve a maior nota média/);
+  assert.match(aberto, /Lua Brisa Teste.+Digitado por vocês/);
+  assert.match(aberto, /Sugestão do sistema.+Média.+faixa.+dias sem bloqueio/);
+  const marcada = renderToStaticMarkup(createElement(ChatBabyWindowComparison, { mapa: { ...mapa, modoJanela: false }, candidatos }));
+  assert.equal(marcada, '');
+});
