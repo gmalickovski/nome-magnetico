@@ -32,7 +32,7 @@ export function parseActivationReceipt(log) {
   // The CLI prints the receipt after PM2 save; only cleanup/SSH framing can
   // appear between the standalone ID and successful end of activation.
   if (activation.slice(activation.indexOf(ids[0]) + 1)
-    .some(line => line !== '' && line !== backup && line !== '==============================================')) return null;
+    .some(line => line !== '' && line !== backup && !/^={40,60}$/.test(line))) return null;
   return ids[0];
 }
 
@@ -95,8 +95,13 @@ export function githubReceiptLookup({ read }) {
         const lines = log.split(/\r?\n/);
         const groups = lines.flatMap((line, i) => /Z ##\[group\]Run /.test(line) ? [i] : []);
         const ssh = groups.flatMap((start, i) => {
-          const end = groups[i + 1];
-          if (end === undefined || !/Z ##\[group\]Run appleboy\/ssh-action@master$/.test(lines[start])) return [];
+          if (!/Z ##\[group\]Run appleboy\/ssh-action@master$/.test(lines[start])) return [];
+          // The composite action opens two nested GitHub Runner groups before
+          // its SSH stdout. Anything else ends the authorized activation block.
+          const childPath = groups[i + 1], childEntry = groups[i + 2], end = groups[i + 3];
+          if (end === undefined ||
+              !lines[childPath]?.endsWith('Z ##[group]Run echo "$GITHUB_ACTION_PATH" >> $GITHUB_PATH') ||
+              !lines[childEntry]?.endsWith('Z ##[group]Run entrypoint.sh')) return [];
           const block = lines.slice(start + 1, end);
           // The staging step also runs appleboy; only activation invokes this
           // exact local script. The echoed command alone proves no receipt.
