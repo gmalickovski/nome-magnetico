@@ -54,6 +54,15 @@ export function mapBabyNamesToCandidates(raw: RawBabyNamesResponse): CandidateSu
   }));
 }
 
+/** Antes da DEV-505, nomes trazidos pelos pais eram marcados como gerados no rascunho. */
+export function normalizarSugestoesBebeSalvas(
+  sugestoes: CandidateSuggestion[],
+  situacao: string | null | undefined,
+): CandidateSuggestion[] {
+  if (situacao === 'nasceu_registrado') return sugestoes;
+  return sugestoes.map((s) => s.grupoBebe === 'seu' ? { ...s, origem: 'manual' } : s);
+}
+
 export function mapManualBabyName(raw: RawBabyNamesResponse): CandidateSuggestion | null {
   const [candidate] = raw.seusNomes ?? [];
   if (!candidate?.nomeCompleto || typeof candidate.score !== 'number'

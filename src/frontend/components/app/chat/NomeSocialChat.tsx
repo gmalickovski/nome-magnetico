@@ -103,6 +103,7 @@ import {
   mapManualBabyName,
   isRamoBebeCollect,
   mapBabyNamesToCandidates,
+  normalizarSugestoesBebeSalvas,
   type RawBabyNamesResponse,
 } from './baby-suggestions-client.js';
 import {
@@ -570,11 +571,15 @@ function NomeSocialChatInner({
       saved.basePanel &&
       initialBirthPanel.nome?.trim().toLowerCase() === saved.basePanel.nome?.trim().toLowerCase();
     setBasePanel(mesmoNome ? initialBirthPanel : saved.basePanel);
+    const sugestoesSalvas = isRamoBebeCollect(c)
+      ? normalizarSugestoesBebeSalvas(saved.suggestions, c.bebeSituacao)
+      : saved.suggestions;
     setActiveSuggestionId(collectionComplete ? saved.activeSuggestionId : null);
-    setSuggestions(collectionComplete ? saved.suggestions : []);
+    setSuggestions(collectionComplete ? sugestoesSalvas : []);
     setManualChatKey(saved.manualChatKey ?? crypto.randomUUID());
     setManualSessionId(saved.manualSessionId);
-    setManualUsed(saved.manualUsed ?? saved.suggestions.filter(s => s.origem === 'manual').length);
+    const manuaisSalvos = sugestoesSalvas.filter(s => s.origem === 'manual').length;
+    setManualUsed(isRamoBebeCollect(c) ? Math.max(saved.manualUsed ?? 0, manuaisSalvos) : saved.manualUsed ?? manuaisSalvos);
     setAnalysisId(saved.analysisId);
     if (collectionComplete && saved.suggestions.length > 0) {
       lastAnalyzeSuggestionsFingerprintRef.current = chatSuggestionsExportFingerprint(

@@ -40,6 +40,7 @@ import {
   buildBabyNamesBody,
   dividirPorGrupoBebe,
   mapBabyNamesToCandidates,
+  normalizarSugestoesBebeSalvas,
   temSecoesBebe,
 } from '../../frontend/components/app/chat/baby-suggestions-client.ts';
 
@@ -355,4 +356,14 @@ it('DEV-505: resposta inferida pelo motor não é marcada como foco respondido n
   const payload = buildDecideLiveBody('Aurora das Flores', '15/04/1992', mergeCollectFromApi(subfocus, raw));
   assert.equal(payload.area_foco_chip, 'autoestima_expressao');
   assert.equal(payload.subfoco_momento, 'voz_seguranca');
+});
+
+it('DEV-505: mantém registro separado e reconhece nome dos pais em rascunho antigo', () => {
+  const rascunho = mapBabyNamesToCandidates({
+    seusNomes: [{ nomeCompleto: 'Lua Brisa', grupoBebe: 'seu', origem: 'gerado' }],
+    sugestoes: [{ nomeCompleto: 'Luna Silva', grupoBebe: 'menina', origem: 'gerado' }],
+  });
+  assert.deepEqual(normalizarSugestoesBebeSalvas(rascunho, 'nao_nasceu').map((s) => s.origem), ['manual', 'gerado']);
+  assert.deepEqual(normalizarSugestoesBebeSalvas(rascunho, 'nasceu_registrado').map((s) => s.origem), ['gerado', 'gerado']);
+  assert.deepEqual(rascunho.map((s) => s.origem), ['gerado', 'gerado']);
 });
