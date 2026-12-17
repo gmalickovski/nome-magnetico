@@ -393,3 +393,33 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.doesNotMatch(corrido, /\bcursos?\b|\baulas?\b|método/i);
   });
 });
+
+it('DEV-505: em Bebê registrado, comparação com nome digitado bloqueado não é apresentada como harmonização', async () => {
+  assertPdfOfflineHarnessReady();
+  const data = '10/08/2026';
+  const registro = analisarNomeRegistradoBebe('Luna Silva', data)!;
+  const teste = analisarNomeRegistradoBebe('Lua Brisa', data)!;
+  assert.equal(teste.score, 59);
+  assert.ok(teste.temBloqueio);
+  const item = (v: typeof registro) => ({
+    nome: v.nomeCompleto, nota: v.score, expressao: v.expressao,
+    bloqueios: v.bloqueios.map((b) => b.codigo), grupo: 'seu',
+  });
+  const buf = await renderToBuffer(
+    React.createElement(NomeBebeChatPDF, { analysis: {
+      id: 'manual-sintetico', user_id: 'u-sintetico', nome_completo: teste.nomeCompleto,
+      data_nascimento: '2026-08-10', product_type: 'nome_social', status: 'complete',
+      frequencias_numeros: {
+        selectedNomeSocial: teste.nomeCompleto,
+        perfilChat: { motivo: 'bebe', bebeSituacao: 'nasceu_registrado', bebeData: data, bebeNomeRegistrado: registro.nomeCompleto },
+        nomesBebe: { escolhido: teste.nomeCompleto, seusNomes: [item(registro), item(teste)], sugestoes: [], janela: null },
+      },
+    } as any, magneticNames: [], userName: 'Conta de teste' }) as any,
+  );
+  const text = inspectPdf(buf).text.replace(/\s+/g, ' ');
+  assert.match(text, /Comparação com o nome testado/);
+  assert.match(text, /não é recomendação do sistema e não muda o registro/i);
+  assert.match(text, /Triângulo da Vida do nome testado/);
+  assert.match(text, /Sequência 777/);
+  assert.doesNotMatch(text, /Com a harmonização Lua Brisa|Do registrado ao harmonizado/);
+});

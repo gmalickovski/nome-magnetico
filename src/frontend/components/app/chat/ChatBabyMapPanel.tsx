@@ -116,11 +116,11 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
             birth={{ nome: registrado.leitura.nome, score: registrado.nota }}
             harmonized={{ nome: leitura.nome, score: nota }}
             birthEyebrow="Nome registrado (nota hoje)"
-            harmonizedEyebrow="Forma harmonizada"
+            harmonizedEyebrow={rotulo}
           />
           <ReadingTopicCard
             eyebrow="Estrela Cabalística"
-            subtitle="Por dentro, o nome registrado; por fora, a forma harmonizada. O registro e o Destino não mudam."
+            subtitle={`Por dentro, o nome registrado; por fora, ${rotulo === 'Nome testado por você' ? 'o nome testado' : 'a forma harmonizada'}. O registro e o Destino não mudam.`}
             className="!overflow-visible"
           >
             <ProductHarmonyStar
@@ -202,7 +202,7 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
           <>
             <p className="nm-caption text-gray-300">Nome de registro · {registrado.leitura.nome}</p>
             <ListaCores cores={registrado.leitura.cores} />
-            <p className="nm-caption text-gray-300">Nome harmonizado · {leitura.nome}</p>
+            <p className="nm-caption text-gray-300">{rotulo === 'Nome testado por você' ? 'Nome testado' : 'Nome harmonizado'} · {leitura.nome}</p>
             <ListaCores cores={leitura.cores} />
           </>
         ) : <ListaCores cores={leitura.cores} />}
@@ -332,7 +332,7 @@ export function ChatBabyMapPanel({ mapa, selecionado = null }: ChatBabyMapPanelP
       )}
 
       {mapa.sobrenomes.length > 0 && (
-        <ReadingTopicCard eyebrow="Sobrenomes da família" subtitle="Eles vão em todos os nomes testados">
+        <ReadingTopicCard eyebrow="Sobrenomes da família" subtitle="Base para as sugestões. Nomes digitados usam a grafia informada.">
           <div className="flex flex-col gap-2">
             {mapa.sobrenomes.map((s) => (
               <div key={s.sobrenome} className="flex items-baseline justify-between gap-3">

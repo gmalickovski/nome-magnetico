@@ -17,7 +17,7 @@ import { analisarNomeSocial } from './products/nome-social';
 import { analisarNomeRegistradoBebe } from './products/nome-bebe-chat';
 import { montarLeituraNomeBebe, montarMapaBebe } from '../../shared/interactive-engine/ramos/bebe-mapa';
 import { perfilBebeSalvo } from '../../shared/nome-bebe/analise-salva';
-import { nomeBebeFoiSugerido } from '../../shared/nome-bebe/origem-no-calendario';
+import { nomeBebeFoiDigitado, nomeBebeFoiSugerido } from '../../shared/nome-bebe/origem-no-calendario';
 import type { NomesBebePersistidos } from '../../shared/chat-analysis-persist';
 import { calendarioDoNome } from './products/nome-bebe-chat';
 import { gerarJanelaDatas } from './products/nome-bebe-chat/janela';
@@ -292,7 +292,7 @@ function buildBabyPanel(
         registrado: base && leituraBase ? { leitura: leituraBase, nota: base.score } : undefined,
         rotulo: registrado
           ? harmonizado
-            ? 'Forma harmonizada'
+            ? nomeBebeFoiDigitado(nome, nomesBebe) ? 'Nome testado por você' : 'Forma harmonizada'
             : 'Nome registrado'
           : perfil.bebeSituacao === 'nao_nasceu'
             ? 'Nome escolhido para o bebê'

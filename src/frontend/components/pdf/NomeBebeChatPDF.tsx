@@ -33,7 +33,7 @@ import { PDFBebeNomeHarmonizado } from './shared/PDFBebeNomeHarmonizado';
 import { agruparTriangulosComplementares } from './shared/pdfTriangulosIguais';
 import { PDFAnexosNome } from './shared/PDFAnexosNome';
 import { coresDoNome } from '../../../shared/nome-bebe/cores-nome';
-import { nomeBebeFoiSugerido } from '../../../shared/nome-bebe/origem-no-calendario';
+import { nomeBebeFoiDigitado, nomeBebeFoiSugerido } from '../../../shared/nome-bebe/origem-no-calendario';
 import {
   ARCANO_BEBE,
   IMPRESSAO_BEBE,
@@ -251,6 +251,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     Boolean(nomeRegistrado) &&
     nomeRegistrado.toLowerCase().replace(/\s+/g, ' ') !== nomeSelecionado.toLowerCase().replace(/\s+/g, ' ');
   // O nome que o manual lê: no bebê registrado é sempre o do registro, que não muda.
+  const manualRegistrado = harmonizado && nomeBebeFoiDigitado(nomeSelecionado, nomesSalvos);
+  const tituloComparacao = manualRegistrado ? 'Comparação com o nome testado' : 'Harmonização do nome';
+  const nomeAlternativo = manualRegistrado ? 'nome testado' : 'nome harmonizado';
   const nomeEscolhido = harmonizado ? nomeRegistrado : nomeSelecionado;
   const primeiro = primeiroNome(nomeEscolhido);
 
@@ -688,7 +691,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           </View>
           {harmonizado && (
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10.5, color: '#6B5A55', textAlign: 'center', marginTop: 10 }}>
-              Com a harmonização {nomeSelecionado}
+              {manualRegistrado ? 'Com o teste de' : 'Com a harmonização'} {nomeSelecionado}
             </Text>
           )}
         </View>
@@ -715,7 +718,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             Toque em cada item para ir direto à página.
           </Text>
           <View style={{ gap: 4 }}>
-            {buildBebeChatTocEntries({ dataPrevista: isDataPrevista, jaNasceu, harmonizado }).map((e) => {
+            {buildBebeChatTocEntries({ dataPrevista: isDataPrevista, jaNasceu, harmonizado, manual: manualRegistrado }).map((e) => {
               const nivel = e.level ?? 0;
               const pagina = pdfRender?.tocPageNumbers?.[e.id];
               const titulo = e.id === 'pdf-bebe-parte3' ? `Parte 3 · Entender ${primeiro}` : e.title;
@@ -771,7 +774,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           </Text>
           <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.6, color: CORPO_BEBE }}>
             Este manual reúne o que a Numerologia Cabalística mostra sobre o nome {nomeEscolhido}: as qualidades que convida a florescer, como {pr.elaEle} tende a se expressar e o que pode ajudar vocês no dia a dia.
-            {harmonizado ? ` Ele traz também a harmonização que vocês escolheram, ${nomeSelecionado}, sem mudar o registro.` : ''}
+            {harmonizado ? ` Ele compara o registro com o ${nomeAlternativo}, ${nomeSelecionado}, sem mudar o registro.` : ''}
           </Text>
           <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.6, color: CORPO_BEBE }}>
             Nada aqui é destino fechado. São pistas para observar, acolher e conversar. Quem {primeiro} vai ser, mostra para vocês aos poucos.
@@ -1059,7 +1062,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               As sequências do Triângulo da Vida são as únicas que descontam pontos na nota. Os Anexos mostram as leituras complementares do nome em análise.
               {registrado && av.temBloqueio && ' Bloqueio é uma sequência repetida encontrada no cálculo do nome. Na leitura simbólica, é um ponto de atenção, e não uma sentença sobre a criança.'}
               {registrado && av.temBloqueio && !harmonizado && ' Mudar um nome já registrado tem regras próprias: conversem com o cartório ou com um advogado de sua confiança.'}
-              {harmonizado && ' A parte “Harmonização do nome” compara o registro com a forma escolhida.'}
+              {harmonizado && ` A parte “${tituloComparacao}” compara o registro com o ${nomeAlternativo}.`}
               {(!registrado || sequenciasVida.length > 0) && ' Se quiserem usar um nome com bloqueio, vocês podem. O bloqueio é um ponto de atenção, sem proibir o uso. Quando disponíveis, as sugestões mostram variações sem bloqueio para comparar.'}
             </Text>
           </View>
@@ -1288,21 +1291,24 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       {/* HARMONIZAÇÃO DO NOME (DEV-359) · só no bebê registrado com uma forma escolhida */}
       {avHarmonizado && (
         <Page size="A4" style={pageStyle}>
-          <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Harmonização do nome`} />
-          <PDFSectionAnchor id="pdf-bebe-harmonizacao" bookmark={{ title: 'Harmonização do nome', fit: true }} />
-          {tagParte('Harmonização do nome · O que muda')}
+          <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · ${tituloComparacao}`} />
+          <PDFSectionAnchor id="pdf-bebe-harmonizacao" bookmark={{ title: tituloComparacao, fit: true }} />
+          {tagParte(`${tituloComparacao} · O que muda`)}
           <Text style={{ fontFamily: TITLE_FONT, fontSize: 22, letterSpacing: 0.8, color: paleta.texto, marginBottom: 6 }}>
-            Do registrado ao harmonizado
+            {manualRegistrado ? 'Do registrado ao nome testado' : 'Do registrado ao harmonizado'}
           </Text>
           <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 10 }}>
             De {nomeRegistrado} para {nomeSelecionado}
           </Text>
           <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 8 }}>
-            Vocês não escolheram errado. O nome do registro continua sendo o nome da criança. A harmonização é uma forma opcional de usar o nome no dia a dia.
+            {manualRegistrado
+              ? 'Este é o resultado da grafia que vocês digitaram. Não é recomendação do sistema e não muda o registro.'
+              : 'Vocês não escolheram errado. O nome do registro continua sendo o nome da criança. A harmonização é uma forma opcional de usar o nome no dia a dia.'}
           </Text>
           <PDFBebeComparativo
             registrado={av}
             harmonizado={avHarmonizado}
+            manual={manualRegistrado}
             tema={{ texto: paleta.texto, tinta: TINTA_BEBE, corpo: CORPO_BEBE, suave: paleta.suave, linha: paleta.linha }}
           />
           <View wrap={false} style={{ marginTop: 12, gap: 4 }}>
@@ -1311,7 +1317,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               Nome de registro: {cores.map((cor) => cor.nome).join(' · ')}
             </Text>
             <Text style={{ fontFamily: BODY_FONT, fontSize: 9.5, color: CORPO_BEBE }}>
-              Nome harmonizado: {coresDoNome(avHarmonizado.expressao).map((cor) => cor.nome).join(' · ')}
+              {manualRegistrado ? 'Nome testado' : 'Nome harmonizado'}: {coresDoNome(avHarmonizado.expressao).map((cor) => cor.nome).join(' · ')}
             </Text>
           </View>
           <RodapePastel paleta={paleta} />
@@ -1320,16 +1326,16 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
 
       {avHarmonizado && trianguloHarmonizado && (
         <Page size="A4" style={pageStyle}>
-          <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Harmonização do nome`} />
-          <PDFSectionAnchor id="pdf-bebe-harmonizado" bookmark={{ title: 'O nome harmonizado', fit: true }} />
-          {tagParte('Harmonização do nome · O nome harmonizado')}
+          <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · ${tituloComparacao}`} />
+          <PDFSectionAnchor id="pdf-bebe-harmonizado" bookmark={{ title: `O ${nomeAlternativo}`, fit: true }} />
+          {tagParte(`${tituloComparacao} · O ${nomeAlternativo}`)}
           <Text style={{ fontFamily: TITLE_FONT, fontSize: 22, letterSpacing: 0.8, color: paleta.texto, marginBottom: 10 }}>
             {nomeSelecionado}
           </Text>
           <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, alignItems: 'center', marginBottom: 10 }} wrap={false}>
-            <PDFSectionAnchor id="pdf-bebe-triangulo" bookmark={{ title: 'Triângulo da Vida do nome harmonizado', fit: true }} />
+            <PDFSectionAnchor id="pdf-bebe-triangulo" bookmark={{ title: `Triângulo da Vida do ${nomeAlternativo}`, fit: true }} />
             <Text style={{ alignSelf: 'flex-start', fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 6 }}>
-              Triângulo da Vida do nome harmonizado
+              Triângulo da Vida do {nomeAlternativo}
             </Text>
             <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: trianguloHarmonizado.sequenciasNegativas.length > 0 ? '#92400E' : '#047857', marginTop: 6 }}>
               {trianguloHarmonizado.sequenciasNegativas.length === 0
@@ -1337,7 +1343,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
                 : `Sequência ${trianguloHarmonizado.sequenciasNegativas.join(', ')} no Triângulo da Vida`}
             </Text>
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE, textAlign: 'center', marginTop: 5, maxWidth: 440 }}>
-              Os valores das letras do nome harmonizado são somados em pares. As sequências ajudam a ler o nome e a ponta indica o arcano regente.
+              Os valores das letras do {nomeAlternativo} são somados em pares. As sequências ajudam a ler o nome e a ponta indica o arcano regente.
             </Text>
             <TrianguloPiramideInline
               data={trianguloHarmonizado}
@@ -1349,7 +1355,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           {trianguloHarmonizado.arcanoRegente ? (
             <View style={{ backgroundColor: paleta.suave2, borderRadius: 16, padding: 12, marginBottom: 10 }} wrap={false}>
               <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 2 }}>
-                Arcano regente do nome harmonizado
+                Arcano regente do {nomeAlternativo}
               </Text>
               <Text style={{ fontFamily: TITLE_FONT, fontSize: 14, color: TINTA_BEBE, marginBottom: 4 }}>
                 {trianguloHarmonizado.arcanoRegente} · {getArcano(trianguloHarmonizado.arcanoRegente).nome}
@@ -1360,6 +1366,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             </View>
           ) : null}
           <PDFBebeNomeHarmonizado
+            manual={manualRegistrado}
             expressao={avHarmonizado.expressao}
             arquetipo={arquetipoBebe(avHarmonizado.expressao).nome}
             jeito={adaptGeneroTextoBebe(
