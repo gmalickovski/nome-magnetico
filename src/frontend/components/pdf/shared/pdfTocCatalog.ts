@@ -130,6 +130,7 @@ export function buildArtisticoTocEntries(): PdfTocEntry[] {
     entry('pdf-artistico-estrela', 'A estrela do nome', 1),
     entry('pdf-artistico-arquetipo', 'O arquétipo do nome', 1),
     entry('pdf-artistico-triangulo', 'Triângulo da Vida e arcano', 1),
+    entry('pdf-artistico-complementares', 'Leituras complementares do nome', 1),
     entry('pdf-artistico-voce', 'Parte 3 · Você e o nome', 0),
     entry('pdf-artistico-opcoes', 'Parte 4 · As opções que você viu', 0),
     entry('pdf-artistico-palco', 'Parte 5 · No palco', 0),

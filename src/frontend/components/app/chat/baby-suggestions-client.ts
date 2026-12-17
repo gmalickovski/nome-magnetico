@@ -16,7 +16,7 @@ export function isRamoBebeCollect(collect: Pick<ChatCollectState, 'motivoHarmoni
   return collect.motivoHarmonizacao === 'bebe';
 }
 
-export function buildBabyNamesBody(collect: ChatCollectState, excluir: string[] = []): Record<string, unknown> {
+export function buildBabyNamesBody(collect: ChatCollectState, excluir: string[] = [], sugestoesJaVistas = excluir): Record<string, unknown> {
   const registrado = collect.bebeSituacao === 'nasceu_registrado';
   return {
     situacao: collect.bebeSituacao ?? 'nao_nasceu',
@@ -28,6 +28,7 @@ export function buildBabyNamesBody(collect: ChatCollectState, excluir: string[] 
     nome_registrado: registrado ? (collect.bebeNomeRegistrado ?? undefined) : undefined,
     estilos: collect.bebeEstilos?.length ? collect.bebeEstilos : undefined,
     excluir: excluir.length > 0 ? excluir : undefined,
+    sugestoes_ja_vistas: excluir.length > 0 ? sugestoesJaVistas : undefined,
   };
 }
 
@@ -49,7 +50,7 @@ export interface RawBabyNamesResponse {
 export function mapBabyNamesToCandidates(raw: RawBabyNamesResponse): CandidateSuggestion[] {
   return [...(raw.seusNomes ?? []), ...(raw.sugestoes ?? [])].map((r) => ({
     ...mapCandidate(r),
-    origem: 'gerado' as const,
+    origem: r.origem === 'manual' ? 'manual' as const : 'gerado' as const,
   }));
 }
 

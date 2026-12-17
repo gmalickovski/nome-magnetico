@@ -345,7 +345,7 @@ function buildArtisticPanel(
       showReadingSummary: false,
       chosenScore: nota,
       baseScore: nota,
-      artisticMap: montarMapaArtistico(perfil),
+      artisticMap: { ...montarMapaArtistico(perfil), origem: 'salva' },
       artisticSelected: { ...leitura, nota },
     },
   };

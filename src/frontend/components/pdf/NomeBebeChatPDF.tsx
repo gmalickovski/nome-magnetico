@@ -1,4 +1,5 @@
 import { avisoEstimativaDataPrevista, AVISO_JANELA, EXPLICACAO_JANELA } from '../../../shared/nome-bebe/calendario';
+import { leituraComplementarBebe } from '../../../shared/nome-bebe/leitura-complementar';
 /**
  * NomeBebeChatPDF — manual em PDF para os pais do caminho do bebê (DEV-330).
  *
@@ -365,6 +366,8 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   // Lições kármicas como qualidades positivas para cultivar juntos.
   const licoesLista = av.licoesCarmicas.map((l) => QUALIDADE_LICAO_BEBE[l.numero] ??
     `${l.titulo.split(' — ').pop()?.toLocaleLowerCase('pt-BR')} (${l.numero})`);
+
+  const complemento = leituraComplementarBebe(av, isDataPrevista);
 
   // Janela de 29 dias (SOMENTE quando data prevista).
   const seusSalvos = nomesSalvos?.seusNomes ?? [];
@@ -1417,6 +1420,15 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           </Text>
         </View>
 
+        <View style={{ marginBottom: 12 }} wrap={false}>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.5, color: CORPO_BEBE }}>
+            Tendências ocultas: {complemento.tendencias}
+          </Text>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.5, color: CORPO_BEBE }}>
+            Débitos cármicos{isDataPrevista ? ' (cenário da data prevista)' : ''}: {complemento.debitos}
+          </Text>
+        </View>
+
         <Text style={{ fontFamily: TITLE_FONT, fontSize: 14, color: TINTA_BEBE, marginBottom: 8 }}>
           Caminho holístico para a família
         </Text>
@@ -1568,12 +1580,12 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         {janelaDatas && (
           <View wrap={false}>
             <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 11 }}>Janela de Datas · {diasBonsContados} de {diasTotaisContados} dias favoráveis</Text>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-              <Text style={{ flex: 1, fontSize: 10, lineHeight: 1.12 }}>{EXPLICACAO_JANELA} {AVISO_JANELA}</Text>
-              <View style={{ flex: 1.38 }}>
-                <PDFCalendarioDias colunaEstreita dias={tiraDias} dataPrevista={janelaDatas.centro} corTexto={TINTA_BEBE} />
-              </View>
-            </View>
+            <Text style={{ fontSize: 10, lineHeight: 1.2, marginTop: 4 }}>
+              {EXPLICACAO_JANELA} {AVISO_JANELA}
+            </Text>
+            <Link src="#pdf-bebe-dias" style={{ fontSize: 10, color: TINTA_BEBE, marginTop: 4 }}>
+              Consulte a tabela dos dias na Parte 2.
+            </Link>
           </View>
         )}
       </PDFComoCalculamosNome>

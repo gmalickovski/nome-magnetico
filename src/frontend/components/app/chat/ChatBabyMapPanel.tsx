@@ -1,6 +1,8 @@
 import { ChatPathTriangle } from './ChatPathTriangle';
 import { avaliarCandidatoLivre } from '../../../../backend/numerology/products/shared/avaliar-candidato';
 import React from 'react';
+import { leituraComplementarBebe } from '../../../../shared/nome-bebe/leitura-complementar';
+import { QUALIDADE_LICAO_BEBE } from '../../../../backend/numerology/products/nome-bebe-chat/textos-pais';
 import ReadingTopicCard from './ReadingTopicCard.js';
 import type { LeituraNomeBebe, MapaBebe } from '../../../../shared/interactive-engine/ramos/bebe-mapa.js';
 import type { DiaNome } from '../../../../shared/nome-bebe/calendario.js';
@@ -98,7 +100,16 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
   const diasFavoraveis = calendario?.filter(d => d.status === 'bom').length ?? 0;
   const diaAtivo = datas.includes(dia) ? dia : '';
   const dataDaNota = diaAtivo || (janela ? mapa.data : datas[0] ?? mapa.data);
-  const avaliacao = React.useMemo(() => dataDaNota ? avaliarCandidatoLivre(leitura.nome, dataDaNota) : null, [leitura.nome, dataDaNota]);
+  const leituraBase = React.useMemo(
+    () => mapa.data ? avaliarCandidatoLivre(leitura.nome, mapa.data) : null,
+    [leitura.nome, mapa.data],
+  );
+  const avaliacao = React.useMemo(
+    () => !dataDaNota || dataDaNota === mapa.data ? leituraBase : avaliarCandidatoLivre(leitura.nome, dataDaNota),
+    [leitura.nome, dataDaNota, mapa.data, leituraBase],
+  );
+  const complemento = leituraBase && leituraComplementarBebe(leituraBase, mapa.modoJanela);
+  const bloqueiosVida = leituraBase?.bloqueios.filter(b => b.triangulos.includes('vida')).map(b => b.codigo);
   const numeros = leitura.numeros.map(n => {
     if (n.rotulo === 'Destino' && avaliacao) return avaliacao.destino;
     if (n.rotulo === 'Missão' && avaliacao) return avaliacao.missao;
@@ -157,6 +168,34 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
       {calendario && calendario.length > 0 && (
         <ReadingTopicCard className="nm-calendario-card" eyebrow="Os dias possíveis do parto" subtitle={janela ? `${diasFavoraveis} de ${datas.length} dias favoráveis · não confirma a data de nascimento` : "Como este nome fica em cada dia"}>
           <CalendarioDiasNome comAjuda dias={calendario} dataPrevista={mapa.data ?? undefined} diaSelecionado={diaAtivo} />
+        </ReadingTopicCard>
+      )}
+
+      {leituraBase && complemento && (
+        <ReadingTopicCard eyebrow="Leitura complementar" title="Qualidades e pontos de atenção"
+          subtitle={mapa.modoJanela ? 'Os débitos usam o cenário da data prevista, não o dia selecionado na simulação.' : undefined}>
+          <dl className="space-y-3 text-sm">
+            <div>
+              <dt className="font-semibold text-[#f2ca50]">Lições cármicas · qualidades para cultivar</dt>
+              <dd>{leituraBase.licoesCarmicas.length
+                ? leituraBase.licoesCarmicas.map(l => QUALIDADE_LICAO_BEBE[l.numero] ?? String(l.numero)).join('; ')
+                : 'Todos os números de 1 a 9 aparecem nas letras do nome.'}</dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-[#f2ca50]">Tendências ocultas</dt>
+              <dd>{complemento.tendencias}</dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-[#f2ca50]">Débitos cármicos</dt>
+              <dd>{complemento.debitos}</dd>
+            </div>
+            <div>
+              <dt className="font-semibold text-[#f2ca50]">Bloqueios no Triângulo da Vida</dt>
+              <dd>{bloqueiosVida?.length
+                ? `${bloqueiosVida.join(', ')}. São sequências repetidas no cálculo do nome: pontos de atenção na leitura simbólica, não uma sentença sobre a criança.`
+                : 'Não foram encontradas sequências de bloqueio no Triângulo da Vida.'}</dd>
+            </div>
+          </dl>
         </ReadingTopicCard>
       )}
 

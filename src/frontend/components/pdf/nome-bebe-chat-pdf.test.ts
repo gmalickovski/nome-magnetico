@@ -51,7 +51,9 @@ function inspectPdf(buf: Buffer): { text: string } {
   assert.equal((run.stdout.match(/Como\s+chegamos a este nome/g) ?? []).length, 2);
   if (/Dias possíveis do parto/i.test(run.stdout)) {
     assert.match(calcPages[0], /Janela de Datas/);
-    assert.match(calcPages[0], /Junho 2027/);
+    assert.match(calcPages[0], /Consulte a tabela dos dias na Parte 2/);
+    assert.doesNotMatch(calcPages[0], /Junho 2027/);
+    assert.equal((run.stdout.match(/Junho 2027/g) ?? []).length, 1);
   }
   assert.equal(pageText.length, Number(pagesMatch?.[1]), 'nenhuma página sem texto');
   assert.match(pageText.at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
@@ -141,6 +143,8 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.equal(escolhidoReal.grupo, 'menina');
     assert.ok(text.includes(escolhidoReal.nomeCompleto));
     assert.match(text.replace(/\s+/g, ' '), /compreensão e empatia pelo que os outros sentem \(9\)/);
+    assert.match(text, /Tendências ocultas:/);
+    assert.match(text, /Débitos cármicos \(cenário da data prevista\):/);
     assert.match(text, /Mariana/);
     assert.match(text, /Rafael/);
     assert.match(text, /Dias possíveis do parto/i);

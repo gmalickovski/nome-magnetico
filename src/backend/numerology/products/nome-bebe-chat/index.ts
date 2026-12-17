@@ -26,6 +26,7 @@ import { gerarJanelaDatas, parseDataPt, JANELA_PADRAO_DIAS } from './janela';
 import { analisarNomesSocial } from '../nome-social';
 import type { DiaNome } from '../../../../shared/nome-bebe/calendario';
 import { validarNomeManual } from '../../../../shared/nome-social/manual-name-limits';
+import { NOME_SOCIAL_SUGESTOES_POR_RODADA, NOME_SOCIAL_MAX_SUGESTOES_TOTAL } from '../../../../shared/nome-social/gerar-mais-limits';
 import {
   aderenciaEstilo,
   estilosValidos,
@@ -546,8 +547,8 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
 }
 
 /** Mesmo ritmo do Nome Social: 3 opções por rodada, até 9 no total. */
-export const HARMONIZACOES_POR_RODADA = 3;
-export const MAX_HARMONIZACOES_REGISTRADO = 9;
+export const HARMONIZACOES_POR_RODADA = NOME_SOCIAL_SUGESTOES_POR_RODADA;
+export const MAX_HARMONIZACOES_REGISTRADO = NOME_SOCIAL_MAX_SUGESTOES_TOTAL;
 
 /**
  * Bebê já registrado (DEV-359): harmonização do nome registrado com a mesma lógica do Nome Social
@@ -559,12 +560,14 @@ export function harmonizarNomeRegistradoBebe(
   nomeRegistrado: string,
   dataPt: string,
   excluir: string[] = [],
+  nomesInformadosExcluidos: string[] = [],
 ): NomeBebeSugerido[] {
   const registrado = analisarNomeRegistradoBebe(nomeRegistrado, dataPt);
   if (!registrado) return [];
   const chave = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
   const jaVistos = new Set(excluir.map(chave).filter((x) => x !== chave(registrado.nomeCompleto)));
   const restam = Math.min(HARMONIZACOES_POR_RODADA, MAX_HARMONIZACOES_REGISTRADO - jaVistos.size);
+  const indisponiveis = new Set([...jaVistos, ...nomesInformadosExcluidos.map(chave)]);
   if (restam <= 0) return [];
 
   const base = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/(.)\1+/g, '$1');
@@ -576,12 +579,12 @@ export function harmonizarNomeRegistradoBebe(
   const resultado = analisarNomesSocial([], registrado.nomeCompleto, dataPt, {
     manterPrimeiroNome: true,
     sobrenomesObrigatorios: registrado.nomeCompleto.trim().split(/\s+/).slice(1).filter((s) => !/^(de|da|do|dos|das|e)$/i.test(s)),
-    nomesExcluidos: [...jaVistos],
+    nomesExcluidos: [...indisponiveis],
   });
 
   return resultado.nomesCandidatos
     .filter((c) => !c.temBloqueio && c.score >= NOTA_MINIMA_NOME_LIVRE && c.score > registrado.score)
-    .filter((c) => chave(c.nomeCompleto) !== chave(registrado.nomeCompleto) && !jaVistos.has(chave(c.nomeCompleto)))
+    .filter((c) => chave(c.nomeCompleto) !== chave(registrado.nomeCompleto) && !indisponiveis.has(chave(c.nomeCompleto)))
     .filter((c) => preservarGrafiaBase(c.nomeCompleto))
     .slice(0, restam)
     .map((c) => {

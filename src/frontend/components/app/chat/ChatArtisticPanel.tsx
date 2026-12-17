@@ -1,3 +1,4 @@
+import { AVISO_ARTISTICO_CONTRATOS_TEXT, precisaAvisoArtisticoContratos } from '../../../../shared/interactive-engine/ramos/artistico';
 import { rotuloRelacaoComDestino } from '../../../../shared/interactive-engine/ramos/artistico-rotulos';
 import { ChatPathTriangle } from './ChatPathTriangle';
 import { ProductHarmonyStar } from '../../landing/ProductResultFrame';
@@ -44,11 +45,30 @@ function NomeEscolhido({ leitura, personagem }: { leitura: LeituraNomeArtistico;
 
       <ReadingTopicCard eyebrow={personagem ? 'Arquétipo do personagem' : 'Arquétipo do nome'} title={leitura.arquetipo.nome}>
         <p className="nm-card-text text-gray-300">{leitura.arquetipo.essencia}</p>
+        {leitura.arquetipo.palco && (
+          <dl className="space-y-2 nm-caption text-gray-300">
+            <div><dt className="font-semibold">Presença no palco</dt><dd>{leitura.arquetipo.palco.presenca}</dd></div>
+            <div><dt className="font-semibold">Como pode ser percebido</dt><dd>{leitura.arquetipo.palco.publico}</dd></div>
+            <div><dt className="font-semibold">Ponto de atenção</dt><dd>{leitura.arquetipo.palco.cuidado}</dd></div>
+          </dl>
+        )}
         {leitura.arcano && (
           <p className="nm-caption text-[#d7c6ff]">
             Arcano regente {leitura.arcano.numero} · {leitura.arcano.nome} · {leitura.arcano.palavraChave}
           </p>
         )}
+      </ReadingTopicCard>
+
+      <ReadingTopicCard eyebrow="Nome escolhido" title="Leituras complementares">
+        <div className="space-y-3">
+          {leitura.leiturasComplementares.map((bloco) => (
+            <div key={bloco.titulo}>
+              <h4 className="text-sm font-semibold text-gray-100">{bloco.titulo}</h4>
+              <p className="nm-caption text-gray-300">{bloco.contexto}</p>
+              <p className="nm-caption text-gray-300">{bloco.itens.length ? bloco.itens.join('; ') : 'Nenhum identificado nesta leitura.'}</p>
+            </div>
+          ))}
+        </div>
       </ReadingTopicCard>
     </>
   );
@@ -103,13 +123,18 @@ export function ChatArtisticPanel({
       {mapa.linhas.length > 0 && (
         <ReadingTopicCard
           eyebrow={mapa.personagem ? 'O personagem' : 'Seu perfil artístico'}
-          subtitle="A referência para escolher o nome · atualiza a cada resposta"
+          subtitle={mapa.origem === 'salva' ? 'Respostas registradas nesta análise' : 'A referência para escolher o nome · atualiza a cada resposta'}
         >
           <div className="flex flex-col gap-2.5">
             {mapa.linhas.map((l) => (
               <Linha key={l.rotulo} rotulo={l.rotulo} valor={l.valor} />
             ))}
           </div>
+        </ReadingTopicCard>
+      )}
+      {precisaAvisoArtisticoContratos('artistico', mapa.outrosUsos) && (
+        <ReadingTopicCard eyebrow="Informação de uso" title="Nome civil em documentos">
+          <p className="nm-caption text-gray-300">{AVISO_ARTISTICO_CONTRATOS_TEXT}</p>
         </ReadingTopicCard>
       )}
     </div>
