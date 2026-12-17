@@ -95,11 +95,11 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
   const [dia, setDia] = React.useState('');
   const datas = calendario?.map(d => d.data) ?? [];
   const janela = mapa.modoJanela && datas.length > 1;
+  const diasFavoraveis = calendario?.filter(d => d.status === 'bom').length ?? 0;
   const diaAtivo = datas.includes(dia) ? dia : '';
   const dataDaNota = diaAtivo || (janela ? mapa.data : datas[0] ?? mapa.data);
   const avaliacao = React.useMemo(() => dataDaNota ? avaliarCandidatoLivre(leitura.nome, dataDaNota) : null, [leitura.nome, dataDaNota]);
   const numeros = leitura.numeros.map(n => {
-    if (janela && !diaAtivo && (n.rotulo === 'Destino' || n.rotulo === 'Missão')) return '—';
     if (n.rotulo === 'Destino' && avaliacao) return avaliacao.destino;
     if (n.rotulo === 'Missão' && avaliacao) return avaliacao.missao;
     return n.numero;
@@ -137,24 +137,25 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
         </>
       ) : (
         <ReadingTopicCard eyebrow={rotulo} title={leitura.nome}
-          subtitle={`Nota ${avaliacao?.score ?? nota}${mapa.modoJanela && !diaAtivo ? ' · data prevista' : ''}`}>
+          subtitle={`Nota ${avaliacao?.score ?? nota}${mapa.modoJanela ? diaAtivo ? ' · simulação de ' + diaAtivo : ' · cenário da data prevista' : ''}`}>
           {janela && (
             <label className="block text-sm">Janela de datas
               <select value={diaAtivo} onChange={event => setDia(event.target.value)} className="ml-2 bg-[#141414] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f2ca50]">
-                <option value="">Sem dia escolhido</option>
+                <option value="">Cenário da data prevista</option>
                 {datas.map(d => <option key={d} value={d}>{d}</option>)}
               </select>
             </label>
           )}
           <ProductHarmonyStar play variant="birth-only" birthName={leitura.nome}
             birthScore={avaliacao?.score ?? nota} birthNums={numeros} />
-          {janela && !diaAtivo && <p>Destino e Missão: depende do dia do nascimento.</p>}
+          {mapa.modoJanela && <p>Destino e Missão podem mudar quando a data de nascimento for confirmada.</p>}
+          {janela && <p className="nm-caption text-[#e5e2e1]/75">Escolher outro dia simula só a nota e a estrela. A escolha é temporária: não muda os dados salvos, a leitura abaixo nem o PDF.</p>}
         </ReadingTopicCard>
       )}
 
       <ChatPathTriangle nome={leitura.nome} />
       {calendario && calendario.length > 0 && (
-        <ReadingTopicCard className="nm-calendario-card" eyebrow="Os dias possíveis do parto" subtitle="Como este nome fica em cada dia">
+        <ReadingTopicCard className="nm-calendario-card" eyebrow="Os dias possíveis do parto" subtitle={janela ? `${diasFavoraveis} de ${datas.length} dias favoráveis · não confirma a data de nascimento` : "Como este nome fica em cada dia"}>
           <CalendarioDiasNome comAjuda dias={calendario} dataPrevista={mapa.data ?? undefined} diaSelecionado={diaAtivo} />
         </ReadingTopicCard>
       )}
@@ -162,6 +163,7 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
       {leitura.arcano && (
         <ReadingTopicCard
           eyebrow="Arcano regente · ponta do Triângulo da Vida"
+          subtitle={mapa.modoJanela ? "Comparações com Destino e Missão usam a data prevista" : undefined}
           title={`${leitura.arcano.numero} · ${leitura.arcano.nome}`}
         >
           {comparacao?.arcano && <Comparado>{comparacao.arcano}</Comparado>}
@@ -203,6 +205,7 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
       {leitura.convivencia && (
         <ReadingTopicCard
           eyebrow="Convivência em família · à parte da estrela"
+          subtitle={mapa.modoJanela ? "As comparações com a data usam o cenário previsto" : undefined}
           title={`Vocês e ${chamadoDe}`}
           className="!bg-[#bea5ff]/10 !border-[#bea5ff]/40"
         >
@@ -243,7 +246,7 @@ export function ChatBabyMapPanel({ mapa, selecionado = null }: ChatBabyMapPanelP
       {selecionado && <NomeSelecionadoBebe key={selecionado.leitura.nome} selecionado={selecionado} mapa={mapa} />}
       {!selecionado && nomeSemLeitura && <ChatPathTriangle nome={nomeSemLeitura} />}
       {(mapa.situacaoRotulo || mapa.data || mapa.sexoRotulo || mapa.nomeRegistrado) && (
-        <ReadingTopicCard eyebrow="Mapa do bebê" subtitle="Atualiza a cada resposta da conversa">
+        <ReadingTopicCard eyebrow={mapa.origem === 'salva' ? "Dados usados" : "Mapa do bebê"} subtitle={mapa.origem === 'salva' ? undefined : "Atualiza a cada resposta da conversa"}>
           <div className="flex flex-col gap-2.5">
             {mapa.situacaoRotulo && <Linha rotulo="Situação" valor={mapa.situacaoRotulo} />}
             {mapa.data && mapa.dataRotulo && <Linha rotulo={mapa.dataRotulo} valor={mapa.data} />}
@@ -255,10 +258,10 @@ export function ChatBabyMapPanel({ mapa, selecionado = null }: ChatBabyMapPanelP
 
       {mapa.destino && (
         <ReadingTopicCard
-          eyebrow="Destino do bebê"
+          eyebrow={mapa.modoJanela ? "Destino · cenário da data prevista" : "Destino do bebê"}
           title={mapa.destino.titulo}
           count={mapa.destino.numero}
-          subtitle="Vem da data de nascimento e não muda com o nome"
+          subtitle={mapa.modoJanela ? "Leitura da data prevista; o dia real pode mudar esse número" : "Vem da data de nascimento e não muda com o nome"}
         >
           <p className="nm-card-text text-gray-300">{mapa.destino.resumo}</p>
           {mapa.modoJanela && mapa.destinosJanela && mapa.janelaDias ? (

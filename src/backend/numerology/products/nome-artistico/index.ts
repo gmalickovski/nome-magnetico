@@ -31,6 +31,7 @@ export interface PerfilArtisticoMotor {
   imagemArtistica?: string[];
   tipoNomeArtistico?: string | null;
   sobrenomesExcluidos?: string[];
+  sobrenomesObrigatorios?: string[];
   manterPrimeiroNome?: boolean;
   semAcento?: boolean;
 }
@@ -154,6 +155,7 @@ export function gerarNomesArtisticos(entrada: EntradaNomesArtisticos): Resultado
   if (querProximos(perfil.tipoNomeArtistico)) {
     const candidatos = gerarCandidatosProximos(nomeNascimento, {
       sobrenomesExcluidos: perfil.sobrenomesExcluidos,
+      sobrenomesObrigatorios: perfil.sobrenomesObrigatorios,
       manterPrimeiroNome: perfil.manterPrimeiroNome,
       semAcento: perfil.semAcento,
     }).filter((c) => livre(c.nome));
@@ -180,7 +182,8 @@ export function gerarNomesArtisticos(entrada: EntradaNomesArtisticos): Resultado
   let novos: NomeArtisticoSugerido[] = [];
   if (querNovos(perfil.tipoNomeArtistico)) {
     const partes = separarNome(nomeNascimento);
-    const ideias = filtrarIdeiasNovas(entrada.ideiasIA ?? [], partes).filter(livre);
+    const respeitaAcento = (nome: string) => !perfil.semAcento || !/\p{M}/u.test(nome.normalize('NFD'));
+    const ideias = filtrarIdeiasNovas(entrada.ideiasIA ?? [], partes).filter((n) => livre(n) && respeitaAcento(n));
     const daIA = ideias
       .map((n) => avaliar(n, dataNascimento, perfil, 'novo', 'ia'))
       .filter((s) => candidatoOfertavel(s, NOTA_MINIMA_NOME_NOVO));
@@ -194,7 +197,7 @@ export function gerarNomesArtisticos(entrada: EntradaNomesArtisticos): Resultado
         }),
         partes,
       )
-        .filter((n) => livre(n) && !jaTem.has(n.toLowerCase()))
+        .filter((n) => livre(n) && respeitaAcento(n) && !jaTem.has(n.toLowerCase()))
         .map((n) => avaliar(n, dataNascimento, perfil, 'novo', 'banco'))
         .filter((s) => candidatoOfertavel(s, NOTA_MINIMA_NOME_NOVO));
       const usados = new Set(novos.map((s) => s.nomeCompleto.split(' ')[0]!.toLowerCase()));

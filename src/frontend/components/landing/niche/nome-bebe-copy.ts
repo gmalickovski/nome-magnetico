@@ -9,7 +9,7 @@ import type { NichePageCopy } from './niche-types';
 export const NOME_BEBE_COPY: NichePageCopy = {
   id: 'bebe',
   route: '/nome-bebe',
-  ctaHref: '/app/analise/nome-social?caminho=bebe',
+  ctaHref: '/app/analise/nome-bebe',
   seo: {
     title: 'Nome do Bebê pela Numerologia Cabalística',
     description:

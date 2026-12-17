@@ -465,7 +465,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     {
       num: av.destino,
       titulo: 'O caminho',
-      base: 'Destino · vem da data de nascimento',
+      base: isDataPrevista ? 'Destino · cenário da data prevista' : 'Destino · vem da data de nascimento',
       blocos: [
         { rotulo: destinoCopy.titulo, texto: `${g(destinoCopy.resumo)} ${g(numeroNaInfancia(av.destino).infancia)}`, dica: '' },
         { rotulo: 'Não muda com o nome', texto: `É o caminho da data. O nome é lido junto com ele. ${g(numeroNaInfancia(av.destino).familia)}`, dica: '' },
@@ -492,7 +492,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     {
       num: av.missao,
       titulo: 'Talentos para incentivar',
-      base: 'Missão · Destino somado à Expressão',
+      base: isDataPrevista ? 'Missão · cenário da data prevista' : 'Missão · Destino somado à Expressão',
       blocos: [
         { rotulo: 'Os talentos', texto: `${g(missaoCopy.talentos)} ${g(numeroNaInfancia(av.missao).infancia)}`, dica: g(missaoCopy.dicaTalentos) },
         { rotulo: 'Como estimular', texto: g(numeroNaInfancia(av.missao).familia), dica: '' },
@@ -536,7 +536,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   ];
 
   const pillDataCapa = isDataPrevista
-    ? `Data prevista: ${dataDisplay} · calculado para os dias possíveis do parto`
+    ? `Data prevista: ${dataDisplay} · cenário central da janela`
     : dataMarcada
       ? `Data marcada para o nascimento: ${dataDisplay}`
       : `Data de nascimento: ${dataDisplay}`;
@@ -829,7 +829,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           O caminho de {primeiro}
         </Text>
         <Text style={{ fontFamily: BODY_FONT, fontSize: 9.8, lineHeight: 1.55, color: CORPO_BEBE, marginBottom: 14 }}>
-          O Destino vem da data de nascimento e não muda com o nome. Ele mostra o tipo de caminho que {primeiro} tende a trilhar. {registrado ? 'O nome registrado' : 'O nome escolhido'} é lido junto com esse caminho.
+          {isDataPrevista
+            ? 'O Destino e a Missão deste cenário usam a data prevista. Para comparar a robustez do nome, consulte os dias favoráveis na janela; a data real pode mudar a leitura.'
+            : `O Destino vem da data de nascimento e não muda com o nome. Ele mostra o tipo de caminho que ${primeiro} tende a trilhar. ${registrado ? 'O nome registrado' : 'O nome escolhido'} é lido junto com esse caminho.`}
         </Text>
 
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
@@ -839,7 +841,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 8.5, letterSpacing: 1, textTransform: 'uppercase', color: paleta.texto, marginBottom: 2 }}>
-                Destino {destChave}
+                Destino {destChave}{isDataPrevista ? ' · data prevista' : ''}
               </Text>
               <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10.5, color: TINTA_BEBE, marginBottom: 3 }}>
                 {destinoCopy.titulo}
@@ -900,10 +902,10 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               tinta={TINTA_BEBE}
               corpo={CORPO_BEBE}
               pontas={[
-                { rotulo: 'Destino', numero: av.destino, texto: 'O caminho, vem da data' },
+                { rotulo: 'Destino', numero: av.destino, texto: isDataPrevista ? 'Cenário da data prevista' : 'O caminho, vem da data' },
                 { rotulo: 'Expressão', numero: av.expressao, texto: 'O jeito de ser' },
                 { rotulo: 'Motivação', numero: av.motivacao, texto: 'O que move por dentro' },
-                { rotulo: 'Missão', numero: av.missao, texto: 'Os talentos' },
+                { rotulo: 'Missão', numero: av.missao, texto: isDataPrevista ? 'Cenário da data prevista' : 'Os talentos' },
                 { rotulo: 'Impressão', numero: av.impressao, texto: 'A primeira impressão' },
               ]}
             />
@@ -1075,7 +1077,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           O que liga {primeiro} a vocês
         </Text>
         <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 12 }}>
-          O nome cruza com a história da família: números do nome de nascimento de vocês comparados com os de {primeiro} e com o Destino, que vem da data.
+          O nome cruza com a história da família: números do nome de nascimento de vocês comparados com os de {primeiro} e com o Destino, {isDataPrevista ? 'no cenário da data prevista.' : 'que vem da data.'}
         </Text>
 
         {conexoesPais.length > 0 && (
@@ -1139,7 +1141,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               O arcano e os números de {primeiro}
             </Text>
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 10 }}>
-              O arcano {trianguloVida.arcanoRegente}, {arcanoRegente.nome}, é lido aqui junto do significado de cada número do bebê, de dentro para fora. Quando um número é o mesmo do arcano, o quadro aparece colorido.
+              O arcano {trianguloVida.arcanoRegente}, {arcanoRegente.nome}, é lido aqui junto dos números{isDataPrevista ? ' do cenário da data prevista' : ' do bebê, de dentro para fora'}. Quando um número é o mesmo do arcano, o quadro aparece colorido.
             </Text>
             {conexoesArcanoNumeros({
               primeiroNome: primeiro,
@@ -1525,7 +1527,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       )}
       <PDFComoCalculamosNome
         triangleAnchor="pdf-bebe-triangulo"
-        header={<CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Cálculo do nome`} />}
+        header={<CabecalhoPastel paleta={paleta} subtitulo={isDataPrevista ? `Data prevista · ${dataDisplay}` : `${primeiro} · Cálculo do nome`} />}
         sectionLabel={tagParte('Cálculo do nome')}
         footer={<RodapePastel paleta={paleta} notaRodape="Tendências, nunca rótulos." />}
         theme={{

@@ -67,7 +67,7 @@ it('usa a nota do PDF artístico e mostra o triângulo do nome escolhido', async
   assert.ok(html.includes('Triângulo da Vida</p><h3') && html.includes('data-nm-zoom-triangulo'));
 });
 
-it('mostra data prevista única e oculta os dois números dependentes de dia na janela', async () => {
+it('distingue previsão e simulação temporária, sem chamar resultado salvo de conversa', async () => {
   const { montarMapaBebe, montarLeituraNomeBebe } = await import('../../../../shared/interactive-engine/ramos/bebe-mapa');
   const { ChatBabyMapPanel } = await import('./ChatBabyMapPanel');
   const perfil = { bebeSituacao: 'nao_nasceu', bebeDataTipo: 'prevista', bebeData: '15/03/2027' };
@@ -78,9 +78,16 @@ it('mostra data prevista única e oculta os dois números dependentes de dia na 
   } }));
   const unico = render([perfil.bebeData]);
   assert.ok(unico.includes('data prevista') && unico.includes('Estrela Cabalística de Laura Prado'));
-  assert.ok(!unico.includes('depende do dia do nascimento'));
+  assert.match(unico, /Destino e Missão podem mudar/);
+  assert.doesNotMatch(unico, /a escolha é temporária/i);
   const janela = render([perfil.bebeData, '16/03/2027']);
-  assert.ok(janela.includes('Destino e Missão: depende do dia do nascimento.'));
+  assert.match(janela, /a escolha é temporária/i);
+  assert.match(janela, /2 de 2 dias favoráveis/);
+  const salvo = renderToStaticMarkup(createElement(ChatBabyMapPanel, { mapa: { ...mapa, origem: 'salva' } }));
+  assert.match(salvo, /Dados usados/);
+  assert.doesNotMatch(salvo, /Atualiza a cada resposta da conversa/);
+  const marcada = renderToStaticMarkup(createElement(ChatBabyMapPanel, { mapa: montarMapaBebe({ ...perfil, bebeDataTipo: 'marcada' }) }));
+  assert.doesNotMatch(marcada, /cenário da data prevista/i);
   const semData = renderToStaticMarkup(createElement(ChatBabyMapPanel, {
     mapa: { ...montarMapaBebe({}), nomeParaTriangulo: leitura.nome },
   }));

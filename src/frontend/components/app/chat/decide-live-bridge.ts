@@ -649,8 +649,8 @@ export function mergeCollectFromApi(
 ): ChatCollectState {
   return {
     ...prev,
-    areaFoco: raw.areaFoco ?? prev.areaFoco,
-    subfocoMomento: raw.subfocoMomento ?? prev.subfocoMomento,
+    // As inferências do motor não são respostas: gravá-las aqui pula a pergunta de foco
+    // e faz o retrato afirmar uma escolha que a pessoa nunca fez.
     fluxoMotivoAtivo: raw.fluxoMotivoAtivo ?? prev.fluxoMotivoAtivo ?? false,
   };
 }

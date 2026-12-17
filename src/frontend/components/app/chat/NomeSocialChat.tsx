@@ -62,9 +62,9 @@ import { ChatSidebarSection } from './ChatSidebarSection.js';
 import { montarLeituraNomeBebe, montarMapaBebe } from '../../../../shared/interactive-engine/ramos/bebe-mapa.js';
 import { useTextosPainel } from '../../../lib/useTextosPainel';
 import { ChatSidebarPanelChrome } from './ChatSidebarPanelChrome.js';
-import { isInteractionPending, isOnboardingStepId } from './chat-interaction-pending.js';
+import { chatProgressSteps, isInteractionPending, isOnboardingStepId } from './chat-interaction-pending.js';
 import { ChatStepInteraction, ChatChoicePills } from './ChatStepInteraction.js';
-import { resolveInitialChatPath } from './initial-chat-path.js';
+import { CHAT_PATH_LINKS, CHAT_PATH_TITLES, normalizeChatPath, resolveInitialChatPath } from './initial-chat-path.js';
 import {
   INITIAL_COLLECT_STATE,
   applyAnswerToCollectState,
@@ -141,10 +141,13 @@ import {
   buildPersistedChatSession,
   CHAT_SESSION_STORAGE_VERSION,
   clearChatSession,
+  chatSessionStorageKey,
+  hasUnfinishedChatSession,
   restoreBabyWindow,
   loadChatSession,
   saveChatSession,
   type ChatSessionSnapshotFields,
+  type ChatInputDrafts,
   type PersistedChatSession,
 } from './chat-session-storage.js';
 import {
@@ -286,11 +289,15 @@ function NomeSocialChatInner({
 }: NomeSocialChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const initialCaminhoAppliedRef = useRef(false);
+  const scopedPath = caminhoInicialAtivo && isSubscriber && !hasExplicitResume
+    ? normalizeChatPath(initialCaminho) : null;
+  const [restoredPathDraft, setRestoredPathDraft] = useState(false);
   const [confirmedName, setConfirmedName] = useState(initialBirthName);
   const [confirmedDate, setConfirmedDate] = useState(initialBirthDate);
   const [draftNome, setDraftNome] = useState(initialBirthName);
   const [draftDate, setDraftDate] = useState(initialBirthDate);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [inputDrafts, setInputDrafts] = useState<ChatInputDrafts>({ choices: {} });
 
   const [stepIndex, setStepIndex] = useState(0);
   const [currentStepId, setCurrentStepId] = useState('nome_nascimento');
@@ -384,7 +391,6 @@ function NomeSocialChatInner({
   const chatStartedAtRef = useRef<number | null>(null);
   const stepViewedAtRef = useRef<number>(Date.now());
   const blockTransitionsShown = useRef<Set<BlockTransitionId>>(new Set());
-  const [nomeArtisticoDraft, setNomeArtisticoDraft] = useState('');
 
   useEffect(() => {
     const mq = window.matchMedia('(min-width: 1024px)');
@@ -461,8 +467,8 @@ function NomeSocialChatInner({
   useEffect(() => () => manualAbort.current?.abort(), []);
   useEffect(() => {
     const syncManuals = (event: StorageEvent) => {
-      if (event.key !== `nm-chat-v2:${userId}`) return;
-      const saved = loadChatSession(userId);
+      if (event.key !== chatSessionStorageKey(userId, scopedPath)) return;
+      const saved = loadChatSession(userId, scopedPath);
       if (!saved || saved.manualChatKey !== manualChatKey) return;
       setSuggestions(prev => {
         const incoming = saved.suggestions.filter(s => s.origem === 'manual' && !prev.some(p => normalizarChaveNome(p.nome) === normalizarChaveNome(s.nome)));
@@ -473,7 +479,7 @@ function NomeSocialChatInner({
     };
     window.addEventListener('storage', syncManuals);
     return () => window.removeEventListener('storage', syncManuals);
-  }, [userId, manualChatKey]);
+  }, [userId, manualChatKey, scopedPath]);
 
   const applyFreshSession = () => {
     manualAbort.current?.abort();
@@ -482,12 +488,14 @@ function NomeSocialChatInner({
     setManualUsed(0);
     setManualDraft('');
     setManualNotice(null);
+    setRestoredPathDraft(false);
     setDraftNome(initialBirthName);
     setDraftDate(initialBirthDate);
     setDraftGender(initialProfileGender);
     setConfirmedName(initialBirthName);
     setConfirmedDate(initialBirthDate);
     setAnswers({});
+    setInputDrafts({ choices: {} });
     setStepIndex(0);
     setCurrentStepId('nome_nascimento');
     setRemaining(7);
@@ -532,6 +540,12 @@ function NomeSocialChatInner({
 
     setMessages(messages);
     setAnswers(saved.answers);
+    const c = saved.collectState;
+    setInputDrafts(saved.inputDrafts ?? {
+      choices: {},
+      babyParents: c.bebeMae || c.bebePai ? { mae: c.bebeMae ?? null, pai: c.bebePai ?? null } : undefined,
+      babyData: c.bebeData ? { data: c.bebeData, sobrenomes: c.bebeSobrenomes ?? [], nomesPais: c.bebeNomesPais ?? [], nomeRegistrado: c.bebeNomeRegistrado ?? null } : undefined,
+    });
     setConfirmedName(saved.confirmedName);
     setConfirmedDate(saved.confirmedDate);
     setDraftNome(saved.draftNome);
@@ -582,7 +596,7 @@ function NomeSocialChatInner({
     if (sessionBootstrapped.current) return;
     sessionBootstrapped.current = true;
 
-    const saved = userId ? loadChatSession(userId) : null;
+    const saved = userId ? loadChatSession(userId, scopedPath) : null;
     if (saved && saved.messages.length > 0) {
       // DEV-359: conversa já iniciada não reaplica o ?caminho= da URL. O efeito da DEV-339 roda no
       // mesmo ciclo, ainda com o estado vazio, e colava "Harmonizar o meu nome" no fim da conversa
@@ -590,17 +604,19 @@ function NomeSocialChatInner({
       if (saved.birthConfirmed || Object.keys(saved.answers ?? {}).length > 0) {
         initialCaminhoAppliedRef.current = true;
       }
+      setRestoredPathDraft(Boolean(scopedPath && hasUnfinishedChatSession(userId, scopedPath)));
       restoreSession(saved);
     } else {
       applyFreshSession();
     }
     // A gravação deve esperar o render que contém o snapshot restaurado.
     setPersistReady(true);
-  }, [userId]);
+  }, [userId, scopedPath]);
 
   const buildCurrentSessionSnapshot = (): ChatSessionSnapshotFields => ({
     messages,
     answers,
+    inputDrafts,
     confirmedName,
     confirmedDate,
     draftNome,
@@ -634,7 +650,7 @@ function NomeSocialChatInner({
   const flushChatSessionToStorage = (overrides?: Partial<ChatSessionSnapshotFields>) => {
     if (!userId || !persistReady) return;
     if (!hasChatProgress) {
-      clearChatSession(userId);
+      clearChatSession(userId, scopedPath);
       return;
     }
     saveChatSession(
@@ -642,21 +658,22 @@ function NomeSocialChatInner({
       buildPersistedChatSession({
         ...buildCurrentSessionSnapshot(),
         ...overrides,
-      })
+      }),
+      scopedPath
     );
   };
 
   useEffect(() => {
     if (!userId || !persistReady) return;
     if (!hasChatProgress) {
-      clearChatSession(userId);
+      clearChatSession(userId, scopedPath);
       return;
     }
-    saveChatSession(userId, buildPersistedChatSession(buildCurrentSessionSnapshot()));
+    saveChatSession(userId, buildPersistedChatSession(buildCurrentSessionSnapshot()), scopedPath);
 
     const handleBeforeLeave = () => {
       if (sessionClearedRef.current) return;
-      saveChatSession(userId, buildPersistedChatSession(buildCurrentSessionSnapshot()));
+      saveChatSession(userId, buildPersistedChatSession(buildCurrentSessionSnapshot()), scopedPath);
     };
     window.addEventListener('pagehide', handleBeforeLeave);
     window.addEventListener('beforeunload', handleBeforeLeave);
@@ -668,9 +685,11 @@ function NomeSocialChatInner({
   }, [
     hasChatProgress,
     persistReady,
+    scopedPath,
     userId,
     messages,
     answers,
+    inputDrafts,
     confirmedName,
     confirmedDate,
     draftNome,
@@ -763,7 +782,7 @@ function NomeSocialChatInner({
 
   const resetChat = () => {
     sessionClearedRef.current = true;
-    clearChatSession(userId);
+    clearChatSession(userId, scopedPath);
     applyFreshSession();
   };
 
@@ -775,6 +794,7 @@ function NomeSocialChatInner({
     capturePostHogEvent('restart_confirmed', { step: currentStepId });
     setResetConfirmOpen(false);
     resetChat();
+    initialCaminhoAppliedRef.current = false;
   };
 
   const appendUserBubble = (content: string, stepId: string) => {
@@ -958,9 +978,9 @@ function NomeSocialChatInner({
   };
 
   const finalizeOnboarding = async (nome: string, dataNascimento: string, gender: string) => {
-    const genderErr = validateGender(gender);
-    if (genderErr) {
-      setOnboardingError(genderErr);
+    const profileError = validateBirthName(nome) ?? validateBirthDate(dataNascimento) ?? validateGender(gender);
+    if (profileError) {
+      setOnboardingError(profileError);
       return;
     }
 
@@ -1371,6 +1391,11 @@ function NomeSocialChatInner({
   };
 
   const handleConfirmExistingProfile = () => {
+    const err = validateBirthName(draftNome) ?? validateBirthDate(draftDate);
+    if (err) {
+      setOnboardingError(err);
+      return;
+    }
     setAnswers((prev) => ({ ...prev, onboarding_confirm: 'ok' }));
     appendUserBubble(`${draftNome} · ${draftDate}`, 'onboarding_confirm');
     const gender = draftGender || initialProfileGender;
@@ -1382,6 +1407,7 @@ function NomeSocialChatInner({
   };
 
   const handleEditExistingProfile = () => {
+    setOnboardingError(null);
     setAnswers((prev): Record<string, string> => {
       const caminho = prev.onboarding_caminho;
       return caminho ? { onboarding_caminho: caminho } : {};
@@ -1611,6 +1637,11 @@ function NomeSocialChatInner({
    */
   const handleCaminhoInicial = (id: string, label: string) => {
     if (loading) return;
+    const destination = normalizeChatPath(id);
+    if (!scopedPath && !demoMode && caminhoInicialAtivo && isSubscriber && !hasExplicitResume && destination) {
+      window.location.assign(CHAT_PATH_LINKS[destination]);
+      return;
+    }
     setAnswers((prev) => ({ ...prev, onboarding_caminho: id }));
     appendUserBubble(label, 'onboarding_caminho');
     setFunnelCaminho(id);
@@ -1643,7 +1674,7 @@ function NomeSocialChatInner({
 
   // DEV-339: se a URL trouxe ?caminho= e a conversa ainda está na escolha inicial, seleciona automaticamente.
   useEffect(() => {
-    if (!sessionBootstrapped.current || initialCaminhoAppliedRef.current) return;
+    if (!persistReady || initialCaminhoAppliedRef.current) return;
     if (!caminhoInicialAtivo || !isSubscriber || !initialCaminho) return;
     if (birthConfirmed || answers.onboarding_caminho || loading) return;
 
@@ -1652,13 +1683,14 @@ function NomeSocialChatInner({
 
     initialCaminhoAppliedRef.current = true;
     handleCaminhoInicial(option.id, option.label);
-  }, [caminhoInicialAtivo, isSubscriber, initialCaminho, birthConfirmed, answers.onboarding_caminho, loading]);
+  }, [persistReady, caminhoInicialAtivo, isSubscriber, initialCaminho, birthConfirmed, answers.onboarding_caminho, loading, messages]);
 
   /** DEV-326: nomes de nascimento da mãe e do pai (pelo menos um). */
   const handleBabyParents = (pais: DadosPais) => {
     if (loading) return;
     const nextCollect = applyBebePais(collectState, pais);
     const resumo = resumoDadosPais(pais);
+    setInputDrafts((prev) => ({ ...prev, babyParents: pais }));
     setAnswers((prev) => ({ ...prev, bebe_pais: resumo }));
     void pushDecideLive(nextCollect, resumo, 'bebe_pais', { mae: Boolean(pais.mae), pai: Boolean(pais.pai) });
   };
@@ -1748,6 +1780,7 @@ function NomeSocialChatInner({
       { optionIds: [optionId], labels: [label], otherText },
       sobrenomesDetectados
     );
+    setInputDrafts((prev) => ({ ...prev, choices: { ...prev.choices, [stepId]: { ids: [optionId], text: otherText } } }));
     setAnswers((prev) => ({ ...prev, [stepId]: label }));
     void pushDecideLive(nextCollect, label, stepId, {
       options: [optionId],
@@ -1763,18 +1796,16 @@ function NomeSocialChatInner({
     otherText?: string
   ) => {
     if (loading) return;
-    let nextCollect = applyQuestionnaireStep(
+    const ids = ordered.map((o) => o.id);
+    const nextCollect = applyQuestionnaireStep(
       collectState,
       stepId as Parameters<typeof applyQuestionnaireStep>[1],
-      { optionIds: ordered.map((o) => o.id), labels: ordered.map((o) => o.label), otherText },
+      { optionIds: ids, labels: ordered.map((o) => o.label), otherText },
       sobrenomesDetectados
     );
-    if (stepId === 'onde_assina' && nomeArtisticoDraft.trim()) {
-      nextCollect = { ...nextCollect, nomeArtistico: nomeArtisticoDraft.trim() };
-    }
     const userLabel = ordered.map((o) => o.label).join(', ');
+    setInputDrafts((prev) => ({ ...prev, choices: { ...prev.choices, [stepId]: { ids, text: otherText } } }));
     setAnswers((prev) => ({ ...prev, [stepId]: userLabel }));
-    setNomeArtisticoDraft('');
     void pushDecideLive(nextCollect, userLabel, stepId, {
       options: ordered.map((o) => o.id),
       primary: ordered[0]?.id,
@@ -1817,7 +1848,6 @@ function NomeSocialChatInner({
     setRemaining(remaining + removedAnswers);
     setStepIndex(Math.max(1, totalSteps - (remaining + removedAnswers)));
     blockTransitionsShown.current = detectShownBlockTransitions(kept);
-    setNomeArtisticoDraft('');
     setPendingPalpiteFeedback(null);
     if (cameFromSuggestions) {
       setSuggestions([]);
@@ -1837,6 +1867,7 @@ function NomeSocialChatInner({
     if (loading) return;
     const nextCollect = applyBebeDados(collectState, dados);
     const resumo = resumoDadosBebe(dados);
+    setInputDrafts((prev) => ({ ...prev, babyData: dados }));
     setAnswers((prev) => ({ ...prev, bebe_dados: resumo }));
     void pushDecideLive(nextCollect, resumo, 'bebe_dados', { has_names: dados.nomesPais.length > 0 });
   };
@@ -2690,12 +2721,20 @@ function NomeSocialChatInner({
     </div>
   );
 
+  const progress = chatProgressSteps({
+    answers,
+    remaining,
+    onboarding: !birthConfirmed,
+    path: normalizeChatPath(collectState.motivoHarmonizacao) ?? scopedPath,
+    profilePrefilled: hasRegisteredBirthName,
+    genderKnown: Boolean(draftGender || initialProfileGender),
+    resultReady: !loading && ((chatPhase === 'free_paywall' && Boolean(basePanel))
+      || (profileCollectionComplete && suggestions.length > 0)),
+  });
+
   useEffect(() => {
     publishDesktopHeader({
-      progress: {
-        currentStep: stepIndex,
-        totalSteps: totalSteps,
-      },
+      progress,
       actions: (
         <>
           {freePaywallActive ? (
@@ -2723,8 +2762,8 @@ function NomeSocialChatInner({
       clearDesktopHeader();
     };
   }, [
-    stepIndex,
-    totalSteps,
+    progress.currentStep,
+    progress.totalSteps,
     freePaywallActive,
     paywallStickyVisible,
     pdfCtaModel,
@@ -2738,8 +2777,8 @@ function NomeSocialChatInner({
     <div ref={molduraRef} className="w-full h-full min-h-0 flex flex-col overflow-hidden">
       <div className="md:hidden">
         <ChatProgress
-          currentStep={stepIndex}
-          totalSteps={totalSteps}
+          currentStep={progress.currentStep}
+          totalSteps={progress.totalSteps}
           remaining={remaining}
           className="shrink-0 z-20 bg-dark-deeper/95 backdrop-blur-md border-b border-white/5"
           trailing={
@@ -2797,6 +2836,11 @@ function NomeSocialChatInner({
             ref={chatScrollRef}
             className="flex-1 min-h-0 chat-scroll-pane space-y-3 pb-4 pt-1 pl-0.5 max-lg:pb-[var(--nm-mobile-dock-clearance)] lg:pb-6"
           >
+            {restoredPathDraft && scopedPath && (
+              <p role="status" className="text-xs text-chat-muted px-3 py-2">
+                Conversa em andamento retomada · {CHAT_PATH_TITLES[scopedPath]}
+              </p>
+            )}
             {messages.map((msg) => {
               if (msg.type === 'profile_confirm' && (birthConfirmed || answers.onboarding_confirm === 'ok')) return null;
               if (msg.id.startsWith('sug-choice-')) return null;
@@ -2936,25 +2980,16 @@ function NomeSocialChatInner({
 
                   {pending && msg.type === 'questionnaire' && msg.options && msg.stepId && (
                     <>
-                      {msg.stepId === 'onde_assina' && (
-                        <input
-                          type="text"
-                          maxLength={60}
-                          value={nomeArtisticoDraft}
-                          disabled={loading}
-                          onChange={(e) => setNomeArtisticoDraft(e.target.value.slice(0, 60))}
-                          placeholder="Nome artístico (opcional)"
-                          className="mt-3 w-full rounded-2xl bg-[#1C1C1C] border border-[#D4AF37]/30 px-4 py-2.5 text-sm text-chat-ink focus:outline-none focus:border-[#D4AF37]/60"
-                        />
-                      )}
                       {msg.stepId === 'bebe_pais' ? (
                         <BabyParentsForm
+                          initialValues={inputDrafts.babyParents}
                           disabled={loading}
                           onBack={previousStepFor(msg.stepId) ? handleGoBack : undefined}
                           onSubmit={handleBabyParents}
                         />
                       ) : msg.stepId === 'bebe_dados' ? (
                         <BabyDataForm
+                          initialValues={inputDrafts.babyData}
                           situacao={collectState.bebeSituacao ?? null}
                           dataTipo={collectState.bebeDataTipo ?? null}
                           sobrenomesSugeridos={sobrenomesSugeridosBebe({
@@ -2972,6 +3007,7 @@ function NomeSocialChatInner({
                             .mode ?? 'single'
                         }
                         options={msg.options}
+                        initialChoice={inputDrafts.choices[msg.stepId]}
                         maxSelect={
                           (JSON.parse(msg.hypotheticalText || '{}') as { maxSelect?: number })
                             .maxSelect

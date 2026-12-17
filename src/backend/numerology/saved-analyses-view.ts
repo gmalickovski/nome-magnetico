@@ -280,7 +280,7 @@ function buildBabyPanel(
       showReadingSummary: false,
       chosenScore: nota,
       baseScore: base?.score ?? nota,
-      babyMap: montarMapaBebe(perfil),
+      babyMap: { ...montarMapaBebe(perfil), origem: 'salva' },
       babySelected: {
         leitura,
         nota,

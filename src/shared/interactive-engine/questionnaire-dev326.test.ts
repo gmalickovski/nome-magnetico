@@ -31,6 +31,8 @@ import {
   applyQuestionnaireStep,
   routeBabyLocally,
   buildDecideLiveBody,
+  mergeCollectFromApi,
+  type RawDecideLiveResponse,
 } from '../../frontend/components/app/chat/decide-live-bridge.ts';
 import { getPreviousFlowStep, rewindCollectStateToStep } from '../../frontend/components/app/chat/chat-dock-step-back.ts';
 import {
@@ -340,4 +342,17 @@ describe('DEV-326 · mãe e pai (no lugar da certidão do usuário)', () => {
     const mudou = applyQuestionnaireStep(c, 'motivo_harmonizacao', { optionIds: ['bebe'] });
     assert.equal(mudou.bebePai, null, 'escolher o caminho de novo zera os dados anteriores');
   });
+});
+
+it('DEV-505: resposta inferida pelo motor não é marcada como foco respondido no pedido seguinte', () => {
+  const raw = { fluxoMotivoAtivo: true, areaFoco: 'carreira_negocios', subfocoMomento: 'lideranca_promocao' } as RawDecideLiveResponse;
+  const after = mergeCollectFromApi(INITIAL_COLLECT_STATE, raw);
+  assert.equal(after.fluxoMotivoAtivo, true);
+  assert.equal(buildDecideLiveBody('Aurora das Flores', '15/04/1992', after).area_foco_chip, undefined);
+  assert.equal(buildDecideLiveBody('Aurora das Flores', '15/04/1992', after).subfoco_momento, undefined);
+  const answered = applyQuestionnaireStep(after, 'area_foco', { optionIds: ['autoestima_expressao'] });
+  const subfocus = applyQuestionnaireStep(answered, 'subfoco', { optionIds: ['voz_seguranca'] });
+  const payload = buildDecideLiveBody('Aurora das Flores', '15/04/1992', mergeCollectFromApi(subfocus, raw));
+  assert.equal(payload.area_foco_chip, 'autoestima_expressao');
+  assert.equal(payload.subfoco_momento, 'voz_seguranca');
 });

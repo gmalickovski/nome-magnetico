@@ -57,6 +57,11 @@ describe('DEV-326 · banco de nomes', () => {
     assert.equal(aderenciaEstilo({ estilos: ['classico'] }, []), 0);
   });
 
+  it('DEV-505: Gael é opção de menino, não um neutro repetido na lista de menina', () => {
+    assert.equal(poolPorSexo('menina').some((p) => p.nome === 'Gael'), false);
+    assert.deepEqual(poolPorSexo('indefinido').filter((p) => p.nome === 'Gael').map((p) => p.grupo), ['menino']);
+  });
+
   it('DEV-349: catálogo ampliado com compostos e estilos', () => {
     const pool = poolPorSexo('indefinido');
     assert.ok(new Set(pool.map((p) => p.nome)).size >= 300);
@@ -319,7 +324,8 @@ describe('DEV-359 · bebê registrado: harmonização com a lógica do Nome Soci
       assert.equal(s.temBloqueio, false, s.nomeCompleto);
       assert.ok(s.score > base.score && s.score >= 70, `${s.nomeCompleto}: ${s.score}`);
       assert.equal(s.grupo, 'harmonizado');
-      assert.match(semAcento(s.nomeCompleto), /^luc/);
+      assert.equal(semAcento(s.nomeCompleto).replace(/(.)\1+/g, '$1'), semAcento(REGISTRADO).replace(/(.)\1+/g, '$1'));
+      assert.match(s.explicacao, /não muda o nome registrado/);
       assert.notEqual(s.nomeCompleto, REGISTRADO);
     }
   });

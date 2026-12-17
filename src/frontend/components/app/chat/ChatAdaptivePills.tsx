@@ -11,6 +11,7 @@ export interface AdaptivePillOption {
 export interface ChatAdaptivePillsProps {
   mode: 'single' | 'multi';
   options: AdaptivePillOption[];
+  initialChoice?: { ids: string[]; text?: string };
   maxSelect?: number;
   minSelect?: number;
   allowOther?: boolean;
@@ -30,6 +31,7 @@ export interface ChatAdaptivePillsProps {
 export function ChatAdaptivePills({
   mode,
   options,
+  initialChoice,
   maxSelect,
   minSelect = 1,
   allowOther = false,
@@ -43,9 +45,11 @@ export function ChatAdaptivePills({
   onBack,
   otherPlaceholder = 'Como te chamam?',
 }: ChatAdaptivePillsProps) {
-  const [selectedOrder, setSelectedOrder] = useState<string[]>([]);
-  const [otherActive, setOtherActive] = useState(false);
-  const [otherText, setOtherText] = useState('');
+  const [selectedOrder, setSelectedOrder] = useState<string[]>(() =>
+    (initialChoice?.ids ?? []).filter((id) => options.some((option) => option.id === id)).slice(0, maxSelect)
+  );
+  const [otherActive, setOtherActive] = useState(Boolean(initialChoice?.text && allowOther));
+  const [otherText, setOtherText] = useState(initialChoice?.text ?? '');
 
   const atLimit = mode === 'multi' && maxSelect != null && selectedOrder.length >= maxSelect;
 

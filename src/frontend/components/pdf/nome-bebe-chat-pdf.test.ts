@@ -186,6 +186,11 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     const pages = text.split('\f').map(page => page.replace(/\s+/g, ' '));
     const star = pages.find(page => /A estrela do nome.*Nota \d+/i.test(page)) ?? '';
     assert.match(star, phrase);
+    const flat = text.replace(/\s+/g, ' ');
+    assert.match(flat, /Data prevista: 15\/06\/2027 · cenário central da janela/i);
+    assert.match(flat, /Destino · cenário da data prevista/i);
+    assert.match(flat, /Missão · cenário da data prevista/i);
+    assert.match(flat, /Data prevista · 15\/06\/2027/i);
     assert.ok(star.indexOf('Estimativa pela data prevista de') > star.indexOf('Nota '));
     assert.equal((text.match(/Estimativa pela data prevista de/g) ?? []).length, 1);
   });

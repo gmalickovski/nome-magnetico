@@ -63,6 +63,7 @@ export interface SobrenomeMapa {
 }
 
 export interface MapaBebe {
+  origem?: 'salva';
   /** Quantas informações já existem (0 = painel ainda vazio). */
   etapas: number;
   pais: PaiOuMaeMapa[];
