@@ -367,3 +367,10 @@ it('DEV-505: mantém registro separado e reconhece nome dos pais em rascunho ant
   assert.deepEqual(normalizarSugestoesBebeSalvas(rascunho, 'nasceu_registrado').map((s) => s.origem), ['gerado', 'gerado']);
   assert.deepEqual(rascunho.map((s) => s.origem), ['gerado', 'gerado']);
 });
+
+it('Bebê registrado: rodada extra sem novas sugestões não conta o nome-base', () => {
+  const retorno = { seusNomes: [{ nomeCompleto: 'Nome Exemplo' }], sugestoes: [], semSugestoes: true };
+  assert.match(babyNamesNotice(retorno, 'nasceu_registrado', true) ?? '', /novas formas.*já mostradas/);
+  assert.match(babyNamesNotice(retorno, 'nasceu_registrado') ?? '', /nome registrado/);
+  assert.equal(babyNamesNotice({ sugestoes: [{ nomeCompleto: 'Novo Exemplo' }] }, 'nasceu_registrado', true), null);
+});

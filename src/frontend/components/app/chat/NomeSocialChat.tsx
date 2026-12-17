@@ -578,8 +578,9 @@ function NomeSocialChatInner({
     setSuggestions(collectionComplete ? sugestoesSalvas : []);
     setManualChatKey(saved.manualChatKey ?? crypto.randomUUID());
     setManualSessionId(saved.manualSessionId);
-    const manuaisSalvos = sugestoesSalvas.filter(s => s.origem === 'manual').length;
-    setManualUsed(isRamoBebeCollect(c) ? Math.max(saved.manualUsed ?? 0, manuaisSalvos) : saved.manualUsed ?? manuaisSalvos);
+    // Conta só avaliações do campo adicional. Ideias da coleta também têm origem manual no Bebê.
+    const manuaisSalvos = saved.suggestions.filter(s => s.origem === 'manual').length;
+    setManualUsed(saved.manualUsed ?? manuaisSalvos);
     setAnalysisId(saved.analysisId);
     if (collectionComplete && saved.suggestions.length > 0) {
       lastAnalyzeSuggestionsFingerprintRef.current = chatSuggestionsExportFingerprint(
@@ -2135,19 +2136,13 @@ function NomeSocialChatInner({
         if (totalNovos > 0) capturePostHogEvent('suggestions_shown', { quantidade: totalNovos, rodada: maisUma ? 'mais' : 'primeira' });
         if (data.janela) capturePostHogEvent('baby_window_viewed', { dias_total: data.janela.dias });
         setSuggestions((prev) => mergeChatSuggestionsCumulative(prev, candidatos));
-        if (!maisUma) setManualUsed(candidatos.filter((s) => s.origem === 'manual').length);
-        setActiveSuggestionId(null);
+        if (!maisUma || totalNovos > 0) setActiveSuggestionId(null);
         if (!maisUma) setScrollSistemaToken((n) => n + 1);
-        setRegenerateNotice(babyNamesNotice(data, collect.bebeSituacao));
-      } else {
-        setRegenerateNotice(
-          maisUma
-            ? collect.bebeSituacao === 'nasceu_registrado'
-              ? 'Vocês já viram todas as formas harmonizadas deste nome.'
-              : 'Não encontrei outros nomes diferentes dos que você já viu. Tente outro estilo.'
-            : babyNamesNotice(data, collect.bebeSituacao) ?? 'Não foi possível calcular os nomes agora. Tente de novo.',
-        );
       }
+      setRegenerateNotice(
+        babyNamesNotice(data, collect.bebeSituacao, maisUma)
+          ?? (candidatos.length === 0 ? 'Não foi possível calcular os nomes agora. Tente de novo.' : null),
+      );
     } catch (err) {
       console.error(err);
       reportFrontError(err, { fluxo: 'nomes_bebe', etapa: 'gerar_nomes', caminho: 'bebe' });

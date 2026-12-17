@@ -80,7 +80,12 @@ export function buildManualBabyNameBody(collect: ChatCollectState, nome: string)
 }
 
 /** Avisos depois do cálculo: sobrenome que bloqueia, nomes ignorados, sem sugestões. */
-export function babyNamesNotice(raw: RawBabyNamesResponse, situacao: string | null | undefined): string | null {
+export function babyNamesNotice(raw: RawBabyNamesResponse, situacao: string | null | undefined, rodadaExtra = false): string | null {
+  if (rodadaExtra && !(raw.sugestoes?.length)) {
+    return situacao === 'nasceu_registrado'
+      ? 'Não encontrei novas formas harmonizadas. As opções já mostradas continuam disponíveis.'
+      : 'Não encontrei outros nomes além dos já mostrados. Tente outro estilo.';
+  }
   if (situacao === 'nasceu_registrado') {
     return raw.semSugestoes
       ? 'Não encontrei uma forma harmonizada que preserve todos os nomes do registro, sem bloqueios e com nota de pelo menos 70, acima da nota atual. Vejam abaixo a leitura do nome registrado.'

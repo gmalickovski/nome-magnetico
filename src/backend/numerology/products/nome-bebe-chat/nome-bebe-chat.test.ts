@@ -384,7 +384,7 @@ it('DEV-505: Bebê oferece até três por rodada, mantém o teto nove e não con
   resetBabyNamesRateLimitForTests();
   const historico: string[] = [];
   const dados = { situacao: 'nao_nasceu', data: '10/08/2027', data_tipo: 'prevista',
-    sexo: 'indefinido', sobrenomes: ['Silva'], estilos: ['moderno', 'curto'], nomes_pais: ['Lua Brisa'] };
+    sexo: 'indefinido', sobrenomes: ['Silva'], estilos: ['moderno', 'curto'], nomes_pais: ['Lua Brisa', 'Ana', 'Clara', 'Maria', 'Lia'] };
   const post = async (excluir: string[], sugestoes_ja_vistas: string[]) => {
     const resposta = await POST({
       request: new Request('http://127.0.0.1/api/baby-names', { method: 'POST',
@@ -398,8 +398,8 @@ it('DEV-505: Bebê oferece até três por rodada, mantém o teto nove e não con
   for (let n = 0; n < 3; n++) {
     const r = await post([...historico, ...nomesManuais], historico);
     if (n === 0) {
-      assert.equal(r.seusNomes.length, 1);
-      assert.equal(r.seusNomes[0].origem, 'manual');
+      assert.equal(r.seusNomes.length, 5);
+      assert.ok(r.seusNomes.every((s: { origem: string }) => s.origem === 'manual'));
       nomesManuais = r.seusNomes.map((s: { nomeCompleto: string }) => s.nomeCompleto);
     }
     assert.equal(r.sugestoes.length, 3);
