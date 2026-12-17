@@ -94,7 +94,7 @@ describe('marketing da rota pública /api/teste-bloqueio (preflight)', () => {
     );
     assert.ok(!('ok' in result));
     assert.equal(result.status, 200);
-    assert.equal(resolvePublicFreeAnalysisMarketingConsent(undefined).send, true);
+    assert.equal(resolvePublicFreeAnalysisMarketingConsent(undefined).send, false);
   });
 
   it('409 already_requested não prossegue para insert/marketing', async () => {
@@ -127,7 +127,7 @@ describe('marketing da rota pública /api/teste-bloqueio (preflight)', () => {
     assert.equal(result.status, 429);
   });
 
-  it('sucesso no preflight expõe opt_in para consentimento DOI quando ausente', async () => {
+  it('preflight permite análise quando ausente, sem marketing', async () => {
     const result = await runFreeAnalysisPreflight(
       buildRequest({
         nome_completo: 'Maria Silva',
@@ -139,10 +139,10 @@ describe('marketing da rota pública /api/teste-bloqueio (preflight)', () => {
     );
     assert.ok('ok' in result && result.ok);
     const consent = resolvePublicFreeAnalysisMarketingConsent(result.opt_in);
-    assert.deepEqual(consent, { send: true, optIn: false, optInEm: null });
+    assert.deepEqual(consent, { send: false, optIn: false, optInEm: null });
   });
 
-  it('opt_in false no preflight dispara fluxo com optIn false (sem descartar o lead)', async () => {
+  it('preflight permite análise com recusa explícita, sem marketing', async () => {
     const result = await runFreeAnalysisPreflight(
       buildRequest({
         nome_completo: 'Maria Silva',
@@ -155,7 +155,7 @@ describe('marketing da rota pública /api/teste-bloqueio (preflight)', () => {
     );
     assert.ok('ok' in result && result.ok);
     assert.deepEqual(resolvePublicFreeAnalysisMarketingConsent(result.opt_in), {
-      send: true,
+      send: false,
       optIn: false,
       optInEm: null,
     });

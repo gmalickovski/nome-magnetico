@@ -99,7 +99,25 @@ export interface GlossaryAnalysisSnapshot {
   bloqueios?: Array<{ codigo?: string | number; titulo?: string }> | null;
   licoes_carmicas?: Array<{ numero?: number } | number> | null;
   tendencias_ocultas?: Array<{ numero?: number } | number> | null;
-  debitos_karmicos?: Array<{ numero?: number } | number> | null;
+  debitos_carmicos?: Array<{ numero?: number } | number> | null;
+}
+
+export async function loadLatestGlossaryAnalysis(userId: string, client = supabase): Promise<GlossaryAnalysisSnapshot | null> {
+  try {
+    const { data, error } = await client
+      .from('analyses')
+      .select('id, nome_completo, numero_expressao, numero_destino, numero_motivacao, numero_missao, numero_personalidade, bloqueios, licoes_carmicas, tendencias_ocultas, debitos_carmicos')
+      .eq('user_id', userId)
+      .eq('status', 'complete')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (!error) return data as GlossaryAnalysisSnapshot | null;
+  } catch {
+    // O catálogo continua utilizável sem personalização.
+  }
+  console.warn('[app/glossario] Falha ao carregar a análise para personalização.');
+  return null;
 }
 
 export interface MatchedUserGlossaryTerm {
@@ -183,6 +201,26 @@ export function mergeGlossaryTerms(dbRows: RawGlossaryDbRow[]): GlossaryTermEntr
   });
 }
 
+async function queryPublishedGlossary(signal: AbortSignal) {
+  const { data, error } = await supabase
+    .from('glossary_terms')
+    .select(
+      'slug, term, definition_markdown, summary, synonyms, exact_case_aliases, category, related_slugs, sort_order, related_number, tags, meta_title, meta_description',
+    )
+    .eq('is_published', true)
+    .order('term', { ascending: true })
+    .abortSignal(signal);
+  return { data, error };
+}
+
+/** Consulta sem cache ou fallback de erro para o sitemap não publicar uma lista incompleta. */
+export async function listPublishedGlossaryTermsForSitemap(signal: AbortSignal): Promise<GlossaryTermEntry[]> {
+  const { data, error } = await queryPublishedGlossary(signal);
+  if (error || !Array.isArray(data)) throw new Error('Glossário indisponível');
+  const rows = data as RawGlossaryDbRow[];
+  return rows.length ? glossaryTermsFromDb(rows) : mergeGlossaryTerms([]);
+}
+
 /**
  * Lista os termos publicados do glossário. Fonte: banco; catálogo do código só como reserva.
  */
@@ -192,14 +230,7 @@ export async function listPublishedGlossaryTerms(): Promise<GlossaryTermEntry[]>
     (terms) => (!terms || terms.length === 0 ? GLOSSARY_ERROR_TTL_MS : GLOSSARY_TTL_MS),
     async () => {
       try {
-        const { data, error } = await supabase
-          .from('glossary_terms')
-          .select(
-            'slug, term, definition_markdown, summary, synonyms, exact_case_aliases, category, related_slugs, sort_order, related_number, tags, meta_title, meta_description',
-          )
-          .eq('is_published', true)
-          .order('term', { ascending: true })
-          .abortSignal(AbortSignal.timeout(2000));
+        const { data, error } = await queryPublishedGlossary(AbortSignal.timeout(2000));
 
         if (error) {
           console.warn('[glossary] fallback para catálogo canônico:', error.message ?? error.code);
@@ -303,7 +334,7 @@ export function matchUserGlossaryTerms(
   }
 
   // 2. Débitos Kármicos (13, 14, 16, 19)
-  const debitos = Array.isArray(analysis.debitos_karmicos) ? analysis.debitos_karmicos : [];
+  const debitos = Array.isArray(analysis.debitos_carmicos) ? analysis.debitos_carmicos : [];
   for (const debito of debitos) {
     const n = extractNumericValue(debito);
     if (n != null) {

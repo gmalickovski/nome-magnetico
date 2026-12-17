@@ -95,7 +95,7 @@ export function ChatPdfPreparingOverlay({
         className="pointer-events-none absolute inset-0 bg-[#131313]/72 backdrop-blur-[20px]"
         aria-hidden
       />
-      <div ref={dialogRef} className="relative w-full max-w-md rounded-2xl border border-[rgba(212,175,55,0.22)] bg-[rgba(19,19,19,0.88)] p-6 shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
+      <div ref={dialogRef} className="relative w-full max-w-md rounded-2xl border border-[rgba(212,175,55,0.22)] bg-[rgba(19,19,19,0.88)] p-6 shadow-overlay">
         {isReady && readyDownload ? (
           <>
             <h2 id="chat-pdf-prep-title" className="font-cinzel text-lg text-[#e5e2e1]">Seu PDF está pronto</h2>

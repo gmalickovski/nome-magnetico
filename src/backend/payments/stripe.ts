@@ -45,13 +45,10 @@ export interface CreateCheckoutParams {
   discountSource?: 'none' | 'promotion' | 'coupon';
   successUrl: string;
   cancelUrl: string;
-  /** Cupom sazonal automático (ID do coupon Stripe, se a promoção local tiver) */
-  couponId?: string;
-  /** Código de promoção manual do usuário (promotion_code ID do Stripe) */
-  promotionCodeId?: string;
   /** Código digitado para registrar uso após o pagamento. */
   couponCode?: string;
   couponReservationId?: string;
+  singleUseCheckout?: boolean;
   /** Client ID do GA4 capturado do cookie _ga para atribuição server-side. */
   gaClientId?: string;
   paidAttributionRef?: string;
@@ -85,16 +82,6 @@ export async function createCheckoutSession(
 
   if (!productId) {
     throw new Error(`Product ID não configurado para o produto: ${params.productType}`);
-  }
-
-  // ── Desconto: cupom sazonal local > código manual no modal.
-  // O campo nativo de cupom do Stripe fica oculto para evitar duplicidade no checkout.
-  let discountOptions: Record<string, unknown> = {};
-
-  if (params.couponId) {
-    discountOptions = { discounts: [{ coupon: params.couponId }] };
-  } else if (params.promotionCodeId) {
-    discountOptions = { discounts: [{ promotion_code: params.promotionCodeId }] };
   }
 
   if (!params.unitAmount || params.unitAmount <= 0) {
@@ -150,6 +137,9 @@ export async function createCheckoutSession(
 
   return stripe.checkout.sessions.create({
     mode: 'payment',
+    ...(params.singleUseCheckout && params.couponReservationId
+      ? { expires_at: Math.floor(Date.now() / 1000) + 3600 }
+      : {}),
     // Sem payment_method_types: Stripe usa o Dashboard (card + PIX já habilitados).
     line_items: [
       {
@@ -173,7 +163,6 @@ export async function createCheckoutSession(
         expires_after_seconds: 1800,
       },
     },
-    ...discountOptions,
     payment_intent_data: {
       metadata,
     },

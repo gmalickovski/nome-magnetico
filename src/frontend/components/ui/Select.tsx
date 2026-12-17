@@ -57,7 +57,7 @@ export function Select({ value, onChange, options, className = '', placeholder =
       </button>
 
       {isOpen && (
-        <div className="absolute z-50 w-full mt-2 bg-[#1a1a1a] border border-[#D4AF37]/20 rounded-xl shadow-[0_10px_40px_rgba(0,0,0,0.8)] overflow-hidden glass-dark">
+        <div className="absolute z-50 w-full mt-2 bg-[#1a1a1a] border border-[#D4AF37]/20 rounded-xl shadow-overlay overflow-hidden glass-dark">
           <ul className="max-h-60 overflow-y-auto py-2 custom-scrollbar">
             {options.map(option => (
               <li key={option.value}>

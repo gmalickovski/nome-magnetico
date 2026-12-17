@@ -32,6 +32,22 @@ describe('buildPaymentConfirmedPayload (DEV-259)', () => {
     assert.equal(p?.userId, 'user-1');
   });
 
+  it('DEV-452: só inclui Pix/cartão confirmados e mantém consumidores antigos', () => {
+    const input = {
+      ...baseInput,
+      session: { id: 'cs_test_fixture' },
+      profile: { email: 'fixture@example.test' },
+    };
+    for (const paymentMethod of ['pix', 'card'] as const) {
+      assert.equal(buildPaymentConfirmedPayload({ ...input, paymentMethod })?.payment_method, paymentMethod);
+    }
+    for (const paymentMethod of [undefined, null, 'boleto' as never]) {
+      const payload = buildPaymentConfirmedPayload({ ...input, paymentMethod });
+      assert.ok(payload);
+      assert.equal(Object.hasOwn(payload, 'payment_method'), false);
+    }
+  });
+
   it('DEV-358: saúda só pelo primeiro nome quando o perfil tem nome completo', () => {
     const p = buildPaymentConfirmedPayload({
       ...baseInput,

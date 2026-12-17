@@ -1,45 +1,37 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { writeLocalStorage } from '../../../utils/browser-storage';
 
 import { CATEGORIES } from '../../../shared/blog/categories';
 
 interface Props {
   activeCategory?: string;
+  inFlow?: boolean;
+  initialQuery?: string;
   counts?: Record<string, number>;
 }
 
-export function BlogHeader({ activeCategory = '', counts }: Props) {
+export function BlogHeader({ activeCategory = '', counts, inFlow = false, initialQuery = '' }: Props) {
   const [scrolled, setScrolled] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [searchOpen, setSearchOpen] = useState(Boolean(initialQuery));
+  const [searchQuery, setSearchQuery] = useState(initialQuery);
   const catRef = useRef<HTMLDivElement>(null);
   const mobileSearchRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (inFlow) return;
     const query = new URLSearchParams(window.location.search).get('q');
     if (query) {
       setSearchOpen(true);
       setSearchQuery(query);
     }
-  }, []);
+  }, [inFlow]);
 
-  // Carrega o tema inicial
   useEffect(() => {
-    const currentTheme = document.documentElement.getAttribute('data-blog-theme') as 'dark' | 'light';
-    if (currentTheme) {
-      setTheme(currentTheme);
-    }
+    const clear = () => setSearchQuery('');
+    window.addEventListener('blog:clear', clear);
+    return () => window.removeEventListener('blog:clear', clear);
   }, []);
-
-  function toggleTheme() {
-    const next = theme === 'dark' ? 'light' : 'dark';
-    setTheme(next);
-    document.documentElement.setAttribute('data-blog-theme', next);
-    writeLocalStorage('blog-theme', next);
-  }
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 40);
@@ -87,7 +79,7 @@ export function BlogHeader({ activeCategory = '', counts }: Props) {
 
   return (
     <header
-      className={`blog-header fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b ${
+      className={`blog-header ${inFlow ? 'relative' : 'fixed top-0 left-0 right-0'} z-50 transition-all duration-300 border-b ${
         scrolled
           ? `bg-[#111111]/95 backdrop-blur-md ${menuOpen || searchOpen ? 'border-transparent' : 'border-[#D4AF37]/15'}`
           : 'bg-[#111111]/80 backdrop-blur-sm border-transparent'
@@ -98,7 +90,7 @@ export function BlogHeader({ activeCategory = '', counts }: Props) {
         {/* ── Logo ── */}
         <a href="/blog" className="hover:opacity-80 transition-opacity flex-shrink-0">
           <img
-            src={theme === 'light' ? '/logo-nm-header-blog-light.svg' : '/logo-nm-header-blog-dark.svg'}
+            src="/logo-nm-header-blog-light.svg"
             alt="Nome Magnético · Blog"
             className="h-9 sm:h-10 md:h-11 w-auto"
           />
@@ -116,6 +108,7 @@ export function BlogHeader({ activeCategory = '', counts }: Props) {
             </svg>
             <input
               type="search"
+              aria-label="Pesquisar artigos"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Pesquisar artigos..."
@@ -165,7 +158,7 @@ export function BlogHeader({ activeCategory = '', counts }: Props) {
             </button>
 
             {catOpen && (
-              <div className="blog-dropdown absolute top-full right-0 mt-2 w-56 bg-[#1a1a1a] border border-[#D4AF37]/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.7)] overflow-hidden py-1.5 z-50">
+              <div className="blog-dropdown absolute top-full right-0 mt-2 w-56 bg-[#1a1a1a] border border-[#D4AF37]/15 rounded-2xl shadow-overlay overflow-hidden py-1.5 z-50">
                 {visibleCategories.map(cat => (
                   <a
                     key={cat.slug}
@@ -199,30 +192,6 @@ export function BlogHeader({ activeCategory = '', counts }: Props) {
             Análise Gratuita
           </a>
 
-          {/* Separador */}
-          <span className="w-px h-4 bg-white/10 flex-shrink-0 blog-separator" aria-hidden="true" />
-
-          {/* Theme Toggle Button — mesmo estilo do botão Home */}
-          <button
-            onClick={toggleTheme}
-            className={`flex items-center justify-center w-8 h-8 rounded-full transition-all duration-300 border ${
-              theme === 'dark'
-                ? 'bg-transparent border-white/30 text-white hover:text-[#D4AF37] hover:border-[#D4AF37]/50 hover:bg-white/5'
-                : 'bg-transparent border-black/30 text-[#1c1917] hover:text-[#92700a] hover:border-[#92700a]/50 hover:bg-black/5'
-            }`}
-            aria-label="Alternar tema"
-            title={theme === 'dark' ? 'Mudar para tema claro' : 'Mudar para tema escuro'}
-          >
-            {theme === 'dark' ? (
-              <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
-              </svg>
-            ) : (
-              <svg className="w-[18px] h-[18px]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-              </svg>
-            )}
-          </button>
         </nav>
 
         {/* ── Mobile: lupa + hamburguer ── */}
@@ -275,6 +244,7 @@ export function BlogHeader({ activeCategory = '', counts }: Props) {
             <input
               ref={mobileSearchRef}
               type="search"
+              aria-label="Pesquisar artigos"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Pesquisar artigos..."
@@ -300,31 +270,7 @@ export function BlogHeader({ activeCategory = '', counts }: Props) {
       {menuOpen && (
         <div className="blog-dropdown md:hidden bg-[#111111] border-t border-[#D4AF37]/12 px-4 py-5">
 
-          {/* Cabeçalho do menu: título + theme toggle */}
-          <div className="flex items-center justify-between mb-4">
-            <p className="text-gray-600 text-[10px] font-medium uppercase tracking-widest">Menu</p>
-            <button
-              onClick={toggleTheme}
-              className={`flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-full border transition-all ${
-                theme === 'dark'
-                  ? 'border-white/15 text-gray-400 hover:text-[#D4AF37] hover:border-[#D4AF37]/30'
-                  : 'border-black/15 text-gray-500 hover:text-[#92700a] hover:border-[#92700a]/30'
-              }`}
-              aria-label="Alternar tema"
-            >
-              {theme === 'dark' ? (
-                <>
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
-                  <span>Tema claro</span>
-                </>
-              ) : (
-                <>
-                  <svg className="w-3.5 h-3.5 text-[#92700a]" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" /></svg>
-                  <span>Tema escuro</span>
-                </>
-              )}
-            </button>
-          </div>
+          <p className="mb-4 text-gray-600 text-[10px] font-medium uppercase tracking-widest">Menu</p>
 
           {/* Links principais */}
           <div className="space-y-0.5 mb-4">

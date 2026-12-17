@@ -234,7 +234,7 @@ export function SocialProfileMockup({ className = '' }: MockupProps) {
   return (
     <div className={`${SOCIAL_PHONE_WIDTH} relative select-none ${className}`}>
       <div
-        className="relative mx-auto w-full rounded-t-[2.2rem] sm:rounded-t-[2.5rem] rounded-b-none bg-gradient-to-b from-[#1a1918] via-[#151413] to-[#121110] border-t-[3px] border-x-[3px] border-b-0 border-white/20 shadow-[0_24px_50px_rgba(0,0,0,0.65)] overflow-hidden px-4 sm:px-5 md:px-6 pt-3 sm:pt-3.5 pb-5 sm:pb-6"
+        className="relative mx-auto w-full rounded-t-[2.2rem] sm:rounded-t-[2.5rem] rounded-b-none bg-gradient-to-b from-[#1a1918] via-[#151413] to-[#121110] border-t-[3px] border-x-[3px] border-b-0 border-white/20 shadow-card overflow-hidden px-4 sm:px-5 md:px-6 pt-3 sm:pt-3.5 pb-5 sm:pb-6"
         style={{
           maskImage: 'linear-gradient(to bottom, black 0%, black 76%, transparent 100%)',
           WebkitMaskImage: 'linear-gradient(to bottom, black 0%, black 76%, transparent 100%)',
@@ -385,7 +385,7 @@ export function ContractMockup({ className = '' }: MockupProps) {
     >
       {/* Fade superior que cria o efeito de recorte (crop) vindo do meio da folha de ofício */}
       <div
-        className="relative mx-auto w-full rounded-b-xl rounded-t-sm bg-gradient-to-b from-[#1c1b1a] via-[#181716] to-[#151413] border-x border-b border-white/15 shadow-[0_24px_50px_rgba(0,0,0,0.65)] overflow-hidden px-6 sm:px-8 md:px-9 pt-6 sm:pt-7 pb-4 sm:pb-5 md:pb-6"
+        className="relative mx-auto w-full rounded-b-xl rounded-t-sm bg-gradient-to-b from-[#1c1b1a] via-[#181716] to-[#151413] border-x border-b border-white/15 shadow-card overflow-hidden px-6 sm:px-8 md:px-9 pt-6 sm:pt-7 pb-4 sm:pb-5 md:pb-6"
         style={{
           maskImage: 'linear-gradient(to bottom, transparent 0%, black 16%, black 100%)',
           WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 16%, black 100%)',
