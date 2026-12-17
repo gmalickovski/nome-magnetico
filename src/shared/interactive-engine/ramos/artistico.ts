@@ -40,7 +40,9 @@ export const DETALHE_ARTISTICO_BY_AREA: Partial<Record<AreaArtistica, QuestionOp
     { id: 'funk', label: 'Funk' },
     { id: 'sertanejo', label: 'Sertanejo' },
     { id: 'rap_trap', label: 'Rap ou trap' },
-    { id: 'mpb_samba', label: 'MPB, samba ou pagode' },
+    { id: 'mpb', label: 'MPB' },
+    { id: 'samba', label: 'Samba' },
+    { id: 'pagode', label: 'Pagode' },
     { id: 'gospel', label: 'Gospel' },
     { id: 'rock', label: 'Rock' },
     { id: 'eletronica', label: 'Eletrônica' },
@@ -94,6 +96,8 @@ export function labelAreaArtistica(id: string | null | undefined): string | null
 }
 
 export function labelDetalheArtistico(area: string | null | undefined, id: string): string | null {
+  // O agrupamento antigo não identifica o gênero escolhido. Só existe na leitura.
+  if (area === 'cantor' && id === 'mpb_samba') return 'MPB, samba ou pagode';
   const opts = area ? DETALHE_ARTISTICO_BY_AREA[area as AreaArtistica] : undefined;
   return opts?.find((o) => o.id === id)?.label ?? null;
 }
