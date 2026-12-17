@@ -24,7 +24,7 @@ export function HeroNomeSocial() {
     <div className="nm-floating-card w-full max-w-xl mx-auto p-5 sm:p-6 flex flex-col gap-5">
       <div className="text-center">
         <p className="nm-score-eyebrow mb-1">Exemplo ilustrativo</p>
-        <h3 className="font-cinzel text-lg font-bold text-[#e5e2e1]">Duas assinaturas, duas notas</h3>
+        <h3 className="font-cinzel text-lg font-bold text-[#e5e2e1]">Dois nomes, duas notas</h3>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

@@ -241,7 +241,7 @@ describe('DEV-303 · voltar no chat com perguntas puladas', () => {
     assert.equal(getPreviousFlowStep('palpite'), 'prioridade_conflito');
     assert.equal(
       getPreviousFlowStep('palpite', { relacaoNome: 'gosto_muito', aberturaMudanca: 'quase_nada', ondeAssinaRaw: [] }),
-      'preferencias_assinatura',
+      'preferencias_evitar',
     );
     assert.equal(
       getPreviousFlowStep('fim_coleta', {

@@ -1,3 +1,6 @@
+import { validRegistration } from '../../shared/interactive-engine/name-preferences';
+import { namePreferencesSchema } from '../../backend/numerology/name-preferences-schema';
+import { readPreferences } from '../../shared/interactive-engine/name-preferences';
 import { reportRouteError } from '../../sentry/fluxo';
 import { getArquetipo } from '../../backend/numerology/archetypes';
 import type { APIRoute } from 'astro';
@@ -101,6 +104,7 @@ const decideLiveSchema = z.object({
   nome_artistico: z.string().max(80).optional(),
   contexto_leitura: z.array(z.string().max(120)).max(20).optional(),
   // DEV-303: perguntas novas do questionário
+  preferencias_nome: namePreferencesSchema.optional(),
   preferencias_assinatura: z
     .array(z.enum(['manter_primeiro_nome', 'sem_acento', 'tanto_faz']))
     .max(3)
@@ -126,7 +130,7 @@ const decideLiveSchema = z.object({
     )
     .max(6)
     .optional(),
-});
+}).refine(data => validRegistration(data.nome_completo, data.preferencias_nome?.sobrenomesRegistro), { path: ['preferencias_nome', 'sobrenomesRegistro'] });
 
 function normalizeDateToPtBr(raw: string): string | null {
   const trimmed = raw.trim();
@@ -211,6 +215,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     abertura_mudanca,
     nome_artistico,
     contexto_leitura,
+    preferencias_nome,
     preferencias_assinatura,
     prioridade_conflito,
     area_foco_outro,
@@ -271,7 +276,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       estiloPreferido: estilo_preferido,
     });
 
-    const resultadoSocial = analisarNomesSocial([], nomeLimpo, dataPtBr, rankingOpcoes);
+    const resultadoSocial = analisarNomesSocial([], nomeLimpo, dataPtBr, { ...rankingOpcoes, preferenciasNome: readPreferences(preferencias_nome, preferencias_assinatura) });
 
     const notaHoje = avaliacaoHoje.score_v3;
     const potencial = Math.max(
@@ -299,7 +304,8 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       subfocoDecidido: Boolean(subfocos_ordenados?.length),
       aberturaMudanca: abertura_mudanca ?? null,
       ondeAssinaRaw: onde_assina_raw ?? [],
-      preferenciasDecididas: Boolean(preferencias_assinatura?.length),
+      preferenciasDecididas: Boolean(preferencias_nome?.manter?.length ?? preferencias_assinatura?.length),
+      evitarDecidido: Boolean(preferencias_nome ? preferencias_nome.evitar?.length : preferencias_assinatura?.length),
       prioridadeConflito: prioridade_conflito ?? null,
       fluxoMotivoAtivo,
       motivoHarmonizacao: motivo,

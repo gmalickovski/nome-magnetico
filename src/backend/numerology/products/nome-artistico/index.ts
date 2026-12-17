@@ -1,3 +1,4 @@
+import { acceptsName, keptFeatures, type NamePreferences } from '../../../../shared/interactive-engine/name-preferences';
 /**
  * Motor do nome artístico (DEV-321).
  *
@@ -31,6 +32,7 @@ export interface PerfilArtisticoMotor {
   imagemArtistica?: string[];
   tipoNomeArtistico?: string | null;
   sobrenomesExcluidos?: string[];
+  preferenciasNome?: NamePreferences;
   manterPrimeiroNome?: boolean;
   semAcento?: boolean;
 }
@@ -112,9 +114,11 @@ function escolher<T extends NomeArtisticoSugerido>(
   chave: (s: T) => string,
   /** Nomes novos: do mais próximo de 100 para baixo (a afinidade e a técnica só desempatam). */
   porNota = false,
+  preferencia?: (s: T) => number,
 ): T[] {
   const ordenada = [...lista].sort((x, y) =>
     (porNota ? y.score - x.score : 0) ||
+    (preferencia ? preferencia(y) - preferencia(x) : 0) ||
     pontuar(y) - pontuar(x) ||
     x.nomeCompleto.localeCompare(y.nomeCompleto, 'pt-BR'));
   const usadas = new Set<string>();
@@ -148,7 +152,7 @@ export function gerarNomesArtisticos(entrada: EntradaNomesArtisticos): Resultado
   const { nomeNascimento, dataNascimento, perfil } = entrada;
   const quantidade = entrada.quantidade ?? 3;
   const excluir = new Set((entrada.excluir ?? []).map((n) => n.trim().toLowerCase()));
-  const livre = (nome: string) => !excluir.has(nome.trim().toLowerCase());
+  const livre = (nome: string) => !excluir.has(nome.trim().toLowerCase()) && acceptsName(nome, nomeNascimento, perfil.preferenciasNome);
 
   let proximos: NomeArtisticoSugerido[] = [];
   if (querProximos(perfil.tipoNomeArtistico)) {
@@ -163,7 +167,8 @@ export function gerarNomesArtisticos(entrada: EntradaNomesArtisticos): Resultado
       .filter((s) => candidatoOfertavel(s));
     const chaveBase = (s: NomeArtisticoSugerido) => bases.get(s.nomeCompleto.toLowerCase()) ?? s.nomeCompleto;
     // Acento novo só entra se as formas naturais não completarem a lista.
-    proximos = escolher(validos.filter((s) => s.tecnica !== 'acento'), quantidade, chaveBase);
+    const preferencia = (s: NomeArtisticoSugerido) => keptFeatures(s.nomeCompleto, nomeNascimento, perfil.preferenciasNome, s.tecnica);
+    proximos = escolher(validos.filter((s) => s.tecnica !== 'acento'), quantidade, chaveBase, false, preferencia);
     if (proximos.length < quantidade) {
       const usadas = new Set(proximos.map(chaveBase));
       proximos = [
@@ -171,7 +176,7 @@ export function gerarNomesArtisticos(entrada: EntradaNomesArtisticos): Resultado
         ...escolher(
           validos.filter((s) => s.tecnica === 'acento' && !usadas.has(chaveBase(s))),
           quantidade - proximos.length,
-          chaveBase,
+          chaveBase, false, preferencia,
         ),
       ];
     }

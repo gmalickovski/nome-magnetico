@@ -73,6 +73,7 @@ function percorrer(respostas: {
       case 'abertura_mudanca':
         state.aberturaMudanca = respostas.aberturaMudanca ?? 'acento_ou_letra';
         break;
+      case 'preferencias_evitar': state.evitarDecidido = true; break;
       case 'preferencias_assinatura':
         state.preferenciasDecididas = true;
         break;
@@ -84,32 +85,32 @@ function percorrer(respostas: {
   return feitas;
 }
 
-describe('DEV-303 · roteiro com no máximo 10 passos', () => {
+describe('DEV-303 · roteiro com no máximo 11 passos', () => {
   // DEV-320: sem o fluxo com motivo ligado, os passos novos da DEV-320 não aparecem.
   const ROTEIRO_DEV303 = QUESTIONNAIRE_STEP_ORDER.filter((s) => !DEV320_STEPS.includes(s));
 
-  it('a ordem tem 10 passos e os 2 novos vêm por último', () => {
-    assert.equal(ROTEIRO_DEV303.length, 10);
-    assert.deepEqual(ROTEIRO_DEV303.slice(-2), ['preferencias_assinatura', 'prioridade_conflito']);
-    assert.deepEqual([...DEV303_NEW_STEPS], ['preferencias_assinatura', 'prioridade_conflito']);
+  it('a ordem tem 11 passos e os 3 novos vêm por último', () => {
+    assert.equal(ROTEIRO_DEV303.length, 11);
+    assert.deepEqual(ROTEIRO_DEV303.slice(-3), ['preferencias_assinatura', 'preferencias_evitar', 'prioridade_conflito']);
+    assert.deepEqual([...DEV303_NEW_STEPS], ['preferencias_assinatura', 'preferencias_evitar', 'prioridade_conflito']);
   });
 
-  it('caminho comum: 10 perguntas', () => {
+  it('caminho comum: 11 perguntas', () => {
     const feitas = percorrer({ relacaoNome: 'gosto_muito' });
     assert.deepEqual(feitas, [...ROTEIRO_DEV303]);
-    assert.ok(feitas.length <= 10);
+    assert.ok(feitas.length <= 11);
   });
 
   it('"Não me representa" pula a abertura para mudar', () => {
     const feitas = percorrer({ relacaoNome: 'nao_representa' });
     assert.ok(!feitas.includes('abertura_mudanca'));
-    assert.equal(feitas.length, 9);
+    assert.equal(feitas.length, 10);
   });
 
   it('"Quase nada" pula a prioridade (já é mudar o mínimo)', () => {
     const feitas = percorrer({ relacaoNome: 'gosto_muito', aberturaMudanca: 'quase_nada' });
     assert.ok(!feitas.includes('prioridade_conflito'));
-    assert.equal(feitas.length, 9);
+    assert.equal(feitas.length, 10);
   });
 
   it('contratos e documentos pulam a prioridade (restrição legal)', () => {
@@ -121,7 +122,7 @@ describe('DEV-303 · roteiro com no máximo 10 passos', () => {
     const feitas = percorrer({ relacaoNome: 'nao_representa', ondeAssinaRaw: ['contratos_documentos'] });
     assert.ok(!feitas.includes('abertura_mudanca'));
     assert.ok(!feitas.includes('prioridade_conflito'));
-    assert.equal(feitas.length, 8);
+    assert.equal(feitas.length, 9);
   });
 
   it('o contador de passos restantes ignora o que foi pulado', () => {
@@ -136,7 +137,7 @@ describe('DEV-303 · roteiro com no máximo 10 passos', () => {
       subfocoDecidido: true,
     };
     // faltam preferências, prioridade e palpite (a abertura foi pulada)
-    assert.equal(questionnaireStepsRemaining(completoMenosUltimos), 3);
+    assert.equal(questionnaireStepsRemaining(completoMenosUltimos), 4);
     assert.equal(determineNextStep(completoMenosUltimos).nextStep, 'preferencias_assinatura');
   });
 
@@ -151,14 +152,14 @@ describe('DEV-303 · roteiro com no máximo 10 passos', () => {
 });
 
 describe('DEV-303 · perguntas novas', () => {
-  it('preferências: até 2 escolhas, 1 toque, com "Tanto faz"', () => {
+  it('preferências: opções de manter no caminho social', () => {
     const spec = getQuestionSpec('preferencias_assinatura', { ...CTX, areaFoco: null });
     assert.equal(spec.mode, 'multi');
-    assert.equal(spec.maxSelect, 2);
-    assert.equal(spec.minSelect, 1);
+    assert.equal(spec.otherMaxLength, 80);
+    assert.equal(spec.allowOther, true);
     assert.deepEqual(
       (spec.staticOptions ?? []).map((o) => o.id),
-      ['manter_primeiro_nome', 'sem_acento', 'tanto_faz'],
+      ['manter_primeiro_nome', 'sobrenome', 'nome_uso', 'nada_manter', 'manter_outro'],
     );
   });
 

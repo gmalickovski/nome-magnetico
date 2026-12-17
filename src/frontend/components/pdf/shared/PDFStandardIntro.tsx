@@ -75,7 +75,7 @@ export function PDFStandardIntro({
         return 'A escolha do nome de um bebê é o primeiro e mais importante presente que os pais oferecem para a criança. Baseado em tradições milenares, sabemos que o nome escolhido não é apenas um som bonito, mas uma verdadeira "roupa de energia" que vai vestir a criança por toda a vida. Um nome bem escolhido facilita muito os caminhos, atrai melhores amizades, ajuda na profissão futura e traz proteção. Ao conhecer as vibrações das letras, os pais entregam um escudo invisível e amoroso para proteger o filho durante toda a sua existência.';
       case 'nome_social':
       default:
-        return 'O nome que você usa e assina todos os dias não é apenas uma forma de ser chamado; ele funciona como um ímã constante na sua vida material e afetiva. Se você sente que se esforça demais e as coisas parecem "travar" na hora de dar certo, a causa pode estar nas repetições das letras da sua assinatura principal. A Numerologia Cabalística carrega conhecimentos antigos para organizar suas letras da melhor forma possível, removendo essas pequenas falhas que não vemos e ajudando você a atrair bons relacionamentos e prosperidade.';
+        return 'O nome que você usa e assina todos os dias não é apenas uma forma de ser chamado; ele funciona como um ímã constante na sua vida material e afetiva. Se você sente que se esforça demais e as coisas parecem "travar" na hora de dar certo, a causa pode estar nas repetições das letras do seu nome principal. A Numerologia Cabalística carrega conhecimentos antigos para organizar suas letras da melhor forma possível, removendo essas pequenas falhas que não vemos e ajudando você a atrair bons relacionamentos e prosperidade.';
     }
   };
 
@@ -109,7 +109,7 @@ export function PDFStandardIntro({
 
               <Text style={[styles.subHead, { color: textColor }]}>A Dor</Text>
               <Text style={[styles.bodyText, { color: textColor }]}>
-                Se você se esforça muito, mas sente as coisas "travando" na hora de dar certo, a causa pode estar nas repetições de letras da sua assinatura. Sequências específicas criam bloqueios que operam 24 horas por dia — silenciosamente, independentemente do quanto você trabalha ou se dedica.
+                Se você se esforça muito, mas sente as coisas "travando" na hora de dar certo, a causa pode estar nas repetições de letras do seu nome. Sequências específicas criam bloqueios que operam 24 horas por dia — silenciosamente, independentemente do quanto você trabalha ou se dedica.
               </Text>
 
               <Text style={[styles.subHead, { color: textColor }]}>A Solução</Text>

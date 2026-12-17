@@ -570,7 +570,7 @@ export function StageSpotlightMockup({ className = '' }: MockupProps) {
               Luna Vale
             </h4>
             <p className="text-[8.5px] sm:text-[10px] text-gray-400 leading-snug">
-              Capas de álbum, bios sociais, créditos de show e imprensa com assinatura unificada.
+              Capas de álbum, bios sociais, créditos de show e imprensa com o mesmo nome artístico.
             </p>
           </div>
         </div>

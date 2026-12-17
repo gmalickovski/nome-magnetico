@@ -1,3 +1,4 @@
+import { cleanPreference, readPreferences, type NamePreferences } from '../../../../shared/interactive-engine/name-preferences';
 /**
  * Ponte entre o chat v2 (DEV-235) e POST /api/decide-live.
  */
@@ -54,6 +55,7 @@ export interface ChatCollectState {
   palpiteStatus: 'acertou' | 'parcial' | 'nao' | null;
   objetivoTexto: string;
   /** DEV-303 */
+  preferenciasNome?: NamePreferences;
   preferenciasAssinatura: string[];
   prioridadeConflito: string | null;
   areaFocoOutro: string | null;
@@ -308,6 +310,8 @@ export function buildNextQuestion(
       nomeCompleto,
       sobrenomes: sobrenomesDetectados,
       areaFoco: (collect.areaFoco as AreaFocoNomeMagnetico) ?? null,
+      motivoHarmonizacao: collect.motivoHarmonizacao,
+      tipoNomeArtistico: collect.tipoNomeArtistico,
       areaArtistica: collect.areaArtistica ?? null,
     });
     const caption =
@@ -320,7 +324,7 @@ export function buildNextQuestion(
     return {
       id: step,
       tipo: 'questionnaire',
-      prompt: basePrompt || spec.prompt,
+      prompt: step.startsWith('preferencias_') ? spec.prompt : basePrompt || spec.prompt,
       eyebrow: api.eyebrow,
       options: spec.staticOptions,
       mode: spec.mode,
@@ -399,6 +403,7 @@ export function buildDecideLiveBody(
     subfocos_ordenados: collect.subfocosOrdenados.length ? collect.subfocosOrdenados : undefined,
     abertura_mudanca: collect.aberturaMudanca ?? undefined,
     nome_artistico: collect.nomeArtistico ?? undefined,
+    preferencias_nome: readPreferences(collect.preferenciasNome, collect.preferenciasAssinatura),
     preferencias_assinatura: collect.preferenciasAssinatura?.length
       ? collect.preferenciasAssinatura
       : undefined,
@@ -501,10 +506,21 @@ export function applyQuestionnaireStep(
     return next;
   }
 
-  if (stepId === 'preferencias_assinatura') {
-    // "Tanto faz" sozinho vale como resposta; junto de outra escolha, vale a escolha.
-    const escolhidas = ids.filter((id) => id !== 'tanto_faz');
-    next.preferenciasAssinatura = escolhidas.length > 0 ? escolhidas : ['tanto_faz'];
+  if (stepId === 'preferencias_assinatura' || stepId === 'preferencias_evitar') {
+    const keep = stepId === 'preferencias_assinatura';
+    if (keep && ids.some(id => id === 'sem_acento' || id === 'tanto_faz')) {
+      const selected = ids.filter(id => id !== 'tanto_faz');
+      next.preferenciasAssinatura = selected.length ? selected : ['tanto_faz'];
+      next.preferenciasNome = readPreferences(undefined, next.preferenciasAssinatura);
+      return next;
+    }
+    const prefs = readPreferences(prev.preferenciasNome, prev.preferenciasAssinatura);
+    const field = keep ? 'manter' : 'evitar';
+    next.preferenciasNome = { ...prefs, [field]: ids, [keep ? 'manterTexto' : 'evitarTexto']: cleanPreference(payload.otherText) };
+    next.preferenciasAssinatura = [
+      ...(next.preferenciasNome.manter?.includes('manter_primeiro_nome') ? ['manter_primeiro_nome'] : []),
+      ...(next.preferenciasNome.evitar?.includes('sem_acento') ? ['sem_acento'] : []),
+    ];
     return next;
   }
 
@@ -785,6 +801,7 @@ export function buildRegenerateRequestBody(input: {
     'qualquer';
 
   const body: Record<string, unknown> = {
+    preferenciasNome: readPreferences(input.collect.preferenciasNome, input.collect.preferenciasAssinatura),
     nomesExcluidos: input.nomesExcluidos,
     sobrenomesObrigatorios: input.collect.sobrenomesObrigatorios,
     sobrenomesExcluidos: input.collect.sobrenomesExcluidos,

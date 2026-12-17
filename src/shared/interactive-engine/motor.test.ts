@@ -81,6 +81,7 @@ describe('DEV-235 · Motor Interativo e Partitura (4 Camadas)', () => {
       subfocoDecidido: true,
       aberturaMudanca: 'acento_ou_letra',
       preferenciasDecididas: true,
+      evitarDecidido: true,
     });
     assert.equal(s.nextStep, 'prioridade_conflito');
 
@@ -95,6 +96,7 @@ describe('DEV-235 · Motor Interativo e Partitura (4 Camadas)', () => {
       subfocoDecidido: true,
       aberturaMudanca: 'acento_ou_letra',
       preferenciasDecididas: true,
+      evitarDecidido: true,
       prioridadeConflito: 'nota_mais_alta',
     });
     assert.equal(s.nextStep, 'palpite');
@@ -110,6 +112,7 @@ describe('DEV-235 · Motor Interativo e Partitura (4 Camadas)', () => {
       subfocoDecidido: true,
       aberturaMudanca: 'acento_ou_letra',
       preferenciasDecididas: true,
+      evitarDecidido: true,
       prioridadeConflito: 'nota_mais_alta',
       palpiteStatus: 'acertou',
     });

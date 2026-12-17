@@ -30,6 +30,7 @@ export interface RouterState {
   /** DEV-303 */
   ondeAssinaRaw?: string[];
   preferenciasDecididas?: boolean;
+  evitarDecidido?: boolean;
   prioridadeConflito?: string | null;
   /** DEV-320 */
   fluxoMotivoAtivo?: boolean;
@@ -93,6 +94,8 @@ function isStepAnswered(step: QuestionnaireStepId, state: RouterState): boolean 
       return Boolean(state.subfocoDecidido);
     case 'abertura_mudanca':
       return Boolean(state.aberturaMudanca);
+    case 'preferencias_evitar':
+      return Boolean(state.evitarDecidido);
     case 'preferencias_assinatura':
       return Boolean(state.preferenciasDecididas);
     case 'prioridade_conflito':
@@ -129,14 +132,15 @@ const PROMPTS: Record<QuestionnaireStepId, string> = {
   bebe_dados: BEBE_PROMPTS.bebe_dados!,
   bebe_estilo: BEBE_PROMPTS.bebe_estilo!,
   nome_uso: 'Como as pessoas te chamam no dia a dia?',
-  sobrenomes_uso: 'Quais sobrenomes você usa quando assina?',
+  sobrenomes_uso: 'Quais sobrenomes você usa no dia a dia?',
   relacao_nome: 'Como você se sente com o seu nome hoje?',
-  onde_assina: 'Onde você mais usa a sua assinatura?',
+  onde_assina: 'Onde você mais usa o seu nome?',
   estilo_presenca: 'Como você quer que te percebam?',
   area_foco: 'O que mais pede a sua atenção agora?',
   subfoco: 'O que mais combina com esse foco agora?',
-  abertura_mudanca: 'Quanto você topa mudar na assinatura?',
-  preferencias_assinatura: 'Tem algo que você quer manter ou evitar na assinatura?',
+  abertura_mudanca: 'Quanto você topa mudar no nome?',
+  preferencias_assinatura: 'O que você quer manter no seu nome?',
+  preferencias_evitar: 'O que você quer evitar no novo nome?',
   prioridade_conflito: 'Se for preciso escolher, o que pesa mais para você?',
 };
 
@@ -186,11 +190,13 @@ export function determineNextStep(state: RouterState): NextStepDecision {
       remainingSteps: remaining,
       // DEV-320: o detalhe artístico muda de pergunta conforme a área.
       promptSugestao:
-        qStep === 'detalhe_artistico'
+        (qStep === 'detalhe_artistico' || qStep === 'preferencias_assinatura' || qStep === 'preferencias_evitar')
           ? getQuestionSpec(qStep, {
               nomeCompleto: state.nomeCompleto ?? '',
               sobrenomes: [],
               areaFoco: null,
+              motivoHarmonizacao: state.motivoHarmonizacao,
+              tipoNomeArtistico: state.tipoNomeArtistico,
               areaArtistica: state.areaArtistica ?? null,
             }).prompt
           : PROMPTS[qStep],

@@ -49,7 +49,7 @@ export function buildGratuitoTocEntries(options: { hasPotencialCta?: boolean } =
     ...buildEssenciaTocEntries().map((e) => (e.id === 'pdf-essencia' ? { ...e, title: 'Parte 1 · Você hoje' } : e)),
     { id: 'pdf-mapa', title: 'O que este mapa mostrou', level: 0 },
     { id: 'pdf-score', title: 'Como chegamos à sua nota', level: 1 },
-    ...(hasPotencialCta ? [{ id: 'pdf-nome-social', title: 'Potencial da sua assinatura', level: 1 as const }] : []),
+    ...(hasPotencialCta ? [{ id: 'pdf-nome-social', title: 'Potencial do seu nome', level: 1 as const }] : []),
     calculoNomeEntry,
   ];
 }
@@ -133,7 +133,7 @@ export function buildArtisticoTocEntries(): PdfTocEntry[] {
     entry('pdf-artistico-voce', 'Parte 3 · Você e o nome', 0),
     entry('pdf-artistico-opcoes', 'Parte 4 · As opções que você viu', 0),
     entry('pdf-artistico-palco', 'Parte 5 · No palco', 0),
-    entry('pdf-artistico-assinatura', 'A assinatura artística', 1),
+    entry('pdf-artistico-assinatura', 'O nome artístico', 1),
     entry('pdf-artistico-kit', 'Kit de lançamento', 1),
     entry('pdf-anexos', 'Anexos · triângulos complementares', 0),
     entry('pdf-anexos-ciclos', 'Fases da carreira', 1),

@@ -45,6 +45,7 @@ function percorrer(r: { motivo: string; area?: string; fluxo?: boolean }): Quest
       case 'area_foco': s.areaFoco = 'carreira_negocios'; break;
       case 'subfoco': s.subfocoDecidido = true; break;
       case 'abertura_mudanca': s.aberturaMudanca = 'acento_ou_letra'; break;
+      case 'preferencias_evitar': s.evitarDecidido = true; break;
       case 'preferencias_assinatura': s.preferenciasDecididas = true; break;
       case 'prioridade_conflito': s.prioridadeConflito = 'nota_mais_alta'; break;
       case 'outros_usos': s.outrosUsosDecididos = true; break;
@@ -61,14 +62,14 @@ describe('DEV-320 · roteiro com motivo', () => {
     assert.ok(!feitas.includes('motivo_harmonizacao'));
     assert.ok(!feitas.includes('outros_usos'));
     assert.ok(!feitas.includes('area_artistica'));
-    assert.equal(feitas.length, 10);
+    assert.equal(feitas.length, 11);
   });
 
   it('motivo padrão: roteiro de hoje + motivo no início + outros usos no fim', () => {
     const feitas = percorrer({ motivo: 'dia_a_dia' });
     assert.equal(feitas[0], 'motivo_harmonizacao');
     assert.equal(feitas.at(-1), 'outros_usos');
-    assert.equal(feitas.length, 12);
+    assert.equal(feitas.length, 13);
     assert.ok(!feitas.some((s) => s.includes('artistic') || s === 'genero_persona'));
   });
 
@@ -84,6 +85,7 @@ describe('DEV-320 · roteiro com motivo', () => {
       'imagem_artistica',
       'tipo_nome_artistico',
       'preferencias_assinatura',
+      'preferencias_evitar',
       'outros_usos',
     ]);
   });
@@ -91,7 +93,7 @@ describe('DEV-320 · roteiro com motivo', () => {
   it('áreas sem detalhe (escrita) pulam a pergunta de detalhe', () => {
     const feitas = percorrer({ motivo: 'artistico', area: 'escritor' });
     assert.ok(!feitas.includes('detalhe_artistico'));
-    assert.equal(feitas.length, 9);
+    assert.equal(feitas.length, 10);
   });
 
   it('a pergunta de detalhe muda conforme a área', () => {
@@ -219,7 +221,7 @@ describe('DEV-320 · ponte do chat e voltar', () => {
     };
     assert.equal(getPreviousFlowStep('area_artistica', state), 'sobrenomes_uso');
     assert.equal(getPreviousFlowStep('genero_persona', state), 'area_artistica');
-    assert.equal(getPreviousFlowStep('outros_usos', state), 'preferencias_assinatura');
+    assert.equal(getPreviousFlowStep('outros_usos', state), 'preferencias_evitar');
     assert.equal(getPreviousFlowStep('nome_uso', state), 'motivo_harmonizacao');
     assert.equal(getPreviousFlowStep('nome_uso', { relacaoNome: null, aberturaMudanca: null, ondeAssinaRaw: [] }), null);
   });
@@ -231,5 +233,56 @@ describe('DEV-320 · transição antes das sugestões (removida na DEV-372)', ()
     const pad = 'Pronto. Cruzei suas respostas com o seu mapa e separei as assinaturas que mais combinam com você.';
     assert.equal(detectShownBlockTransitions([{ content: art }]).has('before_suggestions'), true);
     assert.equal(detectShownBlockTransitions([{ content: pad }]).has('before_suggestions'), true);
+  });
+});
+
+import { acceptsName, registrationOptions, validRegistration, cleanPreference, keptFeatures, readPreferences } from './name-preferences.ts';
+
+describe('DEV-373 · preferências independentes', () => {
+  const source = 'Anna Prado Lima';
+  it('preserva preferências já respondidas em sessões antigas', () => {
+    assert.deepEqual(readPreferences(undefined, ['manter_primeiro_nome', 'sem_acento']), {
+      manter: ['manter_primeiro_nome'], evitar: ['sem_acento'],
+    });
+  });
+  it('verifica acento, sobrenomes, duplicação nova e palavras inteiras após a geração', () => {
+    assert.equal(acceptsName('Ánna Lima', source, { evitar: ['sem_acento'] }), false);
+    assert.equal(acceptsName('Anna Lima', source, { evitar: ['tirar_sobrenome'] }), false);
+    assert.equal(acceptsName('Anna Prado Lima', source, { evitar: ['letra_dobrada'] }), true);
+    assert.equal(acceptsName('Anna Praddo Lima', source, { evitar: ['letra_dobrada'] }), false);
+    assert.equal(acceptsName('Anna Lua', source, { evitarTexto: 'LÚA' }), false);
+    assert.equal(acceptsName('Anna Luar', source, { evitarTexto: 'Lua de' }), true);
+    assert.equal(acceptsName('Anna Lua', source, { evitar: ['comum', 'famoso'] }), true);
+  });
+  it('considera apelido e iniciais como preferências e limita texto livre', () => {
+    assert.equal(keptFeatures('Ana Prado Lima', source, { manter: ['apelido', 'iniciais'] }, 'apelido'), 2);
+    assert.equal(cleanPreference('<b>Lua</b>'), 'Lua');
+    assert.equal(cleanPreference('a'.repeat(90)).length, 80);
+  });
+});
+
+describe('sobrenomes de registro confirmados', () => {
+  const examples: [string, string[] | undefined, string[], string[]][] = [
+    ['Ana Clara Souza', ['Souza'], ['Ana Souza', 'Clara Souza'], ['Ana Clara']],
+    ['Maria Clara', [], ['Maria', 'Mária Clara'], []],
+    ['João Pedro', [], ['João', 'Pedro'], []],
+    ['Ana Luiza Souza', ['Souza'], ['Ana Souza', 'Luiza Souza'], ['Ana Luiza']],
+    ['Ana Rosa Souza', ['Rosa', 'Souza'], ['Ana Rosa Souza'], ['Ana Souza']],
+    ['Maria da Silva Santos', ['Silva', 'Santos'], ['Maria Silva Santos'], ['Maria Santos']],
+    ['Ana Clara Souza', undefined, [], ['Ana Souza']],
+  ];
+  for (const [source, sobrenomesRegistro, accepted, rejected] of examples) {
+    it(source + ' / ' + String(sobrenomesRegistro), () => {
+      const prefs = { evitar: ['tirar_sobrenome'], sobrenomesRegistro };
+      for (const name of accepted) assert.equal(acceptsName(name, source, prefs), true);
+      for (const name of rejected) assert.equal(acceptsName(name, source, prefs), false);
+    });
+  }
+  it('omite partículas na confirmação e valida palavras completas', () => {
+    assert.deepEqual(registrationOptions('Maria da Silva Santos'), ['Silva', 'Santos']);
+    assert.equal(validRegistration('Ana Clara Souza', ['Ana']), false);
+    assert.equal(validRegistration('Maria da Silva', ['da']), false);
+    assert.equal(validRegistration('Ana Sá', ['Sa']), true);
+    assert.equal(validRegistration('Ana Clara Souza', ['Lima']), false);
   });
 });
