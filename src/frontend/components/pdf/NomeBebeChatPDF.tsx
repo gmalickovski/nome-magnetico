@@ -33,6 +33,7 @@ import { PDFBebeNomeHarmonizado } from './shared/PDFBebeNomeHarmonizado';
 import { agruparTriangulosComplementares } from './shared/pdfTriangulosIguais';
 import { PDFAnexosNome } from './shared/PDFAnexosNome';
 import { coresDoNome } from '../../../shared/nome-bebe/cores-nome';
+import { nomeBebeFoiSugerido } from '../../../shared/nome-bebe/origem-no-calendario';
 import {
   ARCANO_BEBE,
   IMPRESSAO_BEBE,
@@ -365,7 +366,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   // Janela de 29 dias (SOMENTE quando data prevista).
   const seusSalvos = nomesSalvos?.seusNomes ?? [];
   const sugestoesSalvas = nomesSalvos?.sugestoes ?? [];
-  const ehSugestaoEscolhida = sugestoesSalvas.some((s) => normalizar(s.nome) === normalizar(nomeEscolhido));
+  const ehSugestaoEscolhida = nomeBebeFoiSugerido(nomeEscolhido, nomesSalvos);
   const notaMinimaStrip = ehSugestaoEscolhida ? NOTA_MINIMA_NOME_NOVO : NOTA_MINIMA_NOME_LIVRE;
 
   const salvoDoEscolhido = [...seusSalvos, ...sugestoesSalvas].find(
@@ -399,7 +400,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     const avLinha = avaliarCandidatoLivre(item.nome, dataRaw);
     const vida = avLinha.bloqueios.filter((b) => b.triangulos.includes('vida')).map((b) => b.codigo);
     const calendario = janelaDatas ? calendarioDoNome(item.nome, janelaDatas.datas,
-      sugestoesSalvas.includes(item) ? NOTA_MINIMA_NOME_NOVO : NOTA_MINIMA_NOME_LIVRE) : null;
+      nomeBebeFoiSugerido(item.nome, nomesSalvos) ? NOTA_MINIMA_NOME_NOVO : NOTA_MINIMA_NOME_LIVRE) : null;
     const diasText = calendario
       ? `Bom em ${calendario.filter((d) => d.status === 'bom').length} de ${calendario.length}`
       : vida.length ? 'Com atenção' : 'Sem bloqueios na Vida';
@@ -1304,6 +1305,15 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             harmonizado={avHarmonizado}
             tema={{ texto: paleta.texto, tinta: TINTA_BEBE, corpo: CORPO_BEBE, suave: paleta.suave, linha: paleta.linha }}
           />
+          <View wrap={false} style={{ marginTop: 12, gap: 4 }}>
+            <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: paleta.texto }}>Cores dos dois nomes</Text>
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 9.5, color: CORPO_BEBE }}>
+              Nome de registro: {cores.map((cor) => cor.nome).join(' · ')}
+            </Text>
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 9.5, color: CORPO_BEBE }}>
+              Nome harmonizado: {coresDoNome(avHarmonizado.expressao).map((cor) => cor.nome).join(' · ')}
+            </Text>
+          </View>
           <RodapePastel paleta={paleta} />
         </Page>
       )}
@@ -1429,7 +1439,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           As cores de {primeiro}
         </Text>
         <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 12 }}>
-          Na leitura simbólica do nome, estas são as cores que combinam com {primeiro}.
+          Na leitura simbólica, estas são as cores {registrado ? 'do nome de registro' : `de ${primeiro}`}.
         </Text>
         <PDFCoresBebe cores={cores} tema={{ tinta: TINTA_BEBE, corpo: CORPO_BEBE, suave: paleta.suave }} />
 

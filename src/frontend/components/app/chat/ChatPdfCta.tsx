@@ -415,6 +415,10 @@ export function useChatPdfCta(input: {
   const openConcludeModal = useCallback(() => {
     if (pdfRunLockRef.current || concludeBusyAction !== null || phase === 'loading') return;
     setConcludeError(null);
+    if (phase === 'ready' && preparedDownloadRef.current) {
+      setOverlayPhase('ready');
+      return;
+    }
     setConcludeModalOpen(true);
   }, [concludeBusyAction, phase]);
 
@@ -560,6 +564,7 @@ export function useChatPdfCta(input: {
           setOverlayPhase('idle');
           void runPaidPdf();
         }}
+        onDismissReady={() => setOverlayPhase('idle')}
         onDismissError={() => {
           setOverlayPhase('idle');
           setPhase((p) => (p === 'error' ? 'idle' : p));

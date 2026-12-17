@@ -13,6 +13,7 @@ import {
   harmonizarNomeRegistradoBebe,
 } from '../../../backend/numerology/products/nome-bebe-chat/index.ts';
 import { assertPdfOfflineHarnessReady } from './shared/pdfOfflinePrerequisites.ts';
+import { coresDoNome } from '../../../shared/nome-bebe/cores-nome.ts';
 
 const FORBIDDEN_BABY_SNIPPETS = [
   'motor v3',
@@ -380,6 +381,9 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.match(corrido, /Como usar/);
     assert.match(corrido, /como está no registro/);
     assert.match(corrido, /As cores de Lucas/i);
+    assert.match(corrido, /estas são as cores do nome de registro/i);
+    assert.ok(corrido.includes(`Nome de registro: ${coresDoNome(registrado.expressao).map((cor) => cor.nome).join(' · ')}`));
+    assert.ok(corrido.includes(`Nome harmonizado: ${coresDoNome(escolhido.expressao).map((cor) => cor.nome).join(' · ')}`));
     // Nada de quem ainda vai escolher o nome.
     assert.doesNotMatch(corrido, /Escolher um nome é|que vocês pensaram|antes do registro/);
     assert.match(corrido, /O que não muda/);

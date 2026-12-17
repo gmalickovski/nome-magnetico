@@ -25,6 +25,7 @@ import {
 import { gerarJanelaDatas, parseDataPt, JANELA_PADRAO_DIAS } from './janela';
 import { analisarNomesSocial } from '../nome-social';
 import type { DiaNome } from '../../../../shared/nome-bebe/calendario';
+import { validarNomeManual } from '../../../../shared/nome-social/manual-name-limits';
 import {
   aderenciaEstilo,
   estilosValidos,
@@ -355,6 +356,40 @@ function montar(
     diasBons: est.diasBons,
     diasTotal: est.diasTotal,
     explicacao,
+  };
+}
+
+/**
+ * Teste manual depois da curadoria. Calcula exatamente a grafia digitada, sem acrescentar
+ * ou trocar sobrenomes e sem rejeitar nota baixa, tensão ou sequência repetida.
+ */
+export function avaliarNomeManualBebe(
+  digitado: string,
+  data: string,
+  prevista: boolean,
+): { item: NomeBebeSugerido; janela: ResultadoNomesBebe['janela'] } | null {
+  const nome = digitado.normalize('NFC').trim().replace(/\s+/g, ' ');
+  if (validarNomeManual(nome) || !parseDataPt(data)) return null;
+  const janelaDatas = prevista ? gerarJanelaDatas(data) : null;
+  if (prevista && !janelaDatas) return null;
+  const avaliacao = avaliarCandidatoLivre(nome, data);
+  const calendario = calendarioDoNome(nome, janelaDatas?.datas ?? [data], NOTA_MINIMA_NOME_LIVRE);
+  const diasBons = calendario.filter((dia) => dia.status === 'bom').length;
+  const descricao = avaliacao.temBloqueio
+    ? 'O nome digitado tem sequência repetida no mapa.'
+    : 'Este resultado é do nome digitado, não uma sugestão do sistema.';
+  return {
+    item: {
+      ...avaliacao,
+      secao: 'seus_nomes',
+      grupo: 'seu',
+      primeiroNome: nome.split(' ')[0]!,
+      diasBons,
+      diasTotal: calendario.length,
+      calendario: janelaDatas ? calendario : undefined,
+      explicacao: [descricao, textoDias(diasBons, calendario.length)].filter(Boolean).join(' '),
+    },
+    janela: janelaDatas ? { centro: janelaDatas.centro, dias: calendario.length } : null,
   };
 }
 

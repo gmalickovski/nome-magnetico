@@ -3,6 +3,7 @@
  * referência é o perfil artístico. Cálculo puro, sem IA e sem rede (mesmo padrão do `bebe-mapa.ts`).
  */
 
+import { rotuloAfinidadeArtistica } from './artistico-rotulos';
 import { avaliarCandidatoLivre } from '../../../backend/numerology/products/shared/avaliar-candidato';
 import { avaliarNome } from '../../../backend/numerology/score';
 import { calcularTrianguloVida } from '../../../backend/numerology/triangle';
@@ -76,13 +77,6 @@ export interface LeituraNomeArtistico {
   sintonia: 'favoravel' | 'neutro' | 'desfavoravel';
 }
 
-function nivelAfinidade(peso: number): string {
-  if (peso >= 1) return 'Maior afinidade com a área';
-  if (peso >= 0.8) return 'Alta afinidade com a área';
-  if (peso >= 0.5) return 'Boa afinidade com a área';
-  return 'Afinidade neutra com a área';
-}
-
 export function montarLeituraNomeArtistico(
   nome: string,
   dataNascimento: string,
@@ -110,7 +104,7 @@ export function montarLeituraNomeArtistico(
       afinidade: {
         expressao: a.expressao,
         qualidade: QUALIDADE_ARTISTICA_POR_EXPRESSAO[a.expressao] ?? '',
-        nivel: nivelAfinidade(afinidadeExpressaoArea(a.expressao, e.areaArtistica)),
+        nivel: `${rotuloAfinidadeArtistica(afinidadeExpressaoArea(a.expressao, e.areaArtistica))} com a área`,
         texto: explicarAfinidade(a.expressao, e.areaArtistica, area.toLowerCase()),
       },
       arquetipo: { nome: arq.nome, essencia: arq.essencia },

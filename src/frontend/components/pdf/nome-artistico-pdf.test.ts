@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ChatArtisticPanel } from '../app/chat/ChatArtisticPanel';
+import { HarmonySuggestionCard } from '../landing/ProductResultFrame';
+import { mapCandidateToHarmonySuggestion } from '../app/chat/harmony-suggestion-mapper';
+import { afinidadeExpressaoArea } from '../../../backend/numerology/products/nome-artistico/afinidade-area';
+import { avaliarCandidatoLivre } from '../../../backend/numerology/products/shared/avaliar-candidato';
+import { montarLeituraNomeArtistico, montarMapaArtistico } from '../../../shared/interactive-engine/ramos/artistico-mapa';
 import { renderToBuffer } from '@react-pdf/renderer';
 import { writeFileSync, mkdtempSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
@@ -236,4 +243,42 @@ it('revalida opções artísticas por nome e descarta uma opção legada que nã
   assert.match(antigo, new RegExp(`Tália Luar.*?${avaliarNome(escolhido, data).score_v3}.*?Expressão ${calcularExpressao(escolhido)}`));
   assert.doesNotMatch(antigo, /Técnica:/);
   assert.doesNotMatch(antigo, /Aurora Lis|90 ·|Expressão 3 · maior afinidade/);
+});
+
+it('DEV-505: afere nota 78, relação neutra com Destino e boa afinidade com a área em chat e PDF', async () => {
+  assertPdfOfflineHarnessReady();
+  const nome = 'Guy';
+  const data = '14/02/1989'; // Data fictícia, distinta da usada no relatório.
+  const perfil = { motivo: 'artistico', areaArtistica: 'cantor' };
+  const resultado = avaliarCandidatoLivre(nome, data);
+  const afinidade = afinidadeExpressaoArea(resultado.expressao, perfil.areaArtistica);
+  assert.equal(resultado.score, 78);
+  assert.equal(resultado.expressao, 1);
+  assert.equal(resultado.compatibilidade, 'neutro');
+  assert.equal(afinidade, 0.7);
+  const [candidato] = mapArtisticNamesToCandidates({ proximos: [{ ...resultado, secao: 'proximo', afinidade }] });
+  const card = renderToStaticMarkup(React.createElement(HarmonySuggestionCard, { c: mapCandidateToHarmonySuggestion(candidato!), stagger: false, delayIndex: 0 }));
+  // O mapeamento textual anterior lia "favor" dentro de "desfavoravel".
+  assert.equal(mapCandidateToHarmonySuggestion({ ...candidato!, compatibilidade: 'desfavoravel' }).rotuloCompatibilidade,
+    'Tensão Vibracional com o seu Destino');
+  const leitura = montarLeituraNomeArtistico(nome, data, perfil)!;
+  assert.equal(leitura.nota, 78);
+  const painel = renderToStaticMarkup(React.createElement(ChatArtisticPanel, { mapa: montarMapaArtistico(perfil), selecionado: leitura }));
+  for (const html of [card, painel]) {
+    assert.match(html, /Boa afinidade com a área/);
+    assert.match(html, /Relação neutra com o seu Destino/);
+    assert.match(html, /78/);
+  }
+
+  const texto = pdfToText(await renderToBuffer(React.createElement(NomeArtisticoPDF, {
+    analysis: {
+      nome_completo: 'Cláudio Monte Vale', data_nascimento: '1989-02-14', product_type: 'nome_social',
+      nome_harmonizado: nome, created_at: '2026-12-07T12:00:00Z',
+      frequencias_numeros: { perfilChat: perfil, nomesArtisticos: { escolhido: nome, proximos: [], novos: [] } },
+    } as any,
+  }) as any)).replace(/\s+/g, ' ');
+  assert.match(texto, /NOTA DO NOME 78/);
+  assert.match(texto.replace(/\s+/g, ''), /AFINIDADECOMAÁREA·REFERÊNCIADOMÉTODOBoaafinidade/);
+  assert.match(texto, /Expressão 1 · Relação neutra com o seu Destino/);
+  assert.doesNotMatch(texto, /Guy não apresenta bloqueios nos triângulos e combina com a sua data/i);
 });

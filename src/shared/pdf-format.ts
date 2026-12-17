@@ -78,7 +78,7 @@ export function shouldUseFreeBirthPdf(input: PdfFormatResolutionInput): boolean 
     return true;
   }
   if (productType === 'nome_social') {
-    if (input.perfilChatMotivo === 'bebe') {
+    if (input.perfilChatMotivo === 'bebe' || input.perfilChatMotivo === 'artistico') {
       return false;
     }
     return !hasDistinctHarmonizedNameForPdf(

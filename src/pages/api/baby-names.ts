@@ -14,6 +14,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { getClientIp } from '../../backend/security/apiRateLimit';
 import {
   analisarNomeRegistradoBebe,
+  avaliarNomeManualBebe,
   harmonizarNomeRegistradoBebe,
   gerarNomesBebe,
   type NomeBebeSugerido,
@@ -29,6 +30,7 @@ const schema = z.object({
   sobrenomes: z.array(z.string().max(40)).max(4).default([]),
   nomes_pais: z.array(z.string().max(40)).max(5).default([]),
   nome_registrado: z.string().max(80).optional(),
+  nome_manual: z.string().trim().min(2).max(150).optional(),
   estilos: z
     .array(z.enum(['classico', 'moderno', 'curto', 'biblico', 'internacional', 'tanto_faz']))
     .max(2)
@@ -104,6 +106,20 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   }
 
   try {
+    if (d.nome_manual !== undefined) {
+      const prevista = d.situacao === 'nao_nasceu' && d.data_tipo === 'prevista';
+      const manual = avaliarNomeManualBebe(d.nome_manual, d.data, prevista);
+      if (!manual) return json({ error: 'Confira o nome digitado e a data informada.' }, 400);
+      return json({
+        seusNomes: [{ ...paraChat(manual.item), origem: 'manual' }],
+        sugestoes: [],
+        semSugestoes: false,
+        gruposSemSugestoes: [],
+        motivoSemSugestoes: null,
+        nomesPaisIgnorados: [],
+        janela: manual.janela,
+      });
+    }
     if (d.situacao === 'nasceu_registrado') {
       const nome = d.nome_registrado ? analisarNomeRegistradoBebe(d.nome_registrado, d.data) : null;
       if (!nome) return json({ error: 'Confira o nome completo e a data de nascimento do bebê.' }, 400);

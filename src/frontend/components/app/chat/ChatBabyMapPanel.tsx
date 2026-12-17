@@ -198,7 +198,14 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
         subtitle="Inspiração para o quarto, o enxoval e as lembranças"
       >
         {comparacao && <Comparado>{comparacao.cores}</Comparado>}
-        <ListaCores cores={leitura.cores} />
+        {registrado ? (
+          <>
+            <p className="nm-caption text-gray-300">Nome de registro · {registrado.leitura.nome}</p>
+            <ListaCores cores={registrado.leitura.cores} />
+            <p className="nm-caption text-gray-300">Nome harmonizado · {leitura.nome}</p>
+            <ListaCores cores={leitura.cores} />
+          </>
+        ) : <ListaCores cores={leitura.cores} />}
         <LinkComoCalculamos />
       </ReadingTopicCard>
 

@@ -61,6 +61,8 @@ export interface HarmonySuggestionCardData {
   nome: string;
   score: number;
   compatibilidade: Compat;
+  rotuloCompatibilidade?: string;
+  afinidadeArea?: string;
   expressao: number;
   destino: number;
   motivacao: number;
@@ -160,13 +162,15 @@ export function HarmonySuggestionCard({
                 codigos={c.vidaBloqueiosCodigos}
                 fallbackCount={c.bloqueios}
               />
-              <CompatibilityBadge compatibilidade={c.compatibilidade} size="sm" />
+              <CompatibilityBadge compatibilidade={c.compatibilidade} rotulo={c.rotuloCompatibilidade} size="sm" />
             </>
           ) : (
-            <CompatibilityBadge compatibilidade={c.compatibilidade} size="sm" />
+            <CompatibilityBadge compatibilidade={c.compatibilidade} rotulo={c.rotuloCompatibilidade} size="sm" />
           )
         }
       />
+
+      {c.afinidadeArea && <p className="text-xs text-[#d7c6ff]">{c.afinidadeArea}</p>}
 
       <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
         <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[10.5px] sm:text-xs text-gray-400">

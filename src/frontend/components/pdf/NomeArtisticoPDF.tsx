@@ -17,6 +17,7 @@
  *
  * Caminhos: próximo, totalmente novo, os dois, nome testado por você (pode ter bloqueio) e personagem.
  */
+import { rotuloAfinidadeArtistica, rotuloRelacaoComDestino } from '../../../shared/interactive-engine/ramos/artistico-rotulos';
 import { rotuloTecnicaProxima } from '../../../shared/tecnica-nome-artistico';
 import { textoArcanoNoPdf } from './shared/pdfTextoArcano';
 import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
@@ -103,20 +104,6 @@ function chaveExpressao(n: number | null): number {
   if (!n || n <= 0) return 1;
   const comMestres = reduzirNumero(n, true);
   return comMestres === 11 || comMestres === 22 ? comMestres : reduzirNumero(n, false);
-}
-
-function rotuloAfinidadeCurto(peso: number): string {
-  if (peso >= 1) return 'Maior afinidade';
-  if (peso >= 0.8) return 'Alta';
-  if (peso >= 0.5) return 'Boa';
-  return 'Neutra';
-}
-
-function rotuloAfinidadeDetalhe(peso: number): string {
-  if (peso >= 1) return 'maior afinidade';
-  if (peso >= 0.8) return 'alta afinidade';
-  if (peso >= 0.5) return 'boa afinidade';
-  return 'afinidade neutra';
 }
 
 function agrupamentoTabelaArea(areaKey: AreaArtistica): {
@@ -404,7 +391,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
               AFINIDADE COM A ÁREA · REFERÊNCIA DO MÉTODO
             </Text>
             <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 13.5, color: '#2E1B6B', marginTop: 6, marginBottom: 3 }}>
-              {rotuloAfinidadeCurto(pesoAfinidadeArt)}
+              {rotuloAfinidadeArtistica(pesoAfinidadeArt)}
             </Text>
             <Text style={{ fontFamily: theme.fonteTexto, fontSize: 8.5, color: COR_FIXA.arcanoTexto, lineHeight: 1.35 }}>
               Expressão {expArtChave} para {areaLower}
@@ -424,7 +411,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
           <H2 theme={theme}>O que isso quer dizer</H2>
           <View style={{ gap: 6 }}>
             <P theme={theme} size={9.5}>
-              1. {nomeArtistico} {bloqueiosArt.length === 0 ? 'não apresenta bloqueios nos triângulos' : 'tem bloqueio nos triângulos'} e {sintoniaDestino === 'desfavoravel' ? 'fica em Tensão Vibracional com' : 'combina com'} a sua data de nascimento.
+              1. {nomeArtistico} {bloqueiosArt.length === 0 ? 'não apresenta bloqueios nos triângulos' : 'tem bloqueio nos triângulos'}. {rotuloRelacaoComDestino(sintoniaDestino)}.
             </P>
             <P theme={theme} size={9.5}>
               2. {explicacaoArea || `Este nome favorece ${qualidadeExp} ${trabalhoNaArea}.`}
@@ -493,7 +480,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
           <H2 theme={theme}>Por que {nomeArtistico} combina com a sua área</H2>
           <Card theme={theme} fundo={COR_FIXA.arcanoFundo} style={{ padding: 14, marginBottom: 10 }}>
             <Text style={{ fontFamily: theme.fonteTextoBold, fontSize: 11, color: '#2E1B6B', marginBottom: 4 }}>
-              Expressão {expArtChave} · {qualidadeExp} · {rotuloAfinidadeDetalhe(pesoAfinidadeArt)}
+              Expressão {expArtChave} · {qualidadeExp} · {rotuloAfinidadeArtistica(pesoAfinidadeArt).toLowerCase()}
             </Text>
             <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#2E1B6B', lineHeight: 1.5 }}>
               {explicacaoArea || `Este nome favorece ${qualidadeExp} ${trabalhoNaArea}.`}
@@ -515,7 +502,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
             </Card>
           </View>
           <Nota theme={theme}>
-            A afinidade é uma referência do método para ordenar as opções: todo nome sugerido já passou pela regra de zero bloqueio e nota mínima.
+            A afinidade com a área é uma referência para ordenar as opções. Ela não altera a nota nem a relação entre Expressão e Destino.
           </Nota>
         </View>
 
@@ -673,11 +660,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
               fundo={sintoniaDestino === 'desfavoravel' ? COR_FIXA.bloqueioFundo : sintoniaDestino === 'neutro' ? COR_FIXA.igualFundo : COR_FIXA.melhorouFundo}
               cor={sintoniaDestino === 'desfavoravel' ? COR_FIXA.bloqueioTexto : sintoniaDestino === 'neutro' ? COR_FIXA.igualTexto : COR_FIXA.melhorouTexto}
             >
-              {sintoniaDestino === 'favoravel'
-                ? `Expressão ${cincoArt.expressao} em harmonia com o Destino`
-                : sintoniaDestino === 'neutro'
-                  ? `Expressão ${cincoArt.expressao} em relação neutra com o Destino`
-                  : `Expressão ${cincoArt.expressao} em Tensão Vibracional com o Destino`}
+              Expressão {cincoArt.expressao} · {rotuloRelacaoComDestino(sintoniaDestino)}
             </Chip>
           </View>
         </Card>
@@ -764,7 +747,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
 
                         <View style={{ width: 108 }}>
                           <Text style={{ fontFamily: theme.fonteTexto, fontSize: 8.5, color: COR_FIXA.arcanoTexto }}>
-                            Referência do método: Expressão {expItem} · {rotuloAfinidadeDetalhe(pesoItem)}
+                            Referência do método: Expressão {expItem} · {rotuloAfinidadeArtistica(pesoItem).toLowerCase()}
                           </Text>
                         </View>
                       </View>
@@ -862,7 +845,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         triangulo={trianguloVidaArt}
         nota={scoreArt}
         descontos={avaliacaoArt.descontos}
-        referencia={`A Expressão ${expArtChave} tem ${rotuloAfinidadeDetalhe(pesoAfinidadeArt)} com a área de ${areaRotulo.toLowerCase()}. A afinidade orienta a ordem das sugestões como referência do método.`}
+        referencia={`A Expressão ${expArtChave} tem ${rotuloAfinidadeArtistica(pesoAfinidadeArt).toLowerCase()} com a área de ${areaRotulo.toLowerCase()}. A afinidade orienta a ordem das sugestões como referência do método.`}
       />
     </Document>
   );

@@ -53,6 +53,22 @@ export function mapBabyNamesToCandidates(raw: RawBabyNamesResponse): CandidateSu
   }));
 }
 
+export function mapManualBabyName(raw: RawBabyNamesResponse): CandidateSuggestion | null {
+  const [candidate] = raw.seusNomes ?? [];
+  if (!candidate?.nomeCompleto || typeof candidate.score !== 'number'
+    || !Number.isFinite(candidate.score)) return null;
+  return { ...mapCandidate(candidate), origem: 'manual', grupoBebe: 'seu' };
+}
+
+export function buildManualBabyNameBody(collect: ChatCollectState, nome: string): Record<string, unknown> {
+  return {
+    situacao: collect.bebeSituacao,
+    data_tipo: collect.bebeDataTipo ?? undefined,
+    data: collect.bebeData ?? '',
+    nome_manual: nome.trim().replace(/\s+/g, ' '),
+  };
+}
+
 /** Avisos depois do cálculo: sobrenome que bloqueia, nomes ignorados, sem sugestões. */
 export function babyNamesNotice(raw: RawBabyNamesResponse, situacao: string | null | undefined): string | null {
   if (situacao === 'nasceu_registrado') {

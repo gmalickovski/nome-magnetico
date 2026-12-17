@@ -1,8 +1,10 @@
+import { rotuloAfinidadeArtistica, rotuloRelacaoComDestino } from '../../../../shared/interactive-engine/ramos/artistico-rotulos';
 import type { CandidateSuggestion } from './chat-types.js';
 import type { HarmonySuggestionCardData } from '../../landing/ProductResultFrame.js';
 
 function mapCompatibilidade(raw: string): HarmonySuggestionCardData['compatibilidade'] {
   const n = raw.toLowerCase();
+  if (n.startsWith('desfavor')) return 'desfavoravel';
   if (n.includes('favor') || n.includes('total') || n.includes('complement')) return 'favoravel';
   if (n.includes('neutr') || n.includes('aceit')) return 'neutro';
   return 'desfavoravel';
@@ -23,10 +25,16 @@ export function mapCandidateToHarmonySuggestion(
         ? []
         : undefined;
 
+  const compatibilidade = mapCompatibilidade(c.compatibilidade);
+  const artistico = c.secao === 'proximo' || c.secao === 'novo';
   return {
     nome: c.nome,
     score: c.score,
-    compatibilidade: mapCompatibilidade(c.compatibilidade),
+    compatibilidade,
+    ...(artistico && {
+      rotuloCompatibilidade: rotuloRelacaoComDestino(compatibilidade),
+      afinidadeArea: typeof c.afinidade === 'number' ? `${rotuloAfinidadeArtistica(c.afinidade)} com a área` : undefined,
+    }),
     expressao: c.expressao ?? p.expressao,
     destino: p.destino,
     motivacao: p.motivacao,

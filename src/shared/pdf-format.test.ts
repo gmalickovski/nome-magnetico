@@ -109,6 +109,24 @@ describe('pdf-format / rota de download gratuito para nome de nascimento', () =>
     );
   });
 
+  it('mantém o PDF Artístico quando o nome escolhido é igual ao de nascimento, sem afetar pedido gratuito', () => {
+    const base = {
+      productType: 'nome_social',
+      isFree: false,
+      birthName: 'Lua Brisa',
+      selectedSocialName: 'lua  brisa',
+      perfilChatMotivo: 'artistico',
+      hasArtisticTemplate: true,
+    };
+    assert.equal(resolvePdfVariant(base).template, 'nome-artistico');
+    for (const override of [
+      { requestedFormat: 'gratuito' }, { requestedMode: 'nascimento' },
+      { isFree: true }, { productType: 'analise_gratuita' }, { perfilChatMotivo: 'dia_a_dia' },
+    ]) {
+      assert.equal(resolvePdfVariant({ ...base, ...override }).variant, 'gratuito');
+    }
+  });
+
   it('buildPdfRequestUrl adiciona formato=gratuito apenas quando forceFreePdf=true', () => {
     const freeUrl = buildPdfRequestUrl('abc-123', undefined, true);
     assert.match(freeUrl, /^\/api\/generate-pdf\?id=abc-123&formato=gratuito&t=\d+$/);
