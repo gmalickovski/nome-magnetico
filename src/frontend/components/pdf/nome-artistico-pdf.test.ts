@@ -282,3 +282,35 @@ it('DEV-505: afere nota 78, relação neutra com Destino e boa afinidade com a �
   assert.match(texto, /Expressão 1 · Relação neutra com o seu Destino/);
   assert.doesNotMatch(texto, /Guy não apresenta bloqueios nos triângulos e combina com a sua data/i);
 });
+
+
+it('DEV-505: PDF usa blocos reais sem prometer disponibilidade do nome', async () => {
+  assertPdfOfflineHarnessReady();
+  const nome = 'Lua Brisa';
+  const data = '03/03/1993';
+  const resultado = avaliarCandidatoLivre(nome, data);
+  const texto = pdfToText(await renderToBuffer(React.createElement(NomeArtisticoPDF, {
+    analysis: {
+      nome_completo: 'Cláudio Monte Vale', data_nascimento: '1993-03-03', product_type: 'nome_social',
+      nome_harmonizado: nome, created_at: '2026-12-07T12:00:00Z',
+      frequencias_numeros: {
+        perfilChat: { motivo: 'artistico', areaArtistica: 'cantor', tipoNomeArtistico: 'proximo', outrosUsos: ['redes_sociais', 'documentos'] },
+        nomesArtisticos: { escolhido: nome, proximos: [], novos: [] },
+      },
+    } as any,
+  }) as any));
+  const paginas = texto.split('\f').map((pagina) => pagina.replace(/\s+/g, ' '));
+  const compacto = (v: string) => v.replace(/\s+/g, '').toLowerCase();
+  const temSequencias = (p: string) => compacto(p).includes('sequênciasquepedematenção') && compacto(p).includes('débitoskármicos');
+  const complementares = paginas.find(temSequencias);
+  assert.ok(complementares);
+  assert.match(compacto(complementares), /débitoskármicos.*liçõeskármicas.*tendênciasocultas/);
+  assert.ok(complementares.includes(resultado.bloqueios.find((b) => b.triangulos.includes('vida'))!.codigo));
+  for (const l of resultado.licoesCarmicas) assert.ok(complementares.includes(l.titulo.replace(/^Lição Kármica /, '')));
+  assert.equal(paginas.filter(temSequencias).length, 1);
+  const kit = paginas.find((pagina) => pagina.includes('Identificador para conferir nas redes'));
+  assert.ok(kit);
+  assert.match(kit, /@luabrisa.*Nenhuma disponibilidade foi verificada/);
+  assert.match(kit, /Cartão para compartilhar/);
+  assert.match(paginas.join(' '), /Onde usar: Redes sociais · Documentos/);
+});

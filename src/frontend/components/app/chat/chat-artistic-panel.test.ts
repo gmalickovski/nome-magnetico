@@ -114,3 +114,30 @@ it('DEV-505: cores do Bebê são atribuídas à grafia certa quando existe harmo
   for (const c of leituraRg.cores) assert.ok(html.slice(rgIndex, hIndex).includes(c.nome));
   for (const c of leitura.cores) assert.ok(html.slice(hIndex).includes(c.nome));
 });
+
+
+it('DEV-505: painel detalha a leitura do motor e mostra somente escolhas informadas', async () => {
+  const { avaliarCandidatoLivre } = await import('../../../../backend/numerology/products/shared/avaliar-candidato');
+  const nome = 'Lua Brisa';
+  const data = '03/03/1993';
+  const perfil = {
+    areaArtistica: 'cantor', tipoNomeArtistico: 'proximo', nomeUsoBase: 'Lua',
+    sobrenomesObrigatorios: ['Brisa'], preferenciasAssinatura: ['manter_primeiro_nome', 'sem_acento'],
+    outrosUsos: ['redes_sociais', 'documentos'],
+  };
+  const esperado = avaliarCandidatoLivre(nome, data);
+  const selecionado = montarLeituraNomeArtistico(nome, data, perfil)!;
+  const mapa = montarMapaArtistico(perfil);
+  const html = renderToStaticMarkup(createElement(ChatArtisticPanel, { mapa, selecionado }));
+  for (const texto of ['Leituras complementares', 'Débitos Kármicos', 'Lições Kármicas',
+    'Tendências Ocultas', 'Sequências que pedem atenção', 'Presença no palco', 'Como te chamam',
+    'Sobrenomes', 'Preferências', 'Grafia sem acento', 'Onde usar', 'Redes sociais',
+    'Nome civil em documentos']) assert.ok(html.includes(texto), texto);
+  assert.ok(esperado.licoesCarmicas.length > 0);
+  assert.equal(selecionado.leiturasComplementares[2]?.itens.length, esperado.licoesCarmicas.length);
+  assert.match(html, /Nenhum identificado nesta leitura/);
+  assert.doesNotMatch(html, /Radar|Cronologia do palco|Empresa ou CNPJ/);
+  const salvo = renderToStaticMarkup(createElement(ChatArtisticPanel, { mapa: { ...mapa, origem: 'salva' }, selecionado }));
+  assert.match(salvo, /Respostas registradas nesta análise/);
+  assert.doesNotMatch(salvo, /atualiza a cada resposta/);
+});

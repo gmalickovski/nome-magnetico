@@ -378,3 +378,40 @@ describe('DEV-505 · nome digitado após sugestões', () => {
     assert.equal(invalid.status, 400);
   });
 });
+
+it('DEV-505: Bebê oferece até três por rodada, mantém o teto nove e não conta o nome dos pais na curadoria', async () => {
+  const { POST, resetBabyNamesRateLimitForTests } = await import('../../../../pages/api/baby-names.ts');
+  resetBabyNamesRateLimitForTests();
+  const historico: string[] = [];
+  const dados = { situacao: 'nao_nasceu', data: '10/08/2027', data_tipo: 'prevista',
+    sexo: 'indefinido', sobrenomes: ['Silva'], estilos: ['moderno', 'curto'], nomes_pais: ['Lua Brisa', 'Ana', 'Clara', 'Maria', 'Lia'] };
+  const post = async (excluir: string[], sugestoes_ja_vistas: string[]) => {
+    const resposta = await POST({
+      request: new Request('http://127.0.0.1/api/baby-names', { method: 'POST',
+        body: JSON.stringify({ ...dados, excluir, sugestoes_ja_vistas }) }),
+      clientAddress: '127.0.0.1',
+    } as Parameters<typeof POST>[0]);
+    assert.equal(resposta.status, 200);
+    return resposta.json();
+  };
+  let nomesManuais: string[] = [];
+  for (let n = 0; n < 3; n++) {
+    const r = await post([...historico, ...nomesManuais], historico);
+    if (n === 0) {
+      assert.equal(r.seusNomes.length, 5);
+      assert.ok(r.seusNomes.every((s: { origem: string }) => s.origem === 'manual'));
+      nomesManuais = r.seusNomes.map((s: { nomeCompleto: string }) => s.nomeCompleto);
+    }
+    assert.equal(r.sugestoes.length, 3);
+    for (const s of r.sugestoes) {
+      assert.equal(s.origem, 'gerado');
+      assert.equal(s.bloqueios.length, 0);
+      assert.ok(s.score >= 80 && s.diasBons >= 15 && s.diasTotal === 29);
+      assert.ok(!historico.includes(s.nomeCompleto) && !nomesManuais.includes(s.nomeCompleto));
+      historico.push(s.nomeCompleto);
+    }
+  }
+  assert.equal(historico.length, 9);
+  const extra = await post([...historico, ...nomesManuais], historico);
+  assert.equal(extra.sugestoes.length, 0);
+});

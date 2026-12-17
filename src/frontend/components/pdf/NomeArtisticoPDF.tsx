@@ -17,6 +17,7 @@
  *
  * Caminhos: próximo, totalmente novo, os dois, nome testado por você (pode ter bloqueio) e personagem.
  */
+import { leiturasComplementaresArtisticas, montarMapaArtistico } from '../../../shared/interactive-engine/ramos/artistico-mapa';
 import { rotuloAfinidadeArtistica, rotuloRelacaoComDestino } from '../../../shared/interactive-engine/ramos/artistico-rotulos';
 import { rotuloTecnicaProxima } from '../../../shared/tecnica-nome-artistico';
 import { textoArcanoNoPdf } from './shared/pdfTextoArcano';
@@ -170,6 +171,11 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
       : areaId === 'cantor' ? 'Canto' : labelAreaArtistica(areaId) ?? 'Artista';
   const bioCompleta = `${nomeArtistico} · ${areaRotulo}. Aqui compartilho meus projetos e trabalhos recentes.`;
   const bio = bioCompleta.length <= 150 ? bioCompleta : nomeArtistico.slice(0, 150);
+  const identificador = nomeArtistico.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+  const identificadorConferir = identificador.length >= 2 && identificador.length <= 30 ? `@${identificador}` : null;
+  const mapaPerfil = montarMapaArtistico(perfilChat);
+  const contextoComplementar = mapaPerfil.linhas.filter((l) =>
+    ['Tipo de nome', 'Como te chamam', 'Sobrenomes', 'Preferências', 'Onde usar'].includes(l.rotulo));
   const areaLower = areaId === 'cantor' ? 'quem canta' : areaRotulo.toLowerCase();
   const trabalhoNaArea = areaId === 'cantor' ? 'no seu trabalho musical' : `no seu trabalho como ${areaLower}`;
 
@@ -195,6 +201,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
 
   const triangulosArt = calcularTodosTriangulos(nomeArtistico, dataNascRaw);
   const bloqueiosArt = detectarBloqueios(triangulosArt);
+  const leiturasComplementares = leiturasComplementaresArtisticas(avaliarCandidatoLivre(nomeArtistico, dataNascRaw));
 
   const reavaliarOpcoes = (lista: NomeArtisticoItemPersistido[], notaMinima: number, proximo: boolean) => lista.flatMap(({ nome, tecnica }) => {
     const avaliacao = avaliarCandidatoLivre(nome, dataNascRaw);
@@ -414,7 +421,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
               1. {nomeArtistico} {bloqueiosArt.length === 0 ? 'não apresenta bloqueios nos triângulos' : 'tem bloqueio nos triângulos'}. {rotuloRelacaoComDestino(sintoniaDestino)}.
             </P>
             <P theme={theme} size={9.5}>
-              2. {explicacaoArea || `Este nome favorece ${qualidadeExp} ${trabalhoNaArea}.`}
+              2. Para experimentar o nome, diga-o em voz alta e teste a mesma grafia em uma capa ou um perfil. Veja o roteiro prático no Kit de lançamento.
             </P>
             <P theme={theme} size={9.5}>
               3. Nos contratos e documentos vale o nome civil, {nomeCivil}: o nome artístico convive com ele.
@@ -474,6 +481,13 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
             </Card>
           ))}
         </View>
+
+        {contextoComplementar.length > 0 && (
+          <Card theme={theme} alt style={{ padding: 10, marginBottom: 12 }}>
+            <H3 theme={theme}>Suas escolhas de uso</H3>
+            {contextoComplementar.map((linha) => <P key={linha.rotulo} theme={theme} size={9}>{linha.rotulo}: {linha.valor}</P>)}
+          </Card>
+        )}
 
         <View>
           <PDFSectionAnchor id="pdf-artistico-afinidade" bookmark={{ title: 'Por que o número combina com a área', fit: true }} />
@@ -634,6 +648,24 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
           </Card>
         )}
 
+        <PDFFooter />
+      </Page>
+
+      <Page size="A4" style={pagePaperStyle}>
+        <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Parte 2`} />
+        <PDFSectionAnchor id="pdf-artistico-complementares" bookmark={{ title: 'Leituras complementares do nome', fit: true }} />
+        <SeloParte theme={theme}>Parte 2 · O nome em detalhe</SeloParte>
+        <H1 theme={theme}>Leituras complementares do nome</H1>
+        <P theme={theme} size={9.5}>O que os números e as repetições convidam você a observar no nome escolhido, sem prever resultados na carreira.</P>
+        {leiturasComplementares.map((bloco) => (
+          <Card key={bloco.titulo} theme={theme} alt style={{ padding: 11, marginTop: 10 }}>
+            <H3 theme={theme}>{bloco.titulo}</H3>
+            <P theme={theme} size={9}>{bloco.contexto}</P>
+            {bloco.itens.length
+              ? <P theme={theme} size={9.5}>{bloco.itens.join('; ')}</P>
+              : <Nota theme={theme}>Nenhum identificado nesta leitura.</Nota>}
+          </Card>
+        ))}
         <PDFFooter />
       </Page>
 
@@ -815,6 +847,14 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <Card theme={theme} style={{ padding: 16, marginBottom: 18 }}>
           <H3 theme={theme}>{nomeArtistico}</H3>
           <P theme={theme}>{areaRotulo}</P>
+        </Card>
+        <H2 theme={theme}>Antes de divulgar</H2>
+        <Card theme={theme} style={{ padding: 13, marginBottom: 14 }}>
+          <P theme={theme} size={9}>Grave como você pronuncia o nome e envie a um colaborador. Fixe a mesma grafia em capas, redes e créditos.</P>
+          <P theme={theme} size={9}>{identificadorConferir
+            ? `Identificador para conferir nas redes: ${identificadorConferir}. Nenhuma disponibilidade foi verificada.`
+            : 'Escolha um identificador curto nas redes e verifique a disponibilidade antes de anunciar.'}</P>
+          <P theme={theme} size={9}>Pesquise nomes semelhantes nas redes e na busca de marcas do INPI antes do lançamento.</P>
         </Card>
         <H2 theme={theme}>Cartão para compartilhar</H2>
         <View wrap={false} style={{ padding: 28, backgroundColor: '#20192D', borderRadius: 12 }}>

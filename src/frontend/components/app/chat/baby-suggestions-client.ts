@@ -16,7 +16,7 @@ export function isRamoBebeCollect(collect: Pick<ChatCollectState, 'motivoHarmoni
   return collect.motivoHarmonizacao === 'bebe';
 }
 
-export function buildBabyNamesBody(collect: ChatCollectState, excluir: string[] = []): Record<string, unknown> {
+export function buildBabyNamesBody(collect: ChatCollectState, excluir: string[] = [], sugestoesJaVistas = excluir): Record<string, unknown> {
   const registrado = collect.bebeSituacao === 'nasceu_registrado';
   return {
     situacao: collect.bebeSituacao ?? 'nao_nasceu',
@@ -28,6 +28,7 @@ export function buildBabyNamesBody(collect: ChatCollectState, excluir: string[] 
     nome_registrado: registrado ? (collect.bebeNomeRegistrado ?? undefined) : undefined,
     estilos: collect.bebeEstilos?.length ? collect.bebeEstilos : undefined,
     excluir: excluir.length > 0 ? excluir : undefined,
+    sugestoes_ja_vistas: excluir.length > 0 ? sugestoesJaVistas : undefined,
   };
 }
 
@@ -49,8 +50,17 @@ export interface RawBabyNamesResponse {
 export function mapBabyNamesToCandidates(raw: RawBabyNamesResponse): CandidateSuggestion[] {
   return [...(raw.seusNomes ?? []), ...(raw.sugestoes ?? [])].map((r) => ({
     ...mapCandidate(r),
-    origem: 'gerado' as const,
+    origem: r.origem === 'manual' ? 'manual' as const : 'gerado' as const,
   }));
+}
+
+/** Antes da DEV-505, nomes trazidos pelos pais eram marcados como gerados no rascunho. */
+export function normalizarSugestoesBebeSalvas(
+  sugestoes: CandidateSuggestion[],
+  situacao: string | null | undefined,
+): CandidateSuggestion[] {
+  if (situacao === 'nasceu_registrado') return sugestoes;
+  return sugestoes.map((s) => s.grupoBebe === 'seu' ? { ...s, origem: 'manual' } : s);
 }
 
 export function mapManualBabyName(raw: RawBabyNamesResponse): CandidateSuggestion | null {
@@ -70,7 +80,12 @@ export function buildManualBabyNameBody(collect: ChatCollectState, nome: string)
 }
 
 /** Avisos depois do cálculo: sobrenome que bloqueia, nomes ignorados, sem sugestões. */
-export function babyNamesNotice(raw: RawBabyNamesResponse, situacao: string | null | undefined): string | null {
+export function babyNamesNotice(raw: RawBabyNamesResponse, situacao: string | null | undefined, rodadaExtra = false): string | null {
+  if (rodadaExtra && !(raw.sugestoes?.length)) {
+    return situacao === 'nasceu_registrado'
+      ? 'Não encontrei novas formas harmonizadas. As opções já mostradas continuam disponíveis.'
+      : 'Não encontrei outros nomes além dos já mostrados. Tente outro estilo.';
+  }
   if (situacao === 'nasceu_registrado') {
     return raw.semSugestoes
       ? 'Não encontrei uma forma harmonizada que preserve todos os nomes do registro, sem bloqueios e com nota de pelo menos 70, acima da nota atual. Vejam abaixo a leitura do nome registrado.'

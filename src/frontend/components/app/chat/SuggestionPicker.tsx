@@ -11,8 +11,6 @@ import { mapCandidateToHarmonySuggestion } from './harmony-suggestion-mapper.js'
 import { ChatBackButton } from './ChatBackButton.js';
 import { rolarNoPainel } from './rolar-no-painel.js';
 import { dividirPorSecao, temSecoesArtisticas } from './artistic-suggestions-client.js';
-import { ORDEM_SECOES_BEBE, dividirPorGrupoBebe, temSecoesBebe } from './baby-suggestions-client.js';
-import { TITULO_SECAO_BEBE, TITULO_SECAO_BEBE_REGISTRADO } from '../../../../shared/interactive-engine/ramos/bebe.js';
 import { CalendarioDiasNome } from '../../shared/chat-ui/CalendarioDiasNome.js';
 
 export interface SuggestionPickerProps {
@@ -37,8 +35,6 @@ export interface SuggestionPickerProps {
   backLabel?: string;
   /** DEV-326: o teste de nome usa o nome de nascimento do usuário; não se aplica ao bebê. */
   semTesteManual?: boolean;
-  /** DEV-359: bebê já registrado, em que o primeiro grupo é o próprio nome do registro. */
-  bebeRegistrado?: boolean;
   className?: string;
 }
 
@@ -63,7 +59,6 @@ export function SuggestionPicker({
   onBack,
   backLabel = 'Voltar ao palpite',
   semTesteManual = false,
-  bebeRegistrado = false,
   className = '',
 }: SuggestionPickerProps) {
   const sistemaRef = useRef<HTMLElement>(null);
@@ -75,7 +70,8 @@ export function SuggestionPicker({
     }, 120);
     return () => window.clearTimeout(id);
   }, [scrollSistemaToken]);
-  const sistema = suggestions.filter((s) => s.origem !== 'manual');
+  const registrado = suggestions.filter((s) => s.grupoBebe === 'seu' && s.origem !== 'manual');
+  const sistema = suggestions.filter((s) => s.origem !== 'manual' && s.grupoBebe !== 'seu');
   const manuais = suggestions.filter((s) => s.origem === 'manual');
   const [manuaisAbertos, setManuaisAbertos] = useState(true);
   const [sistemaAberto, setSistemaAberto] = useState(true);
@@ -178,6 +174,12 @@ export function SuggestionPicker({
 
   return (
     <div ref={rootRef} className={`w-full space-y-4 ${className}`}>
+      {registrado.length > 0 && (
+        <section aria-labelledby="baby-registered-name-title" className="rounded-2xl bg-[#161616] p-4 sm:p-5 space-y-3">
+          <h3 id="baby-registered-name-title" className="font-cinzel text-base font-bold text-gold">Nome registrado</h3>
+          {registrado.map((sug, i) => renderCard(sug, i))}
+        </section>
+      )}
       <section
         ref={sistemaRef}
         data-nm-sugestoes-sistema=""
@@ -193,31 +195,7 @@ export function SuggestionPicker({
                 <strong className="text-chat-ink">Maior nota</strong> é a mais alta entre todas as sugestões, mesmo com acento, corte ou fora das suas preferências. Um nome pode receber os dois selos.
               </p>
             )}
-            {temSecoesBebe(sistema) ? (
-              // DEV-326: caminho do bebê, seções por grupo (nomes dos pais, menina, menino, neutros).
-              (() => {
-                const g = dividirPorGrupoBebe(sistema);
-                let inicio = 0;
-                return (
-                  <>
-                    {ORDEM_SECOES_BEBE.map((grupo) => {
-                      const itens = g[grupo];
-                      if (itens.length === 0) return null;
-                      const { titulo, dica } =
-                        bebeRegistrado && grupo === 'seu' ? TITULO_SECAO_BEBE_REGISTRADO : TITULO_SECAO_BEBE[grupo];
-                      const de = inicio;
-                      inicio += itens.length;
-                      return (
-                        <div key={grupo} className="flex flex-col gap-3 sm:gap-3.5" role="group" aria-label={titulo}>
-                          <ChatSuggestionSectionHeader titulo={titulo} count={itens.length} dica={dica} />
-                          {itens.map((sug, i) => renderCard(sug, de + i))}
-                        </div>
-                      );
-                    })}
-                  </>
-                );
-              })()
-            ) : temSecoesArtisticas(sistema) ? (
+            {temSecoesArtisticas(sistema) ? (
               // DEV-321: ramo artístico, duas seções (próximos do nascimento e nomes novos).
               (() => {
                 const s = dividirPorSecao(sistema);

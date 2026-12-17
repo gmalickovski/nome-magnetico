@@ -103,6 +103,7 @@ import {
   mapManualBabyName,
   isRamoBebeCollect,
   mapBabyNamesToCandidates,
+  normalizarSugestoesBebeSalvas,
   type RawBabyNamesResponse,
 } from './baby-suggestions-client.js';
 import {
@@ -570,11 +571,16 @@ function NomeSocialChatInner({
       saved.basePanel &&
       initialBirthPanel.nome?.trim().toLowerCase() === saved.basePanel.nome?.trim().toLowerCase();
     setBasePanel(mesmoNome ? initialBirthPanel : saved.basePanel);
+    const sugestoesSalvas = isRamoBebeCollect(c)
+      ? normalizarSugestoesBebeSalvas(saved.suggestions, c.bebeSituacao)
+      : saved.suggestions;
     setActiveSuggestionId(collectionComplete ? saved.activeSuggestionId : null);
-    setSuggestions(collectionComplete ? saved.suggestions : []);
+    setSuggestions(collectionComplete ? sugestoesSalvas : []);
     setManualChatKey(saved.manualChatKey ?? crypto.randomUUID());
     setManualSessionId(saved.manualSessionId);
-    setManualUsed(saved.manualUsed ?? saved.suggestions.filter(s => s.origem === 'manual').length);
+    // Conta só avaliações do campo adicional. Ideias da coleta também têm origem manual no Bebê.
+    const manuaisSalvos = saved.suggestions.filter(s => s.origem === 'manual').length;
+    setManualUsed(saved.manualUsed ?? manuaisSalvos);
     setAnalysisId(saved.analysisId);
     if (collectionComplete && saved.suggestions.length > 0) {
       lastAnalyzeSuggestionsFingerprintRef.current = chatSuggestionsExportFingerprint(
@@ -2111,7 +2117,7 @@ function NomeSocialChatInner({
   };
 
   /** DEV-326: nomes do caminho do bebê (dos pais e sugestões) pelo endpoint próprio. */
-  const carregarNomesBebe = async (collect: ChatCollectState, excluir: string[]) => {
+  const carregarNomesBebe = async (collect: ChatCollectState, excluir: string[], sugestoesJaVistas = excluir) => {
     const maisUma = excluir.length > 0;
     setIsRegenerating(true);
     if (!maisUma) setRegenerateNotice(NOTICE_CALCULANDO_NOMES_BEBE);
@@ -2119,28 +2125,24 @@ function NomeSocialChatInner({
       const res = await fetch('/api/baby-names', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(buildBabyNamesBody(collect, excluir)),
+        body: JSON.stringify(buildBabyNamesBody(collect, excluir, sugestoesJaVistas)),
       });
       const data = (await res.json()) as RawBabyNamesResponse;
       if (!res.ok) throw httpError(typeof data.error === 'string' ? data.error : 'Erro ao calcular os nomes do bebê', res.status);
       setBabyJanela(data.janela ?? null);
       const candidatos = mapBabyNamesToCandidates(data);
       if (candidatos.length > 0) {
-        capturePostHogEvent('suggestions_shown', { quantidade: candidatos.length, rodada: maisUma ? 'mais' : 'primeira' });
+        const totalNovos = contarSugestoesDoSistema(candidatos);
+        if (totalNovos > 0) capturePostHogEvent('suggestions_shown', { quantidade: totalNovos, rodada: maisUma ? 'mais' : 'primeira' });
         if (data.janela) capturePostHogEvent('baby_window_viewed', { dias_total: data.janela.dias });
         setSuggestions((prev) => mergeChatSuggestionsCumulative(prev, candidatos));
-        setActiveSuggestionId(null);
+        if (!maisUma || totalNovos > 0) setActiveSuggestionId(null);
         if (!maisUma) setScrollSistemaToken((n) => n + 1);
-        setRegenerateNotice(babyNamesNotice(data, collect.bebeSituacao));
-      } else {
-        setRegenerateNotice(
-          maisUma
-            ? collect.bebeSituacao === 'nasceu_registrado'
-              ? 'Vocês já viram todas as formas harmonizadas deste nome.'
-              : 'Não encontrei outros nomes diferentes dos que você já viu. Tente outro estilo.'
-            : babyNamesNotice(data, collect.bebeSituacao) ?? 'Não foi possível calcular os nomes agora. Tente de novo.',
-        );
       }
+      setRegenerateNotice(
+        babyNamesNotice(data, collect.bebeSituacao, maisUma)
+          ?? (candidatos.length === 0 ? 'Não foi possível calcular os nomes agora. Tente de novo.' : null),
+      );
     } catch (err) {
       console.error(err);
       reportFrontError(err, { fluxo: 'nomes_bebe', etapa: 'gerar_nomes', caminho: 'bebe' });
@@ -2158,7 +2160,8 @@ function NomeSocialChatInner({
       setRegenerateNotice(null);
       await carregarNomesBebe(
         collectState,
-        suggestions.filter((x) => x.origem !== 'manual').map((x) => x.nome),
+        suggestions.map((x) => x.nome),
+        suggestions.filter((x) => x.origem !== 'manual' && x.grupoBebe !== 'seu').map((x) => x.nome),
       );
       return;
     }
@@ -2929,7 +2932,6 @@ function NomeSocialChatInner({
                       onRegenerate={handleRegenerate}
                       onBack={previousStepFor('fim_coleta') ? handleGoBack : undefined}
                       backLabel={isRamoBebeCollect(collectState) ? 'Voltar à pergunta anterior' : undefined}
-                      bebeRegistrado={collectState.bebeSituacao === 'nasceu_registrado'}
                       isRegenerating={isRegenerating}
                       regenerateNotice={regenerateNotice}
                       canRegenerate={!manualLoading && podePedirGerarMais(contarSugestoesDoSistema(suggestions))}

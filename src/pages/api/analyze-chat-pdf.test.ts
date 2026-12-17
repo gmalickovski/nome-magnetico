@@ -324,3 +324,43 @@ it('DEV-328 persiste perfil_chat, nomes_artisticos e nomes_bebe sem alterar perf
   assert.equal(socialInputsInserts.length, 0, 'não grava social_name_inputs no caminho do bebê');
   assert.ok(savedBebe.frequencias_numeros.ranking.melhorNome, 'mantém melhorNome para caminho bebê');
 });
+
+
+it('DEV-505: exporta cinco ideias da coleta e até cinco testes adicionais só no Bebê', async () => {
+  paidAccess = true;
+  updates = [];
+  const nomes = ['Ana Silva', 'Clara Silva', 'Maria Silva', 'Lia Silva', 'Elisa Silva',
+    'Lua Brisa', 'Clara Rocha', 'Ana Rosa', 'Lia Vale', 'Maria Luz'];
+  const escolhido = nomes[5];
+  const base = {
+    product_type: 'nome_social', nome_completo: escolhido, data_nascimento: '10/08/2027',
+    nome_social_principal: escolhido, nome_ja_escolhido: true, ranking_somente_chat: true,
+    nomes_candidatos: nomes, nomes_manuais: nomes,
+  };
+  const bebe = {
+    perfil_chat: { motivo: 'bebe', bebeSituacao: 'nao_nasceu', bebeDataTipo: 'prevista', bebeData: '10/08/2027' },
+    nomes_bebe: {
+      seusNomes: nomes.map(nome => ({ nome, nota: 63, expressao: 1, bloqueios: ['777'], grupo: 'seu' })),
+      sugestoes: [], janela: { dias: 29, centro: '10/08/2027' }, escolhido,
+    },
+  };
+  const post = (body: unknown) => POST({ request: new Request('http://localhost/api/analyze', {
+    method: 'POST', body: JSON.stringify(body),
+  }), locals: { user: { id: 'fixture-owner', email: 'fixture@example.com' }, accessToken: 'token-fixture' } } as any);
+  assert.equal((await post({ ...base, nomes_manuais: nomes.slice(0, 6) })).status, 400);
+  assert.equal((await post({ ...base, ...bebe, perfil_chat: { motivo: 'artistico' } })).status, 400);
+  assert.equal((await post({ ...base, ...bebe, nomes_manuais: [...nomes, 'Nome Extra'] })).status, 400);
+  assert.equal((await post({ ...base, ...bebe, nomes_manuais: [...nomes.slice(0, 5), 'Nome Extra'] })).status, 400);
+  for (const quantidade of [6, 10]) {
+    updates = [];
+    const recorte = nomes.slice(0, quantidade);
+    const res = await post({ ...base, ...bebe, nomes_manuais: recorte, nomes_candidatos: recorte,
+      nomes_bebe: { ...bebe.nomes_bebe, seusNomes: bebe.nomes_bebe.seusNomes.slice(0, quantidade) } });
+    assert.equal(res.status, 200, await res.text());
+    for (let i = 0; i < 20 && !updates.some(u => u.status === 'complete'); i++) await new Promise<void>(resolve => setImmediate(resolve));
+    const freq = updates.find(u => u.frequencias_numeros?.nomesBebe)?.frequencias_numeros;
+    assert.equal(freq?.nomesBebe.seusNomes.length, quantidade);
+    assert.equal(freq?.nomesBebe.escolhido, escolhido);
+    assert.equal(freq?.ranking.nomesCandidatos.find((c: any) => c.nomeCompleto === escolhido)?.origem, 'manual');
+  }
+});

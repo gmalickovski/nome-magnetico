@@ -40,6 +40,7 @@ import {
   buildBabyNamesBody,
   dividirPorGrupoBebe,
   mapBabyNamesToCandidates,
+  normalizarSugestoesBebeSalvas,
   temSecoesBebe,
 } from '../../frontend/components/app/chat/baby-suggestions-client.ts';
 
@@ -355,4 +356,21 @@ it('DEV-505: resposta inferida pelo motor não é marcada como foco respondido n
   const payload = buildDecideLiveBody('Aurora das Flores', '15/04/1992', mergeCollectFromApi(subfocus, raw));
   assert.equal(payload.area_foco_chip, 'autoestima_expressao');
   assert.equal(payload.subfoco_momento, 'voz_seguranca');
+});
+
+it('DEV-505: mantém registro separado e reconhece nome dos pais em rascunho antigo', () => {
+  const rascunho = mapBabyNamesToCandidates({
+    seusNomes: [{ nomeCompleto: 'Lua Brisa', grupoBebe: 'seu', origem: 'gerado' }],
+    sugestoes: [{ nomeCompleto: 'Luna Silva', grupoBebe: 'menina', origem: 'gerado' }],
+  });
+  assert.deepEqual(normalizarSugestoesBebeSalvas(rascunho, 'nao_nasceu').map((s) => s.origem), ['manual', 'gerado']);
+  assert.deepEqual(normalizarSugestoesBebeSalvas(rascunho, 'nasceu_registrado').map((s) => s.origem), ['gerado', 'gerado']);
+  assert.deepEqual(rascunho.map((s) => s.origem), ['gerado', 'gerado']);
+});
+
+it('Bebê registrado: rodada extra sem novas sugestões não conta o nome-base', () => {
+  const retorno = { seusNomes: [{ nomeCompleto: 'Nome Exemplo' }], sugestoes: [], semSugestoes: true };
+  assert.match(babyNamesNotice(retorno, 'nasceu_registrado', true) ?? '', /novas formas.*já mostradas/);
+  assert.match(babyNamesNotice(retorno, 'nasceu_registrado') ?? '', /nome registrado/);
+  assert.equal(babyNamesNotice({ sugestoes: [{ nomeCompleto: 'Novo Exemplo' }] }, 'nasceu_registrado', true), null);
 });
