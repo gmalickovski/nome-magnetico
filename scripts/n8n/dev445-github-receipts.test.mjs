@@ -10,7 +10,8 @@ const success = '✅ Successfully executed commands to all hosts.';
 const cleanup = 'dist.old removido após confirmação de saúde e persistência do PM2.';
 const frame = (...lines) => lines.map(l => stamp + l).join('\n');
 const command = '  \x1b[96mnode scripts/deploy/activate.mjs\x1b[0m';
-const log = frame('##[group]Run appleboy/ssh-action@master', 'mkdir -p staging', '##[group]Run appleboy/ssh-action@master', command, health, id, cleanup, success, '##[group]Run set -e');
+const nested = ['##[group]Run echo "$GITHUB_ACTION_PATH" >> $GITHUB_PATH', '##[group]Run entrypoint.sh'];
+const log = frame('##[group]Run appleboy/ssh-action@master', 'mkdir -p staging', '##[group]Run appleboy/ssh-action@master', command, ...nested, health, id, cleanup, success, '##[group]Run set -e');
 const ok = { status: 'completed', conclusion: 'success' };
 const run = { ...ok, id: 11, run_attempt: 2, head_branch: release, head_sha: commit, event: 'push',
   repository: { full_name: 'gmalickovski/nome-magnetico' }, path: '.github/workflows/deploy.yml', workflow_id: 248091149 };
@@ -47,8 +48,8 @@ test('mantém alerta para metadados divergentes, evidência parcial ou hex fora 
     { attempt: { ...run, workflow_id: 999 } }, { attempt: { ...run, run_attempt: 1 } },
     { attempt: { ...run, conclusion: 'failure' } }, { wrongTag: true }, { completeness: 2 },
     { action: { ...job, run_attempt: 1 } }, { action: { ...job, steps: [{ ...job.steps[0], conclusion: 'failure' }] } },
-    { output: frame('##[group]Run appleboy/ssh-action@master', command, health, success, '##[group]Run set -e', id) },
-    { output: frame('##[group]Run appleboy/ssh-action@master', command, health, id, success) },
+    { output: frame('##[group]Run appleboy/ssh-action@master', command, ...nested, health, success, '##[group]Run set -e', id) },
+    { output: frame('##[group]Run appleboy/ssh-action@master', command, ...nested, health, id, success) },
   ]) assert.deepEqual(await read(lookup(config)), []);
 });
 test('transporte sem credencial não silencia o alerta', async () => {
@@ -57,7 +58,7 @@ test('transporte sem credencial não silencia o alerta', async () => {
 
 test('aceita duas linhas exatas do script multilinha sem timestamp, somente antes do health', async () => {
   const before = frame('##[group]Run appleboy/ssh-action@master', 'script: set -e') +
-    '\n  node scripts/deploy/activate.mjs\n' + frame('INPUT_SCRIPT: set -e');
+    '\n  node scripts/deploy/activate.mjs\n' + frame(...nested, 'INPUT_SCRIPT: set -e');
   const end = frame(health, id, cleanup, success, '##[group]Run set -e');
   assert.equal((await read(lookup({ output: before + '\n' + command + '\n' + end }))).length, 1);
   assert.deepEqual(await read(lookup({ output: before + '\n' + command + '\n' + command + '\n' + end })), []);
