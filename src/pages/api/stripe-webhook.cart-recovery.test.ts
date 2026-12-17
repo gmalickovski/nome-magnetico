@@ -27,6 +27,9 @@ let disputeSubscription: Record<string, unknown> | null = null;
 const chargebackDeliveries = new Map<string, { token: string; sent: boolean }>();
 let chargebackStoreFailure: 'claim' | 'mark' | null = null;
 const couponChanges: string[][] = [];
+const refundLookupCalls: string[] = [];
+const refundWrites: unknown[][] = [];
+const accessEventCalls: string[] = [];
 let reservationDbUnavailable = false;
 let conversionDbUnavailable = false;
 let subscriptionFailure: 'before-write' | 'after-write' | null = null;
@@ -86,8 +89,11 @@ mock.module('../../backend/db/subscriptions', {
       if (subscriptionFailure === 'after-write') throw new Error('fixture result lost after write');
       return { subscription: {}, created };
     },
-    refundSubscription: async () => {},
-    getSubscriptionByPaymentIntent: async () => disputeSubscription,
+    refundSubscription: async (...args: unknown[]) => { refundWrites.push(args); },
+    getSubscriptionByPaymentIntent: async (id: string) => {
+      refundLookupCalls.push(id);
+      return disputeSubscription;
+    },
   },
 });
 
@@ -138,7 +144,7 @@ mock.module('../../backend/notifications/notify', {
       notifyCalls.push({ event, payload });
       return notifyOk;
     },
-    publishAccessAttributes: async () => true,
+    publishAccessAttributes: async ({event}: {event: string}) => { accessEventCalls.push(event); return true; },
   },
 });
 
@@ -274,6 +280,9 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     chargebackDeliveries.clear();
     chargebackStoreFailure = null;
     couponChanges.length = 0;
+    refundLookupCalls.length = 0;
+    refundWrites.length = 0;
+    accessEventCalls.length = 0;
     reservationDbUnavailable = false;
     conversionDbUnavailable = false;
     subscriptionFailure = null;
@@ -289,6 +298,55 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     hasActiveSubscription = false;
     claimResult = 'claimed';
     profile.nome = null;
+  });
+
+  function refundFixture(overrides: Record<string, unknown> = {}): StripeEvent {
+    disputeSubscription = {
+      id: 'sub_local_partial', user_id: fixtureUserId, product_type: 'nome_social',
+      amount_paid: 9800, payment_provider: 'stripe',
+    };
+    return {
+      type: 'charge.refunded', id: 'evt_local_refund', livemode: false,
+      data: {object: {
+        object: 'charge', payment_intent: 'pi_local_partial', amount: 9800,
+        captured: true, amount_captured: 9800, amount_refunded: 4900, refunded: false,
+        refunds: {data: [{id: 're_local_partial', metadata: {}}]},
+        ...overrides,
+      }},
+    };
+  }
+
+  it('DEV-476: ignora reembolso inequivocamente parcial antes de consulta, revogação ou aviso', async () => {
+    constructedEvent = refundFixture();
+    for (let i = 0; i < 2; i++) assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual(refundLookupCalls, []);
+    assert.deepEqual(refundWrites, []);
+    assert.deepEqual(notifyCalls, []);
+    assert.deepEqual(accessEventCalls, []);
+  });
+
+  it('DEV-476: mantém o integral relativo à captura, mesmo abaixo da autorização', async () => {
+    constructedEvent = refundFixture({amount_captured: 8000, amount_refunded: 8000, refunded: true});
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual(refundLookupCalls, ['pi_local_partial']);
+    assert.deepEqual(refundWrites, [['sub_local_partial', 're_local_partial', 'Reembolso via Stripe Dashboard']]);
+    assert.deepEqual(notifyCalls.map(({event}) => event), ['payment.refunded']);
+    assert.deepEqual(accessEventCalls, ['marketing.access_refunded']);
+  });
+
+  it('DEV-476: não suprime snapshots incompletos, inconsistentes ou ambíguos', async () => {
+    for (const snapshot of [
+      {amount_captured: undefined}, {captured: undefined}, {refunded: undefined},
+      {refunded: true}, {amount_refunded: 0}, {amount_refunded: 1.5},
+      {amount_refunded: '4900'}, {amount_captured: 4900},
+    ]) {
+      constructedEvent = refundFixture(snapshot);
+      assert.equal((await dispatchWebhook()).status, 200);
+    }
+    assert.equal(refundWrites.length, 8);
+    // O formatador legado rejeita o valor de reembolso enviado como string.
+    assert.equal(notifyCalls.length, 7);
+    assert.equal(accessEventCalls.length, 8);
   });
 
   function disputeEvent(overrides: Partial<StripeEvent> = {}, dispute: Record<string, unknown> = {}): StripeEvent {
