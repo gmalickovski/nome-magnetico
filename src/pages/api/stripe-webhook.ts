@@ -622,13 +622,25 @@ export const POST: APIRoute = async ({ request }) => {
         break;
       }
 
-      // Reembolso manual feito diretamente no Dashboard Stripe → revogar acesso
+      // Reembolso manual feito diretamente no Dashboard Stripe.
       case 'charge.refunded': {
         const charge = event.data.object as {
           payment_intent?: string | null;
           amount_refunded?: number | null;
+          amount_captured?: number | null;
+          captured?: boolean;
+          refunded?: boolean;
           refunds?: { data?: Array<{ id: string; metadata?: Record<string, string> | null }> };
         };
+        // Stripe inclui reembolsos parciais neste evento. Compare com o valor capturado,
+        // não com o autorizado: são diferentes quando houve captura parcial.
+        if (charge.captured === true && charge.refunded === false
+          && typeof charge.amount_refunded === 'number' && Number.isSafeInteger(charge.amount_refunded)
+          && typeof charge.amount_captured === 'number' && Number.isSafeInteger(charge.amount_captured)
+          && charge.amount_refunded > 0 && charge.amount_refunded < charge.amount_captured) {
+          break;
+        }
+
         const paymentIntentId = typeof charge.payment_intent === 'string'
           ? charge.payment_intent
           : null;
