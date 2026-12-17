@@ -60,7 +60,7 @@ export async function classifyCandidate(candidate, { getEvent, listIssueEvents, 
         ids.some(id => typeof id !== 'string' || !eventId.test(id))) return 'alert';
     const events = await Promise.all(ids.map(id => getEvent(project, id)));
     if (events.some((event, index) => event?.eventID !== ids[index])) return 'alert';
-    const receipts = await getReceipts(project, ids);
+    const receipts = await getReceipts(project, ids, events);
     return routeIncident({ source, project, authenticated, issue, events, receipts, complete });
   } catch {
     return 'alert';
