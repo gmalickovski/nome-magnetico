@@ -5,11 +5,10 @@ import {
   getGlossaryTermBySlug,
   listPublishedGlossaryTerms,
   matchUserGlossaryTerms,
-  type GlossaryAnalysisSnapshot,
+  loadLatestGlossaryAnalysis,
 } from '../../../backend/glossary/glossary-service';
 import { GLOSSARY_CATEGORY_LABELS } from '../../../shared/glossary/canonical-terms';
 import { linkGlossaryTermsInHtml } from '../../../shared/glossary/term-linker';
-import { supabase } from '../../../backend/db/supabase';
 import { marked } from 'marked';
 
 const user = Astro.locals.user;
@@ -35,20 +34,7 @@ if (!resolved) {
 const { term: termData, relatedTerms } = resolved;
 const allTerms = await listPublishedGlossaryTerms();
 
-let latestAnalysis: GlossaryAnalysisSnapshot | null = null;
-try {
-  const { data } = await supabase
-    .from('analyses')
-    .select('id, nome_completo, numero_expressao, numero_destino, numero_motivacao, numero_missao, numero_personalidade, bloqueios, licoes_carmicas, tendencias_ocultas, debitos_karmicos')
-    .eq('user_id', user.id)
-    .eq('status', 'complete')
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  latestAnalysis = data as GlossaryAnalysisSnapshot | null;
-} catch (err) {
-  console.warn('[app/glossario/[termo]] Falha ao carregar análise:', err);
-}
+const latestAnalysis = await loadLatestGlossaryAnalysis(user.id);
 
 const userMatch = matchUserGlossaryTerms(allTerms, latestAnalysis).find(
   (m) => m.term.slug === termData.slug,

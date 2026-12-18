@@ -30,7 +30,6 @@ export function resolvePublicFreeAnalysisMarketingConsent(
   return { send: false, optIn: false, optInEm: null };
 }
 
-// Update this version when the marketing checkbox copy changes in PublicAnalysisForm.
 const PUBLIC_FREE_ANALYSIS_CONSENT_VERSION = 'analise-gratuita-email-v1';
 
 export function buildPublicFreeAnalysisMarketingRecord(

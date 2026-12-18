@@ -9,6 +9,7 @@ import {
 
 export interface BabyParentsFormProps {
   disabled?: boolean;
+  initialValues?: DadosPais;
   onSubmit: (pais: DadosPais) => void;
   onBack?: () => void;
 }
@@ -20,9 +21,9 @@ const campoClasse =
  * Nome de nascimento da mãe e do pai (DEV-326). Substitui a certidão do usuário no caminho do
  * bebê. Basta um dos dois (mães e pais solos): o outro campo pode ficar em branco.
  */
-export function BabyParentsForm({ disabled = false, onSubmit, onBack }: BabyParentsFormProps) {
-  const [mae, setMae] = useState('');
-  const [pai, setPai] = useState('');
+export function BabyParentsForm({ disabled = false, initialValues, onSubmit, onBack }: BabyParentsFormProps) {
+  const [mae, setMae] = useState(initialValues?.mae ?? '');
+  const [pai, setPai] = useState(initialValues?.pai ?? '');
   const [erro, setErro] = useState('');
 
   const enviar = (e: React.FormEvent) => {
@@ -61,7 +62,7 @@ export function BabyParentsForm({ disabled = false, onSubmit, onBack }: BabyPare
           maxLength={80}
           value={mae}
           disabled={disabled}
-          onChange={(e) => setMae(e.target.value)}
+          onChange={(e) => { setMae(e.target.value); setErro(''); }}
           className={campoClasse}
         />
       </label>
@@ -74,7 +75,7 @@ export function BabyParentsForm({ disabled = false, onSubmit, onBack }: BabyPare
           maxLength={80}
           value={pai}
           disabled={disabled}
-          onChange={(e) => setPai(e.target.value)}
+          onChange={(e) => { setPai(e.target.value); setErro(''); }}
           className={campoClasse}
         />
       </label>

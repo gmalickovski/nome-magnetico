@@ -11,7 +11,7 @@ export const NOME_SOCIAL_COPY: NichePageCopy = {
   seo: {
     title: 'Nome Social e Assinatura pela Numerologia',
     description:
-      'Harmonize a assinatura do seu nome pela Numerologia Cabalística: 3 sugestões sem bloqueios, nota de 0 a 100, teste seus próprios nomes e baixe o PDF na hora.',
+      'Harmonize a assinatura do seu nome pela Numerologia Cabalística: até 3 sugestões sem bloqueios por rodada, nota de 0 a 100, teste seus próprios nomes e baixe o PDF na hora.',
     keywords:
       'nome social numerologia, harmonização de assinatura, assinatura numerológica, mudar assinatura numerologia, nome sem bloqueios, numerologia cabalística nome, triângulo da vida, nota do nome',
     productName: 'Nome Social: Harmonização de Assinatura',
@@ -23,7 +23,7 @@ export const NOME_SOCIAL_COPY: NichePageCopy = {
     titleLead: 'Harmonize o nome que você já usa', // [TEXTO]
     titleHighlight: 'e assine com uma versão sem bloqueios', // [TEXTO]
     description:
-      'Responda poucas perguntas no chat: onde você usa o nome, o que quer transmitir e quanto aceita mudar. O sistema calcula o Triângulo da Vida e mostra as 3 versões mais bem pontuadas para o seu perfil, com nota de 0 a 100, para usar em assinaturas, redes sociais, e-mails e propostas.', // [TEXTO]
+      'Responda poucas perguntas no chat: onde você usa o nome, o que quer transmitir e quanto aceita mudar. O sistema calcula o Triângulo da Vida e mostra até 3 versões por rodada, entre as opções sem bloqueios que passam pelos filtros, com nota de 0 a 100, para usar em assinaturas, redes sociais, e-mails e propostas.', // [TEXTO]
     primaryCtaLabel: 'Começar a Harmonização do Meu Nome', // [TEXTO]
     primaryCtaId: 'nome_social_hero_chat',
     secondaryCtaLabel: 'Ver a Nota do Meu Nome Grátis', // [TEXTO]
@@ -75,9 +75,9 @@ export const NOME_SOCIAL_COPY: NichePageCopy = {
   },
   suggestions: {
     eyebrow: 'Os Nomes Que Você Recebe', // [TEXTO]
-    title: 'As 3 melhores versões para o seu perfil, e mais se você quiser', // [TEXTO]
+    title: 'Até 3 sugestões por rodada', // [TEXTO]
     description:
-      'Comece pelas 3 sugestões mais bem pontuadas. Quer comparar mais? Peça até 6 novas opções ao sistema e teste até 5 nomes que você mesmo imaginou, calculados na hora e sem interferência. Toda sugestão do sistema traz nota de 0 a 100, a relação Expressão × Destino e zero bloqueios.', // [TEXTO]
+      'A primeira rodada mostra até 3 sugestões. Se houver outras opções elegíveis, você pode pedir até 6 sugestões adicionais. Você também pode testar até 5 nomes que imaginou, calculados na hora. Toda sugestão do sistema traz nota de 0 a 100, a relação Expressão × Destino e zero bloqueios.', // [TEXTO]
     srSummary: 'Cena com três cards de sugestões de nome social entrando em sequência com nota colorida e selo zero bloqueios.', // [TEXTO]
   },
   deliverables: {
@@ -107,12 +107,12 @@ export const NOME_SOCIAL_COPY: NichePageCopy = {
     {
       question: 'Quantos nomes posso avaliar?', // [TEXTO]
       answer:
-        'Você recebe 3 sugestões iniciais, pode pedir até 6 novas ao sistema e testar até 5 nomes seus. O acesso vale por 30 dias, com pagamento único e sem renovação automática, e você faz as análises por conta própria, na hora que quiser.', // [TEXTO]
+        'Você recebe até 3 sugestões iniciais, se houver opções que passem pelos filtros. Pode pedir até 6 novas, quando disponíveis, e testar até 5 nomes seus. O acesso vale por 30 dias, com pagamento único e sem renovação automática, e você faz as análises por conta própria, na hora que quiser.', // [TEXTO]
     },
     {
       question: 'As sugestões têm bloqueios?', // [TEXTO]
       answer:
-        'Sim. Toda sugestão gerada pelo sistema passa pela verificação de zero sequências repetidas (3 ou mais números iguais) no Triângulo da Vida, o cálculo principal. Os triângulos Pessoal, Social e Destino entram como leitura complementar no PDF. Os nomes que você digita mostram a análise completa, inclusive se houver bloqueio.', // [TEXTO]
+        'Não. O sistema só mostra sugestões sem bloqueios no Triângulo da Vida. Se nenhuma opção passar pelos filtros, o chat não mostra sugestões. Os triângulos Pessoal, Social e Destino entram como leitura complementar no PDF. Os nomes que você digita mostram a análise completa, inclusive se houver bloqueio.', // [TEXTO]
     },
   ],
   finalCta: {

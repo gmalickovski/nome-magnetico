@@ -2,9 +2,10 @@ import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { z } from 'zod';
 import { createUserClient } from '@/backend/db/supabase';
+import { parseIsoBirthDate } from '@/backend/public-free-analysis/birth-date';
 
 const RequestSchema = z.object({
-  birth_name: z.string().min(2, 'Nome curto demais').max(150, 'Nome longo demais'),
+  birth_name: z.string().trim().min(2, 'Nome curto demais').max(150, 'Nome longo demais'),
   birth_date: z.string().regex(/^\d{2}\/\d{2}\/\d{4}$/, 'Data no formato DD/MM/AAAA'),
   gender: z.enum(['Masculino', 'Feminino', 'Neutro']).optional(),
 });
@@ -66,8 +67,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return json({ error: 'Nao autorizado' }, 401);
   }
 
-  const supabase = createUserClient(accessToken);
-
   let body: z.infer<typeof RequestSchema>;
   try {
     body = RequestSchema.parse(await request.json());
@@ -75,9 +74,13 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return json({ error: 'Dados invalidos' }, 400);
   }
 
+  const birthDate = parseIsoBirthDate(inputDateToDb(body.birth_date));
+  if (!birthDate.ok) return json({ error: 'Data de nascimento inválida' }, 400);
+
+  const supabase = createUserClient(accessToken);
   const updates: Record<string, string> = {
     birth_name: body.birth_name.trim(),
-    birth_date: inputDateToDb(body.birth_date),
+    birth_date: birthDate.isoDate,
     updated_at: new Date().toISOString(),
   };
 
@@ -85,10 +88,12 @@ export const POST: APIRoute = async ({ request, locals }) => {
     updates.gender = body.gender;
   }
 
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('profiles')
     .update(updates)
-    .eq('id', user.id);
+    .eq('id', user.id)
+    .select('id')
+    .maybeSingle();
 
   if (error) {
     console.error('[api/user/save-base-profile] Error:', error);
@@ -96,6 +101,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return json({ error: 'Erro ao salvar perfil' }, 500);
   }
 
+  if (!data) return json({ error: 'Perfil não encontrado' }, 404);
   return json({ success: true });
 };
 

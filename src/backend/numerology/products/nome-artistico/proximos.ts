@@ -110,6 +110,7 @@ export function comAcento(palavra: string): string | null {
 
 export interface OpcoesProximos {
   sobrenomesExcluidos?: string[];
+  sobrenomesObrigatorios?: string[];
   manterPrimeiroNome?: boolean;
   semAcento?: boolean;
 }
@@ -122,6 +123,7 @@ export function gerarCandidatosProximos(nomeCompleto: string, opcoes: OpcoesProx
   const partes = separarNome(nomeCompleto);
   if (partes.length === 0) return [];
   const excluidos = new Set((opcoes.sobrenomesExcluidos ?? []).map((s) => semAcento(s).toLowerCase()));
+  const obrigatorios = (opcoes.sobrenomesObrigatorios ?? []).map((s) => semAcento(s).toLowerCase().trim()).filter(Boolean);
   const [p1, ...resto] = partes;
   const prenomes = [p1!];
   const sobrenomes = resto.filter((s) => !excluidos.has(semAcento(s).toLowerCase()));
@@ -130,14 +132,23 @@ export function gerarCandidatosProximos(nomeCompleto: string, opcoes: OpcoesProx
 
   const lista: CandidatoProximo[] = [];
   const add = (nome: string, tecnica: TecnicaProxima, base: string) => {
-    const limpo = nome.replace(/\s+/g, ' ').trim();
+    const limpo = (opcoes.semAcento ? semAcento(nome) : nome).replace(/\s+/g, ' ').trim();
     if (limpo.length < 3) return;
+    const [primeiro, ...sobrenomes] = limpo.toLowerCase().split(' ');
+    const primeiroOriginal = (opcoes.semAcento ? semAcento(p1!) : p1!).toLowerCase();
+    if (opcoes.manterPrimeiroNome && primeiro !== primeiroOriginal) return;
+    if (obrigatorios.some((sobrenome) => !sobrenomes.map(semAcento).includes(sobrenome))) return;
     lista.push({ nome: limpo, tecnica, base });
   };
 
   for (const p of prenomes) {
     add(p, 'prenome', p);
     for (const s of sobrenomes) if (s !== p) add(`${p} ${s}`, 'prenome_sobrenome', `${p} ${s}`);
+    if (obrigatorios.length > 1) {
+      const fixos = sobrenomes.filter((s) => obrigatorios.includes(semAcento(s).toLowerCase()));
+      const nome = [p, ...fixos.filter((s) => s !== p)].join(' ');
+      add(nome, 'prenome_sobrenome', nome);
+    }
   }
   if (!opcoes.manterPrimeiroNome) {
     for (const s of sobrenomes) if (s.length >= 4) add(s, 'sobrenome', s);

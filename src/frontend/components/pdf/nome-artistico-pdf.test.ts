@@ -1,6 +1,13 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { ChatArtisticPanel } from '../app/chat/ChatArtisticPanel';
+import { HarmonySuggestionCard } from '../landing/ProductResultFrame';
+import { mapCandidateToHarmonySuggestion } from '../app/chat/harmony-suggestion-mapper';
+import { afinidadeExpressaoArea } from '../../../backend/numerology/products/nome-artistico/afinidade-area';
+import { avaliarCandidatoLivre } from '../../../backend/numerology/products/shared/avaliar-candidato';
+import { montarLeituraNomeArtistico, montarMapaArtistico } from '../../../shared/interactive-engine/ramos/artistico-mapa';
 import { renderToBuffer } from '@react-pdf/renderer';
 import { writeFileSync, mkdtempSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
@@ -157,6 +164,11 @@ describe('DEV-329 · NomeArtisticoPDF', () => {
     assert.match(text.split('\f').filter(page => page.trim()).at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
     assert.match(text, /Triângulos? Pessoal/);
     assert.match(text, /Fases da carreira/);
+    const folhas = text.split('\f').map((p) => p.replace(/\s+/g, ' '));
+    const autografo = folhas.find((page) => page.includes('Isso vale para autógrafos.'));
+    assert.ok(autografo);
+    assert.match(autografo, /conjunto visualmente equilibrado.*Em capas e redes, mantenha a mesma grafia/);
+    assert.doesNotMatch(folhas.find((page) => page.includes('Assinatura de e-mail')) ?? '', /conjunto visualmente equilibrado/);
     const corrido = text.replace(/\s+/g, ' ');
     assert.match(corrido, /no Triângulo da Vida.*?reúne as letras do nome artístico.*?L U N A V A L E.*?O Mago · Vontade e Iniciativa/i);
 
@@ -231,4 +243,110 @@ it('revalida opções artísticas por nome e descarta uma opção legada que nã
   assert.match(antigo, new RegExp(`Tália Luar.*?${avaliarNome(escolhido, data).score_v3}.*?Expressão ${calcularExpressao(escolhido)}`));
   assert.doesNotMatch(antigo, /Técnica:/);
   assert.doesNotMatch(antigo, /Aurora Lis|90 ·|Expressão 3 · maior afinidade/);
+});
+
+it('DEV-505: afere nota 78, relação neutra com Destino e boa afinidade com a área em chat e PDF', async () => {
+  assertPdfOfflineHarnessReady();
+  const nome = 'Guy';
+  const data = '14/02/1989'; // Data fictícia, distinta da usada no relatório.
+  const perfil = { motivo: 'artistico', areaArtistica: 'cantor' };
+  const resultado = avaliarCandidatoLivre(nome, data);
+  const afinidade = afinidadeExpressaoArea(resultado.expressao, perfil.areaArtistica);
+  assert.equal(resultado.score, 78);
+  assert.equal(resultado.expressao, 1);
+  assert.equal(resultado.compatibilidade, 'neutro');
+  assert.equal(afinidade, 0.7);
+  const [candidato] = mapArtisticNamesToCandidates({ proximos: [{ ...resultado, secao: 'proximo', afinidade }] });
+  const card = renderToStaticMarkup(React.createElement(HarmonySuggestionCard, { c: mapCandidateToHarmonySuggestion(candidato!), stagger: false, delayIndex: 0 }));
+  // O mapeamento textual anterior lia "favor" dentro de "desfavoravel".
+  assert.equal(mapCandidateToHarmonySuggestion({ ...candidato!, compatibilidade: 'desfavoravel' }).rotuloCompatibilidade,
+    'Tensão Vibracional com o seu Destino');
+  const leitura = montarLeituraNomeArtistico(nome, data, perfil)!;
+  assert.equal(leitura.nota, 78);
+  const painel = renderToStaticMarkup(React.createElement(ChatArtisticPanel, { mapa: montarMapaArtistico(perfil), selecionado: leitura }));
+  for (const html of [card, painel]) {
+    assert.match(html, /Boa afinidade com a área/);
+    assert.match(html, /Relação neutra com o seu Destino/);
+    assert.match(html, /78/);
+  }
+
+  const pdfText = pdfToText(await renderToBuffer(React.createElement(NomeArtisticoPDF, {
+    analysis: {
+      nome_completo: 'Cláudio Monte Vale', data_nascimento: '1989-02-14', product_type: 'nome_social',
+      nome_harmonizado: nome, created_at: '2026-12-07T12:00:00Z',
+      frequencias_numeros: { perfilChat: perfil, nomesArtisticos: { escolhido: nome, proximos: [], novos: [] } },
+    } as any,
+  }) as any));
+  const dataPage = pdfText.split('\f').find(pagina => pagina.includes('O nome e a sua data'));
+  assert.match(dataPage ?? '', /Nome avaliado/);
+  assert.match(dataPage ?? '', /Veja o significado do Destino na estrela do nome/);
+  const texto = pdfText.replace(/\s+/g, ' ');
+  assert.match(texto, /NOTA DO NOME 78/);
+  assert.match(texto.replace(/\s+/g, ''), /AFINIDADECOMAÁREA·REFERÊNCIADOMÉTODOBoaafinidade/);
+  assert.match(texto, /Expressão 1 · Relação neutra com o seu Destino/);
+  assert.doesNotMatch(texto, /Guy não apresenta bloqueios nos triângulos e combina com a sua data/i);
+});
+
+
+it('DEV-505: PDF usa blocos reais sem prometer disponibilidade do nome', async () => {
+  assertPdfOfflineHarnessReady();
+  const nome = 'Lua Brisa';
+  const data = '03/03/1993';
+  const resultado = avaliarCandidatoLivre(nome, data);
+  const texto = pdfToText(await renderToBuffer(React.createElement(NomeArtisticoPDF, {
+    analysis: {
+      nome_completo: 'Cláudio Monte Vale', data_nascimento: '1993-03-03', product_type: 'nome_social',
+      nome_harmonizado: nome, created_at: '2026-12-07T12:00:00Z',
+      frequencias_numeros: {
+        perfilChat: { motivo: 'artistico', areaArtistica: 'cantor', tipoNomeArtistico: 'proximo', outrosUsos: ['redes_sociais', 'documentos'] },
+        nomesArtisticos: { escolhido: nome, proximos: [], novos: [] },
+      },
+    } as any,
+  }) as any));
+  const paginas = texto.split('\f').map((pagina) => pagina.replace(/\s+/g, ' '));
+  const compacto = (v: string) => v.replace(/\s+/g, '').toLowerCase();
+  const temSequencias = (p: string) => compacto(p).includes('sequênciasquepedematenção') && compacto(p).includes('débitoskármicos');
+  const complementares = paginas.find(temSequencias);
+  assert.ok(complementares);
+  assert.match(compacto(complementares), /débitoskármicos.*liçõeskármicas.*tendênciasocultas/);
+  assert.ok(complementares.includes(resultado.bloqueios.find((b) => b.triangulos.includes('vida'))!.codigo));
+  for (const l of resultado.licoesCarmicas) assert.ok(complementares.includes(l.titulo.replace(/^Lição Kármica /, '')));
+  assert.equal(paginas.filter(temSequencias).length, 1);
+  const kit = paginas.find((pagina) => pagina.includes('Identificador para conferir nas redes'));
+  assert.ok(kit);
+  assert.match(kit, /@luabrisa.*Nenhuma disponibilidade foi verificada/);
+  assert.match(kit, /Cartão para compartilhar/);
+  assert.match(paginas.join(' '), /Onde usar: Redes sociais · Documentos/);
+});
+
+it('DEV-505: omite imagem não respondida e distingue opções com mesma Expressão pela técnica salva', async () => {
+  assertPdfOfflineHarnessReady();
+  const civil = 'Ana Vale Silva';
+  const perfil = { motivo: 'artistico', tipoNomeArtistico: 'proximo', areaArtistica: 'cantor' };
+  const opcoes = gerarNomesArtisticos({ nomeNascimento: civil, dataNascimento: '14/02/1990', perfil });
+  const proximos = opcoes.proximos.filter(({ nomeCompleto }) => ['Vale', 'Wale'].includes(nomeCompleto));
+  assert.deepEqual(proximos.map(({ expressao, tecnica }) => [expressao, tecnica]), [[6, 'prenome'], [6, 'grafia']]);
+  const text = pdfToText(await renderToBuffer(React.createElement(NomeArtisticoPDF, {
+    analysis: {
+      nome_completo: civil, data_nascimento: '1990-02-14', product_type: 'nome_social',
+      nome_harmonizado: 'Vale', created_at: '2026-12-07T12:00:00Z',
+      frequencias_numeros: { perfilChat: perfil, nomesArtisticos: {
+        escolhido: 'Vale', proximos: proximos.map(({ nomeCompleto, tecnica, expressao, score }) => ({
+          nome: nomeCompleto, nota: score, expressao, tecnica, secao: 'proximo',
+        })), novos: [],
+      } },
+    } as any,
+  }) as any));
+  const paginas = text.split('\f').map(p => p.replace(/\s+/g, ' '));
+  const resumo = paginas.find(p => p.includes('O nome escolhido para o palco'));
+  assert.ok(resumo);
+  assert.doesNotMatch(resumo, /\bautêntica\b|com imagem/i);
+  const ficha = paginas.find(p => p.includes('O artista por trás do nome'));
+  assert.ok(ficha);
+  assert.doesNotMatch(ficha, /\bImagem\b/i);
+  const parte4 = paginas.find(p => p.includes('Prenome isolado'));
+  assert.ok(parte4);
+  assert.match(parte4, /Vale.{0,70}Técnica: Prenome isolado/);
+  assert.match(parte4, /Wale.{0,70}Técnica: Grafia artística/);
+  assert.equal((parte4.match(/Referência do método: Expressão 6/g) ?? []).length, 2);
 });

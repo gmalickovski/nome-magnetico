@@ -55,6 +55,7 @@ export interface ChatCollectState {
   objetivoTexto: string;
   /** DEV-303 */
   preferenciasAssinatura: string[];
+  preferenciasSociais?: { manter: boolean; evitar: boolean };
   prioridadeConflito: string | null;
   areaFocoOutro: string | null;
   /** DEV-320 (o servidor diz se o fluxo com motivo está ligado). */
@@ -252,6 +253,7 @@ export function mapCandidate(
           (d) => typeof d?.data === 'string' && ['bom', 'atencao', 'bloqueio'].includes(d?.status),
         )
       : undefined,
+    provaEstilo: typeof raw.provaEstilo === 'string' ? raw.provaEstilo : undefined,
     sobrenomesOmitidos: Array.isArray(raw.sobrenomesOmitidos)
       ? raw.sobrenomesOmitidos.filter((c): c is string => typeof c === 'string')
       : undefined,
@@ -402,6 +404,7 @@ export function buildDecideLiveBody(
     preferencias_assinatura: collect.preferenciasAssinatura?.length
       ? collect.preferenciasAssinatura
       : undefined,
+    preferencias_sociais: collect.preferenciasSociais,
     prioridade_conflito: collect.prioridadeConflito ?? undefined,
     area_foco_outro: collect.areaFocoOutro ?? undefined,
     // DEV-320
@@ -501,7 +504,19 @@ export function applyQuestionnaireStep(
     return next;
   }
 
+  if (stepId === 'preferencias_manter_social' || stepId === 'preferencias_evitar_social') {
+    const manter = stepId === 'preferencias_manter_social';
+    const id = manter ? 'manter_primeiro_nome' : 'sem_acento';
+    const previous = next.preferenciasSociais ?? { manter: Boolean(next.preferenciasAssinatura.length), evitar: Boolean(next.preferenciasAssinatura.length) };
+    const kept = next.preferenciasAssinatura.filter((v) => v !== id && v !== 'tanto_faz');
+    if (ids.includes(id)) kept.push(id);
+    next.preferenciasAssinatura = kept;
+    next.preferenciasSociais = { ...previous, [manter ? 'manter' : 'evitar']: true };
+    return next;
+  }
+
   if (stepId === 'preferencias_assinatura') {
+    next.preferenciasSociais = undefined;
     // "Tanto faz" sozinho vale como resposta; junto de outra escolha, vale a escolha.
     const escolhidas = ids.filter((id) => id !== 'tanto_faz');
     next.preferenciasAssinatura = escolhidas.length > 0 ? escolhidas : ['tanto_faz'];
@@ -649,8 +664,8 @@ export function mergeCollectFromApi(
 ): ChatCollectState {
   return {
     ...prev,
-    areaFoco: raw.areaFoco ?? prev.areaFoco,
-    subfocoMomento: raw.subfocoMomento ?? prev.subfocoMomento,
+    // As inferências do motor não são respostas: gravá-las aqui pula a pergunta de foco
+    // e faz o retrato afirmar uma escolha que a pessoa nunca fez.
     fluxoMotivoAtivo: raw.fluxoMotivoAtivo ?? prev.fluxoMotivoAtivo ?? false,
   };
 }

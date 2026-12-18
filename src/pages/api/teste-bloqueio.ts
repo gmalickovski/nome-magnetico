@@ -50,7 +50,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     utm_campaign,
     posthog_distinct_id,
   } = preflight;
-
+  // Persist the choice with the lead before asynchronous PDF delivery; reuse the same event timestamp.
   const marketingConsent = resolvePublicFreeAnalysisMarketingConsent(opt_in);
   const marketingRecord = buildPublicFreeAnalysisMarketingRecord(marketingConsent, {
     utm_source,

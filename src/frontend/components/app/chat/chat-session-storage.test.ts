@@ -194,3 +194,20 @@ describe('chat-session-storage', () => {
     assert.equal(hasUnfinishedChatSession(USER), false);
   });
 });
+
+it('migrates only the matching legacy draft, and clears only the requested path', () => {
+  const uid = 'teste-separacao-505';
+  const social = { ...minimalSession(), answers: { onboarding_caminho: 'dia_a_dia', pergunta: 'social' } };
+  const baby = { ...minimalSession(), answers: { onboarding_caminho: 'bebe', pergunta: 'bebe' } };
+  saveChatSession(uid, social);
+  assert.equal(loadChatSession(uid, 'bebe'), null);
+  clearChatSession(uid, 'bebe');
+  saveChatSession(uid, baby, 'bebe');
+  assert.deepEqual(loadChatSession(uid, 'dia_a_dia')?.answers, social.answers);
+  assert.equal(loadChatSession(uid), null);
+  assert.deepEqual(loadChatSession(uid, 'bebe')?.answers, baby.answers);
+  clearChatSession(uid, 'dia_a_dia');
+  assert.equal(loadChatSession(uid, 'dia_a_dia'), null);
+  assert.deepEqual(loadChatSession(uid, 'bebe')?.answers, baby.answers);
+  clearChatSession(uid, 'bebe');
+});

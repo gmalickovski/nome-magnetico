@@ -23,12 +23,14 @@ export function PDFBebeNomeHarmonizado({
   jeito,
   arquetipo,
   tema,
+  manual = false,
 }: {
   expressao: number;
   /** Texto de como a Expressão do nome harmonizado se mostra. */
   jeito: string;
   arquetipo: string;
   tema: TemaHarmonizado;
+  manual?: boolean;
 }) {
   const paragrafo = { fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: tema.corpo } as const;
   const rotulo = {
@@ -47,7 +49,7 @@ export function PDFBebeNomeHarmonizado({
         <Text style={paragrafo}>{jeito}</Text>
       </View>
 
-      <View wrap={false}>
+      {!manual && <View wrap={false}>
         <Text style={{ fontFamily: TITLE_FONT, fontSize: 13.5, color: tema.tinta, marginBottom: 6 }}>Como usar</Text>
         <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
           {USOS.map((u) => (
@@ -57,7 +59,7 @@ export function PDFBebeNomeHarmonizado({
             </View>
           ))}
         </View>
-      </View>
+      </View>}
 
     </View>
   );
