@@ -35,7 +35,8 @@ export function isFirstQuestionnaireStep(
 export function getPreviousFlowStep(
   currentStepId: string,
   state?: Pick<ChatCollectState, 'relacaoNome' | 'aberturaMudanca' | 'ondeAssinaRaw'> &
-    Partial<Pick<ChatCollectState, 'fluxoMotivoAtivo' | 'motivoHarmonizacao' | 'areaArtistica' | 'bebeSituacao'>>
+    Partial<Pick<ChatCollectState, 'fluxoMotivoAtivo' | 'motivoHarmonizacao' | 'areaArtistica' | 'bebeSituacao' | 'tipoNomeArtistico'>>,
+  preferenciasArtisticasLegadas = false
 ): PostBirthFlowStep | 'suggestions' | null {
   let idx: number;
   if (currentStepId === 'fim_coleta' || currentStepId === 'conclusao') {
@@ -52,6 +53,10 @@ export function getPreviousFlowStep(
     const step = candidato as QuestionnaireStepId;
     // Sem estado: só os passos da DEV-320 contam como pulados (fluxo desligado).
     if (!state) return DEV320_STEPS.includes(step);
+    if (preferenciasArtisticasLegadas && state.motivoHarmonizacao === 'artistico') {
+      if (step === 'preferencias_assinatura') return false;
+      if (step === 'preferencias_manter_social' || step === 'preferencias_evitar_social') return true;
+    }
     return isQuestionnaireStepSkipped(step, state);
   };
   while (idx > 0 && pulado(POST_BIRTH_FLOW_STEPS[idx]!)) {
