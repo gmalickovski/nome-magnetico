@@ -145,6 +145,18 @@ function primeirosNomesVistos(vistos: readonly string[], sobrenomes: readonly st
   }));
 }
 
+/** Aceita também o nome já completo, sem consumir um prenome igual ao sobrenome. */
+function semSobrenomesJaInformados(nome: string, sobrenomes: readonly string[]): string {
+  const palavras = nome.split(' ');
+  const sufixo = sobrenomes.join(' ').trim().split(/\s+/).filter(Boolean);
+  if (sufixo.length === 0 || palavras.length <= sufixo.length) return nome;
+  const inicio = palavras.length - sufixo.length;
+  const comparar = (palavra: string) => palavra.normalize('NFC').toLocaleLowerCase('pt-BR');
+  return sufixo.every((palavra, i) => comparar(palavra) === comparar(palavras[inicio + i]!))
+    ? palavras.slice(0, inicio).join(' ')
+    : nome;
+}
+
 /** Todas as ordens dos sobrenomes (até 3). Com mais, só a ordem informada. */
 export function ordensDeSobrenomes(sobrenomes: readonly string[]): string[][] {
   const lista = sobrenomes.map((s) => s.trim()).filter(Boolean);
@@ -423,11 +435,12 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
   const seusNomes: NomeBebeSugerido[] = [];
   const vistosPais = new Set<string>();
   for (const bruto of (entrada.nomesPais ?? []).slice(0, MAX_NOMES_PAIS)) {
-    const nome = limparNome(bruto);
-    if (!nome) {
+    const informado = limparNome(bruto);
+    if (!informado) {
       if (String(bruto ?? '').trim()) ignorados.push(String(bruto).trim().slice(0, 40));
       continue;
     }
+    const nome = semSobrenomesJaInformados(informado, sobrenomes);
     const chave = semAcento(nome);
     if (vistosPais.has(chave) || excluir.has(chave)) continue;
     vistosPais.add(chave);
