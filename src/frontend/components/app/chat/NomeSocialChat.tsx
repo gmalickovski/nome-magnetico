@@ -124,6 +124,7 @@ import {
 } from './chat-dock-step-back.js';
 import {
   MOTIVO_HARMONIZACAO_OPTIONS,
+  PREFERENCIAS_ARTISTICAS_LEGADO_PROMPT,
   QUESTIONNAIRE_STEP_ORDER,
   detectShownBlockTransitions,
   resolveBlockTransition,
@@ -542,9 +543,13 @@ function NomeSocialChatInner({
       ? saved.messages
       : saved.messages.filter((m) => m.type !== 'suggestions');
 
-    setMessages(messages);
-    setAnswers(saved.answers);
     const c = saved.collectState;
+    setMessages(c.motivoHarmonizacao === 'artistico'
+      ? messages.map((m) => m.sender === 'assistant' && m.type === 'questionnaire' && m.stepId === 'preferencias_assinatura'
+        ? { ...m, content: PREFERENCIAS_ARTISTICAS_LEGADO_PROMPT }
+        : m)
+      : messages);
+    setAnswers(saved.answers);
     setInputDrafts(saved.inputDrafts ?? {
       choices: {},
       babyParents: c.bebeMae || c.bebePai ? { mae: c.bebeMae ?? null, pai: c.bebePai ?? null } : undefined,
@@ -1826,7 +1831,9 @@ function NomeSocialChatInner({
   /** DEV-324: pergunta anterior para onde o "Voltar" leva (null quando não há como voltar). */
   const previousStepFor = (stepId: string): PostBirthFlowStep | null => {
     if (!birthConfirmed || freePaywallActive || chatPhase === 'free_paywall') return null;
-    const prev = getPreviousFlowStep(stepId, collectState);
+    const preferenciasArtisticasLegadas = collectState.motivoHarmonizacao === 'artistico' &&
+      messages.some((m) => m.sender === 'assistant' && m.type === 'questionnaire' && m.stepId === 'preferencias_assinatura');
+    const prev = getPreviousFlowStep(stepId, collectState, preferenciasArtisticasLegadas);
     if (!prev || prev === 'suggestions') return null;
     // Só volta se a pergunta de destino ainda existir no chat como cartão de resposta: o palpite pode
     // ter virado campo de texto, e a pergunta de caminho (DEV-326) não é uma pergunta do questionário.

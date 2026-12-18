@@ -311,6 +311,7 @@ export function buildNextQuestion(
       sobrenomes: sobrenomesDetectados,
       areaFoco: (collect.areaFoco as AreaFocoNomeMagnetico) ?? null,
       areaArtistica: collect.areaArtistica ?? null,
+      motivoHarmonizacao: collect.motivoHarmonizacao,
     });
     const caption =
       spec.mode === 'multi'
