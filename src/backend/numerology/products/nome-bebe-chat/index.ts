@@ -1,3 +1,4 @@
+import { ressalvaEstiloBebe, type AderenciaEstiloBebe } from '../../../../shared/nome-bebe/estilo-curadoria';
 /**
  * Motor do caminho do bebê no chat (DEV-326).
  *
@@ -65,6 +66,7 @@ export interface NomeBebeSugerido extends AvaliacaoCandidato {
   diasBons: number;
   diasTotal: number;
   explicacao: string;
+  aderenciaEstilo?: AderenciaEstiloBebe;
   /** Situação do nome em cada dia da janela (só com data prevista), para o calendário (DEV-359). */
   calendario?: DiaNome[];
   /** Sobrenomes informados que ficaram fora desta sugestão por formarem sequência (DEV-359). */
@@ -512,11 +514,9 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
 
     for (const x of ordenados) {
       const aderencia = aderenciaEstilo(x.p, estilos);
-      const notaEstilo = estilos.length === 0 || aderencia >= estilos.length
-        ? ''
-        : aderencia === 0
-          ? 'Fora do estilo escolhido, mas combina com o mapa do bebê.'
-          : 'Combina com parte dos estilos escolhidos.';
+      const statusEstilo = !estilos.length ? undefined
+        : aderencia >= estilos.length ? 'total' : aderencia === 0 ? 'fora' : 'parcial';
+      const notaEstilo = ressalvaEstiloBebe(statusEstilo);
       const notas = [
         avisoOrdemSobrenomes(sobrenomes.filter((sobrenome) => !x.omitidos.includes(sobrenome)), x.ordem.sobrenomes),
         x.omitidos.length > 0 ? `Sem ${x.omitidos.join(' e ')} no nome, para ficar livre de sequências.` : '',
@@ -525,6 +525,7 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
         .filter(Boolean)
         .join(' ');
       const item = montar(x.p.nome, 'sugestao', grupo, x.ordem, x.est, notas);
+      if (statusEstilo) item.aderenciaEstilo = statusEstilo;
       if (x.omitidos.length > 0) item.sobrenomesOmitidos = x.omitidos;
       if (datas.length > 1) item.calendario = calendarioDoNome(item.nomeCompleto, datas, NOTA_MINIMA_NOME_NOVO);
       sugestoes.push(item);

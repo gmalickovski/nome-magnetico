@@ -1,9 +1,11 @@
+import { ressalvaEstiloBebe } from '../../../../shared/nome-bebe/estilo-curadoria';
 import type { NomesBebePersistidos } from '../../../../shared/chat-analysis-persist';
 import { avaliarCandidatoLivre, candidatoOfertavel, NOTA_MINIMA_NOME_LIVRE, NOTA_MINIMA_NOME_NOVO } from '../shared/avaliar-candidato';
 
 export interface NomeComparadoNaJanela {
   nome: string;
   fonte: 'manual' | 'lista' | 'sistema';
+  explicacao?: string;
 }
 
 export const chaveNomeNaJanela = (nome: string) => nome.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ');
@@ -22,7 +24,8 @@ export function nomesSalvosNaJanela(
       const chave = chaveNomeNaJanela(item.nome);
       if (!chave || vistos.has(chave)) continue;
       vistos.add(chave);
-      candidatos.push({ nome: item.nome, fonte });
+      const explicacao = fonte === 'sistema' ? ressalvaEstiloBebe(item.aderenciaEstilo) : undefined;
+      candidatos.push({ nome: item.nome, fonte, ...(explicacao ? { explicacao } : {}) });
     }
   };
   // A lista própria também guarda nomes digitados. O formato antigo não distingue os dois.

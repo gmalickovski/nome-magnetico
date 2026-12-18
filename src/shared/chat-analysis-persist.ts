@@ -55,6 +55,8 @@ export const nomeBebeItemPersistSchema = z.object({
   diasBons: z.number().int().min(0).max(60).optional(),
   diasTotal: z.number().int().min(1).max(60).optional(),
   grupo: z.enum(['seu', 'harmonizado', 'menina', 'menino', 'neutro']),
+  provaEstilo: z.preprocess(v => typeof v === 'string' && /^(total|parcial|fora)\.[0-9a-f]{64}$/.test(v) ? v : undefined, z.string().optional()),
+  aderenciaEstilo: z.preprocess(v => v === 'total' || v === 'parcial' || v === 'fora' ? v : undefined, z.enum(['total', 'parcial', 'fora']).optional()),
   /** DEV-359: sobrenomes que ficaram fora da sugestão por formarem sequência. */
   sobrenomesOmitidos: z.array(z.string().max(40)).max(4).optional(),
 });

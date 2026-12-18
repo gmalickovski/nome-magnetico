@@ -186,6 +186,19 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     assert.doesNotMatch(text, /\bcursos?\b|\baulas?\b|método|Dia natalício/i);
   });
 
+  it('exibe ressalva verificada só no nome gerado, inclusive quando é o escolhido', async () => {
+    const analysis = structuredClone(fixtureMeninaPrevista);
+    const nomes = analysis.frequencias_numeros.nomesBebe;
+    Object.assign(nomes.sugestoes[0]!, { aderenciaEstilo: 'fora' });
+    if (nomes.seusNomes[0]) Object.assign(nomes.seusNomes[0], { aderenciaEstilo: 'parcial' });
+    const buf = await renderToBuffer(React.createElement(NomeBebeChatPDF, {
+      analysis: analysis as any, magneticNames: [], userName: 'Mariana',
+    }) as any);
+    const text = inspectPdf(buf).text.replace(/\s+/g, ' ');
+    assert.match(text, /Fora do estilo escolhido/);
+    assert.doesNotMatch(text, /Combina com parte dos estilos escolhidos/);
+  });
+
   it('DEV-460: aviso usa a previsão salva, não a data legada ou o centro de outra janela', async () => {
     assertPdfOfflineHarnessReady();
     const analysis = {
