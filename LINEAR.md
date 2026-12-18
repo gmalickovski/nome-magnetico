@@ -1,6 +1,8 @@
 # LINEAR.md
 
-Regras de execução no Linear para o Nome Magnético. Linear guarda o próximo passo; o detalhe de arquitetura fica em `docs/`.
+Regras de execução no Linear para o Nome Magnético.
+
+**Workflow vigente:** ideia e plano ficam no **Notion** (porta de entrada, arquitetura do produto e da marca linkada no `AGENTS.md`); o Linear entra só quando o plano aprovado for dividido em implementação de verdade. Quem implementa lê o Notion, divide em issues aqui e linka os dois lados, sem copiar o manual inteiro para a issue. Papéis: Guilherme decide, Cláudia valida metodologia, Farofa marketing/UX/operação, Cleiton implementação.
 
 ## Playbooks Studio MLK <!-- pragma: allowlist secret -->
 
@@ -13,7 +15,7 @@ Um time Linear: **Desenvolvimento** (`DEV-*`). FE/BE = labels `area:frontend` / 
 ## Workflow de Branches e PRs (obrigatório)
 
 - **Nunca trabalhar diretamente na `main` local**.
-- Sempre criar a issue correspondente no Linear antes de codificar.
+- Criar a issue correspondente no Linear antes de codificar implementação. Exceção: manutenção só de documentação/instruções autorizada explicitamente pelo Guilherme pode ir em branch `docs/...` com PR, sem issue nova, registrando a autorização no PR.
 - Criar branch dedicada no padrão `linear/dev-<numero>-<slug>` (ex: `linear/dev-108-landing-hero-redesign`).
 - Todo trabalho é entregue via Pull Request (PR) com referência à issue (`DEV-XXX`), descrição dos critérios atendidos e validações técnicas executadas (`npx astro check`, `npm run build`).
 - Merge na `main` somente após revisão e aprovação do PR.

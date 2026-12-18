@@ -10,4 +10,6 @@ Esta pasta é o repositório centralizado de todo o conhecimento técnico e oper
 - `snippets/` - Trechos de código fundamentais e repetitivos (Componentes React, padrões Astro, hooks) isolados e testados para acelerar o desenvolvimento de novas features e páginas.
 - `devops/` - Comandos vitais, guias de deploy, rollback, CI/CD, monitoramento e configuração de servidores (PM2, Nginx). Host admin: [`devops/admin-host-nginx.md`](devops/admin-host-nginx.md). Importação HQ → promoções: [`devops/import-hq-promotions.md`](devops/import-hq-promotions.md).
 
+> **Fonte vigente:** produto, marca, copy/visual e workflow vivem no Notion (links no `AGENTS.md` da raiz). Esta pasta guarda o detalhe técnico do código atual; em conflito de produto/marca, vale o Notion.
+
 > **Atenção aos agentes IA:** Esta estrutura é obrigatória. Nunca deixe arquivos `.md` soltos na raiz da pasta `docs/`. Sempre categorize de acordo com a taxonomia acima. Se estiver documentando uma integração complexa, use `architecture/`. Se for um guia de como realizar algo passo-a-passo, use `sops/`.

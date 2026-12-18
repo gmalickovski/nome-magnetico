@@ -145,3 +145,19 @@ We reject the drop-shadows of 2014. Elevation in this system is achieved through
 * **Don't use sharp corners:** Every interactive element must respect the `rounded-2xl` or `rounded-full` rule to maintain the "holistic" and "organic" feel.
 
 * **Don't clutter:** If more than 5 elements are competing for attention, increase the spacing scale or move content to a "nested" surface.
+
+---
+
+## 7. Product Color Extension (18/12/2026, proposal)
+
+The Celestial Alchemist base above stays canonical: dark base, gold primary, purple secondary, Cinzel + Inter, official logo, breathing room, pill buttons. Product color is an accent layer only — keyword, badge, icon, short gradient, soft card tint — never a full page background or body text color.
+
+| Product | Accent | Deep tint | Notes |
+|---|---|---|---|
+| Harmonização Magnética | `#D4AF37` gold | `#2A2110` | Brand signature; paths share it |
+| Meu Ciclo | `#A78BFA`, gradient `#7C3AED → #A78BFA` | `#2A1B4A` | VibraWeb purple heritage, harmonized with Mystical Purple above |
+| Mapa Magnético | Multicolor by life area: gold, purple, magenta `#E879C6`, coral `#FB923C`, turquoise `#2DD4BF`, blue `#60A5FA`, green `#4ADE80` | dark base | Area-to-color mapping pending Cláudia; headline and CTA stay gold |
+| Nome Magnético Pro | Petrol `#2A9D8F`, button `#0F766E` | `#12312E` | Sober B2B; graphite alternative pending decision |
+| Análise gratuita | Light gold `#E8C84A` | `#2A2110` | Entry point |
+
+Suggested code tokens (proposal): `--nm-base`, `--nm-gold`, `--produto-harmonizacao`, `--produto-ciclo`, `--produto-mapa-*`, `--produto-pro`. Full merged design system, components, examples and agent checklist: Notion, linked from `AGENTS.md`. Copy per page/section: "Copy e direção visual das páginas" in Notion.

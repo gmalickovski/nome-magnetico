@@ -1,6 +1,6 @@
 # Arquitetura e regras detalhadas — Nome Magnético
 
-Documento de referência para agentes e devs. Entrada rápida: [`AGENTS.md`](../AGENTS.md) na raiz. Referência canônica extendida (numerologia, banco, admin, componentes): [`CLAUDE.md`](../CLAUDE.md).
+Documento técnico do código atual. Entrada rápida: [`AGENTS.md`](../AGENTS.md). Produto, marca e workflow vigentes: Notion (links no `AGENTS.md`). Referência técnica extendida: [`CLAUDE.md`](../CLAUDE.md).
 
 ---
 
@@ -45,7 +45,7 @@ React component -> /api/* -> Astro API route -> backend/service -> Supabase/IA
 
 Seguir `DESIGN.md` e o tema "The Celestial Alchemist".
 
-- Fundo base: `#131313`.
+- Fundo base: `#131313` (base de marca `#111111` no Notion). Cor de produto é destaque sobre essa base, nunca fundo inteiro: Harmonização dourado, Meu Ciclo roxo, Mapa multicolorido por área, Pro petróleo, análise gratuita dourado claro. Tokens e regras: `DESIGN.md` seção 7 e design system mesclado no Notion.
 - Texto claro: usar `#e5e2e1`, nunca branco puro.
 - Dourado primario: `#f2ca50` e `#d4af37`.
 - Roxo mistico/focus: `#d7c6ff` e `#bea5ff`.
@@ -85,15 +85,11 @@ Tabelas de conversão, faixas de score e compatibilidade Expressão × Destino: 
 
 ## Produtos
 
-```ts
-type ProductType = 'nome_social' | 'nome_bebe' | 'nome_empresa'
-```
+Publicamente, o produto implementado é a **Harmonização Magnética** (Meu nome atual, Nome artístico, Nome do bebê) sobre o tipo interno `nome_social`, com motor, painel e PDF próprios por caminho. "Nome Social" é só termo interno/legado. Nome da empresa não existe como produto e não se anuncia; tipos antigos ficam só para análises legadas.
 
-- `nome_social`: produto principal; analisa nome de nascimento e data, calcula numeros, triangulos, bloqueios, licoes karmicas, tendencias e sugestoes.
-- `nome_bebe`: avalia candidatos com sobrenome e data do bebe.
-- `nome_empresa`: avalia candidatos considerando socio principal e data de fundacao opcional.
-- Modelo comercial: pagamento unico por ciclo de 30 dias, nao recorrente.
-- Produto e self-service: usar "Acesso imediato", "Analise na hora", "voce mesmo faz sua analise". Nao usar promessa de entrega manual ou revisao individual.
+Arquitetura aprovada no Notion, ainda não implementada: Análise gratuita (diagnóstico), Mapa Magnético (avulso, em breve), Meu Ciclo (assinatura em piloto) e Nome Magnético Pro (B2B), com ambientes Minha área × Área profissional e regra de login por acessos ativos. Detalhe, fronteiras, preços registrados e ordem de implementação: página de arquitetura no Notion.
+
+Modelo comercial atual: pagamento único por ciclo de 30 dias, self-service ("Acesso imediato"), sem promessa de entrega manual ou revisão individual.
 
 ## Bot Suporte
 
@@ -177,15 +173,7 @@ Smoke interno (sem link no menu): `/app/sentry-test` para admin, ou `POST /api/i
 - Guia completo: `DEPLOY.md`.
 - Antes de deploy, validar build/type-check quando a mudanca tiver impacto tecnico.
 
-Fluxo pratico atual:
-
-```bash
-git add .
-git commit -m "tipo: resumo da mudanca"
-git push origin main
-git tag vX.Y.Z
-git push origin vX.Y.Z
-```
+Fluxo vigente: branch `linear/dev-XXX-slug` → PR em rascunho → revisão → OK explícito do Guilherme → merge na `main` (CI roda, **sem deploy**) → tag `vX.Y.Z` somente com autorização de release → deploy. Ver `LINEAR.md`, `DEPLOY.md` e a skill `deploy-nome-magnetico`.
 
 ## Documentacao
 
