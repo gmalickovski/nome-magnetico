@@ -35,7 +35,7 @@ const hasAnyPaidAccess =
 const isLocked = !hasAnyPaidAccess && !hasPaidAnalysisHistory;
 ---
 
-<AppLayout title="Minhas Análises" noPadding mobileFullViewport showMobileAnalysisCta={!isLocked && hasAnyPaidAccess}>
+<AppLayout nativeNavigation title="Minhas Análises" noPadding mobileFullViewport showMobileAnalysisCta={!isLocked && hasAnyPaidAccess}>
   {!isLocked && hasAnyPaidAccess && (
     <a
       slot="header-actions"

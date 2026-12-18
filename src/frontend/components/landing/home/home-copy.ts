@@ -113,13 +113,13 @@ export const HOME_COPY = {
         number: '02',
         title: 'Compare nomes já filtrados', // [TEXTO]
         description:
-          'No Nome Social, Principal é a sugestão escolhida para o seu perfil. Ela aparece primeiro. Maior nota indica a opção com a pontuação mais alta, que pode ser outra. Quer mais opções? Gere novas ou teste os nomes que você mesmo imaginou.', // [TEXTO]
+          'Quando encontra nomes que passam pelos filtros, o chat mostra as sugestões para você comparar. Veja um exemplo com três opções. A marcada como Principal é a que mais combina com o seu perfil e aparece primeiro. A marcada como Maior nota é a de pontuação mais alta no cálculo e pode ser outra. Quer mais opções? Gere novas ou teste os nomes que você imaginou.', // [TEXTO]
       },
       {
         number: '03',
         title: 'Baixe o relatório em PDF', // [TEXTO]
         description:
-          'Leve o Triângulo da Vida, o arquétipo, a leitura dos 5 números principais, a comparação antes × depois e o guia prático para usar no dia a dia.', // [TEXTO]
+          'O relatório completo abre com um resumo de uma página: a nota, os bloqueios e os 5 números antes e depois. Em seguida vêm o Triângulo da Vida, o arquétipo e o guia prático para usar o nome no dia a dia.', // [TEXTO]
       },
     ],
   },
@@ -201,7 +201,7 @@ export const HOME_COPY = {
     sideEyebrow: 'O que chega no seu e-mail', // [TEXTO]
     sideTitle: 'Seu PDF gratuito, página por página', // [TEXTO]
     sideDescription:
-      'Capa, o mapa do seu nome em 1 página e a leitura de como você está hoje, no mesmo layout do relatório completo.', // [TEXTO]
+      'A capa, um resumo com a nota e os 5 números do seu nome e a leitura de como você está hoje. O layout é o mesmo do relatório completo.', // [TEXTO]
   },
 
   // [TEXTO] Item extra da Seção 8 — Usos do nome (palco e redes)

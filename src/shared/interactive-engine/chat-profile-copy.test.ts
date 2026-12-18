@@ -89,6 +89,43 @@ describe('chat-profile-copy · palpite e pós-escolha', () => {
     assert.doesNotMatch(t, /carreira/);
   });
 
+  it('DEV-505: retrato Social usa o rótulo da escolha, não os usos sugeridos pelo cálculo', () => {
+    const t = buildProfilePalpiteText({
+      nomeCompleto: 'Aurora das Flores',
+      areaFoco: null,
+      ondeAssina: ['identidade_registro', 'rotina_trabalho'],
+      ondeAssinaRaw: ['email_cartao'],
+      sobrenomesObrigatorios: ['Flores'],
+    });
+    assert.match(t, /aparece principalmente em e-mails e cartões/);
+    assert.match(t, /Quer manter Flores/);
+    assert.doesNotMatch(t, /documentos|propostas|carreira|Prefere não usar/);
+  });
+
+  it('DEV-505: retrato Artístico distingue pedido de mudança, restrições e usos respondidos', () => {
+    const comum = { areaArtistica: 'cantor', generoPersona: 'masculino', detalheArtistico: ['pop'] };
+    const next = buildProfilePalpiteText({
+      nomeCompleto: 'Álvaro do Jardim', areaFoco: null,
+      artistico: { ...comum, tipoNomeArtistico: 'proximo', nomeUso: 'Ari',
+        preferenciasAssinatura: ['manter_primeiro_nome', 'sem_acento'],
+        sobrenomesReferencia: ['Jardim'], outrosUsos: ['contratos'] },
+    });
+    assert.match(next, /cantor de pop/);
+    assert.match(next, /manter o primeiro nome/);
+    assert.match(next, /grafia sem acento/);
+    assert.match(next, /usar o nome em contratos/);
+    assert.doesNotMatch(next, /cantor ou cantora|documentos/);
+    const novo = buildProfilePalpiteText({
+      nomeCompleto: 'Luna do Jardim', areaFoco: null,
+      artistico: { tipoNomeArtistico: 'diferente', areaArtistica: 'dj_produtor',
+        generoPersona: 'feminino', nomeUso: 'Lu', outrosUsos: ['empresa_cnpj', 'documentos'] },
+    });
+    assert.match(novo, /DJ e produtora musical/);
+    assert.match(novo, /Hoje, te chamam de Lu/);
+    assert.match(novo, /empresa ou CNPJ e documentos/);
+    assert.doesNotMatch(novo, /contratos|primeiro nome/);
+  });
+
   it('pós-escolha usa só números do motor nos painéis', () => {
     const birth = buildBirthNamePanel('Guilherme Malickovski Correa', '14/02/1990');
     const chosen = buildBirthNamePanel('Guilherme Málickovski', '14/02/1990');

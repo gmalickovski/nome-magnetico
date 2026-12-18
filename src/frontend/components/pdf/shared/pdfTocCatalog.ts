@@ -130,6 +130,7 @@ export function buildArtisticoTocEntries(): PdfTocEntry[] {
     entry('pdf-artistico-estrela', 'A estrela do nome', 1),
     entry('pdf-artistico-arquetipo', 'O arquétipo do nome', 1),
     entry('pdf-artistico-triangulo', 'Triângulo da Vida e arcano', 1),
+    entry('pdf-artistico-complementares', 'Leituras complementares do nome', 1),
     entry('pdf-artistico-voce', 'Parte 3 · Você e o nome', 0),
     entry('pdf-artistico-opcoes', 'Parte 4 · As opções que você viu', 0),
     entry('pdf-artistico-palco', 'Parte 5 · No palco', 0),
@@ -143,7 +144,7 @@ export function buildArtisticoTocEntries(): PdfTocEntry[] {
 
 /** DEV-359 · Sumário do manual do bebê. */
 export function buildBebeChatTocEntries(
-  options: { dataPrevista?: boolean; jaNasceu?: boolean; harmonizado?: boolean } = {},
+  options: { dataPrevista?: boolean; jaNasceu?: boolean; harmonizado?: boolean; manual?: boolean; familia?: boolean } = {},
 ): PdfTocEntry[] {
   const entry = (id: string, title: string, level: 0 | 1 | 2 | 3): PdfTocEntry => ({ id, title, level });
   return [
@@ -152,13 +153,13 @@ export function buildBebeChatTocEntries(
     entry('pdf-bebe-estrela', 'A estrela do nome', 1),
     entry('pdf-bebe-parte2', 'Parte 2 · O nome', 0),
     ...(options.dataPrevista ? [entry('pdf-bebe-dias', 'Os dias possíveis do parto', 1)] : []),
-    entry('pdf-bebe-familia', 'A família e o nome', 1),
+    ...(options.familia === false ? [] : [entry('pdf-bebe-familia', 'A família e o nome', 1)]),
     ...(!options.harmonizado ? [entry('pdf-bebe-triangulo', 'Triângulo da Vida do nome', 1)] : []),
     entry('pdf-bebe-temperamento', 'Arcano e arquétipo: o lado emocional', 2),
     entry('pdf-bebe-arcano-numeros', 'O arcano e os números do bebê', 2),
     entry('pdf-bebe-parte3', 'Parte 3 · Entender o bebê', 0),
     ...(options.harmonizado
-      ? [entry('pdf-bebe-harmonizacao', 'Harmonização do nome', 0), entry('pdf-bebe-harmonizado', 'O nome harmonizado', 1), entry('pdf-bebe-triangulo', 'Triângulo da Vida do nome harmonizado', 2)]
+      ? [entry('pdf-bebe-harmonizacao', options.manual ? 'Comparação com o nome testado' : 'Harmonização do nome', 0), entry('pdf-bebe-harmonizado', options.manual ? 'O nome testado' : 'O nome harmonizado', 1), entry('pdf-bebe-triangulo', options.manual ? 'Triângulo da Vida do nome testado' : 'Triângulo da Vida do nome harmonizado', 2)]
       : []),
     entry('pdf-bebe-parte4', 'Parte 4 · Crescer juntos', 0),
     entry('pdf-bebe-cores', 'As cores do bebê', 1),

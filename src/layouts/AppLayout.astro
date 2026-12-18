@@ -27,6 +27,8 @@ export interface Props {
   /** Oculta o header desktop padrão quando a página usa header integrado próprio (ex.: chat). */
   hideDesktopHeader?: boolean;
   showMobileAnalysisCta?: boolean;
+  /** Evita reaproveitar DOM/histórico entre Dashboard e lista de análises. */
+  nativeNavigation?: boolean;
 }
 
 const {
@@ -36,6 +38,7 @@ const {
   mobileFullViewport = false,
   hideDesktopHeader = false,
   showMobileAnalysisCta = false,
+  nativeNavigation = false,
 } = Astro.props;
 
 const user = Astro.locals.user;
@@ -128,7 +131,7 @@ const sidebarItems: ShellNavItem[] = [
 
 <BaseLayout title={title} description={description} noIndex={true}>
   {!isAdmin && <SatisfactionSurvey person={user.id} />}
-  <ClientRouter slot="head" fallback="swap" />
+  {!nativeNavigation && <ClientRouter slot="head" fallback="swap" />}
   <script is:inline define:vars={{ analyticsUserId: isAdmin ? '' : user.id }}>
     function identifyNmUser() {
       if (!analyticsUserId) return;

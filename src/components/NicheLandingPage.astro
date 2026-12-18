@@ -51,7 +51,7 @@ const heroGlowClass = isBebe
   <script type="application/ld+json" set:html={JSON.stringify(ssr.schemaProduct)} />
   <script type="application/ld+json" set:html={JSON.stringify(ssr.schemaFaq)} />
 
-  <LandingHeader client:load />
+  <LandingHeader client:load isLoggedIn={ssr.isLoggedIn} analysisHref={copy.ctaHref} />
 
   <main class="bg-[#111111]">
     {/* Seção 1: Hero SSR + DeviceFrame both + ChatScene */}

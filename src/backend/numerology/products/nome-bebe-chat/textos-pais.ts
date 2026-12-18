@@ -340,6 +340,7 @@ export const QUALIDADE_LICAO_BEBE: Record<number, string> = {
   6: 'cuidado tranquilo em família (6)',
   7: 'escuta calma e reflexão (7)',
   8: 'confiança para conquistar com equilíbrio (8)',
+  9: 'compreensão e empatia pelo que os outros sentem (9)',
 };
 
 export interface PronomeBebeInfo {

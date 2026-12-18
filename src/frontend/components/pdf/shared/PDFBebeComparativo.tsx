@@ -30,10 +30,12 @@ const listaBloqueios = (a: AvaliacaoCandidato) =>
 export function PDFBebeComparativo({
   registrado,
   harmonizado,
+  manual = false,
   tema,
 }: {
   registrado: AvaliacaoCandidato;
   harmonizado: AvaliacaoCandidato;
+  manual?: boolean;
   tema: TemaComparativo;
 }) {
   const linhas: Array<[string, string, string]> = [
@@ -64,7 +66,7 @@ export function PDFBebeComparativo({
           scoreNascimento={registrado.score}
           scoreHarmonizado={harmonizado.score}
           rotuloNascimento="Registrado"
-          rotuloHarmonizado="Harmonizado"
+          rotuloHarmonizado={manual ? 'Testado' : 'Harmonizado'}
           svgWidth={420}
         />
       </View>
@@ -73,7 +75,7 @@ export function PDFBebeComparativo({
         <View style={{ flexDirection: 'row', paddingBottom: 5 }}>
           <Text style={{ ...cabecalho, width: 150 }}>O que olhar</Text>
           <Text style={{ ...cabecalho, flex: 1 }}>Registrado</Text>
-          <Text style={{ ...cabecalho, flex: 1 }}>Harmonizado</Text>
+          <Text style={{ ...cabecalho, flex: 1 }}>{manual ? 'Testado' : 'Harmonizado'}</Text>
         </View>
         {linhas.map(([rotulo, antes, depois]) => (
           <View key={rotulo} style={{ flexDirection: 'row', borderTopWidth: 0.8, borderTopColor: tema.linha, paddingVertical: 3 }}>
@@ -89,8 +91,9 @@ export function PDFBebeComparativo({
       <View style={{ backgroundColor: tema.suave, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8 }} wrap={false}>
         <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10.5, color: tema.tinta, marginBottom: 3 }}>O que não muda</Text>
         <Text style={{ ...celula, lineHeight: 1.4 }}>
-          O registro, a data de nascimento e o Destino {harmonizado.destino}. O nome harmonizado é a forma que a família escolheu
-          para usar e apresentar o nome.
+          O registro, a data de nascimento e o Destino {harmonizado.destino}. {manual
+            ? 'A grafia testada serve só para comparação.'
+            : 'O nome harmonizado é a forma que a família escolheu para usar e apresentar o nome.'}
         </Text>
       </View>
     </View>

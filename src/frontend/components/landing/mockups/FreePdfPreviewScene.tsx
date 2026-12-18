@@ -12,7 +12,7 @@ const STEPS: ReadonlyArray<TimelineStep<FreePdfAction>> = [
 
 const PAGES: Record<FreePdfAction, { n: 1 | 2 | 3; label: string }> = {
   page_1: { n: 1, label: 'Capa' },
-  page_2: { n: 2, label: 'Seu mapa em 1 página' },
+  page_2: { n: 2, label: 'Resumo do seu nome' },
   page_3: { n: 3, label: 'Parte 1 · Você hoje' },
 };
 
@@ -84,7 +84,7 @@ export function FreePdfPreviewScene({
       className={className}
       srSummary={
         srSummary ??
-        'Prévia do PDF gratuito: capa, mapa do nome em uma página e a leitura da sua situação de hoje.'
+        'Prévia do PDF gratuito: capa, resumo do seu nome e a leitura de como você está hoje.'
       }
     />
   );

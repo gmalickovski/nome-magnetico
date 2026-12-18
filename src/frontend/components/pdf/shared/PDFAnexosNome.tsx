@@ -1,3 +1,4 @@
+import { montarFasesDoTrianguloVida, selecionarFasesDaCarreira } from '../../../../shared/fases-triangulo-vida';
 import { textoArcanoNoPdf } from './pdfTextoArcano';
 import type { ReactNode } from 'react';
 /**
@@ -86,35 +87,33 @@ function Cabecalho({ titulo, rotulo, tema, nomeCabecalho }: { titulo: string; ro
 function Ciclos({ triangulo, tema, contexto }: { triangulo: Triangulo; tema: TemaAnexos; contexto: 'bebe' | 'artista' }) {
   const pares = triangulo.arcanosDePassagem ?? [];
   if (pares.length === 0) return null;
-  const dur = 90 / pares.length;
   const atual = triangulo.arcanoAtual?.indice ?? 0;
+  const fases = montarFasesDoTrianguloVida(pares, atual);
   // No bebê, as fases até a adolescência; no artista, a fase atual e as duas seguintes.
-  const mostrar = contexto === 'bebe'
-    ? pares.map((n, i) => ({ n, i })).filter(({ i }) => i * dur < 21)
-    : pares.map((n, i) => ({ n, i })).filter(({ i }) => i >= atual && i < atual + 3);
+  const mostrar = contexto === 'bebe' ? fases.filter(fase => fase.noCrescimento) : selecionarFasesDaCarreira(fases, atual);
   return (
     <View>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
-        {pares.map((n, i) => (
+        {fases.map(({ numero: n, indice: i, idadeInicio, idadeFim }) => (
           <View
             key={`${i}-${n}`}
             style={{ width: 46, borderRadius: 8, paddingVertical: 4, alignItems: 'center', backgroundColor: contexto === 'artista' && i === atual ? tema.destaque : '#FFFFFF' }}
           >
             <Text style={{ fontFamily: TITLE_FONT, fontSize: 12, color: contexto === 'artista' && i === atual ? '#FFFFFF' : tema.tinta }}>{n}</Text>
             <Text style={{ fontFamily: BODY_FONT, fontSize: 8, color: contexto === 'artista' && i === atual ? '#FFFFFF' : tema.apagado }}>
-              {Math.round(i * dur)}–{Math.round((i + 1) * dur)}
+              {idadeInicio}–{idadeFim}
             </Text>
           </View>
         ))}
       </View>
-      {mostrar.map(({ n, i }) => (
+      {mostrar.map(({ numero: n, indice: i, idadeInicio, idadeFim }) => (
         <CartaoArcano
           key={`c-${i}`}
           numero={n}
           tema={tema}
           contexto={contexto}
           passagem
-          rotulo={`${contexto === 'bebe' ? 'Fase' : i === atual ? 'Fase atual' : 'Próxima fase'} · dos ${Math.round(i * dur)} aos ${Math.round((i + 1) * dur)} anos, aproximadamente`}
+          rotulo={`${contexto === 'bebe' ? 'Fase' : i === atual ? 'Fase atual' : 'Próxima fase'} · dos ${idadeInicio} aos ${idadeFim} anos, aproximadamente`}
         />
       ))}
     </View>

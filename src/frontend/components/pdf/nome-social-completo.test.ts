@@ -96,6 +96,10 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
     previous = page;
   }
 
+  const pratica = pages[anchors['pdf-treino'] - 1];
+  assert.match(pratica, /não muda a nota/);
+  assert.match(pratica, /acentos da grafia.*linha reta ou levemente ascendente.*conjunto visualmente equilibrado/);
+  assert.doesNotMatch(pages[anchors['pdf-guia'] - 1], /conjunto visualmente equilibrado/);
   assert.doesNotMatch(pages.join(' '), /Vida e complementares|\bo homem\b|O arcado do Carro/i);
   assert.match(pages[anchors['pdf-ranking'] - 1], /A nota é uma referência. As opções são válidas/);
   const principal = pages.slice(anchors['pdf-ranking'] - 1, anchors['pdf-anexos'] - 1).join(' ');
@@ -195,4 +199,40 @@ it('remove somente o cabeçalho genérico e preserva o subtítulo escrito na con
     `### O Nome como Instrumento de Identidade\n\n${corpo}`,
   );
   assert.equal(extrairEncerramento('## Conclusão\n\n'), null);
+});
+
+it('mantém a leitura completa e descreve sem mudança a assinatura de mesma grafia', async () => {
+  const nascimento = 'Marina Duarte';
+  for (const [escolhido, mesmaGrafia] of [[nascimento, true], ['Marina Duatre', false]] as const) {
+    const analysis = {
+      nome_completo: nascimento, data_nascimento: '1990-07-20',
+      created_at: '2026-12-17T00:00:00Z', nome_harmonizado: escolhido,
+      product_type: 'nome_social', is_free: false, status: 'complete', score_version: 'v3',
+      frequencias_numeros: { ranking: { nomeNascimento: nascimento, dataNascimento: '20/07/1990' }, selectedNomeSocial: escolhido },
+      analise_texto: '## 2. CONCLUSÃO\nConclusão fictícia.',
+    };
+    const pdf = await renderProductPdfBuffer(NomeSocialPDF, {
+      analysis: analysis as unknown as ProductPDFProps['analysis'], magneticNames: [], userName: 'Marina',
+    }, PDF_TOC_ANCHOR_IDS.nome_social);
+    const doc = spawnSync('pdftotext', ['-layout', '-', '-'], { input: pdf, encoding: 'utf8' });
+    assert.equal(doc.status, 0, doc.stderr);
+    const text = doc.stdout.replace(/\s+/g, ' ');
+    for (const topic of ['Folha de treino de assinatura', 'Ciclos do nome', 'Arcanos de Transição', 'Todos os arcanos do mapa']) {
+      assert.ok(text.includes(topic), topic);
+    }
+    if (mesmaGrafia) {
+      assert.match(text, /o que permanece igual no cálculo e o que merece atenção na leitura de Marina Duarte/);
+      assert.doesNotMatch(text, /quando você passa a assinar Marina Duarte/);
+      assert.match(text, /A coluna da direita explica cada item no dia a dia/);
+      assert.match(text, /os triângulos e o campo kármico mantêm os mesmos cálculos/);
+      assert.match(text, /o Triângulo da Vida também mantém o mesmo cálculo/);
+      assert.doesNotMatch(text, /A mudança (?:acontece nos triângulos|organiza o Triângulo da Vida)/);
+    } else {
+      assert.match(text, /quando você passa a assinar Marina Duatre/);
+      assert.match(text, /o que a mudança representa no dia a dia/);
+      assert.match(text, /A mudança acontece nos triângulos e no campo kármico/);
+      assert.match(text, /A mudança organiza o Triângulo da Vida/);
+      assert.doesNotMatch(text, /Como a grafia escolhida é a mesma/);
+    }
+  }
 });

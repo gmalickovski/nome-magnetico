@@ -173,6 +173,15 @@ describe('DEV-304 · preferências estruturais da entrevista vêm primeiro', () 
     assert.ok(atende(r.melhorNome!), r.melhorNome!.nomeCompleto);
     // A vitrine inicial traz até 6 opções e a de maior nota está sempre nela.
     const vitrine = [r.melhorNome!, ...r.top3];
+    assert.ok(r.nomesCandidatos.length > 0);
+    assert.ok(r.nomesCandidatos.every((c) => atende(c) && c.score >= 70 && !c.temBloqueio));
+    const outra = analisarNomesSocial([], nome, data, {
+      sobrenomesObrigatorios: ['Teixeira'],
+      sobrenomesExcluidos: ['Moreira', 'Lima'],
+      nomesExcluidos: vitrine.map((c) => c.nomeCompleto),
+    });
+    assert.ok(outra.nomesCandidatos.every((c) => atende(c) && c.score >= 70 && !c.temBloqueio));
+    assert.ok(outra.nomesCandidatos.every((c) => !vitrine.some((v) => v.nomeCompleto === c.nomeCompleto)));
     assert.ok(vitrine.length <= 6);
     assert.equal(Math.max(...vitrine.map((c) => c.score)), Math.max(...r.nomesCandidatos.map((c) => c.score)));
   });

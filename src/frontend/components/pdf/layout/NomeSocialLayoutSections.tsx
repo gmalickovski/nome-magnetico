@@ -500,6 +500,7 @@ export function PDFResumoNomeSocial(props: NomeSocialSharedLayoutProps) {
 export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
   const {
     nomeParaExibir,
+    isDifferentName,
     cincoNumNasc,
     scoreNasc,
     scoreSocial,
@@ -611,7 +612,9 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
         <View style={{ marginBottom: 10 }}>
           <H1 theme={theme}>O veredito</H1>
           <P theme={theme} size={9.5}>
-            Em uma página: o que melhora, o que continua igual e o que pede atenção quando você passa a assinar {nomeParaExibir}.
+            {isDifferentName
+              ? `Em uma página: o que melhora, o que continua igual e o que pede atenção quando você passa a assinar ${nomeParaExibir}.`
+              : `Em uma página: o que permanece igual no cálculo e o que merece atenção na leitura de ${nomeParaExibir}.`}
           </P>
         </View>
 
@@ -718,7 +721,9 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
           <H3 theme={theme}>O que muda para você</H3>
           <H2 theme={theme}>Antes e depois, item por item</H2>
           <P theme={theme} size={9}>
-            Uma linha por item. A coluna da direita resume, em uma frase, o que a mudança representa no dia a dia.
+            {isDifferentName
+              ? 'Uma linha por item. A coluna da direita resume, em uma frase, o que a mudança representa no dia a dia.'
+              : 'A coluna da direita explica cada item no dia a dia.'}
           </P>
         </View>
 
@@ -883,6 +888,7 @@ export function PDFParte2OQueMuda(props: NomeSocialSharedLayoutProps) {
 export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
   const {
     nomeParaExibir,
+    isDifferentName,
     cincoNumNasc,
     cincoNumSocial,
     arquetipoNasc,
@@ -969,7 +975,9 @@ export function PDFParte3NomeNovo(props: NomeSocialSharedLayoutProps) {
         ) : (
           <Card theme={theme} alt style={{ marginBottom: 6 }}>
             <P theme={theme} size={8.5}>
-              Todos os quatro números variáveis mantiveram o mesmo valor do nome de nascimento. A mudança acontece nos triângulos e no campo kármico.
+              {isDifferentName
+                ? 'Todos os quatro números variáveis mantiveram o mesmo valor do nome de nascimento. A mudança acontece nos triângulos e no campo kármico.'
+                : 'Como a grafia escolhida é a mesma do nome de nascimento, os quatro números variáveis, os triângulos e o campo kármico mantêm os mesmos cálculos.'}
             </P>
           </Card>
         )}

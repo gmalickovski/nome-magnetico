@@ -1,5 +1,6 @@
 import type { LeituraNomeArtistico, MapaArtistico } from '../../../../shared/interactive-engine/ramos/artistico-mapa.js';
 import type { MapaBebe } from '../../../../shared/interactive-engine/ramos/bebe-mapa.js';
+import type { NascimentoArtistico } from '../chat/artistic-suggestions-client.js';
 import type { NomeBebeSelecionado } from '../chat/ChatBabyMapPanel.js';
 import type {
   ChatReadingSummary,
@@ -7,6 +8,8 @@ import type {
   ResultPanelData,
 } from '../chat/chat-types.js';
 import type { HarmonySuggestionCardData } from '../../landing/ProductResultFrame.js';
+
+import type { NomeComparadoNaJanela } from '../../../../backend/numerology/products/nome-bebe-chat/comparacao-janela.js';
 
 export interface SavedAnalysisCandidateRow {
   nome: string;
@@ -40,8 +43,10 @@ export interface SavedAnalysisPanelData {
   /** Análise do bebê: mesmo painel do chat, no lugar dos blocos do nome de adulto. */
   babyMap?: MapaBebe | null;
   babySelected?: NomeBebeSelecionado | null;
-  /** Nome artístico: mesmo painel do chat, sem comparar com o nome civil. */
+  babyWindowCandidates?: NomeComparadoNaJanela[];
+  /** Nome artístico: mesmo painel do chat, com referência civil quando o caminho foi próximo. */
   artisticMap?: MapaArtistico | null;
+  artisticBirth?: NascimentoArtistico | null;
   artisticSelected?: LeituraNomeArtistico | null;
 }
 

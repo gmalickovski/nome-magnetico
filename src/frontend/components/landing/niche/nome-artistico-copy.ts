@@ -8,7 +8,7 @@ import type { NichePageCopy } from './niche-types';
 export const NOME_ARTISTICO_COPY: NichePageCopy = {
   id: 'artistico',
   route: '/nome-artistico',
-  ctaHref: '/app/analise/nome-social?caminho=artistico',
+  ctaHref: '/app/analise/nome-artistico',
   seo: {
     title: 'Nome Artístico pela Numerologia Cabalística',
     description:

@@ -20,18 +20,14 @@ export interface FreeAnalysisMarketingNotifyInput {
   checkoutUrl: string;
 }
 
-/**
- * Opt-in explícito no body (`opt_in === true`): marketing com consentimento registrado.
- * Campo ausente ou `opt_in === false`: envia ao n8n/Brevo com `opt_in: false` e `optInEm: null`
- * para entrar na Lista 16 (transacional/DOI) sem descartar o lead.
- */
+/** Só libera marketing com aceite booleano explícito. O PDF segue no fluxo transacional. */
 export function resolvePublicFreeAnalysisMarketingConsent(
   optInField: unknown,
-): { send: true; optIn: boolean; optInEm: string | null } {
+): { send: true; optIn: true; optInEm: string } | { send: false; optIn: false; optInEm: null } {
   if (optInField === true) {
     return { send: true, optIn: true, optInEm: new Date().toISOString() };
   }
-  return { send: true, optIn: false, optInEm: null };
+  return { send: false, optIn: false, optInEm: null };
 }
 
 export function buildDefaultFreeAnalysisMarketingUrls(

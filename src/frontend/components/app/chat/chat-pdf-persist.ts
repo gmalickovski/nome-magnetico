@@ -56,6 +56,7 @@ function mapBebePersistItem(
     bloqueios: resolveBebeBloqueios(s),
     ...(typeof s.diasBons === 'number' ? { diasBons: s.diasBons } : {}),
     ...(typeof s.diasTotal === 'number' ? { diasTotal: s.diasTotal } : {}),
+    ...(s.origem === 'gerado' && s.provaEstilo ? { provaEstilo: s.provaEstilo } : {}),
     ...(s.sobrenomesOmitidos && s.sobrenomesOmitidos.length > 0 ? { sobrenomesOmitidos: s.sobrenomesOmitidos } : {}),
     grupo,
   };

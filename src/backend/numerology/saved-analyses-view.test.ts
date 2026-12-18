@@ -134,7 +134,8 @@ describe('buildSavedAnalysesItems', () => {
     assert.equal(items[0].id, 'harm-only');
     assert.equal(items[1].id, 'harm-only__birth');
     assert.equal(items[1].isSynthetic, true);
-    assert.equal(items[1].pdfAnalysisId, 'harm-only');
+    assert.equal(items[0].pdfAnalysisId, 'harm-only');
+    assert.equal(items[1].pdfAnalysisId, null);
     assert.equal(items[1].nomeExibido, 'ANA PAULA FERREIRA LIMA');
     assert.equal(items[1].panelData.harmonizedPanel, null);
     assert.equal(items[1].canFavorite, false);
@@ -228,6 +229,20 @@ describe('painel salvo por rota', () => {
     assert.equal(item.panelData.babySelected?.calendario?.length, 29);
   });
 
+  it('DEV-505: ao reabrir Bebê, o piso da janela vem da origem do nome completo', () => {
+    const nome = 'Maria Clara Prado';
+    const perfilChat = { motivo: 'bebe', bebeData: '10/08/2027', bebeSituacao: 'nao_nasceu',
+      bebeDataTipo: 'prevista', bebeNomesPais: ['Maria Clara'] };
+    const manual = { nome, nota: 72, expressao: 1, bloqueios: [], grupo: 'seu' };
+    const curado = { ...manual, grupo: 'menina' };
+    const dias = (seusNomes: unknown[], sugestoes: unknown[]) => montar({
+      selectedNomeSocial: nome, perfilChat, nomesBebe: { escolhido: nome, seusNomes, sugestoes },
+    }, nome, '2027-08-10').panelData.babySelected!.calendario!.filter(dia => dia.status === 'bom').length;
+    assert.equal(dias([manual], []), 22);
+    assert.equal(dias([], [curado]), 0);
+    assert.equal(dias([manual], [curado]), 22);
+  });
+
   it('nome artístico abre o painel artístico e pede o PDF artístico', () => {
     const item = montar(
       {
@@ -250,4 +265,16 @@ describe('painel salvo por rota', () => {
     assert.equal(item.birthName, 'Marina Teste Pereira');
     assert.ok(item.cardData && item.score != null);
   });
+  it('DEV-505: a leitura artística salva não confunde afinidade com a área e relação com o Destino', () => {
+    const item = montar({
+      selectedNomeSocial: 'Guy',
+      ranking: { nomeNascimento: 'Cláudio Monte Vale', dataNascimento: '14/02/1989' },
+      perfilChat: { motivo: 'artistico', areaArtistica: 'cantor' },
+    }, 'Cláudio Monte Vale', '1989-02-14');
+    assert.equal(item.panelData.artisticSelected?.sintonia, 'neutro');
+    assert.equal(item.panelData.artisticSelected?.afinidade.nivel, 'Boa afinidade com a área');
+    assert.equal(item.cardData?.rotuloCompatibilidade, 'Relação neutra com o seu Destino');
+    assert.equal(item.cardData?.afinidadeArea, 'Boa afinidade com a área');
+  });
+
 });

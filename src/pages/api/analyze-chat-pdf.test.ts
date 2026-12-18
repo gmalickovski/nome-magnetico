@@ -10,6 +10,7 @@ let mockHasUsedFreeAnalysis = false;
 let mockCreatedAnalysisId = 'created-free-id-1';
 let createAnalysisCalls = 0;
 let paidAccess = false;
+let mockRecentSocial: Record<string, unknown> | null = null;
 let updates: Record<string, any>[] = [];
 let profileUpdates: Record<string, any>[] = [];
 let socialInputsInserts: Record<string, any>[] = [];
@@ -68,7 +69,7 @@ mock.module('../../backend/db/analyses', {
     updateAnalysis: async (_id: string, value: Record<string, any>) => { updates.push(value); return null; },
     saveMagneticNames: async () => [],
     hasUsedFreeAnalysis: async () => mockHasUsedFreeAnalysis,
-    findRecentNomeSocialAnalysisForPdf: async () => null,
+    findRecentNomeSocialAnalysisForPdf: async () => mockRecentSocial,
     findReusableFreeAnalysisForUser: async () => mockReusableFreeAnalysis,
   },
 });
@@ -99,6 +100,7 @@ const nomeSocialChatSrc = readFileSync(
 describe('analyze chat PDF (sem LLM)', () => {
   beforeEach(() => {
     mockReusableFreeAnalysis = null;
+    mockRecentSocial = null;
     mockHasUsedFreeAnalysis = false;
     mockCreatedAnalysisId = 'free-analysis-123';
     createAnalysisCalls = 0;
@@ -109,6 +111,30 @@ describe('analyze chat PDF (sem LLM)', () => {
     assert.match(analyzeSrc, /isChatPdfChosenSocial/);
     assert.match(analyzeSrc, /findRecentNomeSocialAnalysisForPdf/);
     assert.match(analyzeSrc, /reused:\s*true/);
+  });
+
+  it('não devolve outro PDF apenas porque a grafia escolhida e as opções são iguais', async () => {
+    paidAccess = true;
+    mockRecentSocial = {
+      id: 'historico-recente', data_nascimento: '1990-02-14',
+      frequencias_numeros: { areaFoco: null, perfilChat: { motivo: 'dia_a_dia' }, ranking: {
+        nomeNascimento: 'Ana Vale Silva', dataNascimento: '1990-02-14',
+        nomesCandidatos: [{ nomeCompleto: 'Ana Vale', origem: 'manual' }],
+      } },
+    };
+    const post = (nome: string, date: string) => POST({
+      request: new Request('http://localhost/api/analyze', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ product_type: 'nome_social', nome_completo: nome, data_nascimento: date,
+          nome_social_principal: 'Ana Vale', nome_ja_escolhido: true, ranking_somente_chat: true,
+          nomes_candidatos: ['Ana Vale'], nomes_manuais: ['Ana Vale'], perfil_chat: { motivo: 'dia_a_dia' } }) }),
+      locals: { accessToken: 'token-fixture', user: { id: 'u123', email: 'user@example.invalid', email_confirmed_at: '2026-01-01T00:00:00Z' } },
+    } as any);
+    assert.deepEqual(await (await post('Ana Vale Silva', '14/02/1990')).json(), { analysisId: 'historico-recente', reused: true });
+    assert.equal(createAnalysisCalls, 0);
+    assert.notEqual((await (await post('Ana Vale Silva', '15/02/1990')).json()).analysisId, 'historico-recente');
+    assert.notEqual((await (await post('Ana Prado Silva', '14/02/1990')).json()).analysisId, 'historico-recente');
+    assert.equal(createAnalysisCalls, 2);
+    mockRecentSocial = null;
   });
 
   it('ramo nome escolhido chama buildSelectedSocialSummary antes de generateSocialAnalysis', () => {
@@ -323,4 +349,44 @@ it('DEV-328 persiste perfil_chat, nomes_artisticos e nomes_bebe sem alterar perf
   assert.equal(profileUpdates.length, 0, 'não sobrescreve birth_name/birth_date em profiles no caminho do bebê');
   assert.equal(socialInputsInserts.length, 0, 'não grava social_name_inputs no caminho do bebê');
   assert.ok(savedBebe.frequencias_numeros.ranking.melhorNome, 'mantém melhorNome para caminho bebê');
+});
+
+
+it('DEV-505: exporta cinco ideias da coleta e até cinco testes adicionais só no Bebê', async () => {
+  paidAccess = true;
+  updates = [];
+  const nomes = ['Ana Silva', 'Clara Silva', 'Maria Silva', 'Lia Silva', 'Elisa Silva',
+    'Lua Brisa', 'Clara Rocha', 'Ana Rosa', 'Lia Vale', 'Maria Luz'];
+  const escolhido = nomes[5];
+  const base = {
+    product_type: 'nome_social', nome_completo: escolhido, data_nascimento: '10/08/2027',
+    nome_social_principal: escolhido, nome_ja_escolhido: true, ranking_somente_chat: true,
+    nomes_candidatos: nomes, nomes_manuais: nomes,
+  };
+  const bebe = {
+    perfil_chat: { motivo: 'bebe', bebeSituacao: 'nao_nasceu', bebeDataTipo: 'prevista', bebeData: '10/08/2027' },
+    nomes_bebe: {
+      seusNomes: nomes.map(nome => ({ nome, nota: 63, expressao: 1, bloqueios: ['777'], grupo: 'seu' })),
+      sugestoes: [], janela: { dias: 29, centro: '10/08/2027' }, escolhido,
+    },
+  };
+  const post = (body: unknown) => POST({ request: new Request('http://localhost/api/analyze', {
+    method: 'POST', body: JSON.stringify(body),
+  }), locals: { user: { id: 'fixture-owner', email: 'fixture@example.com' }, accessToken: 'token-fixture' } } as any);
+  assert.equal((await post({ ...base, nomes_manuais: nomes.slice(0, 6) })).status, 400);
+  assert.equal((await post({ ...base, ...bebe, perfil_chat: { motivo: 'artistico' } })).status, 400);
+  assert.equal((await post({ ...base, ...bebe, nomes_manuais: [...nomes, 'Nome Extra'] })).status, 400);
+  assert.equal((await post({ ...base, ...bebe, nomes_manuais: [...nomes.slice(0, 5), 'Nome Extra'] })).status, 400);
+  for (const quantidade of [6, 10]) {
+    updates = [];
+    const recorte = nomes.slice(0, quantidade);
+    const res = await post({ ...base, ...bebe, nomes_manuais: recorte, nomes_candidatos: recorte,
+      nomes_bebe: { ...bebe.nomes_bebe, seusNomes: bebe.nomes_bebe.seusNomes.slice(0, quantidade) } });
+    assert.equal(res.status, 200, await res.text());
+    for (let i = 0; i < 20 && !updates.some(u => u.status === 'complete'); i++) await new Promise<void>(resolve => setImmediate(resolve));
+    const freq = updates.find(u => u.frequencias_numeros?.nomesBebe)?.frequencias_numeros;
+    assert.equal(freq?.nomesBebe.seusNomes.length, quantidade);
+    assert.equal(freq?.nomesBebe.escolhido, escolhido);
+    assert.equal(freq?.ranking.nomesCandidatos.find((c: any) => c.nomeCompleto === escolhido)?.origem, 'manual');
+  }
 });
