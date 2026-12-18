@@ -1,0 +1,100 @@
+---
+name: studio-mlk-nome-magnetico-inicializacao
+description: Inicializa qualquer conversa ou projeto do Nome Magnético (Studio MLK): lê a arquitetura vigente no Notion, entende produtos, ambientes e regras, prepara ambiente de teste/sandbox com credenciais só via 1Password (cofre Nome Magnético Teste) e segue o workflow Notion para ideia/plano e Linear para implementação.
+---
+
+# Inicialização · Nome Magnético
+
+Skill de abertura de sessão do Nome Magnético, para Claude, GPT, Gemini, Farofa ou outro agente. Vale no início de qualquer conversa, projeto, frente ou retomada relacionada ao Nome Magnético — produto, site, marketing, postagens, suporte, implementação ou homologação. Ela prepara o agente e o ambiente antes do trabalho; não substitui as skills específicas de cada área (conteúdo, blog, campanhas, suporte, slate), que entram depois, conforme a tarefa.
+
+Base: skill `studio-mlk-projetos` (iniciar e retomar projetos da Studio MLK) e skill `slate` do repositório (preparação de sessão de código: Linear + forge, branch `linear/`, worktree e PR em rascunho), especializadas aqui para o Nome Magnético e atualizadas para o workflow vigente do Notion (reorganização de 17/12/2026) e para a arquitetura de produto e marca de 18/12/2026.
+
+## 1. Leitura obrigatória inicial
+
+Antes de propor ou executar qualquer coisa, nesta ordem:
+
+1. **Arquitetura vigente** — "Arquitetura do produto e da marca — Nome Magnético": https://app.notion.com/p/43ae245f84b581c38a59d531c422188c
+   Leia primeiro o **resumo geral do sistema** no topo. Abra o manual detalhado só nas seções da tarefa (ficha do produto, página pública, área do cliente, lógica de login, guia de marketing ou de implementação). Em conflito sobre promessa, nomes de produto e linguagem, vale esta página.
+2. **Ficha de marca** — https://app.notion.com/p/430e245f84b581479b9de96522e30305 (marca, visual, tom, CTA; campo "[a preencher]" não se inventa).
+3. **Projeto Nome Magnético** — https://app.notion.com/p/420e245f84b581f68edcfe6725c71c59 (resumo executivo no topo: estado, versão, próximo passo, decisão pendente; log abaixo do resumo).
+4. **Instruções do Notion** — "Como usar o Notion da Studio MLK": https://app.notion.com/p/42be245f84b5811bbc88da571949977c (workflow e papéis vigentes).
+5. Se a tarefa tiver issue, a **issue do Linear** correspondente: estado, critérios de aceite e trabalho já vinculado. Reaproveite issue ativa que cubra a mesma entrega; não duplique.
+6. Se a tarefa envolver código, o `AGENTS.md` e o `LINEAR.md` do repositório, antes de qualquer mudança.
+
+Procurar antes de criar: registro, ideia, tarefa, frente ou issue existente vem antes de qualquer criação nova. Ler resumo e propriedades antes do corpo inteiro.
+
+### Visual: leitura obrigatória quando a tarefa é visual
+
+Se a tarefa envolver página, landing, dashboard, post, peça, criativo ou reestruturação visual, leia também, antes de desenhar ou implementar:
+
+7. **Design system mesclado (fonte visual única)** — https://app.notion.com/p/423e245f84b581df9664c5f2ae1d0759 (princípios, tokens base, tokens por produto com variáveis sugeridas, componentes, regras, exemplos e checklist do agente).
+8. **Copy e direção visual das páginas** — https://app.notion.com/p/43ae245f84b5817fb46eea74ecc3913c (copy pronta por página/seção e onde entra cada visual).
+
+Antes de produzir, **analise a cor do produto em questão** e aplique assim: o design system original continua sendo a base (fundo #111111, dourado #D4AF37 principal, Cinzel + Inter, logo oficial completo, respiro/cards/botões-pílula); as cores por produto entram como **camada de destaque** sobre essa base — palavra-chave, borda, selo, ícone, gradiente curto, fundo suave de card — **nunca fundo inteiro da página** nem texto corrido colorido. Não misture sistema visual de outro projeto; VibraWeb só como herança de pegada/estrutura traduzida para a base dourada/escura.
+
+Paleta resumida (extensão proposta em 18/12/2026, aguardando aprovação de Guilherme/Cláudia nos pontos pendentes do design system):
+
+- **Base:** #111111 fundo, #1A1A1A card, #131313 superfície profunda, dourado #D4AF37 (claro #E8C84A, escuro #B8960E), texto #E5E7EB / #A0A0A0, sucesso #10B981, erro #FF6B6B. Vermelho antigo #923733 proibido; branco puro no logo proibido.
+- **Harmonização Magnética:** dourado #D4AF37, profundo #2A2110, botão dourado com texto #111111. Caminhos sem cores próprias concorrentes.
+- **Meu Ciclo:** roxo #A78BFA, botão/gradiente #7C3AED → #A78BFA, profundo #2A1B4A. Família roxa harmonizada com o roxo já existente #C084FC (destaque espiritual pontual fora do ciclo) — não criar roxo concorrente.
+- **Mapa Magnético:** multicolorido controlado por área sobre base escura (dourado, roxo, magenta #E879C6, coral #FB923C, turquesa #2DD4BF, azul #60A5FA, verde #4ADE80); correspondência cor × área é proposta para a Cláudia fechar. Headline e CTA continuam dourados.
+- **Nome Magnético Pro:** petróleo #2A9D8F, botão #0F766E, profundo #12312E, grafite de apoio; alternativa grafite puro com dourado ainda em decisão.
+- **Análise gratuita:** dourado claro #E8C84A, profundo #2A2110.
+
+Confira o checklist rápido no fim do design system antes de entregar qualquer peça ou página.
+
+## 2. O produto, em resumo
+
+Promessa central: **"Seu nome pode estar travando seu potencial. Harmonize e atraia coisas boas."** Bio vigente: "Seu nome pode estar travando seu potencial 🧲 / Harmonize e atraia coisas boas / 👇 Análise gratuita do seu nome" (Instagram e Facebook trocados em 18/12/2026; Threads pendente, sem pressa).
+
+Uma promessa em quatro momentos, sem canibalização — um verbo e uma pergunta por produto:
+
+- **Análise gratuita — Descobrir.** Diagnóstico/porta de entrada: o nome ajuda ou trava? Não entrega a harmonização completa.
+- **Harmonização Magnética — Agir.** Harmonizar ou criar um nome: **Meu nome atual**, **Nome artístico**, **Nome do bebê**. Nome da empresa é só futuro: **não anunciar, não vender e não postar** enquanto não existir. "Nome Social" está aposentado como rótulo público (vira "Meu nome atual"); continua só como termo interno/metodologia. Preço registrado da harmonização avulsa: **R$ 98**.
+- **Mapa Magnético — Conhecer.** Mapa Cabalístico Completo, avulso, retrato completo do momento; não muda o nome nem acompanha mês a mês. Em breve/lista de espera até o motor estar unificado e testado. Preço em aberto — não inventar.
+- **Meu Ciclo — Acompanhar.** Assinatura de ano/mês/dia pessoal e dias favoráveis; não substitui mapa nem harmonização. Piloto fechado e pago na virada do ano; produção aberta só se o segundo ciclo provar retenção (decisão em fevereiro/2027). **R$ 24,90/mês é hipótese do piloto**, não preço fixo.
+- **Nome Magnético Pro — Atender.** Profissional, para numerólogos/terapeutas/consultores: harmonização + mapa, personalização/white-label, créditos e MCP futuros. Público B2B, página própria, fora da home de consumidor. Reaproveita a estrutura e a aparência do VibraWeb como página nova da área profissional. Preço em aberto — não inventar.
+
+Jornada: Descobrir (gratuita) → Conhecer (Mapa) ou Agir (Harmonização) → Acompanhar (Meu Ciclo). Pro é canal separado.
+
+**Ambientes da conta.** Uma conta, dois ambientes: **Minha área** (pessoal) e **Área profissional** (Pro). Regra de login: a cada login o sistema analisa os acessos ativos — só Pro abre direto a Área profissional; só produto pessoal (Meu Ciclo, Harmonização e/ou Mapa) abre direto a Minha área; os dois lados ativos abrem pop-up/tela com cards para escolher o ambiente daquele momento; nenhum lado cai na Minha área em descoberta. Com os dois lados, aparece dinamicamente a opção de trocar de ambiente junto ao menu da conta/sair; com um lado só, ela não aparece. Vencimento/cancelamento de um lado remove a escolha e volta a abrir direto no lado restante. Dados e cobrança separados por ambiente; cancelar um lado não apaga o outro; compras avulsas permanecem na biblioteca pessoal. "Lembrar escolha/último ambiente" é refinamento opcional ainda a decidir, sem substituir a regra acima.
+
+Detalhe completo — dores por público, fichas e fronteiras, blueprint das páginas, cenários do dashboard, tabela de decisão do login, ordem de implementação e critérios de aceite — está na página de arquitetura. Não trabalhe de memória quando ela responder.
+
+## 3. Regras que não podem ser quebradas
+
+- **Sem promessa garantida de resultado**, sem saúde, sem medo como gancho. Transformação é desejo, não garantia.
+- **Metodologia é da Cláudia** (Cláudia Delanni Vitória, parceira de metodologia): textos e cálculos seguem os PDFs do curso dela; o que o curso não cobre espera a Cláudia — nunca inventar regra de numerologia. Nunca misturar os três números do nome (vogais = Motivação, consoantes = Impressão, todas as letras = Expressão) com o Triângulo da Vida. Usar "Tensão Vibracional", nunca "incompatível".
+- **Preços só os registrados** (acima). Mapa e Pro sem preço; Meu Ciclo só hipótese do piloto.
+- **Nome da empresa não existe como produto**: nada de anunciar, vender ou postar sobre ele como disponível.
+- **Motor do VibraWeb divergiu** do Nome Magnético: unificar e testar contra o curso antes de vender Mapa/Pro; não plugar direto.
+- **Postagens @nomemagnetico:** máximo 1 post de feed/carrossel por dia, stories espaçados; nada automático no perfil pessoal do Guilherme. Fila já agendada e aprovada não se refaz por regra nova sem decisão dele. Linguagem: dor e transformação primeiro, mecanismo depois; nunca liderar por "um chat, três caminhos" nem por "Nome Social".
+- **Sugestões da curadoria** nunca têm nota baixa nem bloqueio (piso 70); nota baixa só em nome digitado pelo usuário para testar.
+- **Sem deploy, merge, tag, publicação ou gasto sem OK explícito do Guilherme.** Validar, enviar para revisão e fazer merge são coisas distintas.
+- **Segredos nunca** em chat, nota, código, commit ou relatório. Credencial só via 1Password/OAuth (seção 5).
+
+## 4. Workflow e papéis
+
+- **Ideia/plano no Notion; Linear só na implementação.** Ideia nova nasce em Melhorias de Produto com status **Aguardando decisão**, título limpo com símbolo só no ícone da página, Projeto principal, Área, Responsável e Notas com o porquê; aparece na inbox de ideias. Linear entra quando o plano aprovado for dividido em implementação de verdade — aí a ideia ganha o link da issue, sem copiar a fila. Roteiro de divisão e modelo de critério de aceite ("dado/quando/então") estão na página de arquitetura.
+- **Padrão do Notion:** símbolo no ícone da página/base/vista e título limpo sem emoji, nunca os dois (exceção: valores de Status/Área). Resumo executivo datado no topo de página viva; log abaixo. Destilar, não acumular: status técnico fino mora no Linear/GitHub. Não criar base, campo ou tag sem pergunta recorrente. Revisão semanal curta processa a inbox.
+- **Agentes nomeados hoje: só Cleiton (GPT, implementação) e Farofa (Muse, marketing/UX/segunda opinião e operação).** Hermes, Joice, Jarbas, Valdemar, Reginaldo, Chico e Cleusa eram bots antigos encerrados: não atribuir tarefa nem usar esses nomes em registro novo.
+- **Papéis:** Guilherme decide; Cláudia valida metodologia; Farofa cuida de marketing, venda, copy, fluxo, experiência e operação, com segunda opinião sobre o trabalho das outras IAs; Cleiton faz a implementação pesada. Quem recebe esta skill assume o papel que a conversa pedir, sem invadir o dos outros nem antecipar decisão do Guilherme ou da Cláudia.
+- **Separação pessoal × Studio MLK** sempre; o único contato permitido é custo da empresa pago do bolso pessoal.
+
+Fluxo de trabalho: entender o pedido → conferir arquitetura/Notion → ideia/plano registra no Notion; implementação lê ou cria issues no Linear pelo roteiro da arquitetura → implementar → testar em sandbox → reportar distinguindo **feito / testado / realmente no ar / precisa de decisão** → ao fechar etapa, atualizar a frente no Notion (o que foi feito, evidência, status real, próximo passo) e a issue no Linear, conferindo os links dos dois lados.
+
+## 5. Preparar o ambiente e credenciais
+
+1. Confirme o que a tarefa exige: repositório, pasta, branch/SHA, ambiente (teste ou produção) e integrações. Verifique acessos com leitura mínima (Notion, Linear, GitHub/forge e conectores da área) e registre o que está disponível, indisponível ou sem dados antes de pedir reconexão. Conector direto já conectado vem primeiro; intermediário e navegador são último recurso.
+2. **Código:** siga a skill `slate` do repositório — Linear e forge respondendo na sessão antes de criar qualquer coisa; sincronizar com a base remota (`origin/<branch-padrão>`) antes de codar; branch `linear/<prefixo>-<numero>-<slug>`, worktree fora do checkout de referência e PR em rascunho desde o início, reaproveitando branch/worktree/PR existentes da issue. No fechamento: validar, push, tirar o PR do rascunho e registrar na issue, **sem merge**.
+3. **Credenciais somente via 1Password.** O cofre de testes chama-se **"Nome Magnético Teste"** (renomeado; antes "Studio MLK teste" / "Studio MLK - TESTE" — referências antigas a esse nome apontam para o mesmo cofre). Ele é só para credenciais de **teste/sandbox** e pode conter algumas credenciais de produção que também são usadas em teste. Injete por referência (`op://`) e variáveis de ambiente, sem imprimir valores; confirme que toda referência ativa de teste aponta para esse cofre antes de injetar. Item ausente: pare a injeção e registre a pendência, sem fallback para produção. Nunca use o cofre de produção da Studio MLK em rotina de teste. **Produção só com OK explícito do Guilherme**, para aquela operação.
+4. **Sandbox/homologação:** derive os testes dos critérios da issue. Build e testes automatizados primeiro; depois a jornada real no ambiente de teste, com integrações isoladas e dados sintéticos/fictícios — Supabase TESTE, Stripe Sandbox (sucesso, falha e reentrega de webhook quando aplicável), Mailtrap Email Sandbox para e-mails (produção usa Amazon SES), n8n em rota/cópia de homologação com payload sintético e host TESTE. Migrations só com pedido explícito e só no TESTE. Registre versão, ambiente, resultado por cenário e evidências. Nunca usar produção como ambiente de teste.
+5. Mudança visual aprovada: capture o resultado final em ambiente de teste com dados fictícios (desktop e mobile nas viewports reais) e entregue a prévia em privado. Aprovação visual não autoriza publicar, agendar ou anexar a captura ao PR.
+
+## 6. Como abrir a conversa
+
+Ao ser invocado, responda curto confirmando o preparo antes de executar: o que leu (arquitetura/resumo, ficha, projeto, issue se houver), o estado relevante do produto para a tarefa, o ambiente preparado (teste/produção, branch/worktree se código) e o próximo passo. Se faltar acesso, decisão ou informação que muda o destino do trabalho, faça uma única pergunta objetiva e avance no que não depende dela.
+
+Texto de invocação para o Guilherme colar no início de uma conversa:
+
+> Use a skill studio-mlk-nome-magnetico-inicializacao: leia a arquitetura do Nome Magnético no Notion, prepare o ambiente e só então trabalhe no pedido abaixo.

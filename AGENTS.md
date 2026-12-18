@@ -6,6 +6,21 @@ Fonte única para agentes IA (**Cursor**, **Antigravity**, Codex e similares) ne
 - Referência canônica extendida: [`CLAUDE.md`](CLAUDE.md)
 - Antigravity / Gemini: [`GEMINI.md`](GEMINI.md)
 
+## Fonte vigente e inicialização (18/12/2026)
+
+O **Notion é a porta de entrada e a fonte vigente** de produto, marca e workflow. Este repositório guarda o resumo operacional para o agente trabalhar offline; em conflito, vale o Notion:
+
+- Arquitetura do produto e da marca: https://app.notion.com/p/43ae245f84b581c38a59d531c422188c
+- Copy e direção visual das páginas: https://app.notion.com/p/43ae245f84b5817fb46eea74ecc3913c
+- Design system mesclado (fonte visual única): https://app.notion.com/p/423e245f84b581df9664c5f2ae1d0759
+- Skill de inicialização: `.agents/skills/studio-mlk-nome-magnetico-inicializacao/SKILL.md` (cópia idêntica em `.claude/skills/`)
+
+Promessa: **"Seu nome pode estar travando seu potencial. Harmonize e atraia coisas boas."** Uma promessa em quatro momentos, sem canibalização: **Análise gratuita** (Descobrir, diagnóstico), **Harmonização Magnética** (Agir: Meu nome atual, Nome artístico, Nome do bebê; R$ 98 registrado), **Mapa Magnético** (Conhecer, avulso, em breve/lista de espera, preço em aberto), **Meu Ciclo** (Acompanhar, assinatura em piloto; R$ 24,90/mês é hipótese) e **Nome Magnético Pro** (Atender, B2B, preço em aberto). "Nome Social" está aposentado como rótulo público e continua só como termo interno/código legado (`nome_social`); Nome da empresa é futuro e **não se anuncia nem vende** enquanto não existir. Mapa/Meu Ciclo/Pro ainda não estão implementados neste código: não descrever como disponíveis.
+
+Ambientes da conta (arquitetura aprovada, a implementar): **Minha área** (pessoal) × **Área profissional** (Pro), uma conta só. A cada login o sistema analisa os acessos ativos: só Pro abre direto a Área profissional; só produto pessoal abre direto a Minha área; os dois lados abrem tela com cards para escolher o ambiente; nenhum lado cai na Minha área em descoberta. Botão de trocar de ambiente só aparece com os dois lados ativos.
+
+Workflow: **ideia/plano no Notion; Linear só quando dividido em implementação**. Papéis: Guilherme decide, Cláudia valida metodologia, Farofa (Muse) marketing/UX/operação, Cleiton (GPT) implementação. Bots antigos encerrados não recebem tarefa nem entram em registro novo.
+
 ## Projeto
 
 **Nome Magnético** — SaaS de numerologia cabalística (análise de nome, bloqueios, harmonização).  
@@ -30,12 +45,12 @@ Validação mínima quando a mudança tocar TS/Astro/frontend/backend/build: `np
 - **Nunca** criar ou versionar segredos reais em `.env` (ignorado pelo Git) ou no código-fonte.
 - **Local / worktree:** subir o dev server com segredos injetados em runtime: `npm run dev:1p` (`op run --env-file=.env.1password -- npm run dev`). Ou gerar `.env` local com `npm run env:1p` (`op inject -i .env.1password -o .env --force`).
 - **Stripe (dev/local):** `.env.1password` aponta só para o item de chaves de **teste** do Stripe (`[NM]-[STRIPE]-Chaves de TESTE`). Produção na VPS usa `.env` fixo, não este arquivo. Webhook local: `stripe listen --forward-to localhost:4321/api/stripe-webhook` e atualizar `STRIPE_WEBHOOK_SECRET` no item de teste.
-- **Nova variável de ambiente:** cadastrar ou atualizar somente no cofre **Studio MLK - TESTE**, em item `NM-TESTE-*`, via CLI `op`. Adicionar a referência `NOVA_CHAVE="op://Studio MLK - TESTE/<Item>/NOVA_CHAVE" # pragma: allowlist secret` em `.env.1password`. Configuração de produção deve ser solicitada ao Infra.
+- **Nova variável de ambiente:** cadastrar ou atualizar somente no cofre **Nome Magnético Teste**, em item `NM-TESTE-*`, via CLI `op`. Adicionar a referência `NOVA_CHAVE="op://Nome Magnético Teste/<Item>/NOVA_CHAVE" # pragma: allowlist secret` em `.env.1password`. Configuração de produção deve ser solicitada ao Infra.
 - **Cursor Cloud Agents:** com `OP_SERVICE_ACCOUNT_TOKEN` no ambiente, o `install` em `.cursor/environment.json` tenta instalar o `op` e rodar `npm run env:1p`; sem token ou se a injeção falhar, o install continua (variáveis já definidas no ambiente).
 
 ## Ambientes
 
-- **Cofres:** `Studio MLK - TESTE` é o único permitido para agentes. `Studio MLK` é produção, reservado aos bots/VPS; agentes nunca usam.
+- **Cofres:** `Nome Magnético Teste` é o único permitido para agentes. `Studio MLK` é produção, reservado aos bots/VPS; agentes nunca usam.
 - **Banco:** usar somente `nome_magnetico_teste` (ref e checklist na DEV-253). Proibido usar o ref de produção `bhxneaeuhybtucmbmpvg`. Confirmar o destino antes de injetar credenciais ou executar qualquer acesso.
 - **Isolamento:** trabalhar em worktree fora do checkout original, baseada na última `origin/main` obtida com `git fetch`. Nunca copiar o `.env` do checkout original. Serviços sem configuração TESTE ficam desabilitados; nunca recorrer às credenciais de produção.
 - **Claude Code na nuvem (`CLAUDE_CODE_REMOTE=true`):** não há worktree, 1Password nem `.env`. As variáveis e as chaves TESTE vêm do ambiente `nome-magnetico` (proxy injeta as chaves); `npm run dev`, `npm test`, `npx astro check` e `npm run build` rodam direto. Fluxo: skill `slate-nuvem`. Regras e diagnóstico: [`docs/devops/ambiente-claude-nuvem.md`](./docs/devops/ambiente-claude-nuvem.md).
@@ -72,7 +87,7 @@ Time **Desenvolvimento** (`DEV-*`). Labels `area:frontend` / `area:backend`.
 - Trabalhar em **branch** (ex.: `linear/dev-XXX-slug` ou conforme a issue), nunca commit direto na `main`.
 - Abrir **PR em draft** com título `DEV-### …` referenciando a issue Linear.
 - **Não** fazer merge nem criar tag de deploy — isso é ação humana, salvo pedido explícito.
-- Labels na issue: **um** `agent:` (`cursor` | `antigravity`) + **um** `tier:` (`simples` | `complexo`). Se risco ≠ `nenhum`, preferir `agent:cursor`.
+- Labels na issue: seguir o padrão vigente do Linear/`LINEAR.md`; responsáveis nomeados hoje são só Cleiton (implementação) e Farofa (marketing/UX/operação).
 
 Detalhes de branches/PRs: [`LINEAR.md`](LINEAR.md).
 
@@ -96,7 +111,7 @@ React island → fetch /api/* → Astro API route → src/backend/* → Supabase
 - `/app/*` — sessão + acesso ativo  
 - Admin: `admin.nomemagnetico.com.br` (rotas `src/pages/ops/*`, Cloudflare Access + staff). O HQ não existe mais. Ver `docs/architecture/admin-ops.md`  
 - Glossário: textos só na tabela `glossary_terms`; editar pelo admin ou via Supabase (`docs/sops/glossario-edicao.md`)  
-- Produto vendido: só `nome_social`, com três caminhos no chat (`dia_a_dia`, `artistico`, `bebe` em duas versões: não nasceu e registrado), cada um com motor, painel e PDF próprios. Pagamento único por ciclo de 30 dias, self-service (“Acesso imediato”). **Nome Empresarial não existe mais**; `nome_bebe`/`nome_empresa` ficam só para análises antigas. Textos de significado vêm do banco (`textos_numerologia`). Ver “Produtos” no `CLAUDE.md`.
+- Produto implementado hoje: só `nome_social` no código, com três caminhos no chat (`dia_a_dia`, `artistico`, `bebe` em duas versões: não nasceu e registrado), cada um com motor, painel e PDF próprios. Publicamente isso é a **Harmonização Magnética** (Meu nome atual, Nome artístico, Nome do bebê); "Nome Social" é só termo interno/legado. Pagamento único por ciclo de 30 dias, self-service ("Acesso imediato"). **Nome da empresa não existe como produto** e não se anuncia; `nome_bebe`/`nome_empresa` ficam só para análises antigas. Mapa Magnético, Meu Ciclo e Nome Magnético Pro são arquitetura aprovada no Notion, ainda não implementados. Textos de significado vêm do banco (`textos_numerologia`). Ver "Produtos" no `CLAUDE.md`.
 
 ## Links úteis
 
@@ -108,6 +123,7 @@ React island → fetch /api/* → Astro API route → src/backend/* → Supabase
 | [Skill deploy-nome-magnetico](.agents/skills/deploy-nome-magnetico/SKILL.md) | Release com comparação TESTE → produção e GitHub Actions |
 | [`.agents/workflows/`](.agents/workflows/) | Workflows criar-* , Stripe, docs |
 | [`.claude/commands/`](.claude/commands/) | Comandos Claude espelhados |
+| [Skill de inicialização](.agents/skills/studio-mlk-nome-magnetico-inicializacao/SKILL.md) | Abertura de sessão do Nome Magnético (idêntica em `.claude/skills/`) |
 
 
 ## Cursor Cloud specific instructions

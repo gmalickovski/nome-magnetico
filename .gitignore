@@ -46,11 +46,13 @@ secretkey-*.tx
 .claude/skills/*
 !.claude/skills/slate/
 !.claude/skills/slate-nuvem/
+!.claude/skills/studio-mlk-nome-magnetico-inicializacao/
 
 .agents/*
 !.agents/skills/
 .agents/skills/*
 !.agents/skills/slate/
+!.agents/skills/studio-mlk-nome-magnetico-inicializacao/
 
 .codex/
 .impeccable/
