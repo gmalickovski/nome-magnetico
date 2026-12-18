@@ -50,7 +50,15 @@ import {
 import { failStaleAnalysesForUser, markAnalysisFailed, STALE_ERROR_MESSAGE } from '../../backend/db/analysis-processing';
 import { notifyPaidAnalysisComplete } from '../../backend/notifications/analysis-complete';
 
-import { BEBE_MAX_NOMES_PAIS } from '../../shared/interactive-engine/ramos/bebe';
+import { BEBE_MAX_NOMES_PAIS, dataPtValida } from '../../shared/interactive-engine/ramos/bebe';
+
+function chaveDataDeNascimento(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const clean = value.trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(clean);
+  const date = iso ? `${iso[3]}/${iso[2]}/${iso[1]}` : clean;
+  return dataPtValida(date) ? date : null;
+}
 
 const MAX_NOMES_MANUAIS_BEBE = BEBE_MAX_NOMES_PAIS + NOME_SOCIAL_MAX_MANUAIS;
 
@@ -307,7 +315,17 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const existingFreq = existing?.frequencias_numeros as any;
     const requestedMotivo = parsed.data.perfil_chat?.motivo ?? null;
     const existingMotivo = existingFreq?.perfilChat?.motivo ?? null;
+    // A coluna nome_completo contém o nome escolhido, não o nascimento da análise.
+    // Só o retrato histórico pode confirmar que uma tentativa recente é a mesma.
+    const nascimentoNotaSalva = existingFreq?.ranking?.nomeNascimento;
+    const dataSolicitada = chaveDataDeNascimento(data_nascimento);
+    const mesmoNascimento =
+      typeof nascimentoNotaSalva === 'string' && Boolean(nascimentoNotaSalva.trim()) &&
+      normalizarChaveNome(nascimentoNotaSalva) === normalizarChaveNome(nome_completo) &&
+      dataSolicitada !== null &&
+      chaveDataDeNascimento(existingFreq?.ranking?.dataNascimento ?? existing?.data_nascimento) === dataSolicitada;
     const exportMatches =
+      (requestedMotivo === 'artistico' || requestedMotivo === 'bebe' || mesmoNascimento) &&
       existingMotivo === requestedMotivo &&
       (!parsed.data.nomes_artisticos ||
         chaveNomesCaminho(existingFreq?.nomesArtisticos) === chaveNomesCaminho(parsed.data.nomes_artisticos)) &&
