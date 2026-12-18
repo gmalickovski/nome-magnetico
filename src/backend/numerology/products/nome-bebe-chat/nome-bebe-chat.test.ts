@@ -415,3 +415,33 @@ it('DEV-505: Bebê oferece até três por rodada, mantém o teto nove e não con
   const extra = await post([...historico, ...nomesManuais], historico);
   assert.equal(extra.sugestoes.length, 0);
 });
+
+describe('DEV-505 · nomes informados pela família', () => {
+  const exato = { ...base, modoData: 'exata' as const, apenasAnalisar: true };
+
+  it('calcula Laura Prado igual a Laura + Prado e não duplica quando ambos são digitados', () => {
+    const analisar = (nomesPais: string[]) => gerarNomesBebe({ ...exato, sobrenomes: ['Prado'], nomesPais }).seusNomes;
+    const [simples] = analisar(['Laura']);
+    assert.equal(simples?.nomeCompleto, 'Laura Prado');
+    assert.deepEqual(analisar(['Laura Prado', 'Laura']), [simples]);
+  });
+
+  it('preserva o prenome composto e só reconhece o bloco completo, na mesma sequência', () => {
+    const analisar = (nome: string) => gerarNomesBebe({
+      ...exato, sobrenomes: ['de Sá', 'Prado'], nomesPais: [nome],
+    }).seusNomes[0];
+    assert.deepEqual(analisar('Maria Luísa de Sá Prado'), analisar('Maria Luísa'));
+    assert.equal(analisar('Maria Luísa de Sá Prado')?.primeiroNome, 'Maria Luísa');
+    assert.equal(analisar('Maria Luísa Prado')?.primeiroNome, 'Maria Luísa Prado');
+    assert.equal(analisar('Maria Luísa Prado de Sá')?.primeiroNome, 'Maria Luísa Prado De Sá');
+  });
+
+  it('não consome um prenome isolado nem confunde palavra parecida ou diacríticos diferentes', () => {
+    const analisar = (nome: string, sobrenome = 'Prado') => gerarNomesBebe({
+      ...exato, sobrenomes: [sobrenome], nomesPais: [nome],
+    }).seusNomes[0];
+    assert.equal(analisar('Prado')?.primeiroNome, 'Prado');
+    assert.equal(analisar('Laura Delprado')?.nomeCompleto, 'Laura Delprado Prado');
+    assert.equal(analisar('Laura Sa', 'Sá')?.nomeCompleto, 'Laura Sa Sá');
+  });
+});
