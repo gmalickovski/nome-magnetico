@@ -75,9 +75,9 @@ export const NOME_SOCIAL_COPY: NichePageCopy = {
   },
   suggestions: {
     eyebrow: 'Os Nomes Que Você Recebe', // [TEXTO]
-    title: 'As 3 melhores versões para o seu perfil, e mais se você quiser', // [TEXTO]
+    title: 'Até 3 sugestões por rodada', // [TEXTO]
     description:
-      'A primeira rodada mostra até 3 sugestões. Se houver outras opções elegíveis, você pode pedir até 6 sugestões adicionais e teste até 5 nomes que você mesmo imaginou, calculados na hora e sem interferência. Toda sugestão do sistema traz nota de 0 a 100, a relação Expressão × Destino e zero bloqueios.', // [TEXTO]
+      'A primeira rodada mostra até 3 sugestões. Se houver outras opções elegíveis, você pode pedir até 6 sugestões adicionais. Você também pode testar até 5 nomes que imaginou, calculados na hora. Toda sugestão do sistema traz nota de 0 a 100, a relação Expressão × Destino e zero bloqueios.', // [TEXTO]
     srSummary: 'Cena com três cards de sugestões de nome social entrando em sequência com nota colorida e selo zero bloqueios.', // [TEXTO]
   },
   deliverables: {
@@ -107,7 +107,7 @@ export const NOME_SOCIAL_COPY: NichePageCopy = {
     {
       question: 'Quantos nomes posso avaliar?', // [TEXTO]
       answer:
-        'Você recebe 3 sugestões iniciais, pode pedir até 6 novas ao sistema e testar até 5 nomes seus. O acesso vale por 30 dias, com pagamento único e sem renovação automática, e você faz as análises por conta própria, na hora que quiser.', // [TEXTO]
+        'Você recebe até 3 sugestões iniciais, se houver opções que passem pelos filtros. Pode pedir até 6 novas, quando disponíveis, e testar até 5 nomes seus. O acesso vale por 30 dias, com pagamento único e sem renovação automática, e você faz as análises por conta própria, na hora que quiser.', // [TEXTO]
     },
     {
       question: 'As sugestões têm bloqueios?', // [TEXTO]
