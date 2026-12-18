@@ -1,6 +1,6 @@
 import { ressalvaEstiloBebe } from '../../../shared/nome-bebe/estilo-curadoria';
 import { avisoEstimativaDataPrevista, AVISO_JANELA } from '../../../shared/nome-bebe/calendario';
-import { leituraComplementarBebe } from '../../../shared/nome-bebe/leitura-complementar';
+import { explicacaoLicao9Bebe, leituraComplementarBebe } from '../../../shared/nome-bebe/leitura-complementar';
 /**
  * NomeBebeChatPDF — manual em PDF para os pais do caminho do bebê (DEV-330).
  *
@@ -370,6 +370,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     `${l.titulo.split(' — ').pop()?.toLocaleLowerCase('pt-BR')} (${l.numero})`);
 
   const complemento = leituraComplementarBebe(av, isDataPrevista);
+  const explicacaoLicao9 = explicacaoLicao9Bebe(av.licoesCarmicas);
 
   // Janela de 29 dias (SOMENTE quando data prevista).
   const seusSalvos = nomesSalvos?.seusNomes ?? [];
@@ -874,7 +875,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             Sobre o registro
           </Text>
           <Text style={{ fontFamily: BODY_FONT, fontSize: 8.8, lineHeight: 1.5, color: CORPO_BEBE }}>
-            {textoRegistro}
+            {registrado && !harmonizado
+              ? 'O registro não precisa mudar. Este manual mantém a grafia oficial. Se quiserem, um apelido usado com carinho pode fazer parte do dia a dia, sem substituir o nome em documentos.'
+              : textoRegistro}
           </Text>
         </View>
 
@@ -1469,6 +1472,11 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               ? `Na leitura das letras do nome, aparecem ${licoesLista.join(', ')} como lições. Essa leitura é diferente dos números da estrela, que são resultados de somas.`
               : `Todos os números principais já aparecem no nome ${primeiro}: a família pode estimular essas forças em equilíbrio com leveza e presença.`}
           </Text>
+          {explicacaoLicao9 && (
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.5, color: CORPO_BEBE, marginTop: 4 }}>
+              {explicacaoLicao9}
+            </Text>
+          )}
         </View>
 
         <View style={{ marginBottom: 12 }} wrap={false}>

@@ -25,6 +25,7 @@ export interface SuggestionPickerProps {
   extraNoticeSlot?: React.ReactNode;
   /** DEV-317: área "Teste um nome seu" (texto, campo e avisos). Fica sempre no fim, depois do "Gerar mais". */
   manualSlot?: React.ReactNode;
+  sexoBebePrevisto?: 'menina' | 'menino' | 'indefinido';
   /** DEV-317: muda quando a análise termina; rola até o início das sugestões. */
   scrollSistemaToken?: number;
   /** DEV-317: card a mostrar inteiro depois de testar um nome. */
@@ -54,6 +55,7 @@ export function SuggestionPicker({
   extraActionSlot,
   extraNoticeSlot,
   manualSlot,
+  sexoBebePrevisto,
   scrollSistemaToken = 0,
   scrollCandidato = null,
   onBack,
@@ -113,6 +115,9 @@ export function SuggestionPicker({
     const isCurrentSelected = selectedId === sug.id;
     const touchPulse = touchPulseId === sug.id;
     const card = mapCandidateToHarmonySuggestion(sug);
+    const nomeNeutro = (sexoBebePrevisto === 'menina' || sexoBebePrevisto === 'menino')
+      && sug.origem === 'gerado' && sug.grupoBebe === 'neutro';
+    const destaque = sug.secao && sug.destaque ? `Referência do método: ${sug.destaque}` : sug.destaque;
     const tecnica = sug.secao === 'proximo' ? rotuloTecnicaProxima(sug.tecnica) : undefined;
     return (
       <ChatSuggestionCard
@@ -124,7 +129,7 @@ export function SuggestionPicker({
         principal={Boolean(sug.principal)}
         maiorNota={Boolean(sug.maiorNota)}
         origem={sug.origem === 'manual' ? 'manual' : 'gerado'}
-        destaque={sug.secao && sug.destaque ? `Referência do método: ${sug.destaque}` : sug.destaque}
+        destaque={nomeNeutro ? ['Nome neutro', destaque].filter(Boolean).join(' · ') : destaque}
         rodape={tecnica ? <p className="nm-card-text text-chat-ink">Técnica: {tecnica}</p> : sug.calendario?.length ? <CalendarioDiasNome dias={sug.calendario} /> : undefined}
         stagger={stagger}
         delayIndex={index}

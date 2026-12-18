@@ -1,7 +1,7 @@
 import { ChatPathTriangle } from './ChatPathTriangle';
 import { avaliarCandidatoLivre } from '../../../../backend/numerology/products/shared/avaliar-candidato';
 import React from 'react';
-import { leituraComplementarBebe } from '../../../../shared/nome-bebe/leitura-complementar';
+import { explicacaoLicao9Bebe, leituraComplementarBebe } from '../../../../shared/nome-bebe/leitura-complementar';
 import { QUALIDADE_LICAO_BEBE } from '../../../../backend/numerology/products/nome-bebe-chat/textos-pais';
 import ReadingTopicCard from './ReadingTopicCard.js';
 import type { LeituraNomeBebe, MapaBebe } from '../../../../shared/interactive-engine/ramos/bebe-mapa.js';
@@ -109,6 +109,7 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
     [leitura.nome, dataDaNota, mapa.data, leituraBase],
   );
   const complemento = leituraBase && leituraComplementarBebe(leituraBase, mapa.modoJanela);
+  const explicacaoLicao9 = leituraBase && explicacaoLicao9Bebe(leituraBase.licoesCarmicas);
   const bloqueiosVida = leituraBase?.bloqueios.filter(b => b.triangulos.includes('vida')).map(b => b.codigo);
   const numeros = leitura.numeros.map(n => {
     if (n.rotulo === 'Destino' && avaliacao) return avaliacao.destino;
@@ -180,6 +181,7 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
               <dd>{leituraBase.licoesCarmicas.length
                 ? leituraBase.licoesCarmicas.map(l => QUALIDADE_LICAO_BEBE[l.numero] ?? String(l.numero)).join('; ')
                 : 'Todos os números de 1 a 9 aparecem nas letras do nome.'}</dd>
+              {explicacaoLicao9 && <dd className="mt-1">{explicacaoLicao9}</dd>}
             </div>
             <div>
               <dt className="font-semibold text-[#f2ca50]">Tendências ocultas</dt>

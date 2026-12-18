@@ -21,3 +21,10 @@ export function leituraComplementarBebe(av: LeituraNumerica, prevista: boolean) 
       : 'Nenhum débito apareceu nesta leitura.',
   };
 }
+
+/** Explica a lição 9 só quando ela já foi identificada no cálculo do nome. */
+export function explicacaoLicao9Bebe(licoes: readonly { numero: number }[]): string | null {
+  return licoes.some(({ numero }) => numero === 9)
+    ? 'Na leitura simbólica, a lição 9 convida a cultivar compaixão e solidariedade. Na rotina da família, isso pode aparecer em gestos simples, como ouvir com atenção e ajudar alguém.'
+    : null;
+}
