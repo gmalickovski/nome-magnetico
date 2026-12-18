@@ -102,8 +102,8 @@ export const EXPRESSAO_BEBE: Record<number, NumeroExpressaoBebeCopy> = {
   1: {
     comoExpressa: 'Tende a mostrar logo o que quer, com energia e iniciativa para tentar fazer do seu jeito.',
     dicaExpressao: 'Dica: ofereça escolhas simples (entre duas roupas ou dois livros) para incentivar a autonomia.',
-    comoAprende: 'Aprende testando, mexendo e descobrindo com as próprias mãos.',
-    dicaAprende: 'Dica: desafios curtos, blocos de montar e jogos em que ela possa liderar.',
+    comoAprende: 'Na leitura simbólica, este nome convida a observar como a criança experimenta e toma iniciativa, sem definir como ela aprende.',
+    dicaAprende: 'Dica: ofereçam duas brincadeiras simples e deixem a criança escolher por onde começar, no próprio ritmo.',
   },
   2: {
     comoExpressa: 'Tende a se comunicar com doçura, buscando o olhar e a aprovação de quem ama.',

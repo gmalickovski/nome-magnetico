@@ -45,6 +45,7 @@ import {
   textoArcanoBebe,
   numeroNaInfancia,
 } from '../../../backend/numerology/products/nome-bebe-chat/temperamento-pais';
+import { montarSerieRadarPDF, PDFMapaVibracionalProduto } from './shared/PDFMapaVibracional';
 import { buildBebeChatTocEntries } from './shared/pdfTocCatalog';
 import { BODY_FONT, BODY_FONT_BOLD, TITLE_FONT, formatDate } from './shared/PDFFonts';
 import { normalizeBirthDateForNumerology } from './shared/pdfBirthDate';
@@ -579,6 +580,10 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   );
 
   const avHarmonizado = harmonizado ? avaliarCandidatoLivre(nomeSelecionado, dataRaw) : null;
+  const radarBebe = montarSerieRadarPDF(nomeSelecionado, dataRaw, (avHarmonizado ?? av).score);
+  const radarRegistrado = radarBebe && harmonizado && !manualRegistrado
+    ? montarSerieRadarPDF(nomeRegistrado, dataRaw, av.score)
+    : null;
   const trianguloHarmonizado = harmonizado ? calcularTrianguloVida(nomeSelecionado) : null;
   const letrasHarmonizado = harmonizado
     ? nomeSelecionado.replace(/\s+/g, '').replace(/[^a-zA-ZÀ-ÖØ-öø-ÿ]/g, '').toUpperCase().split('')
@@ -777,7 +782,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             Toque em cada item para ir direto à página.
           </Text>
           <View style={{ gap: 4 }}>
-            {buildBebeChatTocEntries({ dataPrevista: isDataPrevista, jaNasceu, harmonizado, manual: manualRegistrado, familia: mostrarFamilia }).map((e) => {
+            {buildBebeChatTocEntries({ dataPrevista: isDataPrevista, jaNasceu, harmonizado, manual: manualRegistrado, familia: mostrarFamilia, radar: Boolean(radarBebe) }).map((e) => {
               const nivel = e.level ?? 0;
               const pagina = pdfRender?.tocPageNumbers?.[e.id];
               const titulo = e.id === 'pdf-bebe-parte3' ? `Parte 3 · Entender ${primeiro}` : e.title;
@@ -1015,6 +1020,15 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
 
         <RodapePastel paleta={paleta} />
       </Page>
+
+      {radarBebe && <Page size="A4" style={pageStyle}>
+        <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Mapa Vibracional`} />
+        <PDFSectionAnchor id="pdf-bebe-radar" bookmark={{ title: 'Mapa Vibracional', fit: true }} />
+        <PDFMapaVibracionalProduto selecionada={radarBebe} referencia={radarRegistrado}
+          produto="bebe" rotuloReferencia="Nome registrado" dataPrevista={isDataPrevista}
+          rotuloSelecionada={radarRegistrado ? 'Nome harmonizado' : manualRegistrado ? 'Nome testado' : registrado ? 'Nome registrado' : 'Nome escolhido'} />
+        <RodapePastel paleta={paleta} />
+      </Page>}
 
       {/* PÁGINA 4 · PARTE 2 · O NOME */}
       <Page size="A4" style={pageStyle}>

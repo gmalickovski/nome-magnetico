@@ -7,6 +7,8 @@ import { getScoreTierVisual } from '../../landing/score-tier-visual.js';
 export interface ReadingRadarProps {
   axes: RadarAxesData;
   overlayAxes?: RadarAxesData | null;
+  /** Eixos sem dado exibem a dependência da data, sem pontos ou sobreposição no gráfico. */
+  unavailableAxes?: readonly (keyof RadarAxesData)[];
   /** Score do nome de nascimento (define a cor da linha e preenchimento base) */
   birthScore?: number;
   /** Score da sugestão selecionada (define a cor da linha e preenchimento de sobreposição) */
@@ -22,28 +24,19 @@ export interface ReadingRadarProps {
   className?: string;
 }
 
-/**
- * DEV-265: mesma escala e proporção da Estrela de Harmonização
- * (viewBox largo, raio ~190, rótulo 21px, número 24px, max-width 580px).
- * Rótulo + valor ficam empilhados FORA do pentágono; o valor fica sempre
- * do lado mais próximo do vértice, então nunca cruza linha nem texto.
- */
-const VB_X = -44;
-const VB_Y = 10;
-const VB_W = 888;
-const VB_H = 580;
+// Preserve the five-axis geometry; crop only the empty SVG space now that full
+// labels live in the table rather than outside the pentagon.
+const RADAR_VIEW_BOX = '112 42 576 487';
 const CX = 400;
 const CY = 305;
 const RADIUS = 168;
-const LINE_GAP = 42;
-const LABEL_LINE_HEIGHT = 36;
 
 type Placement = 'top' | 'side' | 'bottom';
 
 const AXIS_SLUGS: Record<string, string> = { expressao: 'foco-do-momento', motivacao: 'equilibrio-da-alma', destino: 'sintonia-de-destino', harmonia_triangulo: 'magnetismo-social', sequencias: 'fluidez' };
 
 const AXIS_CONFIG: ReadonlyArray<{
-  key: string;
+  key: keyof RadarAxesData;
   label: string;
   angle: number;
   anchor: 'middle' | 'start' | 'end';
@@ -58,28 +51,8 @@ const AXIS_CONFIG: ReadonlyArray<{
   { key: 'sequencias', label: 'Fluidez', angle: -Math.PI / 2 + (8 * Math.PI) / 5, anchor: 'end', placement: 'side', offset: 22, dx: -6 },
 ];
 
-function splitRadarLabelLines(label: string, placement: Placement): string[] {
-  if (placement === 'top' || label.length <= 12 || !label.includes(' ')) {
-    return [label];
-  }
-  const mid = label.length / 2;
-  let bestIdx = -1;
-  let bestDist = Infinity;
-  for (let i = 0; i < label.length; i++) {
-    if (label[i] === ' ') {
-      const dist = Math.abs(i - mid);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestIdx = i;
-      }
-    }
-  }
-  if (bestIdx <= 0 || bestIdx >= label.length - 1) return [label];
-  return [label.slice(0, bestIdx), label.slice(bestIdx + 1)];
-}
-
-function getVal(axes: RadarAxesData, key: string): number {
-  return axes[key as keyof RadarAxesData] ?? 0.35;
+function getVal(axes: RadarAxesData, key: keyof RadarAxesData): number {
+  return axes[key] ?? 0.35;
 }
 
 function getCoords(val: number, angle: number, radius = RADIUS) {
@@ -91,6 +64,7 @@ function getCoords(val: number, angle: number, radius = RADIUS) {
 export function ReadingRadar({
   axes,
   overlayAxes = null,
+  unavailableAxes = [],
   birthScore = 60,
   overlayScore = null,
   labels,
@@ -103,17 +77,28 @@ export function ReadingRadar({
   const rings = [0.25, 0.5, 0.75, 1.0];
 
   const isDashboard = variant === 'dashboard';
-  const vbX = isDashboard ? -24 : VB_X;
-  const vbY = isDashboard ? -4 : VB_Y;
-  const vbW = isDashboard ? 848 : VB_W;
-  const vbH = isDashboard ? 596 : VB_H;
   const activeRadius = isDashboard ? 212 : RADIUS;
-  const lineGap = isDashboard ? 36 : LINE_GAP;
-  const labelLineHeight = isDashboard ? 30 : LABEL_LINE_HEIGHT;
 
   const birthVisual = getScoreTierVisual(birthScore);
-  const overlayVisual = overlayAxes && overlayScore != null ? getScoreTierVisual(overlayScore) : null;
-  const showDelta = Boolean(showNumericLabels && overlayAxes && overlayVisual);
+  const isPartial = unavailableAxes.length > 0;
+  const overlayVisual = !isPartial && overlayAxes && overlayScore != null
+    ? getScoreTierVisual(overlayScore)
+    : null;
+  const comparisonAxes = overlayVisual ? overlayAxes : null;
+  const showDelta = Boolean(showNumericLabels && comparisonAxes);
+  const axisRows = AXIS_CONFIG.map(axis => {
+    const before = unavailableAxes.includes(axis.key) ? null : Math.round(getVal(axes, axis.key) * 100);
+    const after = comparisonAxes ? Math.round(getVal(comparisonAxes, axis.key) * 100) : null;
+    const delta = before === null || after === null ? 0 : after - before;
+    return {
+      axis,
+      label: labels?.[axis.key] ?? axis.label,
+      before,
+      after,
+      delta,
+      deltaText: delta > 0 ? `+${delta}` : delta < 0 ? `−${Math.abs(delta)}` : '0',
+    };
+  });
 
   const polygonPoints = (data: RadarAxesData) =>
     AXIS_CONFIG.map((axis) => {
@@ -121,18 +106,19 @@ export function ReadingRadar({
       return `${x.toFixed(1)},${y.toFixed(1)}`;
     }).join(' ');
 
-  const basePoints = polygonPoints(axes);
-  const overlayPoints = overlayAxes ? polygonPoints(overlayAxes) : null;
+  const basePoints = isPartial ? null : polygonPoints(axes);
+  const overlayPoints = comparisonAxes ? polygonPoints(comparisonAxes) : null;
 
   return (
     <div className={`w-full min-w-0 flex flex-col items-center select-none ${className}`}>
       <svg
-        viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
+        viewBox={RADAR_VIEW_BOX}
         className={`nm-radar-svg ${
           isDashboard ? 'nm-radar-svg--dashboard w-full max-w-[620px]' : 'w-full max-w-[560px]'
         } h-auto block`}
-        role="group"
+        role="img"
         aria-label="Mapa de alinhamento vibracional cabalístico"
+        focusable="false"
       >
         <defs>
           <filter id={glowId} x="-20%" y="-20%" width="140%" height="140%">
@@ -161,19 +147,22 @@ export function ReadingRadar({
           );
         })}
 
-        <polygon
-          points={basePoints}
-          className="transition-all duration-700 ease-out"
-          fill={birthVisual.stroke}
-          fillOpacity={RADAR_SERIES_FILL_OPACITY}
-          stroke={birthVisual.stroke}
-          strokeWidth="1.8"
-          strokeDasharray="2 5"
-          strokeLinejoin="round"
-          strokeOpacity="1"
-        />
+        {basePoints && (
+          <polygon
+            points={basePoints}
+            className="transition-all duration-700 ease-out"
+            fill={birthVisual.stroke}
+            fillOpacity={RADAR_SERIES_FILL_OPACITY}
+            stroke={birthVisual.stroke}
+            strokeWidth="1.8"
+            strokeDasharray="2 5"
+            strokeLinejoin="round"
+            strokeOpacity="1"
+          />
+        )}
 
-        {AXIS_CONFIG.map((axis) => {
+        {axisRows.map(({ axis, before }) => {
+          if (before === null) return null;
           const { x, y } = getCoords(getVal(axes, axis.key), axis.angle, activeRadius);
           return (
             <circle
@@ -201,9 +190,9 @@ export function ReadingRadar({
           />
         )}
 
-        {overlayAxes && overlayVisual &&
+        {comparisonAxes && overlayVisual &&
           AXIS_CONFIG.map((axis) => {
-            const { x, y } = getCoords(getVal(overlayAxes, axis.key), axis.angle, activeRadius);
+            const { x, y } = getCoords(getVal(comparisonAxes, axis.key), axis.angle, activeRadius);
             return (
               <circle
                 key={`dot-o-${axis.key}`}
@@ -216,91 +205,84 @@ export function ReadingRadar({
             );
           })}
 
-        {/* Rótulo + valor empilhados fora do pentágono (valor sempre visível nas 5 pontas) */}
-        {AXIS_CONFIG.map((axis) => {
-          const axisOffset = isDashboard ? (axis.placement === 'side' ? 22 : 24) : axis.offset;
-          const r = activeRadius + axisOffset;
-          const gx = CX + r * Math.cos(axis.angle) + axis.dx;
-          const gy = CY + r * Math.sin(axis.angle);
-          const labelText = labels?.[axis.key] ?? axis.label;
-          const term = getCanonicalGlossaryBySlug(AXIS_SLUGS[axis.key])!;
+        {axisRows.map(({ axis, before, delta, deltaText }) => {
+          if (before === null) return null;
+          const offset = isDashboard ? (axis.placement === 'side' ? 22 : 24) : axis.offset;
+          const r = activeRadius + offset;
+          const x = CX + r * Math.cos(axis.angle) + axis.dx;
+          const y = CY + r * Math.sin(axis.angle);
+          const color = showDelta && delta < 0
+            ? '#ef4444'
+            : showDelta && delta > 0 && overlayVisual ? overlayVisual.text : '#f2ca50';
 
-          const base = Math.round(getVal(axes, axis.key) * 100);
-          let valueText: string;
-          let valueColor: string;
-          if (showDelta && overlayAxes && overlayVisual) {
-            const delta = Math.round(getVal(overlayAxes, axis.key) * 100) - base;
-            if (delta > 0) {
-              valueText = `+${delta} pts`;
-              valueColor = overlayVisual.text;
-            } else if (delta < 0) {
-              valueText = `${delta} pts`;
-              valueColor = '#ef4444'; // Vermelho para variação negativa
-            } else {
-              valueText = '0 pts';
-              valueColor = '#f2ca50'; // Dourado quando não mudar (0%)
-            }
-          } else {
-            valueText = `${base}`;
-            valueColor = '#f2ca50'; // Dourado para valores base
-          }
-
-          // Valor do lado do vértice; rótulo quebrado com folga para nunca encostar na borda.
-          const lines = splitRadarLabelLines(labelText, axis.placement);
-          let valueY = gy;
-          let labelY = gy;
-          if (axis.placement === 'top') {
-            valueY = gy;
-            labelY = gy - lineGap - (lines.length - 1) * labelLineHeight;
-          } else if (axis.placement === 'bottom') {
-            valueY = gy;
-            labelY = gy + lineGap;
-          } else {
-            labelY = gy - (lines.length > 1 ? Math.round(lineGap * 0.9) : Math.round(lineGap * 0.52));
-            valueY = labelY + (lines.length - 1) * labelLineHeight + lineGap;
-          }
-
-          const label = (
+          return (
             <text
-              x={gx}
-              y={labelY}
+              key={axis.key}
+              x={x}
+              y={y}
               textAnchor={axis.anchor}
               dominantBaseline="central"
-              fill="#d0d5de"
+              fill={color}
               fontFamily="Inter, sans-serif"
-              className={`nm-radar-label${glossaryLinks ? ' underline decoration-dotted underline-offset-4' : ''}`}
-              fontWeight={700}
+              className="nm-radar-value"
+              style={{ fontSize: 'max(27px, var(--nm-type-chart-label, 27px))' }}
+              fontWeight={800}
             >
-              {lines.map((line, idx) => (
-                <tspan key={idx} x={gx} y={labelY + idx * labelLineHeight}>
-                  {line}
-                </tspan>
-              ))}
+              {showDelta ? deltaText : before}
             </text>
-          );
-          return (
-            <g key={`lbl-${axis.key}`}>
-              {glossaryLinks ? (
-                <a href={`/app/glossario/${term.slug}`} data-glossary-slug={term.slug} data-glossary-term={term.term} data-glossary-summary={term.shortSummary} data-glossary-category={GLOSSARY_CATEGORY_LABELS[term.category]} aria-label={`Significado de ${labelText}`} className="nm-glossary-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#bea5ff]">
-                  {label}
-                </a>
-              ) : label}
-              <text
-                x={gx}
-                y={valueY}
-                textAnchor={axis.anchor}
-                dominantBaseline="central"
-                fill={valueColor}
-                fontFamily="Inter, sans-serif"
-                className="nm-radar-value"
-                fontWeight={800}
-              >
-                {valueText}
-              </text>
-            </g>
           );
         })}
       </svg>
+
+      <table className="w-full max-w-[480px] table-fixed border-collapse text-left text-xs leading-4 text-[#e5e2e1]">
+        <caption className="sr-only">Valores dos eixos do Mapa Vibracional</caption>
+        <thead className="border-b border-white/15 text-[#d0d5de]">
+          <tr>
+            <th scope="col" className="py-1.5 pr-1 font-semibold">Eixo</th>
+            {comparisonAxes ? (
+              <>
+                <th scope="col" className="w-[15%] py-1.5 text-right font-semibold">Antes</th>
+                <th scope="col" className="w-[17%] py-1.5 text-right font-semibold">Depois</th>
+                <th scope="col" className="w-[22%] py-1.5 text-right font-semibold">Variação</th>
+              </>
+            ) : (
+              <th scope="col" className={`${isPartial ? 'w-[36%]' : 'w-[26%]'} py-1.5 text-right font-semibold`}>Valor</th>
+            )}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-white/10">
+          {axisRows.map(({ axis, label, before, after, deltaText }) => {
+            const term = glossaryLinks ? getCanonicalGlossaryBySlug(AXIS_SLUGS[axis.key]) : null;
+            return (
+              <tr key={axis.key}>
+                <th scope="row" className="py-1.5 pr-1.5 font-medium [overflow-wrap:anywhere]">
+                  {term ? (
+                    <a
+                      href={`/app/glossario/${term.slug}`}
+                      data-glossary-slug={term.slug}
+                      data-glossary-term={term.term}
+                      data-glossary-summary={term.shortSummary}
+                      data-glossary-category={GLOSSARY_CATEGORY_LABELS[term.category]}
+                      className="nm-glossary-link underline decoration-dotted underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#bea5ff]"
+                    >
+                      {label}
+                    </a>
+                  ) : label}
+                </th>
+                <td className="py-1.5 text-right tabular-nums">
+                  {before ?? 'Depende da data'}
+                </td>
+                {after !== null && (
+                  <>
+                    <td className="py-1.5 text-right tabular-nums">{after}</td>
+                    <td className="py-1.5 text-right font-semibold tabular-nums">{deltaText}</td>
+                  </>
+                )}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     </div>
   );
 }

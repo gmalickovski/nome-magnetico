@@ -329,12 +329,14 @@ it('DEV-510: radar do bebê reaproveita os eixos do Social para datas únicas e 
   }
   for (const origem of [undefined, 'salva'] as const) {
     const html = render('nao_nasceu', 'prevista', origem);
-    assert.doesNotMatch(html, /aria-label="Mapa de alinhamento vibracional cabalístico"/);
+    const svg = html.match(/<svg[^>]+aria-label="Mapa de alinhamento vibracional cabalístico"[\s\S]+?<\/svg>/)?.[0] ?? "";
+    assert.equal((svg.match(/class="nm-radar-value"/g) ?? []).length, 3);
+    assert.equal((html.match(/Depende da data/g) ?? []).length, 2);
     assert.match(html, /Os eixos Nome e Destino e Sintonia de Destino dependem do dia/);
     for (const k of ['motivacao', 'harmonia_triangulo', 'sequencias']) {
       const ax = a.find(e => e.key === k);
       assert.equal(ax?.valuePercent, b.find(e => e.key === k)?.valuePercent);
-      assert.ok(html.includes(`${ax?.valuePercent} / 100`));
+      assert.ok(svg.includes(`>${ax?.valuePercent}</text>`));
     }
   }
 });

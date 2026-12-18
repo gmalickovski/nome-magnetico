@@ -2302,9 +2302,9 @@ function NomeSocialChatInner({
   const leituraArtistica = React.useMemo(
     () =>
       ramoArtistico && activeSuggestion
-        ? montarLeituraNomeArtistico(activeSuggestion.nome, confirmedDate, collectState)
+        ? montarLeituraNomeArtistico(activeSuggestion.nome, confirmedDate, collectState, birthConfirmed ? confirmedName : null)
         : null,
-    [ramoArtistico, activeSuggestion, confirmedDate, collectState, versaoTextos],
+    [ramoArtistico, activeSuggestion, confirmedDate, collectState, versaoTextos, birthConfirmed, confirmedName],
   );
   const nascimentoArtistico = ramoArtistico && birthConfirmed ? artisticoNascimentoDoPainel(basePanel) : null;
   const compararNascimentoArtistico = collectState.tipoNomeArtistico !== 'diferente' &&
