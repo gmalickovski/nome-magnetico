@@ -1,3 +1,4 @@
+import { assinarEstiloBebe } from '../../backend/numerology/products/nome-bebe-chat/estilo-persistido';
 /**
  * POST /api/baby-names (DEV-326)
  *
@@ -182,7 +183,13 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     const rodada = selecionarRodada(r.sugestoes.filter((s) => !exclusoes.has(chaveNome(s.nomeCompleto))), limite, d.sexo);
     return json({
       seusNomes: r.seusNomes.map((s) => paraChat(s, 'manual')),
-      sugestoes: rodada.map((s) => paraChat(s)),
+      sugestoes: rodada.map((s) => ({
+        ...paraChat(s),
+        ...(d.situacao === 'nao_nasceu' && d.data_tipo === 'prevista' && s.aderenciaEstilo
+          ? { provaEstilo: assinarEstiloBebe({ data: d.data, sexo: d.sexo, estilos: d.estilos ?? [], sobrenomes: d.sobrenomes },
+              { nome: s.nomeCompleto, grupo: s.grupo }, s.aderenciaEstilo) }
+          : {}),
+      })),
       semSugestoes: rodada.length === 0,
       gruposSemSugestoes: r.gruposSemSugestoes,
       motivoSemSugestoes: r.motivoSemSugestoes,

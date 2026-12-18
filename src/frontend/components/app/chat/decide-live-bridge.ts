@@ -253,6 +253,7 @@ export function mapCandidate(
           (d) => typeof d?.data === 'string' && ['bom', 'atencao', 'bloqueio'].includes(d?.status),
         )
       : undefined,
+    provaEstilo: typeof raw.provaEstilo === 'string' ? raw.provaEstilo : undefined,
     sobrenomesOmitidos: Array.isArray(raw.sobrenomesOmitidos)
       ? raw.sobrenomesOmitidos.filter((c): c is string => typeof c === 'string')
       : undefined,

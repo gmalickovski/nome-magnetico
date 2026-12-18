@@ -1,3 +1,4 @@
+import { verificarEstiloBebe } from '../../backend/numerology/products/nome-bebe-chat/estilo-persistido';
 import { CONTEXTUAL_RADAR_VERSION } from '../../shared/interactive-engine/radar-context';
 import { NOME_SOCIAL_MAX_MANUAIS, normalizarChaveNome, validarNomeManual } from '../../shared/nome-social/manual-name-limits';
 import { computeContextualRadarAxes } from '../../shared/interactive-engine/motor-radar';
@@ -461,6 +462,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
           ? calcularTodosTriangulos(melhor.nomeCompleto, data_nascimento)
           : null;
         const freqMapSocial = melhor ? mapearFrequencias(melhor.nomeCompleto) : {};
+        const nomesBebeVerificados = verificarEstiloBebe(parsed.data.nomes_bebe, parsed.data.perfil_chat, parsed.data.nomes_manuais ?? []);
 
         await updateAnalysis(analysis.id, {
           frequencias_numeros: {
@@ -472,7 +474,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
             rankingSomenteChat: somenteChat,
             ...(parsed.data.perfil_chat ? { perfilChat: parsed.data.perfil_chat } : {}),
             ...(parsed.data.nomes_artisticos ? { nomesArtisticos: parsed.data.nomes_artisticos } : {}),
-            ...(parsed.data.nomes_bebe ? { nomesBebe: parsed.data.nomes_bebe } : {}),
+            ...(parsed.data.nomes_bebe ? { nomesBebe: nomesBebeVerificados } : {}),
             scoreVersion: scoreFieldsSocial.score_version ?? (isScoreV3() ? 'v3' : 'v1'),
             radarVersion: CONTEXTUAL_RADAR_VERSION,
             radarSnapshot: nome_social_principal ? {

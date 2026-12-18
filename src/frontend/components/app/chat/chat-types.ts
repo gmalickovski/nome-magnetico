@@ -132,6 +132,7 @@ export interface CandidateSuggestion {
   /** DEV-359: situação em cada dia da janela do parto (calendário). */
   calendario?: import('../../../../shared/nome-bebe/calendario').DiaNome[];
   /** DEV-359: sobrenomes que ficaram fora da sugestão por formarem sequência. */
+  provaEstilo?: string;
   sobrenomesOmitidos?: string[];
   bloqueiosCodigos?: string[];
   scoreVersion?: 'v3';

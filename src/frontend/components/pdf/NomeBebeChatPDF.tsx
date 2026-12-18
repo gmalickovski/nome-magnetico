@@ -1,3 +1,4 @@
+import { ressalvaEstiloBebe } from '../../../shared/nome-bebe/estilo-curadoria';
 import { avisoEstimativaDataPrevista, AVISO_JANELA } from '../../../shared/nome-bebe/calendario';
 import { leituraComplementarBebe } from '../../../shared/nome-bebe/leitura-complementar';
 /**
@@ -400,6 +401,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     nota: number;
     bloqueios: string[];
     diasTexto: string;
+    ressalvaEstilo?: string;
     metricas?: ReturnType<typeof metricasComparacaoJanela>;
   }
 
@@ -430,6 +432,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       bloqueios: vida,
       diasTexto: diasText,
       metricas,
+      ressalvaEstilo: isDataPrevista && origemPadrao === 'Sugestão' ? ressalvaEstiloBebe(item.aderenciaEstilo) : undefined,
     });
   };
 
@@ -438,7 +441,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     (s) => normalizar(s.nome) === normalizar(nomeEscolhido),
   );
   if (escolhidoSalvo) {
-    adicionaLinha(escolhidoSalvo, 'Escolhido');
+    adicionaLinha(escolhidoSalvo, sugestoesSalvas.includes(escolhidoSalvo) ? 'Sugestão' : 'Escolhido');
   } else {
     linhasTabela.push({
       nome: nomeEscolhido,
@@ -1077,6 +1080,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
                   <Text style={{ fontFamily: BODY_FONT, fontSize: 8.5, color: temBloqueio ? COR_FIXA.bloqueioTexto : '#6B5A55', marginTop: 1 }}>
                     {temBloqueio ? `Bloqueio na Vida: ${linha.bloqueios.join(', ')}` : `${faixaL.rotulo} · sem bloqueio na Vida`}
                   </Text>
+                  {linha.ressalvaEstilo && <Text style={{ fontFamily: BODY_FONT, fontSize: 8.5, color: CORPO_BEBE, marginTop: 2 }}>
+                    {linha.ressalvaEstilo}
+                  </Text>}
                   {linha.metricas && (
                     <Text style={{ fontFamily: BODY_FONT, fontSize: 8.5, color: CORPO_BEBE, marginTop: 2 }}>
                       Média {formatoNotaJanela.format(linha.metricas.media)} · faixa {linha.metricas.menor}–{linha.metricas.maior}
