@@ -1,0 +1,10 @@
+{
+  "payment.refunded": "600958cf25e68a992e112d6d7de66a9730bbbfe0626843b2328ebd10235b282c",
+  "payment.confirmed": "58baee2e585a7dde348ff9ed62373367c17b09568d18e110d5a6296da18d44ac",
+  "payment.failed": "cda4374e58767b2494e1dcd3b4690a4987a631cae30f6dfd7b7eb51ec47faea9",
+  "subscription.expiring_soon": "ea5b7a44aee607287435baca2898b0b1c7cf5823b0e5e868e6a2bf977e3620da",
+  "subscription.expired": "235d42eda894901ef153ce39ba9cf09d0cd357f7eeba87a36fb6ec1cafd51cc2",
+  "free_analysis.requested": "a460c1bc240d7bd84026c1417ab5bdeb408579a2bbd3be0d4cd6e3677c7013f7",
+  "user.analysis_complete": "02b200679d990ee274b07822cb91f652a4005b0a51c1f866893b899ae86d146c",
+  "refund.requested": "788299553a3201519c7ae8c64c16ed04df38329ffe16a69e9d1e885ff144f6f0"
+}
