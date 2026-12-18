@@ -15,6 +15,7 @@ import { runFreeAnalysisPreflight } from '../../backend/public-free-analysis/pre
 import { signDownloadPdfPath } from '../../backend/security/signedDownloadUrl';
 import {
   buildDefaultFreeAnalysisMarketingUrls,
+  buildPublicFreeAnalysisMarketingRecord,
   fireFreeAnalysisMarketingEvent,
   resolvePublicFreeAnalysisMarketingConsent,
 } from '../../backend/marketing/free-analysis-completed';
@@ -49,6 +50,13 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     utm_campaign,
     posthog_distinct_id,
   } = preflight;
+  // Persist the choice with the lead before asynchronous PDF delivery; reuse the same event timestamp.
+  const marketingConsent = resolvePublicFreeAnalysisMarketingConsent(opt_in);
+  const marketingRecord = buildPublicFreeAnalysisMarketingRecord(marketingConsent, {
+    utm_source,
+    utm_medium,
+    utm_campaign,
+  });
 
   try {
     const { data: lead, error: insertError } = await supabase
@@ -58,6 +66,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         nome_completo: nome_completo.trim(),
         data_nascimento: toDbDate(data_nascimento),
         status: 'pending',
+        ...marketingRecord,
       })
       .select()
       .single();
@@ -168,7 +177,6 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
           downloadUrl: `${getPublicBaseUrl()}${signedDownloadPath}`,
         });
 
-        const marketingConsent = resolvePublicFreeAnalysisMarketingConsent(opt_in);
         if (marketingConsent.send) {
           const completedAt = new Date().toISOString();
           const appUrl = process.env.APP_URL ?? getPublicBaseUrl();
