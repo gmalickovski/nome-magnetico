@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { Button } from '../../ui/Button.js';
 
 export interface ChatProfileConfirmBlockProps {
@@ -16,6 +16,7 @@ export function ChatProfileConfirmBlock({
   onEdit,
   disabled = false,
 }: ChatProfileConfirmBlockProps) {
+  const scopeNote = useId();
   return (
     <div className="w-full space-y-3 mt-1">
       <p className="text-chat-ink text-sm sm:text-[15px] leading-relaxed">
@@ -52,11 +53,15 @@ export function ChatProfileConfirmBlock({
           size="sm"
           disabled={disabled}
           onClick={onEdit}
+          aria-describedby={scopeNote}
           className="!rounded-full text-chat-muted hover:text-chat-ink hover:border-white/30"
         >
           Alterar dados
         </Button>
       </div>
+      <p id={scopeNote} className="nm-caption text-chat-muted">
+        Ao confirmar uma alteração, ela também atualiza o cadastro da sua conta.
+      </p>
     </div>
   );
 }

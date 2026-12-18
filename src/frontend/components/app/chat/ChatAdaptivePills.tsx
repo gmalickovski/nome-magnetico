@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Pill } from '../../ui/Pill.js';
 import { Button } from '../../ui/Button.js';
 import { ChatBackButton } from './ChatBackButton.js';
+import { canToggleChatChoice, toggleChatChoice } from './chat-interaction-pending.js';
 
 export interface AdaptivePillOption {
   id: string;
@@ -11,6 +12,7 @@ export interface AdaptivePillOption {
 export interface ChatAdaptivePillsProps {
   mode: 'single' | 'multi';
   options: AdaptivePillOption[];
+  initialChoice?: { ids: string[]; text?: string };
   maxSelect?: number;
   minSelect?: number;
   allowOther?: boolean;
@@ -30,6 +32,7 @@ export interface ChatAdaptivePillsProps {
 export function ChatAdaptivePills({
   mode,
   options,
+  initialChoice,
   maxSelect,
   minSelect = 1,
   allowOther = false,
@@ -43,9 +46,14 @@ export function ChatAdaptivePills({
   onBack,
   otherPlaceholder = 'Como te chamam?',
 }: ChatAdaptivePillsProps) {
-  const [selectedOrder, setSelectedOrder] = useState<string[]>([]);
-  const [otherActive, setOtherActive] = useState(false);
-  const [otherText, setOtherText] = useState('');
+  const [selectedOrder, setSelectedOrder] = useState<string[]>(() =>
+    [...new Set(initialChoice?.ids ?? [])]
+      .filter((id) => options.some((option) => option.id === id))
+      .reduce<string[]>((current, id) => toggleChatChoice(current, id, maxSelect), [])
+  );
+  const [otherActive, setOtherActive] = useState(Boolean(initialChoice?.text && allowOther));
+  const [otherText, setOtherText] = useState(initialChoice?.text ?? '');
+  const [otherId, setOtherId] = useState(initialChoice?.ids[0] ?? 'nome_outro');
 
   const atLimit = mode === 'multi' && maxSelect != null && selectedOrder.length >= maxSelect;
 
@@ -55,6 +63,7 @@ export function ChatAdaptivePills({
       const opt = options.find((o) => o.id === id);
       if (!opt) return;
       if (id === 'nome_outro' || id.endsWith('_outro')) {
+        setOtherId(id);
         setOtherActive(true);
         return;
       }
@@ -62,18 +71,13 @@ export function ChatAdaptivePills({
       return;
     }
 
-    setSelectedOrder((prev) => {
-      if (prev.includes(id)) {
-        onToggleTrack?.(id, false);
-        return prev.filter((x) => x !== id);
-      }
-      if (maxSelect != null && prev.length >= maxSelect) {
-        onLimitReached?.();
-        return prev;
-      }
-      onToggleTrack?.(id, true);
-      return [...prev, id];
-    });
+    const next = toggleChatChoice(selectedOrder, id, maxSelect);
+    if (next === selectedOrder) { onLimitReached?.(); return; }
+    for (const removed of selectedOrder.filter((choice) => !next.includes(choice))) {
+      onToggleTrack?.(removed, false);
+    }
+    if (next.includes(id)) onToggleTrack?.(id, true);
+    setSelectedOrder(next);
   };
 
   const selectedOptions = useMemo(
@@ -125,7 +129,7 @@ export function ChatAdaptivePills({
           size="md"
           disabled={disabled || otherText.trim().length < 1}
           className="w-full !rounded-full"
-          onClick={() => onSubmitSingle('nome_outro', otherText.trim(), otherText.trim())}
+          onClick={() => onSubmitSingle(otherId, otherText.trim(), otherText.trim())}
         >
           Continuar
         </Button>
@@ -142,7 +146,7 @@ export function ChatAdaptivePills({
         <div className="contents" role="group">
         {options.map((opt) => {
           const selected = selectedOrder.includes(opt.id);
-          const dimmed = atLimit && !selected;
+          const dimmed = mode === 'multi' && !canToggleChatChoice(selectedOrder, opt.id, maxSelect);
           return (
             <Pill
               key={opt.id}
@@ -157,6 +161,12 @@ export function ChatAdaptivePills({
         })}
         </div>
       </div>
+
+      {atLimit && options.some((option) => !canToggleChatChoice(selectedOrder, option.id, maxSelect)) && (
+        <p role="status" className="nm-caption text-chat-muted">
+          Limite de {maxSelect} opções atingido. Desmarque uma para trocar.
+        </p>
+      )}
 
       {mode === 'multi' && (
         <Button

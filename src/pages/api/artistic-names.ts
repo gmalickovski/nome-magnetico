@@ -19,6 +19,7 @@ import {
   type NomeArtisticoSugerido,
 } from '../../backend/numerology/products/nome-artistico';
 import { separarNome } from '../../backend/numerology/products/nome-artistico/proximos';
+import { dataPtValida } from '../../shared/interactive-engine/ramos/bebe';
 import { jevBudget, isJevRemoteDisabled } from '../../shared/interactive-engine/providers/jev-safety';
 import {
   labelAreaArtistica,
@@ -43,6 +44,7 @@ const schema = z.object({
     .max(2)
     .optional(),
   tipo_nome_artistico: z.enum(['proximo', 'diferente', 'ambos']).default('ambos'),
+  sobrenomes_obrigatorios: z.array(z.string().max(80)).max(10).optional(),
   sobrenomes_excluidos: z.array(z.string().max(80)).max(10).optional(),
   manter_primeiro_nome: z.boolean().optional(),
   sem_acento: z.boolean().optional(),
@@ -102,6 +104,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     return json({ error: parsed.error.issues[0]?.message ?? 'Dados inválidos' }, 400);
   }
   const d = parsed.data;
+  if (!dataPtValida(d.data_nascimento)) return json({ error: 'Data de nascimento inválida.' }, 400);
 
   const areaOutro = d.area_artistica_outro ? sanitizeOutroText(d.area_artistica_outro) || null : null;
   const perfil = {
@@ -111,6 +114,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     imagemArtistica: d.imagem_artistica ?? [],
     tipoNomeArtistico: d.tipo_nome_artistico,
     sobrenomesExcluidos: d.sobrenomes_excluidos,
+    sobrenomesObrigatorios: d.sobrenomes_obrigatorios,
     manterPrimeiroNome: d.manter_primeiro_nome,
     semAcento: d.sem_acento,
   };

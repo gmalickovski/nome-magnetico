@@ -22,17 +22,17 @@ export interface PdfFlipSceneProps {
   className?: string;
 }
 
-/** Imagens de exemplo do PDF. A folha da Janela de Datas mostra uma semana ilustrativa. */
+/** Páginas reais dos PDFs de exemplo (scripts/generate-landing-pdf-previews.mts). */
 const REAL_PDF_NAMES: Record<MockupTheme, string> = {
-  social: 'Alexandra M. Vale · Relatório Nome Social',
+  social: 'Aléxandra M. Vale · Relatório Nome Social',
   artistico: 'Luna Vale · Relatório Nome Artístico',
-  bebe: 'Lou · Manual para os pais',
+  bebe: 'Ingrid Silva · Manual para os pais',
 };
 
 const REAL_PDF_PAGES: Record<MockupTheme, ReadonlyArray<{ label: string }>> = {
-  social: [{ label: 'Capa' }, { label: 'Resumo em 1 página' }, { label: 'Triângulo da Vida' }, { label: 'Seu nome novo' }],
-  artistico: [{ label: 'Capa' }, { label: 'Resumo em 1 página' }, { label: 'Parte 1 · Você e sua área' }, { label: 'Anexo · Triângulo da Vida' }],
-  bebe: [{ label: 'Capa' }, { label: 'Carta aos pais' }, { label: 'Janela de Datas · semana ilustrativa' }, { label: 'Parte 4 · Crescer juntos' }],
+  social: [{ label: 'Capa' }, { label: 'Resumo do relatório' }, { label: 'Triângulo da Vida' }, { label: 'Seu nome novo' }],
+  artistico: [{ label: 'Capa' }, { label: 'Resumo do relatório' }, { label: 'Parte 1 · Seu perfil artístico' }, { label: 'Triângulo da Vida' }],
+  bebe: [{ label: 'Capa' }, { label: 'Carta aos pais' }, { label: 'Janela de Datas do parto' }, { label: 'Parte 4 · Crescer juntos' }],
 };
 
 const THEME_ROTATION: readonly MockupTheme[] = ['social', 'artistico', 'bebe'];

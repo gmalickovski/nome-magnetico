@@ -15,10 +15,18 @@ import { INITIAL_COLLECT_STATE, type ChatCollectState } from './decide-live-brid
 /** Bump quando copy/fluxo do palpite mudar (invalida sessões antigas com leitura duplicada). */
 export const CHAT_SESSION_STORAGE_VERSION = 8 as const;
 
+import { CHAT_PATHS, normalizeChatPath, type ChatPath } from './initial-chat-path.js';
+
 const STORAGE_VERSION = CHAT_SESSION_STORAGE_VERSION;
 export const CHAT_SESSION_CHANGED_EVENT = 'nm-chat-session-change';
 function notifyChatSessionChanged(): void {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHAT_SESSION_CHANGED_EVENT));
+}
+
+export interface ChatInputDrafts {
+  choices: Record<string, { ids: string[]; text?: string }>;
+  babyParents?: { mae: string | null; pai: string | null };
+  babyData?: { data: string; sobrenomes: string[]; nomesPais: string[]; nomeRegistrado: string | null };
 }
 
 export interface PersistedChatSession {
@@ -26,6 +34,7 @@ export interface PersistedChatSession {
   savedAt: number;
   messages: ChatMessage[];
   answers: Record<string, string>;
+  inputDrafts?: ChatInputDrafts;
   confirmedName: string;
   confirmedDate: string;
   draftNome: string;
@@ -55,32 +64,51 @@ export interface PersistedChatSession {
   freeAnalysisId?: string;
 }
 
-function storageKey(userId: string): string {
-  return `nm-chat-v2:${userId}`;
+export function chatSessionStorageKey(userId: string, path: ChatPath | null = null): string {
+  return `nm-chat-v2:${userId}${path ? `:${path}` : ''}`;
 }
 
-export function loadChatSession(userId: string): PersistedChatSession | null {
+function savedPath(session: PersistedChatSession): ChatPath | null {
+  const collect = session.collectState;
+  return normalizeChatPath(session.answers?.onboarding_caminho)
+    ?? normalizeChatPath(collect?.motivoHarmonizacao)
+    ?? null;
+}
+
+function readSession(key: string): PersistedChatSession | null {
+  const raw = localStorage.getItem(key);
+  if (!raw) return null;
+  const parsed = JSON.parse(raw) as PersistedChatSession;
+  if (!Array.isArray(parsed.messages) || parsed.version !== STORAGE_VERSION) {
+    localStorage.removeItem(key);
+    return null;
+  }
+  return {
+    ...parsed,
+    collectState: { ...INITIAL_COLLECT_STATE, ...(parsed.collectState ?? {}) },
+    birthReadingSummary: parsed.birthReadingSummary ?? null,
+    harmonizedSummaries: parsed.harmonizedSummaries ?? {},
+  };
+}
+
+export function loadChatSession(userId: string, path: ChatPath | null = null): PersistedChatSession | null {
   if (!userId || typeof localStorage === 'undefined') return null;
   try {
-    const raw = localStorage.getItem(storageKey(userId));
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as PersistedChatSession;
-    if (!Array.isArray(parsed.messages)) {
-      clearChatSession(userId);
-      return null;
+    if (path) {
+      const scoped = readSession(chatSessionStorageKey(userId, path));
+      if (scoped) return scoped;
     }
-    if (parsed.version !== STORAGE_VERSION) {
-      clearChatSession(userId);
-      return null;
+    const legacyKey = chatSessionStorageKey(userId);
+    const legacy = readSession(legacyKey);
+    if (!legacy || savedPath(legacy) !== path) return null;
+    if (path) {
+      // Só remove o legado depois de gravar a cópia no caminho identificado.
+      try {
+        localStorage.setItem(chatSessionStorageKey(userId, path), JSON.stringify(legacy));
+        localStorage.removeItem(legacyKey);
+      } catch { /* Mesmo sem quota, o legado ainda pode ser retomado. */ }
     }
-    return {
-      ...parsed,
-      version: STORAGE_VERSION,
-      // DEV-303: sessões salvas antes dos passos novos ganham os campos com valor inicial.
-      collectState: { ...INITIAL_COLLECT_STATE, ...(parsed.collectState ?? {}) },
-      birthReadingSummary: parsed.birthReadingSummary ?? null,
-      harmonizedSummaries: parsed.harmonizedSummaries ?? {},
-    };
+    return legacy;
   } catch {
     return null;
   }
@@ -109,20 +137,23 @@ export function buildPersistedChatSession(
   };
 }
 
-export function saveChatSession(userId: string, session: PersistedChatSession): void {
+export function saveChatSession(userId: string, session: PersistedChatSession, path: ChatPath | null = null): void {
   if (!userId || typeof localStorage === 'undefined') return;
   try {
-    localStorage.setItem(storageKey(userId), JSON.stringify(session));
+    localStorage.setItem(chatSessionStorageKey(userId, path), JSON.stringify(session));
     notifyChatSessionChanged();
   } catch {
     // quota / private mode — falha silenciosa
   }
 }
 
-export function clearChatSession(userId: string): void {
+export function clearChatSession(userId: string, path: ChatPath | null = null): void {
   if (!userId || typeof localStorage === 'undefined') return;
   try {
-    localStorage.removeItem(storageKey(userId));
+    const legacyKey = chatSessionStorageKey(userId);
+    const legacy = readSession(legacyKey);
+    if (path) localStorage.removeItem(chatSessionStorageKey(userId, path));
+    if (legacy && savedPath(legacy) === path) localStorage.removeItem(legacyKey);
     notifyChatSessionChanged();
   } catch {
     // ignore
@@ -133,8 +164,9 @@ export function clearChatSession(userId: string): void {
  * Indica se há uma entrevista de Nome Social iniciada e ainda não concluída
  * no localStorage para trocar dinamicamente "+ Nova Análise" por "Retomar Análise".
  */
-export function hasUnfinishedChatSession(userId: string): boolean {
-  const session = loadChatSession(userId);
+export function hasUnfinishedChatSession(userId: string, path?: ChatPath): boolean {
+  if (!path && CHAT_PATHS.some((candidate) => hasUnfinishedChatSession(userId, candidate))) return true;
+  const session = loadChatSession(userId, path);
   if (!session) return false;
   if (session.analysisId || session.currentStepId === 'conclusao') {
     return false;

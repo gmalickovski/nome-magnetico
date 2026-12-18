@@ -71,6 +71,8 @@ export type QuestionnaireStepId =
   | 'subfoco'
   | 'abertura_mudanca'
   | 'preferencias_assinatura'
+  | 'preferencias_manter_social'
+  | 'preferencias_evitar_social'
   | 'prioridade_conflito'
   | 'outros_usos';
 
@@ -100,6 +102,8 @@ export const QUESTIONNAIRE_STEP_ORDER: QuestionnaireStepId[] = [
   'abertura_mudanca',
   // DEV-303: pulados quando já inferidos.
   'preferencias_assinatura',
+  'preferencias_manter_social',
+  'preferencias_evitar_social',
   'prioridade_conflito',
   'outros_usos',
 ];
@@ -119,6 +123,8 @@ export const DEV320_STEPS: readonly QuestionnaireStepId[] = [
   ...ARTISTIC_STEPS,
   // DEV-326: passos do caminho do bebê também ficam fora do roteiro da DEV-303.
   ...BEBE_STEPS,
+  'preferencias_manter_social',
+  'preferencias_evitar_social',
   'outros_usos',
 ];
 
@@ -478,6 +484,10 @@ export function getQuestionSpec(
         mode: 'single',
         staticOptions: ABERTURA_OPTIONS,
       };
+    case 'preferencias_manter_social':
+      return { id: stepId, prompt: PREFERENCIAS_SOCIAL_PROMPTS[stepId], mode: 'single', staticOptions: [PREFERENCIAS_ASSINATURA_OPTIONS[0]!, { id: 'tanto_faz', label: 'Não precisa manter' }] };
+    case 'preferencias_evitar_social':
+      return { id: stepId, prompt: PREFERENCIAS_SOCIAL_PROMPTS[stepId], mode: 'single', staticOptions: [PREFERENCIAS_ASSINATURA_OPTIONS[1]!, { id: 'tanto_faz', label: 'Pode ter acento' }] };
     case 'preferencias_assinatura':
       return {
         id: stepId,
@@ -708,6 +718,11 @@ export function isRamoArtistico(ctx: QuestionnaireSkipContext): boolean {
  * - no ramo artístico, as perguntas do roteiro padrão que ele substitui não aparecem;
  * - a pergunta de detalhe só existe para cantor, ator e personagem.
  */
+export const PREFERENCIAS_SOCIAL_PROMPTS = {
+  preferencias_manter_social: 'Quer manter seu primeiro nome?',
+  preferencias_evitar_social: 'Quer evitar acentos novos no nome?',
+} as const;
+
 export function isQuestionnaireStepSkipped(
   stepId: QuestionnaireStepId,
   ctx: QuestionnaireSkipContext,
@@ -725,6 +740,9 @@ export function isQuestionnaireStepSkipped(
     return !ctx.fluxoMotivoAtivo;
   }
   const artistico = isRamoArtistico(ctx);
+  const social = Boolean(ctx.fluxoMotivoAtivo && ctx.motivoHarmonizacao && !artistico);
+  if (stepId === 'preferencias_assinatura' && social) return true;
+  if (stepId === 'preferencias_manter_social' || stepId === 'preferencias_evitar_social') return !social;
   if (ARTISTIC_STEPS.includes(stepId)) {
     if (!artistico) return true;
     if (stepId === 'detalhe_artistico') return !areaTemDetalheArtistico(ctx.areaArtistica);

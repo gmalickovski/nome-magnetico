@@ -2,7 +2,7 @@ import type { AstroGlobal } from 'astro';
 import type { FaqItemProps } from '../../frontend/components/landing/FAQSection';
 import type { NichePageCopy } from '../../frontend/components/landing/niche/niche-types';
 import type { ActivePromotion, PriceInfo } from '../payments/prices';
-import { applyPricingPageCache, loadPagePricing } from '../pricing/astro-pricing';
+import { loadPagePricing } from '../pricing/astro-pricing';
 
 const EMPTY_PRICE: PriceInfo = { cents: 0, formatted: '—', hasDiscount: false };
 
@@ -24,7 +24,9 @@ export async function loadNichePageSsrData(
   astro: AstroGlobal,
   copy: NichePageCopy,
 ): Promise<NichePageSsrData> {
-  applyPricingPageCache(astro);
+  // Hero e cabeçalho dependem da sessão. Nunca reutilizar o HTML entre visitantes;
+  // os dados de preços continuam usando o cache do serviço.
+  astro.response.headers.set('Cache-Control', 'private, no-store');
 
   let hqPrices: Record<string, PriceInfo> = {};
   let promotion: ActivePromotion | null = null;

@@ -7,6 +7,8 @@ export type MobileDockContext = 'app_nav' | 'action';
 /** Rotas com ações contextuais (Recomeçar, PDF, Painel) ao lado da nav global. */
 const ACTION_DOCK_PREFIXES = [
   '/app/analise/nome-social',
+  '/app/analise/nome-artistico',
+  '/app/analise/nome-bebe',
   '/app/analises',
   '/app/resultado',
 ] as const;
