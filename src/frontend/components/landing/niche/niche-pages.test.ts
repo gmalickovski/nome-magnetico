@@ -44,13 +44,25 @@ describe('DEV-339 · Páginas de nicho (Nome Social, Nome Artístico, Nome do Be
     }
 
     assert.equal(NOME_SOCIAL_COPY.ctaHref, '/app/analise/nome-social?caminho=dia_a_dia');
-    assert.equal(NOME_ARTISTICO_COPY.ctaHref, '/app/analise/nome-social?caminho=artistico');
-    assert.equal(NOME_BEBE_COPY.ctaHref, '/app/analise/nome-social?caminho=bebe');
+    assert.equal(NOME_ARTISTICO_COPY.ctaHref, '/app/analise/nome-artistico');
+    assert.equal(NOME_BEBE_COPY.ctaHref, '/app/analise/nome-bebe');
 
     assert.equal(NOME_SOCIAL_COPY.notice, null);
     assert.ok(NOME_ARTISTICO_COPY.notice && /contrato/i.test(collectStrings(NOME_ARTISTICO_COPY.notice).join(' ')));
     assert.ok(NOME_BEBE_COPY.notice && /registro/i.test(collectStrings(NOME_BEBE_COPY.notice).join(' ')));
     assert.ok(NOME_BEBE_COPY.notice && /prazo/i.test(collectStrings(NOME_BEBE_COPY.notice).join(' ')));
+  });
+
+  it('distingue sugestões filtradas de nomes digitados sem garantir três opções', () => {
+    const answer = NOME_SOCIAL_COPY.faq.find(({ question }) => question === 'As sugestões têm bloqueios?')?.answer;
+    assert.match(answer ?? '', /^Não\./);
+    assert.match(answer ?? '', /sugestões sem bloqueios no Triângulo da Vida/);
+    assert.match(answer ?? '', /Se nenhuma opção passar pelos filtros/);
+    assert.match(answer ?? '', /nomes que você digita.*se houver bloqueio/);
+    assert.equal(NOME_SOCIAL_COPY.suggestions.title, 'Até 3 sugestões por rodada');
+    const faqCopy = collectStrings(NOME_SOCIAL_COPY.faq).join(' ');
+    assert.match(faqCopy, /até 3 sugestões iniciais, se houver opções que passem pelos filtros/);
+    assert.doesNotMatch(faqCopy, /você recebe 3 sugestões/i);
   });
 
   it('monta as 3 rotas sem redirect em /nome-bebe e com as 9 seções em ordem no template', () => {

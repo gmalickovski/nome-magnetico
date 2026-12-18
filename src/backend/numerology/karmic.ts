@@ -168,7 +168,7 @@ export const TENDENCIAS_OCULTAS: Record<number, Omit<TendenciaOculta, 'numero' |
 // ================================================================
 
 /**
- * Detecta as lições kármics: números de 1 a 8 ausentes no nome.
+ * Detecta as lições kármicas: números de 1 a 9 ausentes no nome.
  */
 export function detectarLicoesCarmicas(nomeCompleto: string): LicaoCarmica[] {
   const letras = extrairLetras(nomeCompleto);

@@ -1,3 +1,4 @@
+import { ChatBabyWindowComparison } from '../chat/ChatBabyWindowComparison.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FluxoErrorBoundary } from '../FluxoErrorBoundary.js';
 import { httpError, reportFrontError } from '../../../lib/report-front-error.js';
@@ -131,21 +132,24 @@ function ChipScroller({ children, label }: { children: React.ReactNode; label: s
   );
 }
 
+function painelComplementar(p: SavedAnalysisItem['panelData']) {
+  if (p.babyMap && p.babyWindowCandidates) {
+    return <ChatBabyWindowComparison key={`${p.babyMap.data}:${p.babyWindowCandidates.map(c => c.nome).join("|")}`} mapa={p.babyMap} candidatosSalvos={p.babyWindowCandidates} />;
+  }
+  return painelArtistico(p);
+}
+
 function painelArtistico(p: SavedAnalysisItem['panelData']) {
   return p.artisticMap ? (
     <FluxoErrorBoundary fluxo="nomes_artistico" caminho="artistico" ilha="ChatArtisticPanel" compacto>
-      <ChatArtisticPanel mapa={p.artisticMap} selecionado={p.artisticSelected ?? null} />
+      <ChatArtisticPanel mapa={p.artisticMap} nascimento={p.artisticBirth ?? null} selecionado={p.artisticSelected ?? null} />
     </FluxoErrorBoundary>
   ) : null;
 }
 
-/** Nome Social sem harmonização baixa o PDF gratuito. O artístico não tem painel harmonizado e tem PDF próprio. */
+/** A origem da análise define o PDF padrão, não a presença de um painel comparativo. */
 function pedePdfGratuito(item: SavedAnalysisItem): boolean {
-  return (
-    item.isFree ||
-    item.productType === 'analise_gratuita' ||
-    (item.productType === 'nome_social' && !item.panelData.harmonizedPanel && !item.panelData.artisticMap)
-  );
+  return item.isFree || item.productType === 'analise_gratuita';
 }
 
 function isMobileStackedViewport(): boolean {
@@ -199,9 +203,9 @@ function CandidateSummaryBlock({ item }: { item: SavedAnalysisItem }) {
 }
 
 function resolvePdfAnalysisId(analysis: SavedAnalysisItem | null): string | null {
-  if (!analysis || analysis.status !== 'complete') return null;
+  if (!analysis || analysis.isSynthetic || analysis.status !== 'complete') return null;
   if (analysis.pdfAnalysisId !== undefined) return analysis.pdfAnalysisId;
-  return analysis.isSynthetic ? null : analysis.id;
+  return analysis.id;
 }
 
 function AnalysesRightPanelChrome({
@@ -550,7 +554,7 @@ function MyAnalysesWorkspaceInner({
           showReadingSummary={p.showReadingSummary}
           babyMap={p.babyMap}
           babySelected={p.babySelected}
-          extraPanel={painelArtistico(p)}
+          extraPanel={painelComplementar(p)}
         />
         <CandidateSummaryBlock item={analysis} />
       </div>
@@ -972,7 +976,7 @@ function MyAnalysesWorkspaceInner({
           showReadingSummary={selectedAnalysis.panelData.showReadingSummary}
           babyMap={selectedAnalysis.panelData.babyMap}
           babySelected={selectedAnalysis.panelData.babySelected}
-          extraPanel={painelArtistico(selectedAnalysis.panelData)}
+          extraPanel={painelComplementar(selectedAnalysis.panelData)}
           scrollToHarmonizedOnEnter={Boolean(selectedAnalysis.panelData.harmonizedPanel)}
           headerFromCard={{
             suggestedName: selectedAnalysis.nomeExibido,

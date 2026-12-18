@@ -64,6 +64,8 @@ export interface DashboardHeroSlide {
   dateLabel: string;
   resultadoHrefOverride?: string;
   pdfAnalysisId?: string;
+  birthComparisonOnly?: boolean;
+  pdfPath?: 'artistico';
   checklistAnalysisId?: string;
   birthRadarAxes?: RadarAxesData;
   harmonizedRadarAxes?: RadarAxesData | null;
@@ -704,16 +706,18 @@ export function AppDashboard(props: AppDashboardProps) {
 
                 {/* Apenas dois botões: Baixar PDF e Ver Painel de Análise */}
                 <div className="mt-6 flex w-full flex-col items-stretch gap-3 sm:flex-row sm:items-center lg:w-auto">
-                  <PDFFeedbackButton
-                    analysisId={pdfAnalysisId}
-                    productType={activeSlide.productType}
-                    isFree={activeSlide.isFree}
-                    forceFreePdf={Boolean(activeSlide.isFree || !hasDistinctHarmonizedName)}
-                    label="Baixar PDF"
-                    showLabel
-                    showFab={false}
-                    className="inline-flex items-center justify-center gap-2 rounded-full bg-white/[0.07] px-5 py-2.5 text-sm font-semibold text-[#e5e2e1] transition hover:bg-white/[0.12] hover:text-[#f2ca50] active:scale-[0.98]"
-                  />
+                  {!activeSlide.birthComparisonOnly && (
+                    <PDFFeedbackButton
+                      analysisId={pdfAnalysisId}
+                      productType={activeSlide.productType}
+                      isFree={activeSlide.isFree}
+                      forceFreePdf={Boolean(activeSlide.isFree)}
+                      label="Baixar PDF"
+                      showLabel
+                      showFab={false}
+                      className="inline-flex items-center justify-center gap-2 rounded-full bg-white/[0.07] px-5 py-2.5 text-sm font-semibold text-[#e5e2e1] transition hover:bg-white/[0.12] hover:text-[#f2ca50] active:scale-[0.98]"
+                    />
+                  )}
                   <a href={resultadoHref} className={CTA_CLASS}>
                     Ver Painel de Análise
                   </a>

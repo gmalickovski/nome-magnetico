@@ -6,7 +6,15 @@ const NICHE_NAV_LINKS = [
   { href: '/nome-bebe', label: 'Nome do Bebê' },
 ] as const;
 
-export function LandingHeader() {
+export function LandingHeader({ isLoggedIn = false, analysisHref = '/app' }: {
+  isLoggedIn?: boolean;
+  analysisHref?: string;
+} = {}) {
+  const loginHref = isLoggedIn ? '/app' : '/auth/login';
+  const loginLabel = isLoggedIn ? 'Minha conta' : 'Entrar';
+  const primaryHref = isLoggedIn ? analysisHref : '/auth/cadastro';
+  const primaryLabel = isLoggedIn ? 'Abrir análise' : 'Começar Agora';
+  const primaryCtaId = isLoggedIn ? 'abrir_analise' : 'comecar';
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [nomeMenuOpen, setNomeMenuOpen] = useState(false);
@@ -198,16 +206,16 @@ export function LandingHeader() {
         {/* Coluna Direita: Botões de ação e toggle mobile permanecem no mesmo lugar */}
         <div className="flex-1 flex items-center justify-end">
           <div ref={actionsRef} className={desktopActionsClass} aria-hidden={compact === true}>
-            <a href="/auth/login" className="shrink-0 whitespace-nowrap bg-[#111111] border border-[#D4AF37] text-[#D4AF37] font-medium text-sm px-5 py-2 rounded-full hover:bg-[#D4AF37]/10 transition-all duration-300 shadow-md shadow-[#D4AF37]/10">
-              Entrar
+            <a href={loginHref} className="shrink-0 whitespace-nowrap bg-[#111111] border border-[#D4AF37] text-[#D4AF37] font-medium text-sm px-5 py-2 rounded-full hover:bg-[#D4AF37]/10 transition-all duration-300 shadow-md shadow-[#D4AF37]/10">
+              {loginLabel}
             </a>
             <a
-              href="/auth/cadastro"
-              data-cta-id="comecar"
+              href={primaryHref}
+              data-cta-id={primaryCtaId}
               data-cta-position="header"
               className="shrink-0 whitespace-nowrap bg-[#D4AF37] text-[#1A1A1A] font-medium text-sm px-5 py-2.5 rounded-full hover:bg-[#f2ca50] transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] shadow-lg shadow-[#D4AF37]/20"
             >
-              Começar Agora
+              {primaryLabel}
             </a>
           </div>
 
@@ -250,9 +258,9 @@ export function LandingHeader() {
           <a href="/blog" className="block text-gray-400 hover:text-[#D4AF37] py-2.5 text-sm" onClick={() => setMenuOpen(false)}>Blog</a>
 
           <div className="pt-3 space-y-3">
-            <a href="/auth/login" className="block bg-[#111111] border border-[#D4AF37] text-[#D4AF37] font-medium text-center py-2.5 rounded-full hover:bg-[#D4AF37]/10 transition-all duration-300" onClick={() => setMenuOpen(false)}>Entrar</a>
-            <a href="/auth/cadastro" data-cta-id="comecar" data-cta-position="header_mobile" className="block bg-[#D4AF37] text-[#1A1A1A] font-medium text-center py-3 rounded-full hover:bg-[#f2ca50] transition-all duration-300" onClick={() => setMenuOpen(false)}>
-              Começar Agora
+            <a href={loginHref} className="block bg-[#111111] border border-[#D4AF37] text-[#D4AF37] font-medium text-center py-2.5 rounded-full hover:bg-[#D4AF37]/10 transition-all duration-300" onClick={() => setMenuOpen(false)}>{loginLabel}</a>
+            <a href={primaryHref} data-cta-id={primaryCtaId} data-cta-position="header_mobile" className="block bg-[#D4AF37] text-[#1A1A1A] font-medium text-center py-3 rounded-full hover:bg-[#f2ca50] transition-all duration-300" onClick={() => setMenuOpen(false)}>
+              {primaryLabel}
             </a>
           </div>
         </div>

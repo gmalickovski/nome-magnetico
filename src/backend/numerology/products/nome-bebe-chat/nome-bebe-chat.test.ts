@@ -57,6 +57,11 @@ describe('DEV-326 · banco de nomes', () => {
     assert.equal(aderenciaEstilo({ estilos: ['classico'] }, []), 0);
   });
 
+  it('DEV-505: Gael é opção de menino, não um neutro repetido na lista de menina', () => {
+    assert.equal(poolPorSexo('menina').some((p) => p.nome === 'Gael'), false);
+    assert.deepEqual(poolPorSexo('indefinido').filter((p) => p.nome === 'Gael').map((p) => p.grupo), ['menino']);
+  });
+
   it('DEV-349: catálogo ampliado com compostos e estilos', () => {
     const pool = poolPorSexo('indefinido');
     assert.ok(new Set(pool.map((p) => p.nome)).size >= 300);
@@ -319,7 +324,8 @@ describe('DEV-359 · bebê registrado: harmonização com a lógica do Nome Soci
       assert.equal(s.temBloqueio, false, s.nomeCompleto);
       assert.ok(s.score > base.score && s.score >= 70, `${s.nomeCompleto}: ${s.score}`);
       assert.equal(s.grupo, 'harmonizado');
-      assert.match(semAcento(s.nomeCompleto), /^luc/);
+      assert.equal(semAcento(s.nomeCompleto).replace(/(.)\1+/g, '$1'), semAcento(REGISTRADO).replace(/(.)\1+/g, '$1'));
+      assert.match(s.explicacao, /não muda o nome registrado/);
       assert.notEqual(s.nomeCompleto, REGISTRADO);
     }
   });
@@ -340,5 +346,102 @@ describe('DEV-359 · bebê registrado: harmonização com a lógica do Nome Soci
   it('data ou nome inválido não gera opções', () => {
     assert.deepEqual(harmonizarNomeRegistradoBebe('123', DATA), []);
     assert.deepEqual(harmonizarNomeRegistradoBebe(REGISTRADO, '31/02/2026'), []);
+  });
+});
+
+describe('DEV-505 · nome digitado após sugestões', () => {
+  it('analisa a grafia exata e devolve nota baixa e bloqueios nos dois modos', async () => {
+    const { POST } = await import('../../../../pages/api/baby-names.ts');
+    const post = (body: unknown) => POST({
+      request: new Request('http://127.0.0.1/api/baby-names', { method: 'POST', body: JSON.stringify(body) }),
+      clientAddress: '127.0.0.1',
+    } as Parameters<typeof POST>[0]);
+    for (const [situacao, data, data_tipo, dias] of [
+      ['nasceu_registrado', '10/08/2026', undefined, 1],
+      ['nao_nasceu', '10/08/2027', 'prevista', 29],
+    ] as const) {
+      const nome = 'Lua Brisa';
+      const resposta = await post({ situacao, data, data_tipo, nome_manual: nome, sobrenomes: ['Monte Vale'] });
+      assert.equal(resposta.status, 200);
+      const result = await resposta.json();
+      const [item] = result.seusNomes;
+      assert.equal(item.nomeCompleto, nome);
+      assert.equal(item.origem, 'manual');
+      assert.equal(item.score, avaliarCandidatoLivre(nome, data).score);
+      assert.ok(item.score < 70);
+      assert.ok(item.bloqueios.some((b: { codigo: string }) => b.codigo === '777'));
+      assert.equal(item.diasTotal, dias);
+      assert.equal(item.calendario?.length, dias === 29 ? dias : undefined);
+      assert.deepEqual(result.sugestoes, []);
+    }
+    const invalid = await post({ situacao: 'nao_nasceu', data: '31/02/2027', nome_manual: 'Lua Brisa' });
+    assert.equal(invalid.status, 400);
+  });
+});
+
+it('DEV-505: Bebê oferece até três por rodada, mantém o teto nove e não conta o nome dos pais na curadoria', async () => {
+  const { POST, resetBabyNamesRateLimitForTests } = await import('../../../../pages/api/baby-names.ts');
+  resetBabyNamesRateLimitForTests();
+  const historico: string[] = [];
+  const dados = { situacao: 'nao_nasceu', data: '10/08/2027', data_tipo: 'prevista',
+    sexo: 'indefinido', sobrenomes: ['Silva'], estilos: ['moderno', 'curto'], nomes_pais: ['Lua Brisa', 'Ana', 'Clara', 'Maria', 'Lia'] };
+  const post = async (excluir: string[], sugestoes_ja_vistas: string[]) => {
+    const resposta = await POST({
+      request: new Request('http://127.0.0.1/api/baby-names', { method: 'POST',
+        body: JSON.stringify({ ...dados, excluir, sugestoes_ja_vistas }) }),
+      clientAddress: '127.0.0.1',
+    } as Parameters<typeof POST>[0]);
+    assert.equal(resposta.status, 200);
+    return resposta.json();
+  };
+  let nomesManuais: string[] = [];
+  for (let n = 0; n < 3; n++) {
+    const r = await post([...historico, ...nomesManuais], historico);
+    if (n === 0) {
+      assert.equal(r.seusNomes.length, 5);
+      assert.ok(r.seusNomes.every((s: { origem: string }) => s.origem === 'manual'));
+      nomesManuais = r.seusNomes.map((s: { nomeCompleto: string }) => s.nomeCompleto);
+    }
+    assert.equal(r.sugestoes.length, 3);
+    for (const s of r.sugestoes) {
+      assert.equal(s.origem, 'gerado');
+      assert.equal(s.bloqueios.length, 0);
+      assert.ok(s.score >= 80 && s.diasBons >= 15 && s.diasTotal === 29);
+      assert.ok(!historico.includes(s.nomeCompleto) && !nomesManuais.includes(s.nomeCompleto));
+      historico.push(s.nomeCompleto);
+    }
+  }
+  assert.equal(historico.length, 9);
+  const extra = await post([...historico, ...nomesManuais], historico);
+  assert.equal(extra.sugestoes.length, 0);
+});
+
+describe('DEV-505 · nomes informados pela família', () => {
+  const exato = { ...base, modoData: 'exata' as const, apenasAnalisar: true };
+
+  it('calcula Laura Prado igual a Laura + Prado e não duplica quando ambos são digitados', () => {
+    const analisar = (nomesPais: string[]) => gerarNomesBebe({ ...exato, sobrenomes: ['Prado'], nomesPais }).seusNomes;
+    const [simples] = analisar(['Laura']);
+    assert.equal(simples?.nomeCompleto, 'Laura Prado');
+    assert.deepEqual(analisar(['Laura Prado', 'Laura']), [simples]);
+  });
+
+  it('preserva o prenome composto e só reconhece o bloco completo, na mesma sequência', () => {
+    const analisar = (nome: string) => gerarNomesBebe({
+      ...exato, sobrenomes: ['de Sá', 'Prado'], nomesPais: [nome],
+    }).seusNomes[0];
+    assert.deepEqual(analisar('Maria Luísa de Sá Prado'), analisar('Maria Luísa'));
+    assert.equal(analisar('Maria Luísa de Sá Prado')?.primeiroNome, 'Maria Luísa');
+    assert.equal(analisar('Maria Luísa Prado')?.primeiroNome, 'Maria Luísa Prado');
+    assert.equal(analisar('Maria Luísa Prado de Sá')?.primeiroNome, 'Maria Luísa Prado De Sá');
+  });
+
+  it('não consome um prenome isolado nem confunde palavra parecida ou diacríticos diferentes', () => {
+    const analisar = (nome: string, sobrenome = 'Prado') => gerarNomesBebe({
+      ...exato, sobrenomes: [sobrenome], nomesPais: [nome],
+    }).seusNomes[0];
+    assert.equal(analisar('Prado')?.primeiroNome, 'Prado');
+    assert.equal(analisar('Laura Delprado')?.nomeCompleto, 'Laura Delprado Prado');
+    assert.equal(analisar('Laura Sa', 'Sá')?.nomeCompleto, 'Laura Sa Sá');
   });
 });

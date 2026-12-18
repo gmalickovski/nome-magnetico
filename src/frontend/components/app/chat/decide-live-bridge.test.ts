@@ -9,6 +9,7 @@ import {
   buildSobrenomePillOptions,
   INITIAL_COLLECT_STATE,
   mapDecideLiveResponse,
+  mergeCollectFromApi,
   mapRegenerateApiToCandidates,
 } from './decide-live-bridge.js';
 import { buildBabyNamesBody } from './baby-suggestions-client.js';
@@ -345,4 +346,41 @@ describe('DEV-349 · payload de sugestões do bebê', () => {
     assert.deepEqual(body.sobrenomes, ['Gomes', 'Silva']);
     assert.deepEqual(body.excluir, ['Ana Clara Gomes Silva']);
   });
+});
+
+describe('DEV-505 · preferências confirmadas no Nome Social', () => {
+  it('mantém o passo e os IDs do rascunho legado sem marcar o foco inferido como resposta', () => {
+    const api = { next_step: 'preferencias_assinatura', remaining: 2, areaFoco: 'carreira_negocios' } as const;
+    const start = { ...INITIAL_COLLECT_STATE, motivoHarmonizacao: 'dia_a_dia' };
+    const coletado = mergeCollectFromApi(start, api);
+    const q = buildNextQuestion(api, 'Marina Duarte', coletado);
+    assert.equal(q?.id, 'preferencias_assinatura');
+    assert.deepEqual(q?.options?.map((option) => option.id), ['manter_primeiro_nome', 'sem_acento', 'tanto_faz']);
+    assert.equal(buildDecideLiveBody('Marina Duarte', '20/07/1990', coletado).area_foco_chip, undefined);
+    const confirmado = applyQuestionnaireStep(coletado, 'preferencias_assinatura', {
+      optionIds: ['manter_primeiro_nome', 'sem_acento'],
+    });
+    assert.deepEqual(buildDecideLiveBody('Marina Duarte', '20/07/1990', confirmado).preferencias_assinatura,
+      ['manter_primeiro_nome', 'sem_acento']);
+  });
+});
+
+it('DEV-505: Social separa manter/evitar e voltar do evitar preserva manter', () => {
+  const initial = { ...INITIAL_COLLECT_STATE, fluxoMotivoAtivo: true, motivoHarmonizacao: 'dia_a_dia' };
+  const keep = applyQuestionnaireStep(initial, 'preferencias_manter_social', { optionIds: ['manter_primeiro_nome'] });
+  assert.deepEqual(keep.preferenciasSociais, { manter: true, evitar: false });
+  const avoid = applyQuestionnaireStep(keep, 'preferencias_evitar_social', { optionIds: ['sem_acento'] });
+  assert.deepEqual(avoid.preferenciasSociais, { manter: true, evitar: true });
+  const body = buildDecideLiveBody('Marina Duarte', '20/07/1990', avoid);
+  assert.deepEqual(body.preferencias_assinatura, ['manter_primeiro_nome', 'sem_acento']);
+  assert.deepEqual(body.preferencias_sociais, { manter: true, evitar: true });
+  const rewound = rewindCollectStateToStep(avoid, 'preferencias_evitar_social');
+  assert.deepEqual(rewound.preferenciasAssinatura, ['manter_primeiro_nome']);
+  assert.deepEqual(rewound.preferenciasSociais, { manter: true, evitar: false });
+  const noRestriction = applyQuestionnaireStep(
+    applyQuestionnaireStep(initial, 'preferencias_manter_social', { optionIds: ['tanto_faz'] }),
+    'preferencias_evitar_social', { optionIds: ['tanto_faz'] },
+  );
+  assert.deepEqual(noRestriction.preferenciasAssinatura, []);
+  assert.deepEqual(noRestriction.preferenciasSociais, { manter: true, evitar: true });
 });
