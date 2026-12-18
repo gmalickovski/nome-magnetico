@@ -14,11 +14,6 @@ const appClient = new ClientInternalAppClient({
   hmacSecret: config.internalHmacSecret,
 });
 
-const mcpServer = createClientMcpServer({
-  rateLimiter,
-  appClient,
-});
-
 const activeTransports = new Map<
   string,
   { transport: SSEServerTransport; principal: ClientPrincipal }
@@ -47,6 +42,8 @@ const httpServer = createServer(async (req, res) => {
     }
 
     try {
+      // The SDK owns one transport per server. Share the limiter across sessions.
+      const mcpServer = createClientMcpServer({ rateLimiter, appClient });
       const transport = new SSEServerTransport('/messages', res);
       const sessionId = transport.sessionId;
       activeTransports.set(sessionId, {
@@ -54,7 +51,7 @@ const httpServer = createServer(async (req, res) => {
         principal: authResult.principal,
       });
 
-      req.on('close', () => {
+      res.on('close', () => {
         activeTransports.delete(sessionId);
       });
 
