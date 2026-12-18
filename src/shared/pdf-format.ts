@@ -4,8 +4,6 @@ export interface PdfFormatResolutionInput {
   birthName?: string | null;
   selectedSocialName?: string | null;
   harmonizedName?: string | null;
-  requestedFormat?: string | null;
-  requestedMode?: string | null;
   /** DEV-328: motivo salvo em `frequencias_numeros.perfilChat.motivo`. */
   perfilChatMotivo?: string | null;
 }
@@ -60,32 +58,16 @@ export function hasDistinctHarmonizedNameForPdf(
 
 /**
  * Decide se a geração deve usar o PDF gratuito do nome de nascimento (NomeAtualPDF).
- * Regra de produto: análises gratuitas, solicitações explícitas de formato/modo de nascimento
- * ou análises de Nome Social sem harmonização distinta sempre baixam a versão gratuita.
+ * A origem persistida da análise define a variante. Nenhum parâmetro da URL
+ * transforma um registro pago em uma análise gratuita.
  */
 export function shouldUseFreeBirthPdf(input: PdfFormatResolutionInput): boolean {
   const productType = input.productType ?? 'nome_social';
   if (productType === 'nome_bebe' || productType === 'nome_empresa') {
     return false;
   }
-  if (
-    input.requestedFormat === 'gratuito' ||
-    input.requestedMode === 'nascimento'
-  ) {
-    return true;
-  }
   if (productType === 'analise_gratuita' || input.isFree === true) {
     return true;
-  }
-  if (productType === 'nome_social') {
-    if (input.perfilChatMotivo === 'bebe' || input.perfilChatMotivo === 'artistico') {
-      return false;
-    }
-    return !hasDistinctHarmonizedNameForPdf(
-      input.birthName,
-      input.selectedSocialName,
-      input.harmonizedName,
-    );
   }
   return false;
 }

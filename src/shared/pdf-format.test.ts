@@ -28,31 +28,8 @@ describe('pdf-format / rota de download gratuito para nome de nascimento', () =>
     );
   });
 
-  it('usa PDF gratuito quando formato=gratuito ou modo=nascimento é solicitado explicitamente (card sintético)', () => {
-    assert.equal(
-      shouldUseFreeBirthPdf({
-        productType: 'nome_social',
-        isFree: false,
-        birthName: 'Maria Silva',
-        selectedSocialName: 'Maria S. Luz',
-        harmonizedName: 'Maria S. Luz',
-        requestedFormat: 'gratuito',
-      }),
-      true,
-    );
-    assert.equal(
-      shouldUseFreeBirthPdf({
-        productType: 'nome_social',
-        isFree: false,
-        birthName: 'Maria Silva',
-        selectedSocialName: 'Maria S. Luz',
-        requestedMode: 'nascimento',
-      }),
-      true,
-    );
-  });
 
-  it('usa PDF gratuito para nome_social sem harmonização distinta do nascimento', () => {
+  it('não abrevia o PDF pago para nome_social sem harmonização distinta do nascimento', () => {
     assert.equal(
       shouldUseFreeBirthPdf({
         productType: 'nome_social',
@@ -61,7 +38,7 @@ describe('pdf-format / rota de download gratuito para nome de nascimento', () =>
         selectedSocialName: null,
         harmonizedName: null,
       }),
-      true,
+      false,
     );
     assert.equal(
       shouldUseFreeBirthPdf({
@@ -71,7 +48,7 @@ describe('pdf-format / rota de download gratuito para nome de nascimento', () =>
         selectedSocialName: 'maria silva',
         harmonizedName: 'Maria Silva',
       }),
-      true,
+      false,
     );
   });
 
@@ -94,7 +71,6 @@ describe('pdf-format / rota de download gratuito para nome de nascimento', () =>
         productType: 'nome_bebe',
         isFree: false,
         birthName: 'Bebê Silva',
-        requestedFormat: 'gratuito',
       }),
       false,
     );
@@ -103,7 +79,6 @@ describe('pdf-format / rota de download gratuito para nome de nascimento', () =>
         productType: 'nome_empresa',
         isFree: false,
         birthName: 'Empresa Alpha',
-        requestedFormat: 'gratuito',
       }),
       false,
     );
@@ -119,9 +94,9 @@ describe('pdf-format / rota de download gratuito para nome de nascimento', () =>
       hasArtisticTemplate: true,
     };
     assert.equal(resolvePdfVariant(base).template, 'nome-artistico');
+    assert.equal(resolvePdfVariant({ ...base, perfilChatMotivo: 'dia_a_dia' }).template, 'nome-social');
     for (const override of [
-      { requestedFormat: 'gratuito' }, { requestedMode: 'nascimento' },
-      { isFree: true }, { productType: 'analise_gratuita' }, { perfilChatMotivo: 'dia_a_dia' },
+      { isFree: true }, { productType: 'analise_gratuita' },
     ]) {
       assert.equal(resolvePdfVariant({ ...base, ...override }).variant, 'gratuito');
     }
@@ -203,15 +178,14 @@ describe('pdf-format / rota de download gratuito para nome de nascimento', () =>
     assert.equal(bebePronto.template, 'nome-bebe-chat');
     assert.equal(bebePronto.fellBackToSocial, false);
 
-    const gratuitoExpl = resolvePdfVariant({
+    const bebePagoMesmoNome = resolvePdfVariant({
       productType: 'nome_social',
       isFree: false,
       birthName: 'Alice Silva',
       selectedSocialName: 'Alice Silva',
       perfilChatMotivo: 'bebe',
-      requestedFormat: 'gratuito',
     });
-    assert.equal(gratuitoExpl.template, 'nome-atual');
-    assert.equal(gratuitoExpl.isGratuita, true);
+    assert.equal(bebePagoMesmoNome.template, 'nome-social');
+    assert.equal(bebePagoMesmoNome.isGratuita, false);
   });
 });

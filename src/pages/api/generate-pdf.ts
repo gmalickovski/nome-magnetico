@@ -85,8 +85,6 @@ export async function generateAnalysisPdf(
       .replace(/^-|-$/g, '');
   }
 
-  const requestedFormat = url.searchParams.get('formato');
-  const requestedMode = url.searchParams.get('modo');
   const productType = analysis.product_type ?? 'nome_social';
   const socialFreqData = (analysis as any).frequencias_numeros as any;
   const birthName =
@@ -115,8 +113,6 @@ export async function generateAnalysisPdf(
     birthName,
     selectedSocialName: selectedSocialNameCandidate,
     harmonizedName,
-    requestedFormat,
-    requestedMode,
     perfilChatMotivo,
     hasArtisticTemplate: true,
     hasBabyChatTemplate: true,

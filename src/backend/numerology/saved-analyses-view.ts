@@ -468,7 +468,7 @@ function buildSynthesizedBirthAnalysisItem(params: {
 
   return {
     id: sourceItem ? `${sourceItem.id}__birth` : 'birth-name-analysis',
-    pdfAnalysisId: sourceItem?.id ?? null,
+    pdfAnalysisId: null, // Comparação sintética não possui PDF próprio.
     isSynthetic: true,
     productType: 'analise_gratuita',
     productName: 'Nome de Nascimento',
