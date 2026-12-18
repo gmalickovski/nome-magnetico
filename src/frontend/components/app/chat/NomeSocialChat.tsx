@@ -2931,6 +2931,10 @@ function NomeSocialChatInner({
                 return (
                   <div key={msg.id} className="w-full my-2 animate-fade-in">
                     <SuggestionPicker
+                      sexoBebePrevisto={isRamoBebeCollect(collectState)
+                        && collectState.bebeSituacao === 'nao_nasceu' && collectState.bebeDataTipo === 'prevista'
+                        && (collectState.bebeSexo === 'menina' || collectState.bebeSexo === 'menino')
+                        ? collectState.bebeSexo : undefined}
                       scrollSistemaToken={scrollSistemaToken}
                       scrollCandidato={scrollCandidato}
                       suggestions={suggestions}
