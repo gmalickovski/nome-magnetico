@@ -2422,6 +2422,26 @@ function NomeSocialChatInner({
     };
   }, []);
 
+  const previousAnalysisLookupRef = useRef(false);
+  const continueNewAnalysisRef = useRef<string | null>(null);
+  const [previousAnalysis, setPreviousAnalysis] = useState<{
+    payload: string; id: string; proceed: () => void;
+  } | null>(null);
+  const buildPaidAnalysisPayload = useCallback(() => {
+    const isBaby = isRamoBebeCollect(collectState);
+    const birthName = isBaby ? (activeSuggestion?.nome?.trim() ?? '') : confirmedName.trim();
+    const birthDate = isBaby ? (collectState.bebeData?.trim() ?? '') : confirmedDate.trim();
+    if (!activeSuggestion?.nome?.trim() || !birthName || !birthDate) return null;
+    return buildChatPdfAnalyzePayload({
+      birthName, birthDate, selectedSocialName: activeSuggestion.nome,
+      collect: collectState, suggestions, babyJanela,
+    });
+  }, [activeSuggestion?.nome, confirmedName, confirmedDate, collectState, suggestions, babyJanela]);
+  const currentPaidPayload = buildPaidAnalysisPayload();
+  const currentPaidPayloadKey = currentPaidPayload ? JSON.stringify(currentPaidPayload) : null;
+  const currentPayloadRef = useRef(currentPaidPayloadKey);
+  currentPayloadRef.current = currentPaidPayloadKey;
+
   const ensurePaidAnalysisIdForPdf = useCallback(
     async (signal: AbortSignal): Promise<string | undefined> => {
       const suggestionsFingerprint = chatSuggestionsExportFingerprint(
@@ -2469,14 +2489,13 @@ function NomeSocialChatInner({
             headers: { 'Content-Type': 'application/json' },
             signal: innerSignal,
             body: JSON.stringify(
-              buildChatPdfAnalyzePayload({
-                birthName: effectiveBirthName,
-                birthDate: effectiveBirthDate,
-                selectedSocialName: activeSuggestion.nome,
-                collect: collectState,
-                suggestions,
-                babyJanela,
-              })
+              (() => {
+                const payload = buildPaidAnalysisPayload();
+                return continueNewAnalysisRef.current !== null
+                  && continueNewAnalysisRef.current === JSON.stringify(payload)
+                  ? { ...payload, prior_chat_intent: 'continue' }
+                  : payload;
+              })()
             ),
           });
           const data = (await res.json()) as { analysisId?: string; error?: string };
@@ -2501,7 +2520,7 @@ function NomeSocialChatInner({
       confirmedDate,
       collectState,
       suggestions,
-      babyJanela,
+      buildPaidAnalysisPayload,
     ]
   );
 
@@ -2547,6 +2566,40 @@ function NomeSocialChatInner({
     emailConfirmed,
     screen: chatDockScreen ?? 'chat_questionnaire',
   });
+
+  const withPreviousAnalysisNotice = useCallback(async (proceed: () => void) => {
+    if (!paidAccessActive || !emailConfirmed || analysisId || !currentPaidPayloadKey
+      || continueNewAnalysisRef.current === currentPaidPayloadKey) {
+      proceed();
+      return;
+    }
+    if (previousAnalysisLookupRef.current) return;
+    previousAnalysisLookupRef.current = true;
+    let priorId: string | null = null;
+    try {
+      const res = await fetchWithAuth('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...JSON.parse(currentPaidPayloadKey), prior_chat_intent: 'check' }),
+        signal: AbortSignal.timeout(2500),
+      });
+      const result = res.ok ? await res.json() : null;
+      if (typeof result?.analysisId === 'string' && /^[a-f0-9-]{36}$/i.test(result.analysisId)) {
+        priorId = result.analysisId;
+      }
+    } catch {
+      // A consulta é auxiliar; indisponibilidade não impede a análise.
+    } finally {
+      previousAnalysisLookupRef.current = false;
+    }
+    if (currentPayloadRef.current !== currentPaidPayloadKey) return;
+    if (!priorId) proceed();
+    else setPreviousAnalysis({ payload: currentPaidPayloadKey, id: priorId, proceed });
+  }, [paidAccessActive, emailConfirmed, analysisId, currentPaidPayloadKey]);
+  const onStickyWithNotice = useCallback(() =>
+    void withPreviousAnalysisNotice(onPdfStickyClick), [withPreviousAnalysisNotice, onPdfStickyClick]);
+  const onDockWithNotice = useCallback(() =>
+    void withPreviousAnalysisNotice(onPdfDockClick), [withPreviousAnalysisNotice, onPdfDockClick]);
 
   useEffect(() => {
     if (!paidAccessActive || !resumeChoice) return;
@@ -2784,7 +2837,7 @@ function NomeSocialChatInner({
           ) : (
             <ChatPdfStickyDesktop
               model={pdfCtaModel}
-              onClick={onPdfStickyClick}
+              onClick={onStickyWithNotice}
               onResendEmail={onPdfResendEmail}
               resending={pdfResending}
             />
@@ -2807,7 +2860,7 @@ function NomeSocialChatInner({
     paywallStickyVisible,
     pdfCtaModel,
     pdfResending,
-    onPdfStickyClick,
+    onStickyWithNotice,
     onPdfResendEmail,
     handleRequestReset,
   ]);
@@ -2836,7 +2889,7 @@ function NomeSocialChatInner({
               ) : (
                 <ChatPdfStickyDesktop
                   model={pdfCtaModel}
-                  onClick={onPdfStickyClick}
+                  onClick={onStickyWithNotice}
                   onResendEmail={onPdfResendEmail}
                   resending={pdfResending}
                 />
@@ -3214,6 +3267,23 @@ function NomeSocialChatInner({
         onPrimary={handleDockPrimary}
       />
 
+      {previousAnalysis && previousAnalysis.payload === currentPaidPayloadKey && (
+        <aside aria-label="Análise anterior" className="fixed inset-x-4 bottom-24 z-[80] mx-auto max-w-md rounded-2xl border border-white/20 bg-black p-4 text-white shadow-lg">
+          <p role="status">Você já concluiu uma análise com estes dados.</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <a className="inline-flex min-h-11 items-center underline" href={`/app/resultado/${previousAnalysis.id}`}
+              target="_blank" rel="noopener noreferrer">
+              Abrir análise anterior<span className="sr-only"> (nova aba)</span>
+            </a>
+            <button type="button" className="min-h-11 rounded-xl border border-white/40 px-3" onClick={() => {
+              continueNewAnalysisRef.current = previousAnalysis.payload;
+              setPreviousAnalysis(null);
+              previousAnalysis.proceed();
+            }}>Continuar nova análise</button>
+            <button type="button" className="min-h-11 underline" onClick={() => setPreviousAnalysis(null)}>Fechar aviso</button>
+          </div>
+        </aside>
+      )}
       {pdfToastUi}
       {pdfOverlayUi}
       <ChatPdfPreparingOverlay
@@ -3263,7 +3333,7 @@ function NomeSocialChatInner({
                     location: 'panel',
                     surface: 'app',
                   });
-                  onPdfDockClick();
+                  onDockWithNotice();
                 },
                 pdfModel: pdfCtaModel,
                 pdfExiting: pdfCircleExiting,

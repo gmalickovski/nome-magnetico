@@ -10,6 +10,8 @@ let mockHasUsedFreeAnalysis = false;
 let mockCreatedAnalysisId = 'created-free-id-1';
 let createAnalysisCalls = 0;
 let paidAccess = false;
+let priorRows: Record<string, unknown>[] = [];
+const priorFilters: unknown[][] = [];
 let mockRecentSocial: Record<string, unknown> | null = null;
 let updates: Record<string, any>[] = [];
 let profileUpdates: Record<string, any>[] = [];
@@ -19,7 +21,12 @@ const mockUserSupabase = {
   from: (table: string) => {
     const builder: any = {
       select: () => builder,
-      eq: () => builder,
+      eq: (...args: unknown[]) => {
+        if (table === 'analyses') priorFilters.push(args);
+        return builder;
+      },
+      order: () => builder,
+      limit: async () => ({ data: priorRows, error: null }),
       single: async () => ({
         data: {
           gender: 'Feminino',
@@ -116,17 +123,17 @@ describe('analyze chat PDF (sem LLM)', () => {
   it('não devolve outro PDF apenas porque a grafia escolhida e as opções são iguais', async () => {
     paidAccess = true;
     mockRecentSocial = {
-      id: 'historico-recente', data_nascimento: '1990-02-14',
+      id: 'historico-recente', status: 'complete', data_nascimento: '1990-02-14',
       frequencias_numeros: { areaFoco: null, perfilChat: { motivo: 'dia_a_dia' }, ranking: {
         nomeNascimento: 'Ana Vale Silva', dataNascimento: '1990-02-14',
         nomesCandidatos: [{ nomeCompleto: 'Ana Vale', origem: 'manual' }],
       } },
     };
-    const post = (nome: string, date: string) => POST({
+    const post = (nome: string, date: string, intent?: string) => POST({
       request: new Request('http://localhost/api/analyze', { method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ product_type: 'nome_social', nome_completo: nome, data_nascimento: date,
           nome_social_principal: 'Ana Vale', nome_ja_escolhido: true, ranking_somente_chat: true,
-          nomes_candidatos: ['Ana Vale'], nomes_manuais: ['Ana Vale'], perfil_chat: { motivo: 'dia_a_dia' } }) }),
+          nomes_candidatos: ['Ana Vale'], nomes_manuais: ['Ana Vale'], perfil_chat: { motivo: 'dia_a_dia' }, prior_chat_intent: intent }) }),
       locals: { accessToken: 'token-fixture', user: { id: 'u123', email: 'user@example.invalid', email_confirmed_at: '2026-01-01T00:00:00Z' } },
     } as any);
     assert.deepEqual(await (await post('Ana Vale Silva', '14/02/1990')).json(), { analysisId: 'historico-recente', reused: true });
@@ -134,6 +141,12 @@ describe('analyze chat PDF (sem LLM)', () => {
     assert.notEqual((await (await post('Ana Vale Silva', '15/02/1990')).json()).analysisId, 'historico-recente');
     assert.notEqual((await (await post('Ana Prado Silva', '14/02/1990')).json()).analysisId, 'historico-recente');
     assert.equal(createAnalysisCalls, 2);
+    assert.notEqual((await (await post('Ana Vale Silva', '14/02/1990', 'continue')).json()).analysisId, 'historico-recente');
+    assert.equal(createAnalysisCalls, 3);
+    mockRecentSocial.status = 'processing';
+    assert.deepEqual(await (await post('Ana Vale Silva', '14/02/1990', 'continue')).json(),
+      { analysisId: 'historico-recente', reused: true });
+    assert.equal(createAnalysisCalls, 3);
     mockRecentSocial = null;
   });
 
@@ -389,4 +402,36 @@ it('DEV-505: exporta cinco ideias da coleta e até cinco testes adicionais só n
     assert.equal(freq?.nomesBebe.escolhido, escolhido);
     assert.equal(freq?.ranking.nomesCandidatos.find((c: any) => c.nomeCompleto === escolhido)?.origem, 'manual');
   }
+});
+
+it('DEV-508: advisory history check uses the authenticated account, complete status and exact inputs without writes', async () => {
+  const input = { nome_completo: 'Maria Silva', data_nascimento: '01/01/1990', nome_social_principal: 'Maria L Silva',
+    nome_ja_escolhido: true, ranking_somente_chat: true, perfil_chat: { motivo: 'dia_a_dia' },
+    prior_chat_intent: 'check', objetivo_apresentacao: 'Projetos pessoais' };
+  const request = (data: Record<string, unknown>, user = true) => POST({
+    request: new Request('https://app.example.invalid/api/analyze', { method: 'POST', body: JSON.stringify(data) }),
+    locals: user ? { user: { id: 'fixture-owner' }, accessToken: 'token-fixture' } : {},
+  } as any);
+  priorRows = [{
+    id: 'synthetic-prior',
+    data_nascimento: '1990-01-01',
+    frequencias_numeros: { rankingSomenteChat: true, perfilChat: { motivo: 'dia_a_dia' },
+      ranking: { nomeNascimento: 'Maria Silva', dataNascimento: '01/01/1990', nomesCandidatos: [] } },
+    social_name_inputs: [{ objetivo_apresentacao: 'Projetos pessoais', vibracoes_desejadas: null, contexto_uso: null,
+      assinatura_atual: null, aceita_encurtar_apelido: false }],
+  }];
+  priorFilters.length = 0;
+  const before = [createAnalysisCalls, profileUpdates.length, socialInputsInserts.length];
+  const matched = await request({ ...input, user_id: 'wrong-client-id' });
+  assert.equal(matched.headers.get('cache-control'), 'no-store');
+  assert.deepEqual(await matched.json(), { analysisId: 'synthetic-prior' });
+  assert.deepEqual(priorFilters.slice(0, 6), [['social_name_inputs.user_id','fixture-owner'],
+    ['user_id','fixture-owner'], ['product_type','nome_social'], ['is_free',false], ['status','complete'], ['nome_completo','Maria L Silva']]);
+  for (const changed of [{ data_nascimento: '02/01/1990' }, { nome_completo: 'Maria Selva' },
+    { perfil_chat: { motivo: 'artistico' } }, { objetivo_apresentacao: 'Outro contexto' }]) {
+    assert.deepEqual(await (await request({ ...input, ...changed })).json(), { analysisId: null });
+  }
+  assert.equal((await request(input, false)).status, 401);
+  assert.deepEqual([createAnalysisCalls, profileUpdates.length, socialInputsInserts.length], before);
+  priorRows = [];
 });
