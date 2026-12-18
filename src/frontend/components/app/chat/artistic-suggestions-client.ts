@@ -9,9 +9,11 @@
 import type { CandidateSuggestion, ResultPanelData } from './chat-types.js';
 import { mapCandidate, type ChatCollectState } from './decide-live-bridge.js';
 
-export type NascimentoArtistico = Pick<ResultPanelData, 'nome' | 'score' | 'expressao' | 'destino'>;
+export type NascimentoArtistico = Pick<ResultPanelData, 'nome' | 'score' | 'expressao' | 'destino'> & {
+  numeros?: [number, number, number, number, number];
+};
 
-export function artisticoNascimentoDoPainel(painel: NascimentoArtistico | null): NascimentoArtistico | null {
+export function artisticoNascimentoDoPainel(painel: (NascimentoArtistico & Partial<Pick<ResultPanelData, 'motivacao' | 'missao' | 'impressao'>>) | null): NascimentoArtistico | null {
   if (!painel) return null;
   const { nome, score, expressao, destino } = painel;
   const nomeConfirmado = nome?.trim();
@@ -19,7 +21,12 @@ export function artisticoNascimentoDoPainel(painel: NascimentoArtistico | null):
     || !Number.isInteger(expressao) || expressao <= 0 || !Number.isInteger(destino) || destino <= 0) {
     return null;
   }
-  return { nome: nomeConfirmado, score, expressao, destino };
+  const { motivacao, missao, impressao } = painel;
+  const numeros: NascimentoArtistico['numeros'] =
+    motivacao != null && missao != null && impressao != null &&
+    [motivacao, missao, impressao].every(n => Number.isInteger(n) && n > 0)
+      ? [destino, expressao, motivacao, missao, impressao] : undefined;
+  return { nome: nomeConfirmado, score, expressao, destino, ...(numeros ? { numeros } : {}) };
 }
 
 export const NOTICE_CRIANDO_NOMES_ARTISTICOS = 'Estou criando os nomes artísticos para você...';

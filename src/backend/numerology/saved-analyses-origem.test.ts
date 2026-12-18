@@ -53,16 +53,17 @@ describe('DEV-505 · referência civil no resultado artístico salvo', () => {
   const novo = 'Tália Luar';
   async function panel(
     tipoNomeArtistico?: string,
-    options: { data?: string; nome?: string; proximos?: string[]; novos?: string[] } = {},
+    options: { data?: string; nome?: string; proximos?: string[]; novos?: string[]; registro?: 'legado' | 'sem-snapshot' } = {},
   ) {
     const { buildSavedAnalysesItems } = await import('./saved-analyses-view');
     const escolhido = options.nome ?? novo;
     const analysis = {
       id: 'artistico-505', user_id: 'u', product_type: 'nome_social' as const, is_free: false,
-      status: 'complete', nome_completo: civil, data_nascimento: options.data ?? '1990-02-14',
+      status: 'complete', nome_completo: options.registro === 'legado' ? civil : escolhido, data_nascimento: options.data ?? '1990-02-14',
       created_at: '2026-12-17T12:00:00Z', score_version: 'v3', bloqueios: [],
       frequencias_numeros: {
         selectedNomeSocial: escolhido,
+        ...(options.registro ? {} : { ranking: { nomeNascimento: civil } }),
         perfilChat: { motivo: 'artistico', areaArtistica: 'cantor', tipoNomeArtistico },
         nomesArtisticos: {
           escolhido, proximos: options.proximos?.map(nome => ({ nome, secao: 'proximo' })) ?? [],
@@ -78,9 +79,9 @@ describe('DEV-505 · referência civil no resultado artístico salvo', () => {
 
   it('reusa a nota e os números do mesmo cálculo do chat e o nome original da análise', async () => {
     const { buildClientBirthNamePanel } = await import('./birth-name-panel');
-    const { nome, score, expressao, destino } = buildClientBirthNamePanel(civil, '14/02/1990');
+    const { nome, score, expressao, destino, motivacao, missao, impressao } = buildClientBirthNamePanel(civil, '14/02/1990');
     const saved = await panel('proximo');
-    assert.deepEqual(saved.artisticBirth, { nome, score, expressao, destino });
+    assert.deepEqual(saved.artisticBirth, { nome, score, expressao, destino, numeros: [destino, expressao, motivacao, missao, impressao] });
     assert.equal(saved.baseScore, score);
     assert.equal(saved.artisticSelected?.nome, novo);
     assert.equal(saved.artisticSelected?.numeros.find(n => n.rotulo === 'Destino')?.numero, destino);
@@ -98,5 +99,7 @@ describe('DEV-505 · referência civil no resultado artístico salvo', () => {
     assert.equal((await panel()).artisticBirth, null);
     assert.equal((await panel('proximo', { data: '1990-02-31' })).artisticBirth, null);
     assert.equal((await panel('proximo', { nome: civil })).artisticBirth, null);
+    assert.equal((await panel('proximo', { registro: 'sem-snapshot' })).artisticBirth, null);
+    assert.equal((await panel('proximo', { registro: 'legado' })).artisticBirth?.nome, civil);
   });
 });

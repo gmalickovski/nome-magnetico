@@ -2307,10 +2307,13 @@ function NomeSocialChatInner({
     [ramoArtistico, activeSuggestion, confirmedDate, collectState, versaoTextos],
   );
   const nascimentoArtistico = ramoArtistico && birthConfirmed ? artisticoNascimentoDoPainel(basePanel) : null;
+  const compararNascimentoArtistico = collectState.tipoNomeArtistico !== 'diferente' &&
+    (activeSuggestion?.secao === 'proximo' || (activeSuggestion?.secao !== 'novo' && collectState.tipoNomeArtistico === 'proximo')) &&
+    nascimentoArtistico?.nome.normalize('NFC').toLocaleLowerCase('pt-BR') === confirmedName.trim().normalize('NFC').toLocaleLowerCase('pt-BR');
   const artisticPanel =
     mapaArtistico && (nascimentoArtistico || mapaArtistico.etapas > 0 || leituraArtistica) ? (
       <FluxoErrorBoundary fluxo="nomes_artistico" caminho="artistico" ilha="ChatArtisticPanel" compacto>
-        <ChatArtisticPanel mapa={mapaArtistico} nascimento={nascimentoArtistico} selecionado={leituraArtistica} />
+        <ChatArtisticPanel mapa={mapaArtistico} nascimento={nascimentoArtistico} selecionado={leituraArtistica} compararNascimento={compararNascimentoArtistico} />
       </FluxoErrorBoundary>
     ) : null;
   // DEV-359: no caminho do bebê o painel mostra o mapa do bebê conforme a entrevista avança.

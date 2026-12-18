@@ -389,6 +389,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   const diasBonsContados = tiraDias.filter((d) => d.status === 'bom').length;
   const diasTotaisContados = tiraDias.length;
 
+  const mostrarFamilia = conexoesPais.length > 0 || seqOmitidos.length > 0;
   const candidatosJanela = janelaDatas ? nomesSalvosNaJanela(nomesSalvos, janelaDatas) : [];
   const mostrarMetricasComparativas = candidatosJanela.length >= 2;
 
@@ -772,7 +773,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             Toque em cada item para ir direto à página.
           </Text>
           <View style={{ gap: 4 }}>
-            {buildBebeChatTocEntries({ dataPrevista: isDataPrevista, jaNasceu, harmonizado, manual: manualRegistrado }).map((e) => {
+            {buildBebeChatTocEntries({ dataPrevista: isDataPrevista, jaNasceu, harmonizado, manual: manualRegistrado, familia: mostrarFamilia }).map((e) => {
               const nivel = e.level ?? 0;
               const pagina = pdfRender?.tocPageNumbers?.[e.id];
               const titulo = e.id === 'pdf-bebe-parte3' ? `Parte 3 · Entender ${primeiro}` : e.title;
@@ -1148,7 +1149,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       </Page>
 
       {/* PÁGINA · PARTE 2 · A FAMÍLIA E O NOME (DEV-359) */}
-      <Page size="A4" style={pageStyle}>
+      {mostrarFamilia && <Page size="A4" style={pageStyle}>
         <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Parte 2`} />
 
         <PDFSectionAnchor id="pdf-bebe-familia" bookmark={{ title: 'A família e o nome', fit: true }} />
@@ -1156,9 +1157,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         <Text style={{ fontFamily: TITLE_FONT, fontSize: 22, letterSpacing: 0.8, color: paleta.texto, marginBottom: 6 }}>
           O que liga {primeiro} a vocês
         </Text>
-        <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 12 }}>
+        {conexoesPais.length > 0 && <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 12 }}>
           O nome cruza com a história da família: números do nome de nascimento de vocês comparados com os de {primeiro} e com o Destino, {isDataPrevista ? 'no cenário da data prevista.' : 'que vem da data.'}
-        </Text>
+        </Text>}
 
         {conexoesPais.length > 0 && (
           <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
@@ -1193,7 +1194,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         )}
 
         <RodapePastel paleta={paleta} />
-      </Page>
+      </Page>}
 
       {/* PÁGINA · PARTE 2 · TRIÂNGULO E TEMPERAMENTO (DEV-359) */}
       <Page size="A4" style={pageStyle}>
@@ -1213,7 +1214,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         </View>
 
         {!harmonizado && arcanoDoNomeEscolhido}
-        {isDataPrevista && arquetipoDoNomeEscolhido}
+        {arquetipoDoNomeEscolhido}
 
         {arcanoRegente && arcanoLeitura && (
           <View break style={{ marginBottom: 12 }}>
@@ -1222,7 +1223,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               O arcano e os números de {primeiro}
             </Text>
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 10 }}>
-              O arcano {trianguloVida.arcanoRegente}, {arcanoRegente.nome}, é lido aqui junto dos números{isDataPrevista ? ' do cenário da data prevista' : ' do bebê, de dentro para fora'}. Quando um número é o mesmo do arcano, o quadro aparece colorido.
+              O arcano {trianguloVida.arcanoRegente}, {arcanoRegente.nome}, é lido aqui junto dos números{isDataPrevista ? ' do cenário da data prevista' : ' do bebê, de dentro para fora'}. Quando um número é o mesmo do arcano, o quadro aparece colorido. A Parte 3 traz as leituras de cada número e dicas para a família.
             </Text>
             {conexoesArcanoNumeros({
               primeiroNome: primeiro,
@@ -1247,7 +1248,6 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           </View>
         )}
 
-        {!isDataPrevista && arquetipoDoNomeEscolhido}
 
         <RodapePastel paleta={paleta} notaRodape="Tendências, nunca rótulos." />
       </Page>

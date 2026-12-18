@@ -3,6 +3,8 @@
  * referência é o perfil artístico. Cálculo puro, sem IA e sem rede (mesmo padrão do `bebe-mapa.ts`).
  */
 
+import { montarFasesDoTrianguloVida, selecionarFasesDaCarreira } from '../../fases-triangulo-vida';
+import { dataPtValida } from './bebe';
 import { rotuloAfinidadeArtistica } from './artistico-rotulos';
 import { avaliarCandidatoLivre, type AvaliacaoCandidato } from '../../../backend/numerology/products/shared/avaliar-candidato';
 import { avaliarNome } from '../../../backend/numerology/score';
@@ -140,6 +142,7 @@ export interface LeituraNomeArtistico {
   leiturasComplementares: BlocoComplementarArtistico[];
   arcano: { numero: number; nome: string; palavraChave: string } | null;
   sintonia: 'favoravel' | 'neutro' | 'desfavoravel';
+  fasesCarreira: Array<{ indice: number; numero: number; idadeInicio: number; idadeFim: number; atual: boolean; titulo: string; tema: string }>;
 }
 
 export function montarLeituraNomeArtistico(
@@ -151,7 +154,16 @@ export function montarLeituraNomeArtistico(
   if (!limpo || !/^\d{2}\/\d{2}\/\d{4}$/.test(dataNascimento.trim())) return null;
   try {
     const a = avaliarCandidatoLivre(limpo, dataNascimento.trim());
-    const regente = calcularTrianguloVida(limpo).arcanoRegente;
+    const data = dataNascimento.trim();
+    const triangulo = calcularTrianguloVida(limpo, dataPtValida(data) ? data : undefined);
+    const regente = triangulo.arcanoRegente;
+    const indiceAtual = triangulo.arcanoAtual?.indice;
+    const fasesCarreira = indiceAtual === undefined ? [] :
+      selecionarFasesDaCarreira(montarFasesDoTrianguloVida(triangulo.arcanosDePassagem, indiceAtual), indiceAtual)
+        .map(({ indice, numero, idadeInicio, idadeFim, atual }) => {
+          const arcano = getArcano(numero);
+          return { indice, numero, idadeInicio, idadeFim, atual, titulo: arcano.nome, tema: arcano.palavraChave };
+        });
     const arc = regente ? getArcano(regente) : null;
     const arq = getArquetipo(a.expressao);
     const area = rotuloArea(e) ?? 'artista';
@@ -176,6 +188,7 @@ export function montarLeituraNomeArtistico(
       leiturasComplementares: leiturasComplementaresArtisticas(a),
       arcano: regente && arc ? { numero: regente, nome: arc.nome, palavraChave: arc.palavraChave } : null,
       sintonia: a.compatibilidade,
+      fasesCarreira,
     };
   } catch {
     return null;

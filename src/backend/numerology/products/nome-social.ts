@@ -1557,7 +1557,7 @@ export function analisarNomesSocial(
         temAcentoAdicionado: contarAcentos(n) > acentosNascimento,
         quantidadeSobrenomes: contarSobrenomesSignificativos(n),
         explicacao: isAssinaturaAtual
-          ? 'Sua assinatura atual (linha de base para comparação).'
+          ? 'Seu nome atual (linha de base para comparação).'
           : 'Nome sugerido por você.',
       };
     });
