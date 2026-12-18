@@ -197,6 +197,14 @@ it('DEV-505: reabre somente nomes da mesma janela persistida, preservando origen
   assert.match(aberto, /Lua Brisa Teste.+Da lista de vocês/);
   assert.match(aberto, /Lia Prado.+Sugestão do sistema/);
   assert.match(aberto, /dias sem bloqueio.+dias favoráveis/);
+  const salvoAberto = renderToStaticMarkup(createElement(LinhasComparacaoBebe, { candidatos: salvos, datas: janela.datas, listaSalva: true }));
+  assert.match(salvoAberto, /(?:Maior média na janela|Empate na média exibida)/);
+  assert.match(salvoAberto, /Dias sem bloqueio não equivalem a dias favoráveis/);
+  assert.equal(salvoAberto.slice(salvoAberto.indexOf('<ol')), aberto.slice(aberto.indexOf('<ol')));
+  const parcial = [...salvos, ...['Dia Um', 'Dia Dois', 'Dia Três', 'Dia Quatro', 'Dia Cinco'].map(nome => ({ nome, fonte: 'sistema' as const }))];
+  const parcialAberto = renderToStaticMarkup(createElement(LinhasComparacaoBebe, { candidatos: parcial, datas: janela.datas, listaSalva: true }));
+  assert.doesNotMatch(parcialAberto, /Dias sem bloqueio não equivalem a dias favoráveis/);
+
   const metricas = metricasComparacaoJanela(salvos[0]!, janela.datas);
   assert.equal(metricas.total, 29);
   assert.equal(metricas.favoraveis, 0);

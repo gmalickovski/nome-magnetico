@@ -1,4 +1,5 @@
 import { ressalvaEstiloBebe } from '../../../shared/nome-bebe/estilo-curadoria';
+import { resumoComparacaoJanela } from '../../../shared/nome-bebe/resumo-comparacao-janela';
 import { avisoEstimativaDataPrevista, AVISO_JANELA } from '../../../shared/nome-bebe/calendario';
 import { explicacaoLicao9Bebe, leituraComplementarBebe } from '../../../shared/nome-bebe/leitura-complementar';
 /**
@@ -469,6 +470,11 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   const nomesVisiveis = new Set(linhasVisiveis.map(linha => chaveNomeNaJanela(linha.nome)));
   const listaParcial = mostrarMetricasComparativas
     && candidatosJanela.some(candidato => !nomesVisiveis.has(chaveNomeNaJanela(candidato.nome)));
+  const resumoFinalistas = mostrarMetricasComparativas && !listaParcial
+    && linhasVisiveis.length === candidatosJanela.length && linhasVisiveis.every(linha => linha.metricas)
+    ? resumoComparacaoJanela(linhasVisiveis.flatMap(({ nome, metricas, ressalvaEstilo }) =>
+      metricas ? [{ nome, ...metricas, explicacao: ressalvaEstilo }] : []))
+    : null;
 
   const pageStyle = {
     backgroundColor: paleta.fundo,
@@ -1055,6 +1061,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         )}
 
         <View style={{ marginBottom: 14, gap: 5 }}>
+          {resumoFinalistas && <Text style={{ fontFamily: BODY_FONT, fontSize: 9, color: CORPO_BEBE, marginBottom: 3 }}>{resumoFinalistas}</Text>}
           {mostrarMetricasComparativas && (
             <Text style={{ fontFamily: BODY_FONT, fontSize: 9, color: CORPO_BEBE, marginBottom: 2 }}>
               A nota da data prevista é a do dia central. A média e a faixa cobrem toda a janela. Um dia sem bloqueio só é favorável quando também atinge a nota mínima e não tem Tensão Vibracional.
