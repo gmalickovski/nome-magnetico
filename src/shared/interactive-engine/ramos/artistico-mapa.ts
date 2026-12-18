@@ -4,6 +4,7 @@
  */
 
 import { montarFasesDoTrianguloVida, selecionarFasesDaCarreira } from '../../fases-triangulo-vida';
+import { computeContextualRadarAxes, motorRadarToRecord, type MotorRadarKey } from '../motor-radar';
 import { dataPtValida } from './bebe';
 import { rotuloAfinidadeArtistica } from './artistico-rotulos';
 import { avaliarCandidatoLivre, type AvaliacaoCandidato } from '../../../backend/numerology/products/shared/avaliar-candidato';
@@ -135,6 +136,7 @@ export function leiturasComplementaresArtisticas(
 export interface LeituraNomeArtistico {
   nome: string;
   nota: number;
+  radar: Record<MotorRadarKey, number> | null;
   bloqueios: string[];
   numeros: Array<{ rotulo: string; numero: number }>;
   afinidade: { expressao: number; qualidade: string; nivel: string; texto: string };
@@ -170,6 +172,7 @@ export function montarLeituraNomeArtistico(
     return {
       nome: limpo,
       nota: avaliarNome(limpo, dataNascimento.trim()).score_v3,
+      radar: dataPtValida(data) ? motorRadarToRecord(computeContextualRadarAxes(limpo, data, null)) : null,
       bloqueios: a.bloqueios.map((b) => b.codigo),
       numeros: [
         { rotulo: 'Destino', numero: a.destino },

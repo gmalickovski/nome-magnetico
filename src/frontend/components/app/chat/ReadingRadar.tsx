@@ -13,6 +13,8 @@ export interface ReadingRadarProps {
   overlayScore?: number | null;
   /** Rótulos dinâmicos dos eixos (ex.: Foco: Carreira) */
   labels?: Record<string, string>;
+  /** Desabilita artigos do radar Social quando o caminho usa linguagem própria. */
+  glossaryLinks?: boolean;
   /** Exibe deltas numéricos (+30, etc.) nas pontas quando há sobreposição */
   showNumericLabels?: boolean;
   /** Variante de escala: 'panel' (padrão lateral/drawer) ou 'dashboard' (pentágono ampliado no card) */
@@ -92,6 +94,7 @@ export function ReadingRadar({
   birthScore = 60,
   overlayScore = null,
   labels,
+  glossaryLinks = true,
   showNumericLabels = false,
   variant = 'panel',
   className = '',
@@ -257,26 +260,31 @@ export function ReadingRadar({
             valueY = labelY + (lines.length - 1) * labelLineHeight + lineGap;
           }
 
+          const label = (
+            <text
+              x={gx}
+              y={labelY}
+              textAnchor={axis.anchor}
+              dominantBaseline="central"
+              fill="#d0d5de"
+              fontFamily="Inter, sans-serif"
+              className={`nm-radar-label${glossaryLinks ? ' underline decoration-dotted underline-offset-4' : ''}`}
+              fontWeight={700}
+            >
+              {lines.map((line, idx) => (
+                <tspan key={idx} x={gx} y={labelY + idx * labelLineHeight}>
+                  {line}
+                </tspan>
+              ))}
+            </text>
+          );
           return (
             <g key={`lbl-${axis.key}`}>
-              <a href={`/app/glossario/${term.slug}`} data-glossary-slug={term.slug} data-glossary-term={term.term} data-glossary-summary={term.shortSummary} data-glossary-category={GLOSSARY_CATEGORY_LABELS[term.category]} aria-label={`Significado de ${labelText}`} className="nm-glossary-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#bea5ff]">
-              <text
-                x={gx}
-                y={labelY}
-                textAnchor={axis.anchor}
-                dominantBaseline="central"
-                fill="#d0d5de"
-                fontFamily="Inter, sans-serif"
-                className="nm-radar-label underline decoration-dotted underline-offset-4"
-                fontWeight={700}
-              >
-                {lines.map((line, idx) => (
-                  <tspan key={idx} x={gx} y={labelY + idx * labelLineHeight}>
-                    {line}
-                  </tspan>
-                ))}
-              </text>
-              </a>
+              {glossaryLinks ? (
+                <a href={`/app/glossario/${term.slug}`} data-glossary-slug={term.slug} data-glossary-term={term.term} data-glossary-summary={term.shortSummary} data-glossary-category={GLOSSARY_CATEGORY_LABELS[term.category]} aria-label={`Significado de ${labelText}`} className="nm-glossary-link focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#bea5ff]">
+                  {label}
+                </a>
+              ) : label}
               <text
                 x={gx}
                 y={valueY}

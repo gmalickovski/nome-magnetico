@@ -1,4 +1,6 @@
 import { ChatPathTriangle } from './ChatPathTriangle';
+import { ReadingRadar } from './ReadingRadar';
+import { computeContextualRadarAxes, motorRadarToRecord, type MotorRadarKey } from '../../../../shared/interactive-engine/motor-radar';
 import { avaliarCandidatoLivre } from '../../../../backend/numerology/products/shared/avaliar-candidato';
 import React from 'react';
 import { explicacaoLicao9Bebe, leituraComplementarBebe } from '../../../../shared/nome-bebe/leitura-complementar';
@@ -91,6 +93,60 @@ function Comparado({ children }: { children: React.ReactNode }) {
   return <p className="nm-caption rounded-2xl bg-[#bea5ff]/10 px-3 py-2 text-[#d7c6ff]">{children}</p>;
 }
 
+const ROTULOS_RADAR_BEBE = {
+  expressao: 'Nome e Destino',
+  motivacao: 'Equilíbrio da Alma',
+  destino: 'Sintonia de Destino',
+  harmonia_triangulo: 'Impressão do nome',
+  sequencias: 'Fluidez',
+} satisfies Record<MotorRadarKey, string>;
+
+const EIXOS_SO_DO_NOME = ['motivacao', 'harmonia_triangulo', 'sequencias'] as const;
+
+function RadarBebe({ mapa, nome, nota, diaSimulado }: {
+  mapa: MapaBebe; nome: string; nota: number; diaSimulado: string;
+}) {
+  // A previsão é uma data real fornecida pela família, não uma data de preenchimento.
+  // Antes de escolher um dia, usamos dessa avaliação apenas os eixos que não dependem dele.
+  const data = diaSimulado || mapa.data;
+  const axes = React.useMemo(
+    () => data ? motorRadarToRecord(computeContextualRadarAxes(nome, data)) : null,
+    [nome, data],
+  );
+  if (!axes) return null;
+  const aguardandoDia = mapa.modoJanela && !diaSimulado;
+  return (
+    <ReadingTopicCard
+      eyebrow="Mapa Vibracional"
+      title="Radar do nome do bebê"
+      subtitle={mapa.modoJanela
+        ? diaSimulado ? `Simulação de ${diaSimulado} · não é salva` : 'Leitura do nome sem fixar um dia de nascimento'
+        : mapa.dataRotulo && data ? `${mapa.dataRotulo} · ${data}` : undefined}
+    >
+      {aguardandoDia ? (
+        <dl className="space-y-2">
+          {EIXOS_SO_DO_NOME.map(eixo => (
+            <div key={eixo} className="flex items-baseline justify-between gap-3">
+              <dt className="text-sm text-[#e5e2e1]/75">{ROTULOS_RADAR_BEBE[eixo]}</dt>
+              <dd className="text-sm font-semibold text-[#f2ca50] shrink-0">{Math.round(axes[eixo] * 100)} / 100</dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <ReadingRadar axes={axes} birthScore={nota} labels={ROTULOS_RADAR_BEBE} glossaryLinks={false} />
+      )}
+      <p className="nm-caption text-[#e5e2e1]/75">
+        Leitura simbólica do nome, em eixos de 0 a 100. Os valores não são previsão sobre a criança nem substituem a nota do nome.
+      </p>
+      {mapa.modoJanela && (
+        <p className="nm-caption text-[#e5e2e1]/75">
+          Os eixos Nome e Destino e Sintonia de Destino dependem do dia do nascimento. A simulação é temporária e não altera o registro nem o PDF.
+        </p>
+      )}
+    </ReadingTopicCard>
+  );
+}
+
 /** Leitura do nome escolhido, na mesma ordem do manual: estrela, dias, arcano, arquétipo e família. */
 function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelecionado; mapa: MapaBebe }) {
   const { leitura, nota, calendario, registrado, rotulo = 'Nome escolhido' } = selecionado;
@@ -98,7 +154,7 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
   const datas = calendario?.map(d => d.data) ?? [];
   const janela = mapa.modoJanela && datas.length > 1;
   const diasFavoraveis = calendario?.filter(d => d.status === 'bom').length ?? 0;
-  const diaAtivo = datas.includes(dia) ? dia : '';
+  const diaAtivo = janela && datas.includes(dia) ? dia : '';
   const dataDaNota = diaAtivo || (janela ? mapa.data : datas[0] ?? mapa.data);
   const leituraBase = React.useMemo(
     () => mapa.data ? avaliarCandidatoLivre(leitura.nome, mapa.data) : null,
@@ -161,10 +217,11 @@ function NomeSelecionadoBebe({ selecionado, mapa }: { selecionado: NomeBebeSelec
           <ProductHarmonyStar play variant="birth-only" birthName={leitura.nome}
             birthScore={avaliacao?.score ?? nota} birthNums={numeros} />
           {mapa.modoJanela && <p>Destino e Missão podem mudar quando a data de nascimento for confirmada.</p>}
-          {janela && <p className="nm-caption text-[#e5e2e1]/75">Escolher outro dia simula só a nota e a estrela. A escolha é temporária: não muda os dados salvos, a leitura abaixo nem o PDF.</p>}
+          {janela && <p className="nm-caption text-[#e5e2e1]/75">Escolher um dia simula a nota, a estrela e o radar. A escolha é temporária: não muda os dados salvos, as outras leituras nem o PDF.</p>}
         </ReadingTopicCard>
       )}
 
+      <RadarBebe mapa={mapa} nome={leitura.nome} nota={avaliacao?.score ?? nota} diaSimulado={diaAtivo} />
       <ChatPathTriangle nome={leitura.nome} />
       {calendario && calendario.length > 0 && (
         <ReadingTopicCard className="nm-calendario-card" eyebrow="Os dias possíveis do parto" subtitle={janela ? `${diasFavoraveis} de ${datas.length} dias favoráveis · não confirma a data de nascimento` : "Como este nome fica em cada dia"}>
