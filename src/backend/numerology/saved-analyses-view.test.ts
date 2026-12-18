@@ -134,7 +134,8 @@ describe('buildSavedAnalysesItems', () => {
     assert.equal(items[0].id, 'harm-only');
     assert.equal(items[1].id, 'harm-only__birth');
     assert.equal(items[1].isSynthetic, true);
-    assert.equal(items[1].pdfAnalysisId, 'harm-only');
+    assert.equal(items[0].pdfAnalysisId, 'harm-only');
+    assert.equal(items[1].pdfAnalysisId, null);
     assert.equal(items[1].nomeExibido, 'ANA PAULA FERREIRA LIMA');
     assert.equal(items[1].panelData.harmonizedPanel, null);
     assert.equal(items[1].canFavorite, false);

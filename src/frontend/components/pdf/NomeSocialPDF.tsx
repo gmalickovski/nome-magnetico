@@ -270,7 +270,9 @@ export function NomeSocialPDF({ analysis, pdfRender }: ProductPDFProps) {
   const arquetipoSocial = getArquetipo(cincoNumSocial.expressao ?? 1);
   const arquetipoHarmonizadoNota =
     arquetipoSocial.numero === arquetipoNasc.numero
-      ? `O arquétipo permanece o mesmo do nome de nascimento (${arquetipoSocial.nome}). A mudança organiza o Triângulo da Vida mantendo essa mesma força narrativa.`
+      ? (isDifferentName
+        ? `O arquétipo permanece o mesmo do nome de nascimento (${arquetipoSocial.nome}). A mudança organiza o Triângulo da Vida mantendo essa mesma força narrativa.`
+        : `O arquétipo permanece o mesmo do nome de nascimento (${arquetipoSocial.nome}). Com a mesma grafia, o Triângulo da Vida também mantém o mesmo cálculo.`)
       : `Na transição para o Nome Social, sua Expressão evoluiu de ${arquetipoNasc.nome} (Nascimento · Expressão ${cincoNumNasc.expressao}) para ${arquetipoSocial.nome} (Expressão ${cincoNumSocial.expressao}).`;
 
   const allArcanoNums = new Set<number>();

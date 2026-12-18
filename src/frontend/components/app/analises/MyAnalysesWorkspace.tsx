@@ -147,13 +147,9 @@ function painelArtistico(p: SavedAnalysisItem['panelData']) {
   ) : null;
 }
 
-/** Nome Social sem harmonização baixa o PDF gratuito. O artístico não tem painel harmonizado e tem PDF próprio. */
+/** A origem da análise define o PDF padrão, não a presença de um painel comparativo. */
 function pedePdfGratuito(item: SavedAnalysisItem): boolean {
-  return (
-    item.isFree ||
-    item.productType === 'analise_gratuita' ||
-    (item.productType === 'nome_social' && !item.panelData.harmonizedPanel && !item.panelData.artisticMap)
-  );
+  return item.isFree || item.productType === 'analise_gratuita';
 }
 
 function isMobileStackedViewport(): boolean {
@@ -207,9 +203,9 @@ function CandidateSummaryBlock({ item }: { item: SavedAnalysisItem }) {
 }
 
 function resolvePdfAnalysisId(analysis: SavedAnalysisItem | null): string | null {
-  if (!analysis || analysis.status !== 'complete') return null;
+  if (!analysis || analysis.isSynthetic || analysis.status !== 'complete') return null;
   if (analysis.pdfAnalysisId !== undefined) return analysis.pdfAnalysisId;
-  return analysis.isSynthetic ? null : analysis.id;
+  return analysis.id;
 }
 
 function AnalysesRightPanelChrome({
