@@ -1,3 +1,4 @@
+import { matchesPriorChatAnalysis } from '../../backend/numerology/prior-chat-analysis';
 import { verificarEstiloBebe } from '../../backend/numerology/products/nome-bebe-chat/estilo-persistido';
 import { CONTEXTUAL_RADAR_VERSION } from '../../shared/interactive-engine/radar-context';
 import { NOME_SOCIAL_MAX_MANUAIS, normalizarChaveNome, validarNomeManual } from '../../shared/nome-social/manual-name-limits';
@@ -91,6 +92,7 @@ const schema = z.object({
   nome_ja_escolhido: z.boolean().optional(),
   /** Export PDF/chat: ranking só com nomes já exibidos no chat (sem gerar sugestões do motor). */
   ranking_somente_chat: z.boolean().optional(),
+  prior_chat_intent: z.enum(['check', 'continue']).optional(),
   /** Histórico de sugestões vazio no export — não autogerar candidatos. */
   ranking_vazio_sem_autogeracao: z.boolean().optional(),
   /** DEV-320/DEV-328: perfil do chat e resultados por caminho, guardados em `frequencias_numeros`. */
@@ -224,6 +226,26 @@ export const POST: APIRoute = async ({ request, locals }) => {
     utm_campaign,
   } = parsed.data;
 
+  if (parsed.data.prior_chat_intent === 'check') {
+    const result = (analysisId: string | null) => new Response(JSON.stringify({ analysisId }), {
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+    if (product_type !== 'nome_social' || is_free || !nome_ja_escolhido || !ranking_somente_chat
+      || !nome_social_principal?.trim() || !parsed.data.perfil_chat?.motivo) return result(null);
+    const { data, error } = await supabase.from('analyses')
+      .select('id,data_nascimento,frequencias_numeros,social_name_inputs(objetivo_apresentacao,vibracoes_desejadas,contexto_uso,assinatura_atual,aceita_encurtar_apelido)')
+      .eq('social_name_inputs.user_id', user.id)
+      .eq('user_id', user.id)
+      .eq('product_type', 'nome_social')
+      .eq('is_free', false)
+      .eq('status', 'complete')
+      .eq('nome_completo', nome_social_principal.trim())
+      .order('created_at', { ascending: false })
+      .limit(10);
+    if (error || !data) return result(null);
+    return result(data.find(row => matchesPriorChatAnalysis(row, parsed.data))?.id ?? null);
+  }
+
   const { data: profile } = await supabase
     
     .from('profiles')
@@ -337,7 +359,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
         JSON.stringify(existingFreq?.ranking?.nomesCandidatos?.filter((c: any) => c.origem === 'manual').map((c: any) => normalizarChaveNome(c.nomeCompleto))) === JSON.stringify(Array.from(manualNames)) &&
         existingFreq?.areaFoco === (area_foco ?? null) && JSON.stringify(existingFreq?.ondeVaiUsar ?? []) === JSON.stringify(onde_vai_usar ?? [])
       ));
-    if (existing && exportMatches) {
+    if (existing && exportMatches && !(parsed.data.prior_chat_intent === 'continue' && existing.status === 'complete')) {
       return new Response(JSON.stringify({ analysisId: existing.id, reused: true }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
