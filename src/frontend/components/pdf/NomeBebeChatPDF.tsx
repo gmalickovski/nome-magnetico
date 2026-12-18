@@ -1,4 +1,6 @@
-import { avisoEstimativaDataPrevista, AVISO_JANELA, EXPLICACAO_JANELA } from '../../../shared/nome-bebe/calendario';
+import { ressalvaEstiloBebe } from '../../../shared/nome-bebe/estilo-curadoria';
+import { avisoEstimativaDataPrevista, AVISO_JANELA } from '../../../shared/nome-bebe/calendario';
+import { explicacaoLicao9Bebe, leituraComplementarBebe } from '../../../shared/nome-bebe/leitura-complementar';
 /**
  * NomeBebeChatPDF — manual em PDF para os pais do caminho do bebê (DEV-330).
  *
@@ -33,6 +35,7 @@ import { PDFBebeNomeHarmonizado } from './shared/PDFBebeNomeHarmonizado';
 import { agruparTriangulosComplementares } from './shared/pdfTriangulosIguais';
 import { PDFAnexosNome } from './shared/PDFAnexosNome';
 import { coresDoNome } from '../../../shared/nome-bebe/cores-nome';
+import { nomeBebeFoiDigitado, nomeBebeFoiSugerido } from '../../../shared/nome-bebe/origem-no-calendario';
 import {
   ARCANO_BEBE,
   IMPRESSAO_BEBE,
@@ -55,6 +58,7 @@ import {
   NOTA_MINIMA_NOME_NOVO,
 } from '../../../backend/numerology/products/shared/avaliar-candidato';
 import { gerarJanelaDatas } from '../../../backend/numerology/products/nome-bebe-chat/janela';
+import { chaveNomeNaJanela, formatoNotaJanela, metricasComparacaoJanela, nomesSalvosNaJanela } from '../../../backend/numerology/products/nome-bebe-chat/comparacao-janela';
 import { calendarioDoNome, sobrenomesComSequencia, textoSobrenomeComSequencia } from '../../../backend/numerology/products/nome-bebe-chat/index';
 import { calcularImpressao, calcularMotivacao } from '../../../backend/numerology/numbers';
 import { calcularTodosTriangulos, calcularTrianguloVida } from '../../../backend/numerology/triangle';
@@ -250,6 +254,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     Boolean(nomeRegistrado) &&
     nomeRegistrado.toLowerCase().replace(/\s+/g, ' ') !== nomeSelecionado.toLowerCase().replace(/\s+/g, ' ');
   // O nome que o manual lê: no bebê registrado é sempre o do registro, que não muda.
+  const manualRegistrado = harmonizado && nomeBebeFoiDigitado(nomeSelecionado, nomesSalvos);
+  const tituloComparacao = manualRegistrado ? 'Comparação com o nome testado' : 'Harmonização do nome';
+  const nomeAlternativo = manualRegistrado ? 'nome testado' : 'nome harmonizado';
   const nomeEscolhido = harmonizado ? nomeRegistrado : nomeSelecionado;
   const primeiro = primeiroNome(nomeEscolhido);
 
@@ -362,10 +369,13 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   const licoesLista = av.licoesCarmicas.map((l) => QUALIDADE_LICAO_BEBE[l.numero] ??
     `${l.titulo.split(' — ').pop()?.toLocaleLowerCase('pt-BR')} (${l.numero})`);
 
+  const complemento = leituraComplementarBebe(av, isDataPrevista);
+  const explicacaoLicao9 = explicacaoLicao9Bebe(av.licoesCarmicas);
+
   // Janela de 29 dias (SOMENTE quando data prevista).
   const seusSalvos = nomesSalvos?.seusNomes ?? [];
   const sugestoesSalvas = nomesSalvos?.sugestoes ?? [];
-  const ehSugestaoEscolhida = sugestoesSalvas.some((s) => normalizar(s.nome) === normalizar(nomeEscolhido));
+  const ehSugestaoEscolhida = nomeBebeFoiSugerido(nomeEscolhido, nomesSalvos);
   const notaMinimaStrip = ehSugestaoEscolhida ? NOTA_MINIMA_NOME_NOVO : NOTA_MINIMA_NOME_LIVRE;
 
   const salvoDoEscolhido = [...seusSalvos, ...sugestoesSalvas].find(
@@ -381,6 +391,10 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   const diasBonsContados = tiraDias.filter((d) => d.status === 'bom').length;
   const diasTotaisContados = tiraDias.length;
 
+  const mostrarFamilia = conexoesPais.length > 0 || seqOmitidos.length > 0;
+  const candidatosJanela = janelaDatas ? nomesSalvosNaJanela(nomesSalvos, janelaDatas) : [];
+  const mostrarMetricasComparativas = candidatosJanela.length >= 2;
+
   // Tabela comparativa (Parte 2 · O nome)
   interface LinhaComparativaBebe {
     nome: string;
@@ -388,6 +402,8 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     nota: number;
     bloqueios: string[];
     diasTexto: string;
+    ressalvaEstilo?: string;
+    metricas?: ReturnType<typeof metricasComparacaoJanela>;
   }
 
   const linhasTabela: LinhaComparativaBebe[] = [];
@@ -398,17 +414,26 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     vistosTabela.add(k);
     const avLinha = avaliarCandidatoLivre(item.nome, dataRaw);
     const vida = avLinha.bloqueios.filter((b) => b.triangulos.includes('vida')).map((b) => b.codigo);
-    const calendario = janelaDatas ? calendarioDoNome(item.nome, janelaDatas.datas,
-      sugestoesSalvas.includes(item) ? NOTA_MINIMA_NOME_NOVO : NOTA_MINIMA_NOME_LIVRE) : null;
-    const diasText = calendario
-      ? `Bom em ${calendario.filter((d) => d.status === 'bom').length} de ${calendario.length}`
+    const candidatoJanela = mostrarMetricasComparativas
+      ? candidatosJanela.find(c => chaveNomeNaJanela(c.nome) === chaveNomeNaJanela(item.nome)) : undefined;
+    const metricas = candidatoJanela && janelaDatas
+      ? metricasComparacaoJanela(candidatoJanela, janelaDatas.datas) : undefined;
+    const calendario = janelaDatas && !metricas ? calendarioDoNome(item.nome, janelaDatas.datas,
+      nomeBebeFoiSugerido(item.nome, nomesSalvos) ? NOTA_MINIMA_NOME_NOVO : NOTA_MINIMA_NOME_LIVRE) : null;
+    const diasText = metricas
+      ? `${metricas.favoraveis} de ${metricas.total}`
+      : calendario ? `${calendario.filter((d) => d.status === 'bom').length} de ${calendario.length}`
       : vida.length ? 'Com atenção' : 'Sem bloqueios na Vida';
     linhasTabela.push({
       nome: item.nome,
-      origem: k === normalizar(nomeEscolhido) ? (registrado ? 'Registrado' : 'Escolhido') : origemPadrao,
+      origem: k === normalizar(nomeEscolhido)
+        ? (registrado ? 'Registrado' : isDataPrevista ? `Escolhido · ${nomeBebeFoiSugerido(item.nome, nomesSalvos) ? 'sugestão' : 'lista de vocês'}` : 'Escolhido')
+        : origemPadrao,
       nota: avLinha.score,
       bloqueios: vida,
       diasTexto: diasText,
+      metricas,
+      ressalvaEstilo: isDataPrevista && origemPadrao === 'Sugestão' ? ressalvaEstiloBebe(item.aderenciaEstilo) : undefined,
     });
   };
 
@@ -417,7 +442,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     (s) => normalizar(s.nome) === normalizar(nomeEscolhido),
   );
   if (escolhidoSalvo) {
-    adicionaLinha(escolhidoSalvo, 'Escolhido');
+    adicionaLinha(escolhidoSalvo, sugestoesSalvas.includes(escolhidoSalvo) ? 'Sugestão' : 'Escolhido');
   } else {
     linhasTabela.push({
       nome: nomeEscolhido,
@@ -425,7 +450,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       nota: av.score,
       bloqueios: sequenciasVida,
       diasTexto: isDataPrevista
-        ? `Bom em ${diasBonsContados} de ${diasTotaisContados}`
+        ? `${diasBonsContados} de ${diasTotaisContados}`
         : sequenciasVida.length > 0
           ? 'Com atenção'
           : 'Sem bloqueios',
@@ -438,6 +463,11 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     for (const s of seusSalvos.slice(0, 4)) adicionaLinha(s, 'Vocês pensaram');
     for (const s of sugestoesSalvas.slice(0, 4)) adicionaLinha(s, 'Sugestão');
   }
+
+  const linhasVisiveis = linhasTabela.slice(0, 6);
+  const nomesVisiveis = new Set(linhasVisiveis.map(linha => chaveNomeNaJanela(linha.nome)));
+  const listaParcial = mostrarMetricasComparativas
+    && candidatosJanela.some(candidato => !nomesVisiveis.has(chaveNomeNaJanela(candidato.nome)));
 
   const pageStyle = {
     backgroundColor: paleta.fundo,
@@ -465,7 +495,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     {
       num: av.destino,
       titulo: 'O caminho',
-      base: 'Destino · vem da data de nascimento',
+      base: isDataPrevista ? 'Destino · cenário da data prevista' : 'Destino · vem da data de nascimento',
       blocos: [
         { rotulo: destinoCopy.titulo, texto: `${g(destinoCopy.resumo)} ${g(numeroNaInfancia(av.destino).infancia)}`, dica: '' },
         { rotulo: 'Não muda com o nome', texto: `É o caminho da data. O nome é lido junto com ele. ${g(numeroNaInfancia(av.destino).familia)}`, dica: '' },
@@ -492,7 +522,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
     {
       num: av.missao,
       titulo: 'Talentos para incentivar',
-      base: 'Missão · Destino somado à Expressão',
+      base: isDataPrevista ? 'Missão · cenário da data prevista' : 'Missão · Destino somado à Expressão',
       blocos: [
         { rotulo: 'Os talentos', texto: `${g(missaoCopy.talentos)} ${g(numeroNaInfancia(av.missao).infancia)}`, dica: g(missaoCopy.dicaTalentos) },
         { rotulo: 'Como estimular', texto: g(numeroNaInfancia(av.missao).familia), dica: '' },
@@ -536,7 +566,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   ];
 
   const pillDataCapa = isDataPrevista
-    ? `Data prevista: ${dataDisplay} · calculado para os dias possíveis do parto`
+    ? `Data prevista: ${dataDisplay} · cenário central da janela`
     : dataMarcada
       ? `Data marcada para o nascimento: ${dataDisplay}`
       : `Data de nascimento: ${dataDisplay}`;
@@ -579,6 +609,39 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         <TrianguloPiramideInline data={trianguloVida} label="" cellSize={cellTri} letras={letrasNome} />
       )}
     </View>
+  );
+
+  const arquetipoDoNomeEscolhido = (
+    <View style={{ backgroundColor: paleta.suave, borderRadius: 16, padding: 14 }} wrap={false}>
+          <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 3 }}>
+            Arquétipo de {primeiro} · vem da Expressão {av.expressao}
+          </Text>
+          <Text style={{ fontFamily: TITLE_FONT, fontSize: 16, color: TINTA_BEBE, marginBottom: 2 }}>{arquetipoDoBebe.nome}</Text>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 10.5, color: paleta.texto, marginBottom: 6 }}>{arquetipoDoBebe.imagem}</Text>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 8 }}>
+            {adaptGeneroTextoBebe(arquetipoDoBebe.temperamento, sexo)}
+          </Text>
+          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
+            <View style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10 }}>
+              <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: TINTA_BEBE, marginBottom: 3 }}>Quando floresce</Text>
+              {arquetipoDoBebe.floresce.map((x) => (
+                <Text key={x} style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE }}>• {x}</Text>
+              ))}
+            </View>
+            <View style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10 }}>
+              <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: TINTA_BEBE, marginBottom: 3 }}>Pede um olhar carinhoso</Text>
+              {arquetipoDoBebe.carinho.map((x) => (
+                <Text key={x} style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE }}>• {x}</Text>
+              ))}
+            </View>
+          </View>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 3 }}>
+            Para brincar: {arquetipoDoBebe.brincar}
+          </Text>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE }}>
+            Como apoiar: {adaptGeneroTextoBebe(arquetipoDoBebe.comoApoiar, sexo)}
+          </Text>
+        </View>
   );
 
   const arcanoDoNomeEscolhido = arcanoRegente && arcanoLeitura && (
@@ -687,7 +750,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           </View>
           {harmonizado && (
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10.5, color: '#6B5A55', textAlign: 'center', marginTop: 10 }}>
-              Com a harmonização {nomeSelecionado}
+              {manualRegistrado ? 'Com o teste de' : 'Com a harmonização'} {nomeSelecionado}
             </Text>
           )}
         </View>
@@ -714,7 +777,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             Toque em cada item para ir direto à página.
           </Text>
           <View style={{ gap: 4 }}>
-            {buildBebeChatTocEntries({ dataPrevista: isDataPrevista, jaNasceu, harmonizado }).map((e) => {
+            {buildBebeChatTocEntries({ dataPrevista: isDataPrevista, jaNasceu, harmonizado, manual: manualRegistrado, familia: mostrarFamilia }).map((e) => {
               const nivel = e.level ?? 0;
               const pagina = pdfRender?.tocPageNumbers?.[e.id];
               const titulo = e.id === 'pdf-bebe-parte3' ? `Parte 3 · Entender ${primeiro}` : e.title;
@@ -770,7 +833,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           </Text>
           <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.6, color: CORPO_BEBE }}>
             Este manual reúne o que a Numerologia Cabalística mostra sobre o nome {nomeEscolhido}: as qualidades que convida a florescer, como {pr.elaEle} tende a se expressar e o que pode ajudar vocês no dia a dia.
-            {harmonizado ? ` Ele traz também a harmonização que vocês escolheram, ${nomeSelecionado}, sem mudar o registro.` : ''}
+            {harmonizado ? ` Ele compara o registro com o ${nomeAlternativo}, ${nomeSelecionado}, sem mudar o registro.` : ''}
           </Text>
           <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.6, color: CORPO_BEBE }}>
             Nada aqui é destino fechado. São pistas para observar, acolher e conversar. Quem {primeiro} vai ser, mostra para vocês aos poucos.
@@ -812,7 +875,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             Sobre o registro
           </Text>
           <Text style={{ fontFamily: BODY_FONT, fontSize: 8.8, lineHeight: 1.5, color: CORPO_BEBE }}>
-            {textoRegistro}
+            {registrado && !harmonizado
+              ? 'O registro não precisa mudar. Este manual mantém a grafia oficial. Se quiserem, um apelido usado com carinho pode fazer parte do dia a dia, sem substituir o nome em documentos.'
+              : textoRegistro}
           </Text>
         </View>
 
@@ -829,7 +894,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           O caminho de {primeiro}
         </Text>
         <Text style={{ fontFamily: BODY_FONT, fontSize: 9.8, lineHeight: 1.55, color: CORPO_BEBE, marginBottom: 14 }}>
-          O Destino vem da data de nascimento e não muda com o nome. Ele mostra o tipo de caminho que {primeiro} tende a trilhar. {registrado ? 'O nome registrado' : 'O nome escolhido'} é lido junto com esse caminho.
+          {isDataPrevista
+            ? 'O Destino e a Missão deste cenário usam a data prevista. Para comparar a robustez do nome, consulte os dias favoráveis na janela; a data real pode mudar a leitura.'
+            : `O Destino vem da data de nascimento e não muda com o nome. Ele mostra o tipo de caminho que ${primeiro} tende a trilhar. ${registrado ? 'O nome registrado' : 'O nome escolhido'} é lido junto com esse caminho.`}
         </Text>
 
         <View style={{ flexDirection: 'row', gap: 10, marginBottom: 14 }}>
@@ -839,7 +906,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             </View>
             <View style={{ flex: 1 }}>
               <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 8.5, letterSpacing: 1, textTransform: 'uppercase', color: paleta.texto, marginBottom: 2 }}>
-                Destino {destChave}
+                Destino {destChave}{isDataPrevista ? ' · data prevista' : ''}
               </Text>
               <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10.5, color: TINTA_BEBE, marginBottom: 3 }}>
                 {destinoCopy.titulo}
@@ -900,10 +967,10 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               tinta={TINTA_BEBE}
               corpo={CORPO_BEBE}
               pontas={[
-                { rotulo: 'Destino', numero: av.destino, texto: 'O caminho, vem da data' },
+                { rotulo: 'Destino', numero: av.destino, texto: isDataPrevista ? 'Cenário da data prevista' : 'O caminho, vem da data' },
                 { rotulo: 'Expressão', numero: av.expressao, texto: 'O jeito de ser' },
                 { rotulo: 'Motivação', numero: av.motivacao, texto: 'O que move por dentro' },
-                { rotulo: 'Missão', numero: av.missao, texto: 'Os talentos' },
+                { rotulo: 'Missão', numero: av.missao, texto: isDataPrevista ? 'Cenário da data prevista' : 'Os talentos' },
                 { rotulo: 'Impressão', numero: av.impressao, texto: 'A primeira impressão' },
               ]}
             />
@@ -966,17 +1033,34 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               : 'A leitura do nome escolhido. Se houver bloqueio, avisamos com transparência.'}
         </Text>
 
+        {isDataPrevista && linhasTabela.some((linha) => linha.bloqueios.length > 0) && (
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.4, color: '#78350F', marginBottom: 8 }}>
+            Bloqueio é uma sequência no Triângulo da Vida e um ponto de atenção simbólico, não uma sentença.
+            Só as sequências da Vida descontam pontos. O nome continua podendo ser usado; os outros triângulos ficam nos Anexos.
+          </Text>
+        )}
+
         <View style={{ marginBottom: 14, gap: 5 }}>
+          {mostrarMetricasComparativas && (
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 9, color: CORPO_BEBE, marginBottom: 2 }}>
+              A nota da data prevista é a do dia central. A média e a faixa cobrem toda a janela. Um dia sem bloqueio só é favorável quando também atinge a nota mínima e não tem Tensão Vibracional.
+            </Text>
+          )}
           <View style={{ flexDirection: 'row', paddingHorizontal: 12, marginBottom: 2 }}>
             <Text style={{ flex: 1, fontFamily: BODY_FONT_BOLD, fontSize: 7.5, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.apagado }}>Nome</Text>
             <Text style={{ width: 92, fontFamily: BODY_FONT_BOLD, fontSize: 7.5, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.apagado }}>Origem</Text>
-            <Text style={{ width: 66, fontFamily: BODY_FONT_BOLD, fontSize: 7.5, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.apagado }}>Nota</Text>
-            <Text style={{ width: 102, fontFamily: BODY_FONT_BOLD, fontSize: 7.5, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.apagado }}>
-              {isDataPrevista ? 'Dias bons' : 'Leitura'}
+            <Text style={{ width: 66, fontFamily: BODY_FONT_BOLD, fontSize: 8, color: paleta.apagado }}>{isDataPrevista ? 'Nota prevista' : 'Nota'}</Text>
+            <Text style={{ width: 102, fontFamily: BODY_FONT_BOLD, fontSize: 8, color: paleta.apagado }}>
+              {isDataPrevista ? 'Dias favoráveis' : 'Leitura'}
             </Text>
           </View>
 
-          {linhasTabela.slice(0, 6).map((linha) => {
+          {listaParcial && (
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 9, color: CORPO_BEBE, marginBottom: 2 }}>
+              O PDF mostra até seis nomes e começa pelo escolhido. A lista salva completa fica em Minhas análises.
+            </Text>
+          )}
+          {linhasVisiveis.map((linha) => {
             const faixaL = faixaNotaPapel(linha.nota);
             const temBloqueio = linha.bloqueios.length > 0;
             return (
@@ -999,6 +1083,14 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
                   <Text style={{ fontFamily: BODY_FONT, fontSize: 8.5, color: temBloqueio ? COR_FIXA.bloqueioTexto : '#6B5A55', marginTop: 1 }}>
                     {temBloqueio ? `Bloqueio na Vida: ${linha.bloqueios.join(', ')}` : `${faixaL.rotulo} · sem bloqueio na Vida`}
                   </Text>
+                  {linha.ressalvaEstilo && <Text style={{ fontFamily: BODY_FONT, fontSize: 8.5, color: CORPO_BEBE, marginTop: 2 }}>
+                    {linha.ressalvaEstilo}
+                  </Text>}
+                  {linha.metricas && (
+                    <Text style={{ fontFamily: BODY_FONT, fontSize: 8.5, color: CORPO_BEBE, marginTop: 2 }}>
+                      Média {formatoNotaJanela.format(linha.metricas.media)} · faixa {linha.metricas.menor}–{linha.metricas.maior}
+                    </Text>
+                  )}
                 </View>
                 <Text style={{ width: 92, fontFamily: BODY_FONT, fontSize: 8.5, color: '#6B5A55' }}>
                   {linha.origem}
@@ -1011,7 +1103,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
                   </View>
                 </View>
                 <Text style={{ width: 102, fontFamily: BODY_FONT, fontSize: 8.5, color: CORPO_BEBE }}>
-                  {linha.diasTexto}
+                  {linha.diasTexto}{linha.metricas ? `\n${linha.metricas.livres} sem bloqueio` : ''}
                 </Text>
               </View>
             );
@@ -1025,7 +1117,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               Os dias possíveis do parto
             </Text>
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.35, color: CORPO_BEBE, marginBottom: 8 }}>
-              A janela usa a data prevista de {janelaDatas?.centro} e os 14 dias de cada lado. Cada célula usa dia, mês e ano. Um dia favorável atende à nota mínima de {notaMinimaStrip}, sem bloqueio nos triângulos nem Tensão Vibracional. Para sugerir, o nome precisa atender aos critérios em pelo menos metade da janela. Esta tabela avalia o nome. Depois do nascimento, recalculem com a data real.
+              A janela usa a data prevista de {janelaDatas?.centro} e os 14 dias de cada lado. Cada célula usa dia, mês e ano. Para este nome, um dia favorável exige nota {notaMinimaStrip} ou mais, sem bloqueio nem Tensão Vibracional. Sugestões do sistema exigem nota {NOTA_MINIMA_NOME_NOVO} ou mais e dias favoráveis em pelo menos metade da janela. {AVISO_JANELA} Depois do nascimento, recalculem com a data real.
             </Text>
             <PDFCalendarioDias dias={tiraDias} dataPrevista={janelaDatas!.centro} corTexto={TINTA_BEBE} />
           </View>
@@ -1047,7 +1139,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             A nota é uma das referências. O nome escolhido está sem bloqueio no Triângulo da Vida. A decisão é da família.
           </Text>
         )}
-        {(linhasTabela.some((linha) => linha.bloqueios.length > 0) || (registrado && av.temBloqueio)) && (
+        {!isDataPrevista && (linhasTabela.some((linha) => linha.bloqueios.length > 0) || (registrado && av.temBloqueio)) && (
           <View style={{ backgroundColor: '#FEF3C7', borderRadius: 16, padding: 14, marginTop: 10 }} wrap={false}>
             <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10.5, color: '#92400E', marginBottom: 3 }}>
               O que significa o aviso de bloqueio
@@ -1056,7 +1148,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               As sequências do Triângulo da Vida são as únicas que descontam pontos na nota. Os Anexos mostram as leituras complementares do nome em análise.
               {registrado && av.temBloqueio && ' Bloqueio é uma sequência repetida encontrada no cálculo do nome. Na leitura simbólica, é um ponto de atenção, e não uma sentença sobre a criança.'}
               {registrado && av.temBloqueio && !harmonizado && ' Mudar um nome já registrado tem regras próprias: conversem com o cartório ou com um advogado de sua confiança.'}
-              {harmonizado && ' A parte “Harmonização do nome” compara o registro com a forma escolhida.'}
+              {harmonizado && ` A parte “${tituloComparacao}” compara o registro com o ${nomeAlternativo}.`}
               {(!registrado || sequenciasVida.length > 0) && ' Se quiserem usar um nome com bloqueio, vocês podem. O bloqueio é um ponto de atenção, sem proibir o uso. Quando disponíveis, as sugestões mostram variações sem bloqueio para comparar.'}
             </Text>
           </View>
@@ -1066,7 +1158,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       </Page>
 
       {/* PÁGINA · PARTE 2 · A FAMÍLIA E O NOME (DEV-359) */}
-      <Page size="A4" style={pageStyle}>
+      {mostrarFamilia && <Page size="A4" style={pageStyle}>
         <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Parte 2`} />
 
         <PDFSectionAnchor id="pdf-bebe-familia" bookmark={{ title: 'A família e o nome', fit: true }} />
@@ -1074,9 +1166,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         <Text style={{ fontFamily: TITLE_FONT, fontSize: 22, letterSpacing: 0.8, color: paleta.texto, marginBottom: 6 }}>
           O que liga {primeiro} a vocês
         </Text>
-        <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 12 }}>
-          O nome cruza com a história da família: números do nome de nascimento de vocês comparados com os de {primeiro} e com o Destino, que vem da data.
-        </Text>
+        {conexoesPais.length > 0 && <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 12 }}>
+          O nome cruza com a história da família: números do nome de nascimento de vocês comparados com os de {primeiro} e com o Destino, {isDataPrevista ? 'no cenário da data prevista.' : 'que vem da data.'}
+        </Text>}
 
         {conexoesPais.length > 0 && (
           <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
@@ -1111,7 +1203,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         )}
 
         <RodapePastel paleta={paleta} />
-      </Page>
+      </Page>}
 
       {/* PÁGINA · PARTE 2 · TRIÂNGULO E TEMPERAMENTO (DEV-359) */}
       <Page size="A4" style={pageStyle}>
@@ -1131,6 +1223,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         </View>
 
         {!harmonizado && arcanoDoNomeEscolhido}
+        {arquetipoDoNomeEscolhido}
 
         {arcanoRegente && arcanoLeitura && (
           <View break style={{ marginBottom: 12 }}>
@@ -1139,7 +1232,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               O arcano e os números de {primeiro}
             </Text>
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 10 }}>
-              O arcano {trianguloVida.arcanoRegente}, {arcanoRegente.nome}, é lido aqui junto do significado de cada número do bebê, de dentro para fora. Quando um número é o mesmo do arcano, o quadro aparece colorido.
+              O arcano {trianguloVida.arcanoRegente}, {arcanoRegente.nome}, é lido aqui junto dos números{isDataPrevista ? ' do cenário da data prevista' : ' do bebê, de dentro para fora'}. Quando um número é o mesmo do arcano, o quadro aparece colorido. A Parte 3 traz as leituras de cada número e dicas para a família.
             </Text>
             {conexoesArcanoNumeros({
               primeiroNome: primeiro,
@@ -1164,36 +1257,6 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           </View>
         )}
 
-        <View style={{ backgroundColor: paleta.suave, borderRadius: 16, padding: 14 }} wrap={false}>
-          <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 3 }}>
-            Arquétipo de {primeiro} · vem da Expressão {av.expressao}
-          </Text>
-          <Text style={{ fontFamily: TITLE_FONT, fontSize: 16, color: TINTA_BEBE, marginBottom: 2 }}>{arquetipoDoBebe.nome}</Text>
-          <Text style={{ fontFamily: BODY_FONT, fontSize: 10.5, color: paleta.texto, marginBottom: 6 }}>{arquetipoDoBebe.imagem}</Text>
-          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 8 }}>
-            {adaptGeneroTextoBebe(arquetipoDoBebe.temperamento, sexo)}
-          </Text>
-          <View style={{ flexDirection: 'row', gap: 8, marginBottom: 8 }}>
-            <View style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10 }}>
-              <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: TINTA_BEBE, marginBottom: 3 }}>Quando floresce</Text>
-              {arquetipoDoBebe.floresce.map((x) => (
-                <Text key={x} style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE }}>• {x}</Text>
-              ))}
-            </View>
-            <View style={{ flex: 1, backgroundColor: '#FFFFFF', borderRadius: 12, padding: 10 }}>
-              <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: TINTA_BEBE, marginBottom: 3 }}>Pede um olhar carinhoso</Text>
-              {arquetipoDoBebe.carinho.map((x) => (
-                <Text key={x} style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE }}>• {x}</Text>
-              ))}
-            </View>
-          </View>
-          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 3 }}>
-            Para brincar: {arquetipoDoBebe.brincar}
-          </Text>
-          <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE }}>
-            Como apoiar: {adaptGeneroTextoBebe(arquetipoDoBebe.comoApoiar, sexo)}
-          </Text>
-        </View>
 
         <RodapePastel paleta={paleta} notaRodape="Tendências, nunca rótulos." />
       </Page>
@@ -1285,39 +1348,51 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       {/* HARMONIZAÇÃO DO NOME (DEV-359) · só no bebê registrado com uma forma escolhida */}
       {avHarmonizado && (
         <Page size="A4" style={pageStyle}>
-          <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Harmonização do nome`} />
-          <PDFSectionAnchor id="pdf-bebe-harmonizacao" bookmark={{ title: 'Harmonização do nome', fit: true }} />
-          {tagParte('Harmonização do nome · O que muda')}
+          <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · ${tituloComparacao}`} />
+          <PDFSectionAnchor id="pdf-bebe-harmonizacao" bookmark={{ title: tituloComparacao, fit: true }} />
+          {tagParte(`${tituloComparacao} · O que muda`)}
           <Text style={{ fontFamily: TITLE_FONT, fontSize: 22, letterSpacing: 0.8, color: paleta.texto, marginBottom: 6 }}>
-            Do registrado ao harmonizado
+            {manualRegistrado ? 'Do registrado ao nome testado' : 'Do registrado ao harmonizado'}
           </Text>
           <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 10 }}>
             De {nomeRegistrado} para {nomeSelecionado}
           </Text>
           <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 8 }}>
-            Vocês não escolheram errado. O nome do registro continua sendo o nome da criança. A harmonização é uma forma opcional de usar o nome no dia a dia.
+            {manualRegistrado
+              ? 'Este é o resultado da grafia que vocês digitaram. Não é recomendação do sistema e não muda o registro.'
+              : 'Vocês não escolheram errado. O nome do registro continua sendo o nome da criança. A harmonização é uma forma opcional de usar o nome no dia a dia.'}
           </Text>
           <PDFBebeComparativo
             registrado={av}
             harmonizado={avHarmonizado}
+            manual={manualRegistrado}
             tema={{ texto: paleta.texto, tinta: TINTA_BEBE, corpo: CORPO_BEBE, suave: paleta.suave, linha: paleta.linha }}
           />
+          <View wrap={false} style={{ marginTop: 12, gap: 4 }}>
+            <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: paleta.texto }}>Cores dos dois nomes</Text>
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 9.5, color: CORPO_BEBE }}>
+              Nome de registro: {cores.map((cor) => cor.nome).join(' · ')}
+            </Text>
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 9.5, color: CORPO_BEBE }}>
+              {manualRegistrado ? 'Nome testado' : 'Nome harmonizado'}: {coresDoNome(avHarmonizado.expressao).map((cor) => cor.nome).join(' · ')}
+            </Text>
+          </View>
           <RodapePastel paleta={paleta} />
         </Page>
       )}
 
       {avHarmonizado && trianguloHarmonizado && (
         <Page size="A4" style={pageStyle}>
-          <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Harmonização do nome`} />
-          <PDFSectionAnchor id="pdf-bebe-harmonizado" bookmark={{ title: 'O nome harmonizado', fit: true }} />
-          {tagParte('Harmonização do nome · O nome harmonizado')}
+          <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · ${tituloComparacao}`} />
+          <PDFSectionAnchor id="pdf-bebe-harmonizado" bookmark={{ title: `O ${nomeAlternativo}`, fit: true }} />
+          {tagParte(`${tituloComparacao} · O ${nomeAlternativo}`)}
           <Text style={{ fontFamily: TITLE_FONT, fontSize: 22, letterSpacing: 0.8, color: paleta.texto, marginBottom: 10 }}>
             {nomeSelecionado}
           </Text>
           <View style={{ backgroundColor: '#FFFFFF', borderRadius: 16, padding: 12, alignItems: 'center', marginBottom: 10 }} wrap={false}>
-            <PDFSectionAnchor id="pdf-bebe-triangulo" bookmark={{ title: 'Triângulo da Vida do nome harmonizado', fit: true }} />
+            <PDFSectionAnchor id="pdf-bebe-triangulo" bookmark={{ title: `Triângulo da Vida do ${nomeAlternativo}`, fit: true }} />
             <Text style={{ alignSelf: 'flex-start', fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 6 }}>
-              Triângulo da Vida do nome harmonizado
+              Triângulo da Vida do {nomeAlternativo}
             </Text>
             <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, color: trianguloHarmonizado.sequenciasNegativas.length > 0 ? '#92400E' : '#047857', marginTop: 6 }}>
               {trianguloHarmonizado.sequenciasNegativas.length === 0
@@ -1325,7 +1400,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
                 : `Sequência ${trianguloHarmonizado.sequenciasNegativas.join(', ')} no Triângulo da Vida`}
             </Text>
             <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.45, color: CORPO_BEBE, textAlign: 'center', marginTop: 5, maxWidth: 440 }}>
-              Os valores das letras do nome harmonizado são somados em pares. As sequências ajudam a ler o nome e a ponta indica o arcano regente.
+              Os valores das letras do {nomeAlternativo} são somados em pares. As sequências ajudam a ler o nome e a ponta indica o arcano regente.
             </Text>
             <TrianguloPiramideInline
               data={trianguloHarmonizado}
@@ -1337,7 +1412,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           {trianguloHarmonizado.arcanoRegente ? (
             <View style={{ backgroundColor: paleta.suave2, borderRadius: 16, padding: 12, marginBottom: 10 }} wrap={false}>
               <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 10, letterSpacing: 0.9, textTransform: 'uppercase', color: paleta.texto, marginBottom: 2 }}>
-                Arcano regente do nome harmonizado
+                Arcano regente do {nomeAlternativo}
               </Text>
               <Text style={{ fontFamily: TITLE_FONT, fontSize: 14, color: TINTA_BEBE, marginBottom: 4 }}>
                 {trianguloHarmonizado.arcanoRegente} · {getArcano(trianguloHarmonizado.arcanoRegente).nome}
@@ -1348,6 +1423,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             </View>
           ) : null}
           <PDFBebeNomeHarmonizado
+            manual={manualRegistrado}
             expressao={avHarmonizado.expressao}
             arquetipo={arquetipoBebe(avHarmonizado.expressao).nome}
             jeito={adaptGeneroTextoBebe(
@@ -1396,6 +1472,20 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
               ? `Na leitura das letras do nome, aparecem ${licoesLista.join(', ')} como lições. Essa leitura é diferente dos números da estrela, que são resultados de somas.`
               : `Todos os números principais já aparecem no nome ${primeiro}: a família pode estimular essas forças em equilíbrio com leveza e presença.`}
           </Text>
+          {explicacaoLicao9 && (
+            <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.5, color: CORPO_BEBE, marginTop: 4 }}>
+              {explicacaoLicao9}
+            </Text>
+          )}
+        </View>
+
+        <View style={{ marginBottom: 12 }} wrap={false}>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.5, color: CORPO_BEBE }}>
+            Tendências ocultas: {complemento.tendencias}
+          </Text>
+          <Text style={{ fontFamily: BODY_FONT, fontSize: 9, lineHeight: 1.5, color: CORPO_BEBE }}>
+            Débitos cármicos{isDataPrevista ? ' (cenário da data prevista)' : ''}: {complemento.debitos}
+          </Text>
         </View>
 
         <Text style={{ fontFamily: TITLE_FONT, fontSize: 14, color: TINTA_BEBE, marginBottom: 8 }}>
@@ -1427,7 +1517,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
           As cores de {primeiro}
         </Text>
         <Text style={{ fontFamily: BODY_FONT, fontSize: 10, lineHeight: 1.5, color: CORPO_BEBE, marginBottom: 12 }}>
-          Na leitura simbólica do nome, estas são as cores que combinam com {primeiro}.
+          Na leitura simbólica, estas são as cores {registrado ? 'do nome de registro' : `de ${primeiro}`}.
         </Text>
         <PDFCoresBebe cores={cores} tema={{ tinta: TINTA_BEBE, corpo: CORPO_BEBE, suave: paleta.suave }} />
 
@@ -1525,7 +1615,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
       )}
       <PDFComoCalculamosNome
         triangleAnchor="pdf-bebe-triangulo"
-        header={<CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Cálculo do nome`} />}
+        header={<CabecalhoPastel paleta={paleta} subtitulo={isDataPrevista ? `Data prevista · ${dataDisplay}` : `${primeiro} · Cálculo do nome`} />}
         sectionLabel={tagParte('Cálculo do nome')}
         footer={<RodapePastel paleta={paleta} notaRodape="Tendências, nunca rótulos." />}
         theme={{
@@ -1547,15 +1637,9 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         } : undefined}
       >
         {janelaDatas && (
-          <View wrap={false}>
-            <Text style={{ fontFamily: BODY_FONT_BOLD, fontSize: 11 }}>Janela de Datas · {diasBonsContados} de {diasTotaisContados} dias favoráveis</Text>
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
-              <Text style={{ flex: 1, fontSize: 10, lineHeight: 1.12 }}>{EXPLICACAO_JANELA} {AVISO_JANELA}</Text>
-              <View style={{ flex: 1.38 }}>
-                <PDFCalendarioDias colunaEstreita dias={tiraDias} dataPrevista={janelaDatas.centro} corTexto={TINTA_BEBE} />
-              </View>
-            </View>
-          </View>
+          <Link src="#pdf-bebe-dias" style={{ fontSize: 9, color: TINTA_BEBE }}>
+            Janela de Datas: consulte a tabela dos dias na Parte 2.
+          </Link>
         )}
       </PDFComoCalculamosNome>
     </Document>

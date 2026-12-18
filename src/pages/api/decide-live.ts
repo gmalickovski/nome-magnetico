@@ -17,6 +17,7 @@ import { getClientIp, hashClientIp } from '../../backend/security/apiRateLimit';
 import { sanitizeOutroText } from '../../shared/interactive-engine/questionnaire-adaptive';
 import { isFluxoMotivoAtivo } from '../../backend/env/chat-flags';
 import { determineNextStep } from '../../shared/interactive-engine/router';
+import { dataPtValida } from '../../shared/interactive-engine/ramos/bebe';
 import { buildProfilePalpiteText } from '../../shared/interactive-engine/chat-profile-copy';
 import { computeRadarAxes } from '../../shared/interactive-engine/radar-axes';
 import type { AreaFocoNomeMagnetico } from '../../shared/interactive-engine/copy';
@@ -105,6 +106,7 @@ const decideLiveSchema = z.object({
     .array(z.enum(['manter_primeiro_nome', 'sem_acento', 'tanto_faz']))
     .max(3)
     .optional(),
+  preferencias_sociais: z.object({ manter: z.boolean(), evitar: z.boolean() }).optional(),
   prioridade_conflito: z.enum(['nota_mais_alta', 'mudar_o_minimo']).optional(),
   area_foco_outro: z.string().max(60).optional(),
   // DEV-320: motivo, ramo artístico e outros usos
@@ -212,6 +214,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
     nome_artistico,
     contexto_leitura,
     preferencias_assinatura,
+    preferencias_sociais,
     prioridade_conflito,
     area_foco_outro,
     motivo_harmonizacao,
@@ -228,7 +231,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
   const motivo = fluxoMotivoAtivo ? motivo_harmonizacao ?? null : null;
 
   const dataPtBr = normalizeDateToPtBr(data_nascimento);
-  if (!dataPtBr) {
+  if (!dataPtBr || !dataPtValida(dataPtBr)) {
     return new Response(JSON.stringify({ error: 'Data de nascimento inválida.' }), {
       status: 400,
       headers: { 'Content-Type': 'application/json' },
@@ -300,6 +303,7 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       aberturaMudanca: abertura_mudanca ?? null,
       ondeAssinaRaw: onde_assina_raw ?? [],
       preferenciasDecididas: Boolean(preferencias_assinatura?.length),
+      preferenciasSociais: preferencias_sociais,
       prioridadeConflito: prioridade_conflito ?? null,
       fluxoMotivoAtivo,
       motivoHarmonizacao: motivo,
@@ -361,11 +365,10 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
       reading = buildProfilePalpiteText({
         nomeCompleto: nomeLimpo,
         areaFoco:
-          motivo === 'artistico'
-            ? null
-            : (area_foco_chip as AreaFocoNomeMagnetico) ?? decision.areaFoco,
-        subfocoMomento: subfoco_momento ?? decision.subfocoMomento,
-        ondeAssina: onde_assina ?? [],
+          motivo === 'artistico' ? null : area_foco_chip ?? null,
+        subfocoMomento: subfocos_ordenados?.length ? subfoco_momento : null,
+        ondeAssina: onde_assina_raw?.length ? onde_assina ?? [] : [],
+        ondeAssinaRaw: onde_assina_raw,
         artistico:
           motivo === 'artistico'
             ? {
@@ -378,11 +381,12 @@ export const POST: APIRoute = async ({ request, locals, clientAddress }) => {
                 imagemArtistica: imagem_artistica ?? [],
                 tipoNomeArtistico: tipo_nome_artistico ?? null,
                 nomeUso: nome_uso_base ?? null,
-                sobrenomesReferencia: sobrenomes_obrigatorios ?? [],
+                sobrenomesReferencia: sobrenomes_decididos ? sobrenomes_obrigatorios : undefined,
+                preferenciasAssinatura: preferencias_assinatura,
+                outrosUsos: outros_usos,
               }
             : undefined,
-        sobrenomesObrigatorios: sobrenomes_obrigatorios,
-        sobrenomesExcluidos: sobrenomes_excluidos,
+        sobrenomesObrigatorios: sobrenomes_decididos ? sobrenomes_obrigatorios : undefined,
         // DEV-370: as respostas com "Outro" já chegam nos campos próprios (nome_uso_base,
         // area_foco_outro, area_artistica_outro). O contexto bruto ("passo:texto") não vai para o texto.
         nomeUso: nome_uso_base ?? null,

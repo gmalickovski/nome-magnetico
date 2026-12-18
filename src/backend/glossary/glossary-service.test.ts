@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
+import { createClient } from '@supabase/supabase-js';
 import assert from 'node:assert/strict';
 import { CANONICAL_GLOSSARY_TERMS } from '../../shared/glossary/canonical-terms.ts';
-import { matchUserGlossaryTerms, mergeGlossaryTerms } from './glossary-service.ts';
+import { loadLatestGlossaryAnalysis, matchUserGlossaryTerms, mergeGlossaryTerms } from './glossary-service.ts';
 
 describe('glossary-service', () => {
   it('retorna catálogo canônico completo quando o banco está vazio (ex.: TESTE)', () => {
@@ -51,7 +52,7 @@ describe('glossary-service', () => {
       bloqueios: [{ codigo: '444' }, { codigo: '444' }],
       licoes_carmicas: [{ numero: 3 }],
       tendencias_ocultas: [{ numero: 8 }],
-      debitos_karmicos: [{ numero: 16 }],
+      debitos_carmicos: [{ numero: 16 }],
     });
 
     const slugs = matched.map((m) => m.term.slug);
@@ -109,4 +110,47 @@ describe('DEV-307 · banco como fonte única', () => {
     assert.equal(lista.length, 1);
     assert.ok(['numeros', 'assinatura', 'calculo'].includes(lista[0]!.category));
   });
+});
+
+describe('loadLatestGlossaryAnalysis', () => {
+  for (const scenario of ['analysis', 'empty', 'query-error', 'network-error'] as const) {
+    it(`handles ${scenario} with no external requests`, async () => {
+      const requests: URL[] = [];
+      const client = createClient('http://127.0.0.1:54321', 'fixture-key', {
+        auth: { autoRefreshToken: false, persistSession: false },
+        global: {
+          fetch: async (input) => {
+            requests.push(new URL(String(input)));
+            if (scenario === 'network-error') throw new Error('fixture offline');
+            if (scenario === 'query-error') return Response.json({ code: '42703', message: 'synthetic' }, { status: 400 });
+            return Response.json(scenario === 'analysis' ? [{
+              id: 'fixture-analysis',
+              bloqueios: [{ codigo: '444' }],
+              debitos_carmicos: [{ numero: 16 }],
+            }] : []);
+          },
+        },
+      });
+
+      const loaded = await loadLatestGlossaryAnalysis('fixture-user', client);
+      assert.equal(requests.length, 1);
+      const request = requests[0];
+      assert.equal(request.pathname, '/rest/v1/analyses');
+      assert.equal(request.searchParams.get('user_id'), 'eq.fixture-user');
+      assert.equal(request.searchParams.get('status'), 'eq.complete');
+      assert.equal(request.searchParams.get('order'), 'created_at.desc');
+      assert.equal(request.searchParams.get('limit'), '1');
+      const columns = request.searchParams.get('select')?.split(',') ?? [];
+      assert.ok(columns.includes('debitos_carmicos'));
+      assert.ok(!columns.includes('debitos_karmicos'));
+      if (scenario !== 'analysis') {
+        assert.equal(loaded, null);
+        return;
+      }
+      assert.equal(loaded?.id, 'fixture-analysis');
+      const slugs = matchUserGlossaryTerms(mergeGlossaryTerms([]), loaded).map(({ term }) => term.slug);
+      assert.ok(slugs.includes('bloqueio-444'));
+      assert.ok(slugs.includes('debito-karmico-16'));
+    });
+  }
 });

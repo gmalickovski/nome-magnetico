@@ -9,9 +9,11 @@
 import type { CandidateSuggestion, ResultPanelData } from './chat-types.js';
 import { mapCandidate, type ChatCollectState } from './decide-live-bridge.js';
 
-export type NascimentoArtistico = Pick<ResultPanelData, 'nome' | 'score' | 'expressao' | 'destino'>;
+export type NascimentoArtistico = Pick<ResultPanelData, 'nome' | 'score' | 'expressao' | 'destino'> & {
+  numeros?: [number, number, number, number, number];
+};
 
-export function artisticoNascimentoDoPainel(painel: NascimentoArtistico | null): NascimentoArtistico | null {
+export function artisticoNascimentoDoPainel(painel: (NascimentoArtistico & Partial<Pick<ResultPanelData, 'motivacao' | 'missao' | 'impressao'>>) | null): NascimentoArtistico | null {
   if (!painel) return null;
   const { nome, score, expressao, destino } = painel;
   const nomeConfirmado = nome?.trim();
@@ -19,7 +21,12 @@ export function artisticoNascimentoDoPainel(painel: NascimentoArtistico | null):
     || !Number.isInteger(expressao) || expressao <= 0 || !Number.isInteger(destino) || destino <= 0) {
     return null;
   }
-  return { nome: nomeConfirmado, score, expressao, destino };
+  const { motivacao, missao, impressao } = painel;
+  const numeros: NascimentoArtistico['numeros'] =
+    motivacao != null && missao != null && impressao != null &&
+    [motivacao, missao, impressao].every(n => Number.isInteger(n) && n > 0)
+      ? [destino, expressao, motivacao, missao, impressao] : undefined;
+  return { nome: nomeConfirmado, score, expressao, destino, ...(numeros ? { numeros } : {}) };
 }
 
 export const NOTICE_CRIANDO_NOMES_ARTISTICOS = 'Estou criando os nomes artísticos para você...';
@@ -44,6 +51,7 @@ export function buildArtisticNamesBody(
     genero_persona: collect.generoPersona ?? undefined,
     imagem_artistica: collect.imagemArtistica?.length ? collect.imagemArtistica : undefined,
     tipo_nome_artistico: collect.tipoNomeArtistico ?? 'ambos',
+    sobrenomes_obrigatorios: collect.sobrenomesObrigatorios.length > 0 ? collect.sobrenomesObrigatorios : undefined,
     sobrenomes_excluidos: collect.sobrenomesExcluidos.length > 0 ? collect.sobrenomesExcluidos : undefined,
     manter_primeiro_nome: prefs.includes('manter_primeiro_nome') || undefined,
     sem_acento: prefs.includes('sem_acento') || undefined,
@@ -78,7 +86,9 @@ export function artisticNamesNotice(raw: RawArtisticNamesResponse, tipo: string 
     return 'Não encontramos nomes totalmente novos que combinem com o seu mapa e com o que você pediu. Tente outro tom ou outra imagem.';
   }
   if (faltaProximos && tipo !== 'diferente') {
-    return 'Não encontramos nomes próximos do seu que combinem com o seu mapa. Veja os nomes novos ou ajuste suas preferências.';
+    return tipo === 'proximo'
+      ? 'Não encontramos um nome próximo que respeite suas escolhas e fique sem bloqueios, com nota de 70 ou mais. Você pode ajustar as preferências ou testar outro nome.'
+      : 'Não encontramos nomes próximos do seu que respeitem suas escolhas e combinem com seu mapa. Veja os nomes novos ou ajuste suas preferências.';
   }
   return null;
 }

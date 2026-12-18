@@ -16,10 +16,14 @@ export function validateBirthName(nome: string): string | null {
 }
 
 export function validateBirthDate(dataNascimento: string): string | null {
-  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(dataNascimento.trim())) {
-    return 'Por favor, informe uma data de nascimento válida (DD/MM/AAAA).';
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dataNascimento.trim());
+  if (match) {
+    const [, dd, mm, yyyy] = match;
+    const [day, month, year] = [Number(dd), Number(mm), Number(yyyy)];
+    const date = new Date(Date.UTC(year, month - 1, day));
+    if (date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day) return null;
   }
-  return null;
+  return 'Informe uma data de nascimento válida (DD/MM/AAAA).';
 }
 
 export function validateGender(gender: string): string | null {

@@ -8,9 +8,9 @@ import {
 import type { FreeAnalysisMarketingNotifyInput } from './free-analysis-completed';
 
 describe('resolvePublicFreeAnalysisMarketingConsent', () => {
-  it('sem campo opt_in dispara fluxo DOI (opt_in false, sem data)', () => {
+  it('sem campo opt_in não envia marketing nem pedido de permissão', () => {
     const result = resolvePublicFreeAnalysisMarketingConsent(undefined);
-    assert.deepEqual(result, { send: true, optIn: false, optInEm: null });
+    assert.deepEqual(result, { send: false, optIn: false, optInEm: null });
   });
 
   it('opt_in true registra consentimento explícito', () => {
@@ -22,13 +22,17 @@ describe('resolvePublicFreeAnalysisMarketingConsent', () => {
     }
   });
 
-  it('opt_in false dispara fluxo DOI/transacional sem consentimento de marketing (optIn: false)', () => {
+  it('recusa não envia marketing nem pedido de permissão', () => {
     assert.deepEqual(resolvePublicFreeAnalysisMarketingConsent(false), {
-      send: true,
+      send: false,
       optIn: false,
       optInEm: null,
     });
   });
+});
+
+it('não trata uma string como autorização de marketing', () => {
+  assert.equal(resolvePublicFreeAnalysisMarketingConsent('true').send, false);
 });
 
 describe('buildDefaultFreeAnalysisMarketingUrls', () => {

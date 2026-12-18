@@ -11,6 +11,7 @@ export interface ChatPdfPreparingOverlayProps {
   phase: ChatPdfOverlayPhase;
   onRetry?: () => void;
   onDismissError?: () => void;
+  onDismissReady?: () => void;
   readyDownload?: { href: string; filename: string; onDownload: () => void; onContinue: () => void } | null;
   errorMessage?: string | null;
 }
@@ -28,6 +29,7 @@ export function ChatPdfPreparingOverlay({
   phase,
   onRetry,
   onDismissError,
+  onDismissReady,
   readyDownload,
   errorMessage,
 }: ChatPdfPreparingOverlayProps) {
@@ -68,6 +70,21 @@ export function ChatPdfPreparingOverlay({
     };
   }, [visible]);
 
+  const dismiss = isReady
+    ? onDismissReady
+    : isError || isEmailNotConfirmed ? onDismissError : undefined;
+  useEffect(() => {
+    if (!dismiss) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => document.removeEventListener('keydown', onKeyDown, true);
+  }, [dismiss]);
+
   if (!visible) return null;
 
   const generatingLabel =
@@ -77,8 +94,6 @@ export function ChatPdfPreparingOverlay({
         ? 'Diagramando páginas e triângulos…'
         : 'Gerando arquivo PDF…';
 
-  const canDismissBackdrop = isError || isEmailNotConfirmed;
-
   const content = (
     <div
       className="fixed inset-0 z-[120] flex items-center justify-center px-4"
@@ -86,9 +101,7 @@ export function ChatPdfPreparingOverlay({
       aria-modal="true"
       aria-labelledby="chat-pdf-prep-title"
       onClick={(e) => {
-        if (e.target === e.currentTarget && canDismissBackdrop) {
-          onDismissError?.();
-        }
+        if (e.target === e.currentTarget) dismiss?.();
       }}
     >
       <div
@@ -98,10 +111,19 @@ export function ChatPdfPreparingOverlay({
       <div ref={dialogRef} className="relative w-full max-w-md rounded-2xl border border-[rgba(212,175,55,0.22)] bg-[rgba(19,19,19,0.88)] p-6 shadow-overlay">
         {isReady && readyDownload ? (
           <>
-            <h2 id="chat-pdf-prep-title" className="font-cinzel text-lg text-[#e5e2e1]">Seu PDF está pronto</h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="chat-pdf-prep-title" className="font-cinzel text-lg text-[#e5e2e1]">Seu PDF está pronto</h2>
+              {onDismissReady && (
+                <button type="button" onClick={onDismissReady}
+                  className="min-h-11 text-sm font-medium text-[#e5e2e1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#bea5ff]">
+                  Fechar
+                </button>
+              )}
+            </div>
             <p className="mt-2 text-sm leading-relaxed text-[#e5e2e1]">
               Sua análise foi salva. O download foi solicitado ao navegador. Se ele não iniciar, toque em Baixar PDF.
             </p>
+            <p className="mt-2 break-all text-xs text-[#A0A0A0]">{readyDownload.filename}</p>
             <div className="mt-5 flex flex-wrap gap-3">
               <a href={readyDownload.href} download={readyDownload.filename} onClick={readyDownload.onDownload}
                 className="inline-flex min-h-11 items-center rounded-full bg-[#D4AF37] px-5 py-2.5 text-sm font-semibold text-[#131313] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#bea5ff]">

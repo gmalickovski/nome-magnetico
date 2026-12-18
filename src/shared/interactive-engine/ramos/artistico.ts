@@ -40,7 +40,9 @@ export const DETALHE_ARTISTICO_BY_AREA: Partial<Record<AreaArtistica, QuestionOp
     { id: 'funk', label: 'Funk' },
     { id: 'sertanejo', label: 'Sertanejo' },
     { id: 'rap_trap', label: 'Rap ou trap' },
-    { id: 'mpb_samba', label: 'MPB, samba ou pagode' },
+    { id: 'mpb', label: 'MPB' },
+    { id: 'samba', label: 'Samba' },
+    { id: 'pagode', label: 'Pagode' },
     { id: 'gospel', label: 'Gospel' },
     { id: 'rock', label: 'Rock' },
     { id: 'eletronica', label: 'Eletrônica' },
@@ -94,6 +96,8 @@ export function labelAreaArtistica(id: string | null | undefined): string | null
 }
 
 export function labelDetalheArtistico(area: string | null | undefined, id: string): string | null {
+  // O agrupamento antigo não identifica o gênero escolhido. Só existe na leitura.
+  if (area === 'cantor' && id === 'mpb_samba') return 'MPB, samba ou pagode';
   const opts = area ? DETALHE_ARTISTICO_BY_AREA[area as AreaArtistica] : undefined;
   return opts?.find((o) => o.id === id)?.label ?? null;
 }
@@ -185,6 +189,8 @@ export interface PerfilArtisticoPalpite {
   nomeUso?: string | null;
   /** DEV-370: sobrenomes que a pessoa quer considerar nas opções próximas. */
   sobrenomesReferencia?: string[];
+  preferenciasAssinatura?: string[];
+  outrosUsos?: string[];
 }
 
 function listaPt(itens: string[]): string {
@@ -231,7 +237,7 @@ export function profissaoArtistica(a: PerfilArtisticoPalpite): string {
     return tipos.length > 0 ? listaPt(tipos) : formas[genero];
   }
   const detalhes = ids
-    .map((id) => labelDetalheArtistico(a.areaArtistica, id)?.toLowerCase())
+    .map((id) => labelDetalheArtistico(a.areaArtistica, id)?.toLocaleLowerCase('pt-BR').replace(/\bmpb\b/g, 'MPB'))
     .filter((x): x is string => Boolean(x));
   if (detalhes.length === 0) return formas[genero];
   return area === 'cantor' ? `${formas[genero]} de ${listaPt(detalhes)}` : `${formas[genero]}, com foco em ${listaPt(detalhes)}`;
@@ -269,8 +275,8 @@ export function buildArtisticoPalpiteLines(a: PerfilArtisticoPalpite): string[] 
     lines.push('Você aceita tanto um nome próximo do seu quanto um totalmente diferente.');
   }
 
+  const apelido = a.nomeUso?.trim();
   if (proximoTambem) {
-    const apelido = a.nomeUso?.trim();
     const sobrenomes = (a.sobrenomesReferencia ?? []).filter(Boolean);
     if (apelido && sobrenomes.length > 0) {
       lines.push(`Para as opções próximas, levo em conta que te chamam de ${apelido} e os sobrenomes ${listaPt(sobrenomes)}.`);
@@ -279,7 +285,24 @@ export function buildArtisticoPalpiteLines(a: PerfilArtisticoPalpite): string[] 
     } else if (sobrenomes.length > 0) {
       lines.push(`Para as opções próximas, levo em conta os sobrenomes ${listaPt(sobrenomes)}.`);
     }
+    if (a.preferenciasAssinatura?.includes('manter_primeiro_nome')) {
+      lines.push('Nas opções próximas, você quer manter o primeiro nome.');
+    }
+  } else if (apelido) {
+    lines.push(`Hoje, te chamam de ${apelido}.`);
   }
+
+  if (a.preferenciasAssinatura?.includes('sem_acento')) lines.push('Você prefere a grafia sem acento.');
+
+  const rotuloDeUso: Record<string, string> = {
+    empresa_cnpj: 'empresa ou CNPJ',
+    contratos: 'contratos',
+    redes_sociais: 'redes sociais',
+    registro_marca: 'registro de marca',
+    documentos: 'documentos',
+  };
+  const usos = (a.outrosUsos ?? []).map((id) => rotuloDeUso[id]).filter(Boolean);
+  if (usos.length) lines.push(`Você também quer usar o nome em ${listaPt(usos)}.`);
 
   const efeitos = imagensIds.map((id) => EFEITO_DA_IMAGEM[id]).filter((x): x is string => Boolean(x));
   if (efeitos.length > 0) lines.push(`Então o nome certo para você precisa ${listaPt(efeitos)}.`);

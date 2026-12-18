@@ -2,6 +2,8 @@
 import { resolveRadarContext, readContextualRadarSnapshot } from '../../shared/interactive-engine/radar-context';
 import { getArquetipo } from '../../backend/numerology/archetypes';
 import AppLayout from '../../layouts/AppLayout.astro';
+import { isFluxoMotivoAtivo } from '../../backend/env/chat-flags';
+import { CHAT_PATH_LINKS } from '../../frontend/components/app/chat/initial-chat-path';
 import { getActiveSubscription, hasActiveSubscription, hasAnySubscription, getRefundableSubscriptions } from '../../backend/db/subscriptions';
 import { createUserClient, supabase } from '../../backend/db/supabase';
 import MotorUpdateModal from '../../frontend/components/app/MotorUpdateModal.astro';
@@ -778,6 +780,7 @@ function buildHeroSlideFromRow(row: any, defaultBirthScore: number): DashboardHe
     arquetipoNascimento: birthNameForRow && dataPt ? getArquetipo(calcularCincoNumeros(birthNameForRow, dataPt).expressao) : null,
     origem: freqData?.ranking?.nomesCandidatos?.find((c: any) => c.nomeCompleto?.trim().toLowerCase() === nomeExibido.trim().toLowerCase())?.origem,
     productType: row.product_type ?? 'nome_social',
+    pdfPath: freqData?.perfilChat?.motivo === 'artistico' ? 'artistico' : undefined,
     isFree: isFreeRow,
     isFavorite: !isFreeRow && Boolean(freqData?.is_favorite),
     dateLabel: new Intl.DateTimeFormat('pt-BR', {
@@ -852,7 +855,7 @@ function buildSynthesizedBirthSlide(
     isFree: true,
     isFavorite: false,
     dateLabel: '',
-    pdfAnalysisId: targetAnalysisId,
+    birthComparisonOnly: true,
     checklistAnalysisId: targetAnalysisId,
     resultadoHrefOverride: `/app/resultado/${targetAnalysisId}?modo=nascimento`,
     birthRadarAxes,
@@ -912,7 +915,10 @@ const dashboardHistory: DashboardHistoryRow[] = historySourceRows.map((row) => {
 
   let score: number | null = null;
   const isV3Row = row.score_version === 'v3';
-  if (isV3Row && row.score_v3 != null) {
+  if (isFreeRow && !perfilBebeSalvo(freqData) && getScoreVersion() === 'v3') {
+    // Nascimento: mesma nota atual e fallback usados em Minhas análises (DEV-421).
+    score = notaV3Atual(nomeExibido, toPtBrBirthDate(row.data_nascimento), row.score_v3 ?? row.score);
+  } else if (isV3Row && row.score_v3 != null) {
     score = row.score_v3;
   } else if (getScoreVersion() === 'v3' && nomeExibido && row.data_nascimento) {
     const dataPt = toPtBrBirthDate(row.data_nascimento);
@@ -945,7 +951,7 @@ const onlyFreeAnalysisDashboard = !!freeAnalysis && !bestSocialAnalysis;
 
 ---
 
-<AppLayout title="Dashboard" showMobileAnalysisCta={hasNomeSocial}>
+<AppLayout nativeNavigation title="Dashboard" showMobileAnalysisCta={hasNomeSocial}>
   {hasNomeSocial && (
     <a
       slot="header-actions"
@@ -1133,6 +1139,14 @@ const onlyFreeAnalysisDashboard = !!freeAnalysis && !bestSocialAnalysis;
           })();
         </script>
       </section>
+    )}
+
+    {hasNomeSocial && isFluxoMotivoAtivo() && (
+      <nav aria-label="Caminhos de análise" class="flex flex-wrap gap-2">
+        <a href={CHAT_PATH_LINKS.bebe} class="inline-flex min-h-11 items-center rounded-full border border-[#D4AF37]/35 px-4 text-sm font-semibold text-[#f2ca50] hover:bg-[#D4AF37]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#bea5ff]">
+          Nome do Bebê
+        </a>
+      </nav>
     )}
 
     {showDashboardPanel && (

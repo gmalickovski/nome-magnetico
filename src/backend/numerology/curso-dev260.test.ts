@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { calcularValor, extrairLetras, reduzirNumero } from './core';
@@ -142,5 +143,14 @@ describe('DEV-260: Regras de Numerologia do Curso', () => {
 
     const mags = gerarNomesMagneticos('João Silva', 6, 7, 'Masculino', '10/10/1985', 2);
     assert.ok(mags.length >= 2, 'gerarNomesMagneticos devolve no mínimo 2 opções');
+  });
+});
+
+
+describe('DEV-424: faixa de lições e tendências na página do método', () => {
+  it('documenta 1–9 e mantém o mínimo de quatro ocorrências para tendências', () => {
+    const page = readFileSync(new URL('../../pages/como-funciona-o-score.astro', import.meta.url), 'utf8');
+    assert.match(page, /vibração numérica \(de 1 a 9\) aparece repetida quatro ou mais vezes/);
+    assert.match(page, /Identificam os números de 1 a 9 que não aparecem/);
   });
 });

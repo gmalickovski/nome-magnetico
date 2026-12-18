@@ -4,9 +4,8 @@ import { GlossaryExplorer } from '../../../frontend/components/glossary/Glossary
 import {
   listPublishedGlossaryTerms,
   matchUserGlossaryTerms,
-  type GlossaryAnalysisSnapshot,
+  loadLatestGlossaryAnalysis,
 } from '../../../backend/glossary/glossary-service';
-import { supabase } from '../../../backend/db/supabase';
 
 const user = Astro.locals.user;
 if (!user) {
@@ -15,20 +14,7 @@ if (!user) {
 
 const terms = await listPublishedGlossaryTerms();
 
-let latestAnalysis: GlossaryAnalysisSnapshot | null = null;
-try {
-  const { data } = await supabase
-    .from('analyses')
-    .select('id, nome_completo, numero_expressao, numero_destino, numero_motivacao, numero_missao, numero_personalidade, bloqueios, licoes_carmicas, tendencias_ocultas, debitos_karmicos')
-    .eq('user_id', user.id)
-    .eq('status', 'complete')
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  latestAnalysis = data as GlossaryAnalysisSnapshot | null;
-} catch (err) {
-  console.warn('[app/glossario] Falha ao carregar análise do usuário:', err);
-}
+const latestAnalysis = await loadLatestGlossaryAnalysis(user.id);
 
 const matched = matchUserGlossaryTerms(terms, latestAnalysis);
 

@@ -1,3 +1,4 @@
+import { ressalvaEstiloBebe, type AderenciaEstiloBebe } from '../../../../shared/nome-bebe/estilo-curadoria';
 /**
  * Motor do caminho do bebê no chat (DEV-326).
  *
@@ -25,6 +26,8 @@ import {
 import { gerarJanelaDatas, parseDataPt, JANELA_PADRAO_DIAS } from './janela';
 import { analisarNomesSocial } from '../nome-social';
 import type { DiaNome } from '../../../../shared/nome-bebe/calendario';
+import { validarNomeManual } from '../../../../shared/nome-social/manual-name-limits';
+import { NOME_SOCIAL_SUGESTOES_POR_RODADA, NOME_SOCIAL_MAX_SUGESTOES_TOTAL } from '../../../../shared/nome-social/gerar-mais-limits';
 import {
   aderenciaEstilo,
   estilosValidos,
@@ -63,6 +66,7 @@ export interface NomeBebeSugerido extends AvaliacaoCandidato {
   diasBons: number;
   diasTotal: number;
   explicacao: string;
+  aderenciaEstilo?: AderenciaEstiloBebe;
   /** Situação do nome em cada dia da janela (só com data prevista), para o calendário (DEV-359). */
   calendario?: DiaNome[];
   /** Sobrenomes informados que ficaram fora desta sugestão por formarem sequência (DEV-359). */
@@ -139,6 +143,18 @@ function primeirosNomesVistos(vistos: readonly string[], sobrenomes: readonly st
     }
     return [completo, prenome];
   }));
+}
+
+/** Aceita também o nome já completo, sem consumir um prenome igual ao sobrenome. */
+function semSobrenomesJaInformados(nome: string, sobrenomes: readonly string[]): string {
+  const palavras = nome.split(' ');
+  const sufixo = sobrenomes.join(' ').trim().split(/\s+/).filter(Boolean);
+  if (sufixo.length === 0 || palavras.length <= sufixo.length) return nome;
+  const inicio = palavras.length - sufixo.length;
+  const comparar = (palavra: string) => palavra.normalize('NFC').toLocaleLowerCase('pt-BR');
+  return sufixo.every((palavra, i) => comparar(palavra) === comparar(palavras[inicio + i]!))
+    ? palavras.slice(0, inicio).join(' ')
+    : nome;
 }
 
 /** Todas as ordens dos sobrenomes (até 3). Com mais, só a ordem informada. */
@@ -358,6 +374,40 @@ function montar(
   };
 }
 
+/**
+ * Teste manual depois da curadoria. Calcula exatamente a grafia digitada, sem acrescentar
+ * ou trocar sobrenomes e sem rejeitar nota baixa, tensão ou sequência repetida.
+ */
+export function avaliarNomeManualBebe(
+  digitado: string,
+  data: string,
+  prevista: boolean,
+): { item: NomeBebeSugerido; janela: ResultadoNomesBebe['janela'] } | null {
+  const nome = digitado.normalize('NFC').trim().replace(/\s+/g, ' ');
+  if (validarNomeManual(nome) || !parseDataPt(data)) return null;
+  const janelaDatas = prevista ? gerarJanelaDatas(data) : null;
+  if (prevista && !janelaDatas) return null;
+  const avaliacao = avaliarCandidatoLivre(nome, data);
+  const calendario = calendarioDoNome(nome, janelaDatas?.datas ?? [data], NOTA_MINIMA_NOME_LIVRE);
+  const diasBons = calendario.filter((dia) => dia.status === 'bom').length;
+  const descricao = avaliacao.temBloqueio
+    ? 'O nome digitado tem sequência repetida no mapa.'
+    : 'Este resultado é do nome digitado, não uma sugestão do sistema.';
+  return {
+    item: {
+      ...avaliacao,
+      secao: 'seus_nomes',
+      grupo: 'seu',
+      primeiroNome: nome.split(' ')[0]!,
+      diasBons,
+      diasTotal: calendario.length,
+      calendario: janelaDatas ? calendario : undefined,
+      explicacao: [descricao, textoDias(diasBons, calendario.length)].filter(Boolean).join(' '),
+    },
+    janela: janelaDatas ? { centro: janelaDatas.centro, dias: calendario.length } : null,
+  };
+}
+
 export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
   const janelaDatas =
     entrada.modoData === 'janela'
@@ -385,11 +435,12 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
   const seusNomes: NomeBebeSugerido[] = [];
   const vistosPais = new Set<string>();
   for (const bruto of (entrada.nomesPais ?? []).slice(0, MAX_NOMES_PAIS)) {
-    const nome = limparNome(bruto);
-    if (!nome) {
+    const informado = limparNome(bruto);
+    if (!informado) {
       if (String(bruto ?? '').trim()) ignorados.push(String(bruto).trim().slice(0, 40));
       continue;
     }
+    const nome = semSobrenomesJaInformados(informado, sobrenomes);
     const chave = semAcento(nome);
     if (vistosPais.has(chave) || excluir.has(chave)) continue;
     vistosPais.add(chave);
@@ -475,15 +526,19 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
     );
 
     for (const x of ordenados) {
-      const foraDoEstilo = estilos.length > 0 && aderenciaEstilo(x.p, estilos) === 0;
+      const aderencia = aderenciaEstilo(x.p, estilos);
+      const statusEstilo = !estilos.length ? undefined
+        : aderencia >= estilos.length ? 'total' : aderencia === 0 ? 'fora' : 'parcial';
+      const notaEstilo = ressalvaEstiloBebe(statusEstilo);
       const notas = [
         avisoOrdemSobrenomes(sobrenomes.filter((sobrenome) => !x.omitidos.includes(sobrenome)), x.ordem.sobrenomes),
         x.omitidos.length > 0 ? `Sem ${x.omitidos.join(' e ')} no nome, para ficar livre de sequências.` : '',
-        foraDoEstilo ? 'Fora do estilo escolhido, mas combina com o mapa do bebê.' : '',
+        notaEstilo,
       ]
         .filter(Boolean)
         .join(' ');
       const item = montar(x.p.nome, 'sugestao', grupo, x.ordem, x.est, notas);
+      if (statusEstilo) item.aderenciaEstilo = statusEstilo;
       if (x.omitidos.length > 0) item.sobrenomesOmitidos = x.omitidos;
       if (datas.length > 1) item.calendario = calendarioDoNome(item.nomeCompleto, datas, NOTA_MINIMA_NOME_NOVO);
       sugestoes.push(item);
@@ -506,38 +561,45 @@ export function gerarNomesBebe(entrada: EntradaNomesBebe): ResultadoNomesBebe {
 }
 
 /** Mesmo ritmo do Nome Social: 3 opções por rodada, até 9 no total. */
-export const HARMONIZACOES_POR_RODADA = 3;
-export const MAX_HARMONIZACOES_REGISTRADO = 9;
+export const HARMONIZACOES_POR_RODADA = NOME_SOCIAL_SUGESTOES_POR_RODADA;
+export const MAX_HARMONIZACOES_REGISTRADO = NOME_SOCIAL_MAX_SUGESTOES_TOTAL;
 
 /**
  * Bebê já registrado (DEV-359): harmonização do nome registrado com a mesma lógica do Nome Social
  * (nome de nascimento x nome harmonizado). Usa o motor do Nome Social sem alterá-lo, então valem as
- * regras dele: nenhuma opção com bloqueio e nota acima da do nome registrado. O primeiro nome é
- * sempre mantido (acento ou grafia podem mudar).
+ * regras dele: nenhuma opção com bloqueio e nota acima da do nome registrado. A ordem e todas
+ * as partes do nome registrado são mantidas; só acentos ou duplicação de letra podem mudar.
  */
 export function harmonizarNomeRegistradoBebe(
   nomeRegistrado: string,
   dataPt: string,
   excluir: string[] = [],
+  nomesInformadosExcluidos: string[] = [],
 ): NomeBebeSugerido[] {
   const registrado = analisarNomeRegistradoBebe(nomeRegistrado, dataPt);
   if (!registrado) return [];
   const chave = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
   const jaVistos = new Set(excluir.map(chave).filter((x) => x !== chave(registrado.nomeCompleto)));
   const restam = Math.min(HARMONIZACOES_POR_RODADA, MAX_HARMONIZACOES_REGISTRADO - jaVistos.size);
+  const indisponiveis = new Set([...jaVistos, ...nomesInformadosExcluidos.map(chave)]);
   if (restam <= 0) return [];
 
   const base = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/(.)\1+/g, '$1');
-  const primeiro = base(registrado.primeiroNome);
+  const palavrasRegistro = registrado.nomeCompleto.trim().split(/\s+/).map(base);
+  const preservarGrafiaBase = (nome: string) => {
+    const palavras = nome.trim().split(/\s+/).map(base);
+    return palavras.length === palavrasRegistro.length && palavras.every((p, i) => p === palavrasRegistro[i]);
+  };
   const resultado = analisarNomesSocial([], registrado.nomeCompleto, dataPt, {
     manterPrimeiroNome: true,
-    nomesExcluidos: [...jaVistos],
+    sobrenomesObrigatorios: registrado.nomeCompleto.trim().split(/\s+/).slice(1).filter((s) => !/^(de|da|do|dos|das|e)$/i.test(s)),
+    nomesExcluidos: [...indisponiveis],
   });
 
   return resultado.nomesCandidatos
-    .filter((c) => !c.temBloqueio && c.score > registrado.score)
-    .filter((c) => chave(c.nomeCompleto) !== chave(registrado.nomeCompleto) && !jaVistos.has(chave(c.nomeCompleto)))
-    .filter((c) => base(c.nomeCompleto.trim().split(/\s+/)[0]!) === primeiro)
+    .filter((c) => !c.temBloqueio && c.score >= NOTA_MINIMA_NOME_LIVRE && c.score > registrado.score)
+    .filter((c) => chave(c.nomeCompleto) !== chave(registrado.nomeCompleto) && !indisponiveis.has(chave(c.nomeCompleto)))
+    .filter((c) => preservarGrafiaBase(c.nomeCompleto))
     .slice(0, restam)
     .map((c) => {
       const avaliacao = avaliarCandidatoLivre(c.nomeCompleto, dataPt);
@@ -548,7 +610,7 @@ export function harmonizarNomeRegistradoBebe(
         primeiroNome: avaliacao.nomeCompleto.split(' ')[0]!,
         diasBons: 1,
         diasTotal: 1,
-        explicacao: `Sem bloqueios, e a nota vai de ${registrado.score} para ${avaliacao.score}.`,
+        explicacao: `Sem bloqueios, e a nota vai de ${registrado.score} para ${avaliacao.score}. Opção de uso no dia a dia; não muda o nome registrado.`,
       };
     });
 }

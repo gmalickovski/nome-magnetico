@@ -41,7 +41,7 @@ export function resolvePasswordLoginRedirect(authUrl: string, pendingProduct: st
         || (legacyResult !== undefined && ANALYSIS_ID_PATTERN.test(legacyResult));
       const isResume = next.origin === current.origin && (
         isSavedAnalysis ||
-        path === '/app/analise/nome-social' ||
+        (path === '/app/analise/nome-social' || path === '/app/analise/nome-artistico' || path === '/app/analise/nome-bebe') ||
         (path === '/app'
           && next.searchParams.get('checkout') === 'success'
           && next.searchParams.get('produto') === 'nome_social'

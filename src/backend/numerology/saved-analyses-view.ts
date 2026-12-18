@@ -1,3 +1,4 @@
+import { rotuloRelacaoComDestino } from '../../shared/interactive-engine/ramos/artistico-rotulos';
 import { resolveRadarContext as extractSocialContext } from '../../shared/interactive-engine/radar-context';
 /**
  * Helper SSR que prepara a lista ordenada (mais recente primeiro) de análises
@@ -7,6 +8,7 @@ import { resolveRadarContext as extractSocialContext } from '../../shared/intera
 
 import type { Analysis } from '../db/analyses';
 import { avaliarNome } from './score';
+import { calcularCincoNumeros } from './numbers';
 import { getScoreVersion } from './score-version';
 import { notaV3Atual } from './score-atual';
 import { avaliarCompatibilidade } from './harmonization';
@@ -16,8 +18,12 @@ import { analisarNomeSocial } from './products/nome-social';
 import { analisarNomeRegistradoBebe } from './products/nome-bebe-chat';
 import { montarLeituraNomeBebe, montarMapaBebe } from '../../shared/interactive-engine/ramos/bebe-mapa';
 import { perfilBebeSalvo } from '../../shared/nome-bebe/analise-salva';
+import { nomeBebeFoiDigitado, nomeBebeFoiSugerido } from '../../shared/nome-bebe/origem-no-calendario';
+import { dataPtValida } from '../../shared/interactive-engine/ramos/bebe';
+import type { NomesBebePersistidos } from '../../shared/chat-analysis-persist';
 import { calendarioDoNome } from './products/nome-bebe-chat';
 import { gerarJanelaDatas } from './products/nome-bebe-chat/janela';
+import { nomesSalvosNaJanela } from './products/nome-bebe-chat/comparacao-janela';
 import { NOTA_MINIMA_NOME_LIVRE, NOTA_MINIMA_NOME_NOVO } from './products/shared/avaliar-candidato';
 import {
   montarLeituraNomeArtistico,
@@ -226,6 +232,7 @@ function buildBabyPanel(
   perfil: NonNullable<ReturnType<typeof perfilBebeSalvo>>,
   nome: string,
   score: number | null,
+  nomesBebe?: NomesBebePersistidos | null,
 ): { cardData: HarmonySuggestionCardData; panelData: SavedAnalysisPanelData } | null {
   const chave = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ');
   const registrado = perfil.bebeSituacao === 'nasceu_registrado';
@@ -243,11 +250,12 @@ function buildBabyPanel(
   // Data prevista: o mesmo calendário dos dias possíveis do parto que o chat mostra.
   const janela =
     perfil.bebeSituacao === 'nao_nasceu' && perfil.bebeDataTipo === 'prevista' ? gerarJanelaDatas(data) : null;
-  const dosPais = (perfil.bebeNomesPais ?? []).some((n) => chave(n) === chave(nome.split(/\s+/)[0] ?? ''));
+  const pisoJanela = nomeBebeFoiSugerido(nome, nomesBebe) ? NOTA_MINIMA_NOME_NOVO : NOTA_MINIMA_NOME_LIVRE;
   const calendario = janela
-    ? calendarioDoNome(nome, janela.datas, dosPais ? NOTA_MINIMA_NOME_LIVRE : NOTA_MINIMA_NOME_NOVO)
+    ? calendarioDoNome(nome, janela.datas, pisoJanela)
     : undefined;
 
+  const comparacao = janela ? nomesSalvosNaJanela(nomesBebe, janela) : [];
   return {
     cardData: {
       nome,
@@ -280,7 +288,8 @@ function buildBabyPanel(
       showReadingSummary: false,
       chosenScore: nota,
       baseScore: base?.score ?? nota,
-      babyMap: montarMapaBebe(perfil),
+      babyMap: { ...montarMapaBebe(perfil), origem: 'salva' },
+      ...(comparacao.length >= 2 ? { babyWindowCandidates: comparacao } : {}),
       babySelected: {
         leitura,
         nota,
@@ -288,7 +297,7 @@ function buildBabyPanel(
         registrado: base && leituraBase ? { leitura: leituraBase, nota: base.score } : undefined,
         rotulo: registrado
           ? harmonizado
-            ? 'Forma harmonizada'
+            ? nomeBebeFoiDigitado(nome, nomesBebe) ? 'Nome testado por você' : 'Forma harmonizada'
             : 'Nome registrado'
           : perfil.bebeSituacao === 'nao_nasceu'
             ? 'Nome escolhido para o bebê'
@@ -298,22 +307,62 @@ function buildBabyPanel(
   };
 }
 
+/**
+ * A referência civil deve vir da linha original, nunca do perfil atual.
+ * Nome novo ou legado ambíguo não ganha uma comparação por inferência.
+ */
+function buildSavedArtisticBirthReference(
+  perfil: EntradaMapaArtistico,
+  civil: string | null,
+  nomeEscolhido: string,
+  dataPt: string,
+  nomesSalvos: unknown,
+): SavedAnalysisPanelData['artisticBirth'] {
+  if (!civil || !dataPtValida(dataPt) || perfil.tipoNomeArtistico === 'diferente') return null;
+  const chave = (nome: string) => nome.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+  const escolhido = chave(nomeEscolhido);
+  if (!escolhido || chave(civil) === escolhido) return null;
+  const nomes = nomesSalvos && typeof nomesSalvos === 'object'
+    ? nomesSalvos as { proximos?: unknown; novos?: unknown }
+    : null;
+  const incluiEscolhido = (lista: unknown) => Array.isArray(lista) && lista.some(item =>
+    item && typeof item.nome === 'string' && chave(item.nome) === escolhido);
+  if (incluiEscolhido(nomes?.novos) ||
+      (perfil.tipoNomeArtistico !== 'proximo' && !incluiEscolhido(nomes?.proximos))) return null;
+  // As mesmas fontes da referência do chat, sem recalcular o potencial de cada análise salva.
+  const { score_v3: score } = avaliarNome(civil, dataPt);
+  const { expressao, destino, motivacao, missao, impressao } = calcularCincoNumeros(civil, dataPt);
+  if (!Number.isFinite(score) || score < 0 || score > 100 ||
+      expressao == null || !Number.isInteger(expressao) || expressao < 1 ||
+      destino == null || !Number.isInteger(destino) || destino < 1) return null;
+  const numeros: NonNullable<SavedAnalysisPanelData['artisticBirth']>['numeros'] =
+    motivacao != null && missao != null && impressao != null &&
+    [motivacao, missao, impressao].every(n => Number.isInteger(n) && n > 0)
+      ? [destino, expressao, motivacao, missao, impressao] : undefined;
+  return { nome: civil, score, expressao, destino, ...(numeros ? { numeros } : {}) };
+}
+
 /** Nome artístico: o mesmo painel do chat (perfil artístico e leitura do nome escolhido). */
 function buildArtisticPanel(
   perfil: EntradaMapaArtistico,
   nome: string,
   dataPt: string,
   score: number | null,
+  nomeCivil: string | null,
+  nomesSalvos: unknown,
 ): { cardData: HarmonySuggestionCardData; panelData: SavedAnalysisPanelData } | null {
   const leitura = montarLeituraNomeArtistico(nome, dataPt, perfil);
   if (!leitura) return null;
   const numero = (rotulo: string) => leitura.numeros.find((n) => n.rotulo === rotulo)!.numero;
   const nota = score ?? leitura.nota;
+  const artisticBirth = buildSavedArtisticBirthReference(perfil, nomeCivil, nome, dataPt, nomesSalvos);
   return {
     cardData: {
       nome,
       score: nota,
-      compatibilidade: mapCompat(leitura.sintonia),
+      compatibilidade: leitura.sintonia,
+      rotuloCompatibilidade: rotuloRelacaoComDestino(leitura.sintonia),
+      afinidadeArea: leitura.afinidade.nivel,
       expressao: numero('Expressão'),
       destino: numero('Destino'),
       motivacao: numero('Motivação'),
@@ -338,8 +387,9 @@ function buildArtisticPanel(
       readingSummary: null,
       showReadingSummary: false,
       chosenScore: nota,
-      baseScore: nota,
-      artisticMap: montarMapaArtistico(perfil),
+      baseScore: artisticBirth?.score ?? nota,
+      artisticBirth,
+      artisticMap: { ...montarMapaArtistico(perfil), origem: 'salva' },
       artisticSelected: { ...leitura, nota },
     },
   };
@@ -418,7 +468,7 @@ function buildSynthesizedBirthAnalysisItem(params: {
 
   return {
     id: sourceItem ? `${sourceItem.id}__birth` : 'birth-name-analysis',
-    pdfAnalysisId: sourceItem?.id ?? null,
+    pdfAnalysisId: null, // Comparação sintética não possui PDF próprio.
     isSynthetic: true,
     productType: 'analise_gratuita',
     productName: 'Nome de Nascimento',
@@ -554,7 +604,7 @@ export function buildSavedAnalysesItems(
 
     if (a.status === 'complete' && perfilBebe) {
       try {
-        const painel = buildBabyPanel(perfilBebe, nomeExibido, score);
+        const painel = buildBabyPanel(perfilBebe, nomeExibido, score, freqData?.nomesBebe);
         if (painel) ({ cardData, panelData } = painel);
       } catch (err) {
         // Sem leitura do bebê o card fica sem painel: nunca cai no painel de adulto.
@@ -562,7 +612,7 @@ export function buildSavedAnalysesItems(
       }
     } else if (a.status === 'complete' && perfilArtistico && dataPt) {
       try {
-        const painel = buildArtisticPanel(perfilArtistico, nomeExibido, dataPt, score);
+        const painel = buildArtisticPanel(perfilArtistico, nomeExibido, dataPt, score, birthName, freqData?.nomesArtisticos);
         if (painel) ({ cardData, panelData } = painel);
       } catch (err) {
         console.warn('[saved-analyses-view] Erro ao montar o painel artístico:', a.id, err);
