@@ -53,16 +53,17 @@ describe('DEV-505 · referência civil no resultado artístico salvo', () => {
   const novo = 'Tália Luar';
   async function panel(
     tipoNomeArtistico?: string,
-    options: { data?: string; nome?: string; proximos?: string[]; novos?: string[] } = {},
+    options: { data?: string; nome?: string; proximos?: string[]; novos?: string[]; registro?: 'legado' | 'sem-snapshot' } = {},
   ) {
     const { buildSavedAnalysesItems } = await import('./saved-analyses-view');
     const escolhido = options.nome ?? novo;
     const analysis = {
       id: 'artistico-505', user_id: 'u', product_type: 'nome_social' as const, is_free: false,
-      status: 'complete', nome_completo: civil, data_nascimento: options.data ?? '1990-02-14',
+      status: 'complete', nome_completo: options.registro === 'legado' ? civil : escolhido, data_nascimento: options.data ?? '1990-02-14',
       created_at: '2026-12-17T12:00:00Z', score_version: 'v3', bloqueios: [],
       frequencias_numeros: {
         selectedNomeSocial: escolhido,
+        ...(options.registro ? {} : { ranking: { nomeNascimento: civil } }),
         perfilChat: { motivo: 'artistico', areaArtistica: 'cantor', tipoNomeArtistico },
         nomesArtisticos: {
           escolhido, proximos: options.proximos?.map(nome => ({ nome, secao: 'proximo' })) ?? [],
@@ -98,5 +99,7 @@ describe('DEV-505 · referência civil no resultado artístico salvo', () => {
     assert.equal((await panel()).artisticBirth, null);
     assert.equal((await panel('proximo', { data: '1990-02-31' })).artisticBirth, null);
     assert.equal((await panel('proximo', { nome: civil })).artisticBirth, null);
+    assert.equal((await panel('proximo', { registro: 'sem-snapshot' })).artisticBirth, null);
+    assert.equal((await panel('proximo', { registro: 'legado' })).artisticBirth?.nome, civil);
   });
 });

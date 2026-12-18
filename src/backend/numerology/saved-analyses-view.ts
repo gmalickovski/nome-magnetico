@@ -612,7 +612,7 @@ export function buildSavedAnalysesItems(
       }
     } else if (a.status === 'complete' && perfilArtistico && dataPt) {
       try {
-        const painel = buildArtisticPanel(perfilArtistico, nomeExibido, dataPt, score, a.nome_completo?.trim() || null, freqData?.nomesArtisticos);
+        const painel = buildArtisticPanel(perfilArtistico, nomeExibido, dataPt, score, birthName, freqData?.nomesArtisticos);
         if (painel) ({ cardData, panelData } = painel);
       } catch (err) {
         console.warn('[saved-analyses-view] Erro ao montar o painel artístico:', a.id, err);
