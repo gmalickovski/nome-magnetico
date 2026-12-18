@@ -183,6 +183,6 @@ describe('DEV-190 · F6: Formulário do Nome Social e payload sem campos removid
       c => c.nomeCompleto.toLowerCase() === 'guilherme correa'
     );
     assert.ok(linhaDeBase);
-    assert.ok(linhaDeBase.explicacao?.includes('assinatura atual'));
+    assert.equal(linhaDeBase.explicacao, 'Seu nome atual (linha de base para comparação).');
   });
 });
