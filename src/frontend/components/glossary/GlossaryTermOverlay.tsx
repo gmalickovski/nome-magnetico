@@ -16,6 +16,12 @@ export interface GlossaryTermOverlayProps {
 
 const DESKTOP_BREAKPOINT = 1024;
 
+function findGlossaryTrigger(target: EventTarget | null): HTMLElement | null {
+  // Document listeners can receive non-Element targets (for example Document or Text).
+  if (!target || !('closest' in target) || typeof target.closest !== 'function') return null;
+  return (target as Element).closest<HTMLElement>('[data-glossary-slug]');
+}
+
 function readPreviewFromElement(
   el: HTMLElement,
   defaultBaseHref: '/app/glossario' | '/glossario',
@@ -80,8 +86,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
     const handleMouseOver = (event: MouseEvent) => {
       if (document.activeElement?.closest('[data-glossary-preview]') || document.activeElement?.matches('[aria-expanded="true"][aria-controls^="glossary-"]')) return;
       if (window.innerWidth < DESKTOP_BREAKPOINT) return;
-      const target = event.target as HTMLElement | null;
-      const anchor = target?.closest<HTMLElement>('[data-glossary-slug]');
+      const anchor = findGlossaryTrigger(event.target);
       if (!anchor) return;
       triggerRef.current = anchor;
       const data = readPreviewFromElement(anchor, baseHref);
@@ -93,19 +98,17 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
 
     const handleMouseOut = (event: MouseEvent) => {
       if (window.innerWidth < DESKTOP_BREAKPOINT) return;
-      const target = event.target as HTMLElement | null;
-      const anchor = target?.closest<HTMLElement>('[data-glossary-slug]');
+      const anchor = findGlossaryTrigger(event.target);
       if (!anchor) return;
-      const related = event.relatedTarget as Node | null;
-      if (related && cardRef.current?.contains(related)) return;
+      const related = event.relatedTarget;
+      if (related instanceof Node && cardRef.current?.contains(related)) return;
       scheduleDesktopClose();
     };
 
     const handleFocusIn = (event: FocusEvent) => {
       if (skipFocusRef.current) { skipFocusRef.current = false; return; }
       if (window.innerWidth < DESKTOP_BREAKPOINT) return;
-      const target = event.target as HTMLElement | null;
-      const anchor = target?.closest<HTMLElement>('[data-glossary-slug]');
+      const anchor = findGlossaryTrigger(event.target);
       if (!anchor) return;
       triggerRef.current = anchor;
       const data = readPreviewFromElement(anchor, baseHref);
@@ -117,17 +120,15 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
 
     const handleFocusOut = (event: FocusEvent) => {
       if (window.innerWidth < DESKTOP_BREAKPOINT) return;
-      const related = event.relatedTarget as Node | null;
-      if (related && cardRef.current?.contains(related)) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('[data-glossary-slug]')) {
+      const related = event.relatedTarget;
+      if (related instanceof Node && cardRef.current?.contains(related)) return;
+      if (findGlossaryTrigger(event.target)) {
         scheduleDesktopClose();
       }
     };
 
     const handleClick = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null;
-      const anchor = target?.closest<HTMLElement>('[data-glossary-slug]');
+      const anchor = findGlossaryTrigger(event.target);
       if (anchor && window.innerWidth < DESKTOP_BREAKPOINT) {
         event.preventDefault();
         triggerRef.current = anchor;
@@ -139,7 +140,8 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
         return;
       }
 
-      if (!anchor && cardRef.current && !cardRef.current.contains(target)) {
+      const target = event.target;
+      if (!anchor && cardRef.current && !(target instanceof Node && cardRef.current.contains(target))) {
         setPreview(null);
       }
     };
