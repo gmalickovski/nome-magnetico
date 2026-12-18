@@ -27,6 +27,10 @@ import { formatAnalysisText } from '../../../utils/textFormatter';
 import { ARCANOS } from '../../../backend/numerology/arcanos';
 import { ArquetipoCardPDF } from './shared/PDFArquetipoCard';
 import { getArquetipo } from '../../../backend/numerology/archetypes';
+import { montarSerieRadarPDF, PDFMapaVibracionalProduto } from './shared/PDFMapaVibracional';
+import { normalizeBirthDateForNumerology } from './shared/pdfBirthDate';
+import { avaliarCandidatoLivre } from '../../../backend/numerology/products/shared/avaliar-candidato';
+import { nomeBebeFoiDigitado } from '../../../shared/nome-bebe/origem-no-calendario';
 import type { ProductPDFProps } from './shared/PDFTypes';
 
 const theme = THEMES.nome_bebe;
@@ -201,6 +205,17 @@ export function NomeBebePDF({ analysis, magneticNames }: ProductPDFProps) {
     freqData?.ranking?.dataNascimento ?? analysis.data_nascimento
   );
   const dataGeracao = formatDate(analysis.completed_at ?? analysis.created_at);
+  const perfil = freqData?.perfilChat;
+  const dataRadar = normalizeBirthDateForNumerology(perfil?.bebeData ?? freqData?.ranking?.dataNascimento ?? analysis.data_nascimento);
+  const radarBebe = montarSerieRadarPDF(nomeParaExibir, dataRadar, avaliarCandidatoLivre(nomeParaExibir, dataRadar).score);
+  const dataPrevista = perfil?.bebeSituacao === 'nao_nasceu' && perfil?.bebeDataTipo === 'prevista';
+  const nomeRegistrado = perfil?.bebeNomeRegistrado?.trim();
+  const comparaRegistro = perfil?.bebeSituacao === 'nasceu_registrado' && nomeRegistrado
+    && nomeRegistrado.toLowerCase().replace(/\s+/g, ' ') !== nomeParaExibir.trim().toLowerCase().replace(/\s+/g, ' ')
+    && !nomeBebeFoiDigitado(nomeParaExibir, freqData?.nomesBebe);
+  const radarRegistrado = radarBebe && comparaRegistro
+    ? montarSerieRadarPDF(nomeRegistrado, dataRadar, avaliarCandidatoLivre(nomeRegistrado, dataRadar).score)
+    : null;
 
   const letrasNome = nomeParaExibir
     .replace(/\s+/g, '')
@@ -270,6 +285,14 @@ export function NomeBebePDF({ analysis, magneticNames }: ProductPDFProps) {
 
       {/* ── PÁGINA INTRODUTÓRIA: GUIA DE LEITURA ────────────────────────── */}
       <PDFStandardIntro theme={theme} productType="nome_bebe" entityName={nomeParaExibir} />
+
+      {radarBebe && <Page size="A4" style={styles.page}>
+        <PDFPageHeader subtitle={`${nomeParaExibir} · Mapa Vibracional`} />
+        <PDFMapaVibracionalProduto selecionada={radarBebe} referencia={radarRegistrado}
+          produto="bebe" rotuloReferencia="Nome registrado" dataPrevista={dataPrevista}
+          rotuloSelecionada={radarRegistrado ? 'Nome harmonizado' : 'Nome analisado'} />
+        <PDFFooter />
+      </Page>}
 
         {/* ── PÁGINA 3: DESTINO DESTAQUE + 5 NÚMEROS ─────────── */}
       <Page size="A4" style={styles.page}>

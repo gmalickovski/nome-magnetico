@@ -120,7 +120,7 @@ export function paidTocAnchorIds(hasRanking: boolean): string[] {
 }
 
 /** DEV-359 · Sumário do PDF do Nome Artístico (mesma Essência e comparativo do Nome Social). */
-export function buildArtisticoTocEntries(): PdfTocEntry[] {
+export function buildArtisticoTocEntries(options: { radar?: boolean } = {}): PdfTocEntry[] {
   const entry = (id: string, title: string, level: 0 | 1 | 2 | 3): PdfTocEntry => ({ id, title, level });
   return [
     entry('pdf-resumo', 'Seu nome artístico em 1 página', 0),
@@ -129,6 +129,7 @@ export function buildArtisticoTocEntries(): PdfTocEntry[] {
     entry('pdf-artistico-nome', 'Parte 2 · O nome em detalhe', 0),
     entry('pdf-artistico-estrela', 'A estrela do nome', 1),
     entry('pdf-artistico-arquetipo', 'O arquétipo do nome', 1),
+    ...(options.radar === false ? [] : [entry('pdf-artistico-radar', 'Mapa Vibracional', 1)]),
     entry('pdf-artistico-triangulo', 'Triângulo da Vida e arcano', 1),
     entry('pdf-artistico-complementares', 'Leituras complementares do nome', 1),
     entry('pdf-artistico-voce', 'Parte 3 · Você e o nome', 0),
@@ -144,13 +145,14 @@ export function buildArtisticoTocEntries(): PdfTocEntry[] {
 
 /** DEV-359 · Sumário do manual do bebê. */
 export function buildBebeChatTocEntries(
-  options: { dataPrevista?: boolean; jaNasceu?: boolean; harmonizado?: boolean; manual?: boolean; familia?: boolean } = {},
+  options: { dataPrevista?: boolean; jaNasceu?: boolean; harmonizado?: boolean; manual?: boolean; familia?: boolean; radar?: boolean } = {},
 ): PdfTocEntry[] {
   const entry = (id: string, title: string, level: 0 | 1 | 2 | 3): PdfTocEntry => ({ id, title, level });
   return [
     entry('pdf-bebe-carta', 'Carta aos pais', 0),
     entry('pdf-bebe-parte1', options.jaNasceu ? 'Parte 1 · Quem chegou' : 'Parte 1 · Quem está chegando', 0),
     entry('pdf-bebe-estrela', 'A estrela do nome', 1),
+    ...(options.radar === false ? [] : [entry('pdf-bebe-radar', 'Mapa Vibracional', 1)]),
     entry('pdf-bebe-parte2', 'Parte 2 · O nome', 0),
     ...(options.dataPrevista ? [entry('pdf-bebe-dias', 'Os dias possíveis do parto', 1)] : []),
     ...(options.familia === false ? [] : [entry('pdf-bebe-familia', 'A família e o nome', 1)]),
