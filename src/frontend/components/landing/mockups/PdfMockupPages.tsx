@@ -37,7 +37,7 @@ export function PdfMockupPageSheet({ theme, pageNumber }: PdfPageRenderProps) {
               />
             </svg>
             <div className="text-[7px] uppercase tracking-[0.22em] text-[#d7c6ff]">
-              Harmonização do Nome Social
+              Harmonização do Meu nome atual
             </div>
             <div className="font-cinzel font-bold text-xl tracking-[0.06em] text-[#f2ca50]">
               Marina Côsta

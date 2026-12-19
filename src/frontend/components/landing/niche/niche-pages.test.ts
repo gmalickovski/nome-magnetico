@@ -97,7 +97,7 @@ describe('DEV-339 · Páginas de nicho (Nome Social, Nome Artístico, Nome do Be
     }
   });
 
-  it('expõe dropdown "Nome" com as 3 páginas no LandingHeader', () => {
+  it('expõe dropdown "Harmonização" com as 3 páginas no LandingHeader', () => {
     const headerPath = path.join(
       process.cwd(),
       'src',
@@ -110,7 +110,7 @@ describe('DEV-339 · Páginas de nicho (Nome Social, Nome Artístico, Nome do Be
     assert.match(headerSrc, /href: '\/nome-social'/);
     assert.match(headerSrc, /href: '\/nome-artistico'/);
     assert.match(headerSrc, /href: '\/nome-bebe'/);
-    assert.match(headerSrc, />Nome<\/span>/);
+    assert.match(headerSrc, />Harmonização<\/span>/);
 
   });
 });

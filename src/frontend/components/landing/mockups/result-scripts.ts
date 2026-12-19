@@ -247,13 +247,13 @@ export const RESULT_SCRIPTS: Record<MockupTheme, ResultThemeScript> = {
         },
       },
     ],
-    pdfReportName: 'Marina Côsta · Relatório Nome Social',
+    pdfReportName: 'Marina Côsta · Relatório Meu nome atual',
     pdfPages: [
       {
         pageNumber: 1,
         label: 'Capa',
         sourceDoc: 'Main.dc.html',
-        eyebrow: 'Harmonização do Nome Social',
+        eyebrow: 'Harmonização do Meu nome atual',
         title: 'Marina Côsta',
         subtitle: 'Capa escura Celestial Alchemist com estrela comparativa.',
       },

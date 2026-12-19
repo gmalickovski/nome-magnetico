@@ -23,7 +23,7 @@ type ProductType = SellableProductType;
 const PRICE_UNAVAILABLE: PriceInfo = { cents: 0, formatted: 'Indisponível', hasDiscount: false };
 
 const NOME_SOCIAL_DELIVERABLES = [
-  'escolha um caminho no chat: Nome Social, Nome Artístico ou Nome do Bebê',
+  'escolha um caminho no chat: Meu nome atual, Nome Artístico ou Nome do Bebê',
   '3 sugestões sem bloqueios, mais 6 quando quiser, cada uma com nota de 0 a 100',
   'teste até 5 nomes seus, com o mesmo cálculo aplicado a todos eles',
   'leituras e orientações de acordo com o caminho escolhido',
@@ -126,7 +126,7 @@ export function PricingSection({
   const priceUnavailableOnHq = !hasCheckoutPrice(resolvedPrices[planId]?.cents);
   const offerTitle = offerContext === 'artistico' ? 'Análise Completa · Nome Artístico'
     : offerContext === 'bebe' ? 'Análise Completa · Nome do Bebê'
-    : offerContext === 'social' ? 'Análise Completa · Nome Social' : 'Análise Completa Nome Magnético';
+    : offerContext === 'social' ? 'Análise Completa · Meu nome atual' : 'Análise Completa Nome Magnético';
   const priceProps = priceInfoToPriceProps(planId, {
     formatted: displayPrice(priceInfo, promotion, planId),
     discountedFormatted: promotion && promotionAppliesToProduct(promotion, planId) && priceInfo.hasDiscount ? priceInfo.discountedFormatted : undefined,
