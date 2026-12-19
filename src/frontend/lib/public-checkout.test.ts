@@ -30,7 +30,7 @@ test('FAQ lista os três caminhos do mesmo preço sem repetir o preço estático
   assert.match(faq.answer_html!, /R\$\s*104,25/);
   assert.match(faq.answer, /R\$\s*104,25/);
   assert.equal(withCurrentOfferFaq([faq], 14500)[0].question, faq.question);
-  assert.match(faq.answer_html!, /Nome Social, Nome Artístico ou Nome do Bebê/);
+  assert.match(faq.answer_html!, /Meu nome atual, Nome Artístico ou Nome do Bebê/);
   assert.match(faq.answer_html!, /precos#oferta/);
   assert.doesNotMatch(withCurrentOfferFaq(original, 0)[0].answer_html!, /R\$\s*0/);
   assert.equal(original[0].answer_html, 'Tabela desatualizada');

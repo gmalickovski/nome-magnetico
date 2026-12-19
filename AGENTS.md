@@ -74,6 +74,15 @@ Validação mínima quando a mudança tocar TS/Astro/frontend/backend/build: `np
 - **PDF:** as seções pai Essência, Harmonização, Nome Harmonizado e Anexos sempre começam em página nova, mesmo com espaço na anterior. Preservar essa separação em `<Page>` independentes e no sumário/bookmarks.
 - **Documentação nova:** em `docs/architecture/`, `docs/sops/`, `docs/snippets/` ou `docs/devops/` — nunca `.md` solto na raiz de `docs/`.
 
+## Auditoria visual das próximas entregas
+
+- Antes da revisão de uma interface, use [Hallmark audit](.agents/skills/hallmark/references/redesign.md) para avaliar composição e hierarquia e [Impeccable audit](.agents/skills/impeccable/reference/audit.md) para acessibilidade, responsividade e desempenho. Separe achados técnicos de preferências estéticas. Auditar não autoriza redesenhar.
+- Preserve o [design system do Nome Magnético](https://app.notion.com/p/423e245f84b581df9664c5f2ae1d0759), o [DESIGN.md](DESIGN.md) e o visual aprovado. A base escura, o dourado, Cinzel, Inter, a marca e os destaques próprios de cada produto prevalecem sobre sugestões genéricas das skills.
+- Confira a renderização com as fontes carregadas em celular estreito, paisagem, tablet, desktop e tela ampla. Teste toque, teclado, movimento reduzido e cortes de texto. Em cartões empilhados, gire o cartão com seu conteúdo e mantenha a legenda externa fora da rotação.
+- Aplique [Ponytail](.agents/skills/ponytail/SKILL.md) ao código da entrega. Reutilize componentes e remova duplicação sem sacrificar acessibilidade, validações ou testes.
+
+Fontes das skills locais, com licenças nas respectivas pastas: [Hallmark](https://github.com/Nutlope/hallmark/tree/04977e15f3dfd6ee4b74c887dac3eb52665d6c92/skills/hallmark), [Impeccable](https://github.com/pbakaus/impeccable/tree/46fe6de8d5e75961bf8c950f2b6126ca9044c7a6/.agents/skills/impeccable) e [Ponytail](https://github.com/DietrichGebert/ponytail/tree/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail).
+
 ## Playbooks Studio MLK (obrigatório) <!-- pragma: allowlist secret -->
 
 Time **Desenvolvimento** (`DEV-*`). Labels `area:frontend` / `area:backend`.

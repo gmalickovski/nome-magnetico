@@ -84,7 +84,7 @@ const PATH_CHOICES: readonly PathChoiceItem[] = [
     theme: 'social',
     label: 'Harmonizar o meu nome',
     description: 'Ajustar sua assinatura no dia a dia sem bloqueios.',
-    previewTitle: 'Caminho · Nome Social',
+    previewTitle: 'Caminho · Meu nome atual',
     previewBullets: ['Triângulo da Vida cabalístico', 'Nota 0 a 100 + bloqueios', 'Sugestões com nota 80+'],
   },
   {
@@ -122,7 +122,7 @@ function TapOverlay({ tokens }: { tokens: MockupThemeTokens }) {
         style={{ border: `2px solid ${tokens.cursorCoreHex}` }}
       />
       <span
-        className="block w-3.5 h-3.5 rounded-full nm-mockup-tap-core shadow-card"
+        className="block w-3.5 h-3.5 rounded-full nm-mockup-tap-core"
         style={{
           backgroundColor: tokens.cursorCoreHex,
           boxShadow: `0 0 14px ${tokens.cursorRingRgba}`,

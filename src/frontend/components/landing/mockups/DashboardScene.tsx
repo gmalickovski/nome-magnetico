@@ -121,7 +121,7 @@ export function DashboardScene({
               style={{ border: `2px solid ${tokens.cursorCoreHex}` }}
             />
             <span
-              className="block w-3.5 h-3.5 rounded-full nm-mockup-tap-core shadow-card"
+              className="block w-3.5 h-3.5 rounded-full nm-mockup-tap-core"
               style={{
                 backgroundColor: tokens.cursorCoreHex,
                 boxShadow: `0 0 14px ${tokens.cursorRingRgba}`,
@@ -153,7 +153,7 @@ export function DashboardScene({
             style={{ border: `2px solid ${tokens.cursorCoreHex}` }}
           />
           <span
-            className="block w-3.5 h-3.5 rounded-full nm-mockup-tap-core shadow-card"
+            className="block w-3.5 h-3.5 rounded-full nm-mockup-tap-core"
             style={{
               backgroundColor: tokens.cursorCoreHex,
               boxShadow: `0 0 14px ${tokens.cursorRingRgba}`,

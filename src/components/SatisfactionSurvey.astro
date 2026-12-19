@@ -22,7 +22,7 @@ const { person } = Astro.props;
   if (!customElements.get('nm-satisfaction')) customElements.define('nm-satisfaction', SatisfactionSurvey);
 </script>
 <style>
-  form { position:fixed; z-index:90; right:1rem; bottom:max(1rem,env(safe-area-inset-bottom)); width:min(25rem,calc(100vw - 2rem)); max-height:85dvh; overflow:auto; padding:1.5rem; border-radius:1.25rem; background:theme('colors.chat.drawer'); color:theme('colors.chat.ink'); box-shadow:0 8px 48px #0009; font:inherit; }
+  form { position:fixed; z-index:90; right:1rem; bottom:max(1rem,env(safe-area-inset-bottom)); width:min(25rem,calc(100vw - 2rem)); max-height:85dvh; overflow:auto; padding:1.5rem; border-radius:1.25rem; background:theme('colors.chat.drawer'); color:theme('colors.chat.ink'); box-shadow:var(--nm-overlay-shadow); font:inherit; }
   fieldset { border:0; margin:0 0 1rem; padding:0; } legend { font-size:1.15rem; font-weight:600; padding-right:1.5rem; }
   .close { position:absolute; right:.65rem; top:.4rem; font-size:1.6rem; padding:.25rem; }
   .scale { display:flex; gap:.35rem; flex-wrap:wrap; margin-top:1rem; } .scale label { position:relative; cursor:pointer; }

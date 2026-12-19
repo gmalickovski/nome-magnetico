@@ -1185,7 +1185,7 @@ export default function AdminGeneralAnalysis() {
               padding: '24px',
               background: '#111111',
               border: '1px solid rgba(212,175,55,0.20)',
-              boxShadow: '0 24px 64px rgba(0,0,0,0.8)',
+              boxShadow: 'var(--nm-overlay-shadow)',
               display: 'flex',
               flexDirection: 'column',
               gap: '20px',

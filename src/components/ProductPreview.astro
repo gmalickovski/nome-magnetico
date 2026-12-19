@@ -1,0 +1,198 @@
+---
+import MapDeck from './MapDeck.astro';
+import LandingLayout from '../layouts/LandingLayout.astro';
+import { LandingHeader } from '../frontend/components/landing/LandingHeader';
+import { LandingFooter } from '../frontend/components/landing/LandingFooter';
+
+interface Props { product: 'ciclo' | 'mapa' }
+const cycle = Astro.props.product === 'ciclo';
+const reveal = cycle ? undefined : 'animate-on-scroll';
+const loggedIn = !!Astro.locals.user;
+if (loggedIn) Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const name = cycle ? 'Meu Ciclo' : 'Mapa Magnético';
+const description = cycle
+  ? 'Acompanhe seu ano, mês e dia pessoal em um painel e use os dias favoráveis como referência ao planejar sua agenda.'
+  : 'Um mapa cabalístico em PDF para entender seus padrões, ciclos e bloqueios a partir do nome e da data de nascimento.';
+const topics = cycle ? [
+  ['Ano pessoal', 'A leitura do ano dá contexto às decisões que atravessam vários meses, como começar um curso ou mudar de área.'],
+  ['Mês pessoal', 'O tema do mês ajuda a escolher uma prioridade e a decidir o que pode esperar.'],
+  ['Dia pessoal', 'Consulte a leitura do dia e os dias favoráveis do mês antes de reservar um horário para uma conversa importante.'],
+] : [
+  ['Personalidade e trabalho', 'Compare o que motiva você com a impressão que passa aos outros. A leitura também explora talentos e aptidões profissionais.'],
+  ['Relações e aprendizados', 'A harmonia conjugal aborda a vida a dois. As lições cármicas convidam você a observar como reage a situações que se repetem.'],
+  ['Ciclos e momentos decisivos', 'Percorra os três ciclos de vida, os desafios de cada fase e a linha do tempo dos arcanos. Consulte também o ano pessoal e os próximos 12 meses.'],
+];
+const steps = cycle ? [
+  ['Ano pessoal 3', 'Você quer compartilhar o que sabe. Uma ideia para este ano é apresentar ao time uma técnica que facilita seu trabalho.'],
+  ['Mês pessoal 4', 'Em janeiro, dê forma à ideia. Escolha um exemplo, prepare um roteiro curto e reserve tempo para praticar.'],
+  ['Dia pessoal 6', 'No dia 2, pense em quem vai participar. Que dificuldade da equipe você poderia resolver nessa apresentação?'],
+] : [
+  ['Talento oculto', 'Para receber uma colega nova, você criou um guia que a equipe inteira passou a usar. Talvez ensinar seja um talento que você já exerce sem perceber.'],
+  ['Ciclos de vida', 'No ciclo formativo, você aprendia observando os outros. No ciclo produtivo, pode ser sua vez de orientar quem está começando.'],
+  ['Desafios e missão', 'Se ensinar dá sentido ao seu trabalho, como ajudar sem assumir as tarefas dos outros? Mostre o primeiro passo e deixe a pessoa tentar o próximo.'],
+];
+const questions = cycle ? [
+  ['O Meu Ciclo substitui o mapa?', 'O Meu Ciclo é uma assinatura de acompanhamento. Para conhecer sua personalidade e seus ciclos de vida em uma leitura avulsa, consulte a prévia do Mapa Magnético.'],
+  ['Preciso ter harmonizado meu nome?', 'Você pode começar pelo nome de nascimento. Se já harmonizou, a proposta é acompanhar o nome que escolheu.'],
+  ['Um dia favorável garante um bom resultado?', 'A leitura é simbólica. Considere também seus compromissos, suas prioridades e as circunstâncias de cada escolha.'],
+  ['Já posso participar?', 'Meu Ciclo está em preparação para um piloto fechado. Ainda não há inscrições abertas.'],
+] : [
+  ['O mapa mostra bloqueios no meu nome?', 'O PDF mostra o Triângulo da Vida e explica os bloqueios encontrados, quando houver. Você também pode consultar os números de Motivação, Impressão e Expressão.'],
+  ['O mapa sugere um novo nome?', 'O mapa aprofunda a leitura do seu nome e da sua data de nascimento. Para comparar grafias ou criar um nome, conheça a Harmonização Magnética.'],
+  ['Qual é a diferença entre o mapa e o Meu Ciclo?', 'O mapa é um PDF para consultar no seu ritmo. Ele inclui um guia do dia pessoal e os dias favoráveis. Já o Meu Ciclo reúne as leituras de ano, mês e dia em um painel para acompanhar a rotina.'],
+  ['Preciso fazer a análise gratuita antes?', 'Não. A análise gratuita é uma opção para conhecer a leitura do seu nome enquanto o mapa está em preparação.'],
+  ['Posso gerar meu PDF agora?', 'O Mapa Magnético ainda está em preparação. A amostra mostra como a leitura poderá ser organizada.'],
+];
+---
+<LandingLayout preview title={name + ' · Em breve'} description={description} keywords={name + ', numerologia cabalística'}>
+  <LandingHeader preview client:load isLoggedIn={loggedIn} />
+  <main class:list={['bg-dark-deeper text-brand-text-primary', { cycle }]}>
+    <section class="mx-auto grid max-w-7xl items-center gap-12 px-6 pb-20 pt-28 sm:px-12 lg:grid-cols-2 lg:gap-20 lg:pb-24 lg:pt-32">
+      <div>
+        <p class="mb-5 text-sm font-medium"><span>{name}</span> em breve</p>
+        <h1 class="nm-h1">
+          {cycle ? <>Nem todo <span>mês</span> pede a mesma coisa de você</> :
+            <>Conheça o retrato completo dos seus <span>números</span></>}
+        </h1>
+        <p class="nm-body-lg mt-6 max-w-[50ch]">{description}</p>
+        <a class="action mt-8 inline-flex min-h-12 items-center rounded-full px-7 py-3 font-semibold" href="#leitura">
+          {cycle ? 'Conhecer o painel' : 'Conhecer o mapa'}
+        </a>
+      </div>
+      <figure class="mx-auto w-full min-w-0 max-w-md">
+        {cycle ? (
+          <div class="shadow-card rounded-3xl border border-violet-400/30 bg-dark p-5 sm:p-8">
+            <div class="flex items-center justify-between">
+              <h2 class="font-cinzel text-2xl">Hoje</h2>
+              <span class="text-sm">2 de janeiro</span>
+            </div>
+            <div class="my-6 grid grid-cols-3 divide-x divide-white/10 text-center">
+              {['Ano','Mês','Dia'].map((label,i) => (
+                <div><p class="text-sm text-neutral-300">{label} pessoal</p>
+                  <span class="font-cinzel text-4xl">{[3,4,6][i]}</span></div>
+              ))}
+            </div>
+            <div class="rounded-2xl bg-cycle-deep p-5">
+              <p class="mb-2 text-sm font-medium text-violet-200">Para refletir</p>
+              <p class="text-lg">Quem poderia se beneficiar de algo que você aprendeu?</p>
+            </div>
+            <p class="mt-6 text-sm text-neutral-300">Dias favoráveis</p>
+            <div class="mt-3 flex gap-3">
+              {['02','11','20','29'].map(day => <span class="grid size-11 place-items-center rounded-full border border-violet-400/50">{day}</span>)}
+            </div>
+          </div>
+        ) : (
+          <MapDeck />
+        )}
+        <figcaption class="mt-6 text-center text-sm text-neutral-300">{cycle ? 'Amostra fictícia do painel' : 'Amostra fictícia dos temas do mapa'}</figcaption>
+      </figure>
+    </section>
+    {!cycle && (
+      <div class="map-wave" aria-hidden="true">
+        <svg viewBox="0 0 1440 80" preserveAspectRatio="none" fill="none" stroke="currentColor">
+          <path d="M0 40 C360 80 1080 0 1440 40" />
+          <path d="M0 40 C360 -8 1080 88 1440 40" />
+          <path d="M0 40 C360 110 1080 -30 1440 40" />
+        </svg>
+      </div>
+    )}
+    <section id="leitura" class="mx-auto grid max-w-6xl scroll-mt-20 gap-8 border-y border-white/10 px-6 py-16 lg:grid-cols-[2fr_3fr] lg:gap-20 lg:py-24">
+      <div class={reveal}>
+        <h2 class="nm-h2">{cycle ? <>É hora de começar, esperar ou <span>concluir</span>?</> : <>Por que certos <span>padrões</span> se repetem?</>}</h2>
+        <p class="nm-body-lg mt-5 max-w-[44ch]">{cycle
+          ? 'Se você quer acompanhar seu momento ao longo do tempo, use o painel para comparar o tema do ano com as prioridades deste mês.'
+          : 'Você troca de emprego e acaba assumindo as mesmas responsabilidades. O mapa ajuda a investigar esse padrão, mesmo que você queira manter seu nome.'}</p>
+      </div>
+      <dl class="divide-y divide-white/10" aria-label={cycle ? 'O que você acompanha' : 'O que o mapa contém'}>
+        {topics.map(([title, body]) => (
+          <div class:list={["py-6 first:pt-0 last:pb-0", reveal]}>
+            <dt class="nm-h4 mb-2">{title}</dt>
+            <dd class="nm-body">{body}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+    <section class="mx-auto max-w-6xl px-6 py-16 lg:py-24">
+      <p class="mb-4 text-sm"><span>Exemplo fictício de leitura</span></p>
+      <h2 class="nm-h2 max-w-[26ch]">{cycle ? <>Como tirar uma ideia do papel em <span>janeiro</span>?</> : <>E se o seu talento for <span>ensinar</span>?</>}</h2>
+      <div class="mt-10 grid gap-8 md:grid-cols-3">
+        {steps.map(([title, body], i) => (
+          <div class={reveal}>
+            <span class="font-cinzel text-xl">0{i+1}</span>
+            <h3 class="nm-h4 my-3">{title}</h3>
+            <p class="nm-body">{body}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+    <section class="mx-auto max-w-3xl border-t border-white/10 px-6 py-16">
+      <h2 class="nm-h3 mb-8">Dúvidas sobre {cycle ? 'Meu Ciclo' : 'o Mapa Magnético'}</h2>
+      {questions.map(([question, answer]) => (
+        <details class="border-b border-white/15">
+          <summary class="cursor-pointer py-5 font-medium">{question}</summary>
+          <p class="nm-body pb-6">{answer}</p>
+        </details>
+      ))}
+      <div class="mt-14 text-center">
+        <a class="inline-block py-3 font-medium underline underline-offset-4" href={cycle ? '/mapa-magnetico' : '/meu-ciclo'}>
+          <span>{cycle ? 'Conhecer o Mapa Magnético em PDF' : 'Ver o painel do Meu Ciclo'}</span>
+        </a>
+        <h3 class="nm-h4 mt-8">{cycle ? 'Piloto fechado em breve' : 'O Mapa Magnético está em preparação'}</h3>
+        <p class="nm-body mx-auto mt-3 max-w-[48ch]">As inscrições ainda não estão abertas. Enquanto isso, descubra o que seu nome de nascimento revela na análise gratuita.</p>
+        <a href="/analise-gratuita" class="inline-block py-3 text-gold-light underline underline-offset-4">Fazer minha análise gratuita</a>
+      </div>
+    </section>
+  </main>
+  <LandingFooter client:visible />
+</LandingLayout>
+<style>
+  main { --accent: theme('colors.gold.DEFAULT'); overflow-x: clip; }
+  main:not(.cycle) {
+    --map-spectrum: linear-gradient(100deg, theme('colors.gold.light'), theme('colors.fuchsia.400'), theme('colors.violet.400'), theme('colors.blue.400'), theme('colors.teal.400'));
+  }
+  @supports (background-clip: text) {
+    @media (forced-colors: none) {
+      main:not(.cycle) :is(h1, h2) span {
+        background: var(--map-spectrum);
+        background-clip: text;
+        color: transparent;
+      }
+    }
+  }
+  main:not(.cycle) #leitura { border-top: 0; }
+  .map-wave {
+    height: clamp(4rem, 7vw, 7rem);
+    margin-block: -1.5rem;
+    color: var(--accent);
+    pointer-events: none;
+  }
+  .map-wave svg { width: 100%; height: 100%; overflow: visible; }
+  .map-wave path {
+    vector-effect: non-scaling-stroke;
+    transform-origin: center;
+    transform: scaleX(1.6);
+    opacity: .65;
+  }
+  .map-wave path:nth-child(2) { opacity: .35; }
+  .map-wave path:last-child { opacity: .22; }
+  @media (prefers-reduced-motion: no-preference) {
+    .map-wave path { animation: wave-drift 14s ease-in-out infinite; }
+    .map-wave path:nth-child(2) { animation-direction: reverse; animation-duration: 18s; }
+    .map-wave path:last-child { animation-delay: -4s; }
+    @keyframes wave-drift {
+      0%, 100% { transform: translateX(-20%) scaleX(1.6); }
+      50% { transform: translateX(20%) scaleX(1.6); }
+    }
+  }
+  .cycle { --accent: theme('colors.violet.400'); }
+  span { color: var(--accent); }
+  h1, .nm-h2 { @apply font-inter font-extrabold; }
+  h1, h2, h3, dt { overflow-wrap: break-word; text-wrap: balance; }
+  .action { background: theme('colors.gold.DEFAULT'); color: theme('colors.dark.deeper'); }
+  .action:hover { background: theme('colors.gold.light'); }
+  .cycle .action { background: theme('colors.violet.600'); color: theme('colors.violet.50'); }
+  .cycle .action:hover { background: theme('colors.violet.700'); }
+  .action:active { transform: translateY(1px); }
+  :is(a, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
+</style>

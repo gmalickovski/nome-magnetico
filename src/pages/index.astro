@@ -54,13 +54,13 @@ const heroCopy = HOME_COPY.hero;
 
 <LandingLayout
   title="Numerologia Cabalística: a Nota do Seu Nome"
-  description="Veja grátis a nota do seu nome pela Numerologia Cabalística. Um chat guia você até nomes sem bloqueios para assinatura, nome artístico ou o nome do seu bebê."
+  description="Veja grátis a nota do seu nome pela Numerologia Cabalística. Conheça a Harmonização Magnética para seu nome atual, nome artístico ou nome do bebê."
   keywords="numerologia cabalística, nota do nome, numerologia do nome, assinatura harmonizada, nome social, nome artístico, nome do bebê, triângulo da vida, bloqueios no nome"
   schemaOfferPrice={schemaPrice}
   schemaEstimatedCost={schemaPrice}
 >
   {promotion && <PromoBanner promotion={promotion} client:load />}
-  <LandingHeader client:load />
+  <LandingHeader isLoggedIn={!!user} client:load />
 
   <main class="bg-[#131313]">
     {/* Seção 1 — Hero em SSR puro para LCP imediato + HomeHeroScene hidratado em idle */}
@@ -86,38 +86,18 @@ const heroCopy = HOME_COPY.hero;
                 style="background: linear-gradient(135deg, #f2ca50 0%, #d4af37 55%, #d7c6ff 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;"
               >
                 {heroCopy.titleHighlight}
-              </span>
+              </span> seu potencial
             </h1>
 
             <p class="nm-body-lg mt-4 sm:mt-5 max-w-[52ch]">{heroCopy.subtitle}</p>
 
-            <div class="mt-6 sm:mt-7 w-full max-w-md sm:max-w-none flex flex-col sm:flex-row sm:flex-wrap sm:justify-center gap-3">
-              {heroCopy.buttons.map((btn) => (
-                <a
-                  href={btn.href}
-                  data-cta-id={btn.ctaId}
-                  data-cta-position="home_hero"
-                  class={
-                    btn.variant === 'primary'
-                      ? 'inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-full bg-[#D4AF37] hover:bg-[#f2ca50] text-[#131313] font-inter font-semibold text-sm sm:text-base px-7 py-3.5 transition-colors duration-300 shadow-[0_12px_32px_rgba(212,175,55,0.22)]'
-                      : btn.theme === 'bebe'
-                        ? 'inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-full bg-[#1c1c1c] hover:bg-[#242027] text-[#e5e2e1] font-inter font-medium text-sm sm:text-base px-7 py-3 transition-colors duration-300 ring-1 ring-[#F5C6CE]/30 hover:ring-[#F5C6CE]/60'
-                        : 'inline-flex min-h-12 w-full sm:w-auto items-center justify-center rounded-full bg-[#1c1c1c] hover:bg-[#211d2a] text-[#e5e2e1] font-inter font-medium text-sm sm:text-base px-7 py-3 transition-colors duration-300 ring-1 ring-[#bea5ff]/35 hover:ring-[#bea5ff]/65'
-                  }
-                >
-                  {btn.label}
-                </a>
-              ))}
+            <div class="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+              <a href={heroCopy.freeLinkHref} data-cta-id="analise_gratis" data-cta-position="home_hero_link"
+                class="inline-flex min-h-12 items-center rounded-full bg-[#D4AF37] hover:bg-[#f2ca50] px-7 py-3 font-semibold text-[#111111]">
+                {heroCopy.freeLinkLabel}
+              </a>
+              <a href="#como-funciona" class="py-3 text-[#E8C84A] underline underline-offset-4">Ver como funciona</a>
             </div>
-
-            <a
-              href={heroCopy.freeLinkHref}
-              data-cta-id="analise_gratis"
-              data-cta-position="home_hero_link"
-              class="mt-4 inline-flex min-h-11 items-center text-sm font-inter font-medium text-[#f2ca50] hover:text-[#e5e2e1] transition-colors"
-            >
-              {heroCopy.freeLinkLabel}
-            </a>
 
             <p class="nm-caption mt-2 max-w-[52ch]">{heroCopy.trustLine}</p>
           </div>
@@ -130,6 +110,15 @@ const heroCopy = HOME_COPY.hero;
     </section>
 
     {/* Seção 2 — Para quem é */}
+    <section class="mx-auto max-w-3xl px-6 py-12 text-center">
+      <h2 class="nm-h2">Você se esforça, mas parece que algo trava?</h2>
+      <p class="nm-body-lg mt-5">Na Numerologia Cabalística, o nome que você usa todos os dias pode revelar uma Tensão Vibracional. A análise gratuita mostra como ler esses sinais no Triângulo da Vida. É um ponto de partida para refletir sobre suas escolhas.</p>
+      <nav aria-label="Caminhos da Harmonização Magnética" class="mt-7 flex flex-wrap justify-center gap-x-6">
+        {heroCopy.buttons.map(btn => (
+          <a href={btn.href} data-cta-id={btn.ctaId} data-cta-position="home_caminhos" class="py-3 text-[#D4AF37] underline underline-offset-4">{btn.label}</a>
+        ))}
+      </nav>
+    </section>
     <HomeAudiencesSection client:visible />
 
     {/* Seção 3 — Como funciona (3 passos) */}
@@ -145,6 +134,22 @@ const heroCopy = HOME_COPY.hero;
     <HomeDeliverablesSection client:visible />
 
     {/* Seção 7 — Análise gratuita + contador de potencial */}
+    <section class="mx-auto max-w-6xl px-5 py-16" aria-labelledby="novidades">
+      <p class="nm-eyebrow text-center">Em breve</p>
+      <h2 id="novidades" class="nm-h2 mt-3 text-center">Explorar seus talentos ou acompanhar seu mês?</h2>
+      <div class="mt-9 grid gap-5 md:grid-cols-2">
+        {[
+          { name: 'Mapa Magnético', href: '/mapa-magnetico', color: '#E8C84A', detail: 'Uma leitura em PDF sobre sua personalidade, seus talentos e os desafios de cada ciclo de vida.' },
+          { name: 'Meu Ciclo', href: '/meu-ciclo', color: '#A78BFA', detail: 'Uma leitura do seu ano, mês e dia pessoal para refletir sobre o momento de começar ou concluir projetos.' },
+        ].map(item => (
+          <a href={item.href} class="rounded-3xl border border-white/10 bg-[#1A1A1A] p-7 hover:border-current" style={{ color: item.color }}>
+            <h3 class="font-cinzel text-2xl">{item.name}</h3>
+            <p class="nm-body mt-3">{item.detail}</p>
+            <span class="mt-6 inline-block font-semibold">Ver prévia →</span>
+          </a>
+        ))}
+      </div>
+    </section>
     <HomeFreeAnalysisSection client:visible />
 
     {/* Seção 8 — Usos do nome (inclui palco/redes) */}

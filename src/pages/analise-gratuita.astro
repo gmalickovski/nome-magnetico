@@ -17,7 +17,7 @@ const LOGIN_URL = `/auth/login?redirect=${encodeURIComponent(REDIRECT_URL)}`;
   description="Descubra grátis a nota do seu nome pela Numerologia Cabalística, de 0 a 100, e receba um PDF com Triângulo da Vida, bloqueios e lições kármicas. Sem cartão."
   keywords="análise gratuita do nome, nota do nome, numerologia grátis, numerologia cabalística grátis, triângulo da vida, bloqueios no nome, lições kármicas"
 >
-  <LandingHeader client:load />
+  <LandingHeader isLoggedIn={!!user} client:load />
 
   <main class="bg-[#111111]">
 
@@ -105,9 +105,9 @@ const LOGIN_URL = `/auth/login?redirect=${encodeURIComponent(REDIRECT_URL)}`;
       <div class="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 w-full min-w-0">
         <div class="nm-floating-card max-w-3xl mx-auto px-6 py-10 sm:px-10 text-center">
           <p class="nm-eyebrow mb-3">E depois da nota?</p>
-          <h2 class="nm-h3 mb-3">Veja o seu nome sem bloqueios, com a nota lá em cima</h2>
+          <h2 class="nm-h3 mb-3">Quer harmonizar o nome que você usa?</h2>
           <p class="nm-body mb-6 mx-auto max-w-[58ch]">
-            A análise completa abre um chat que conduz você até as versões do seu nome sem bloqueios: as 3 mais bem pontuadas para o seu perfil, mais 6 quando quiser e espaço para testar até 5 ideias suas. Inclui os triângulos Pessoal, Social e Destino e o PDF completo. Acesso imediato, pagamento único por 30 dias e garantia de 7 dias.
+            A Harmonização Magnética permite testar suas ideias e comparar as opções sem bloqueios que passam pelos filtros. Você pode baixar a leitura do nome escolhido em PDF.
           </p>
           <a
             href="/nome-social"
@@ -121,6 +121,17 @@ const LOGIN_URL = `/auth/login?redirect=${encodeURIComponent(REDIRECT_URL)}`;
       </div>
     </section>
 
+    <section class="mx-auto max-w-3xl px-6 pb-20">
+      <h2 class="nm-h3 mb-6">Dúvidas sobre a análise gratuita</h2>
+      <details class="border-t border-white/15 py-4">
+        <summary class="cursor-pointer text-[#E8C84A]">Que nome devo informar?</summary>
+        <p class="nm-body mt-3">Use seu nome completo de nascimento, como consta no registro. O diagnóstico considera apenas esse nome.</p>
+      </details>
+      <details class="border-t border-white/15 py-4">
+        <summary class="cursor-pointer text-[#E8C84A]">Vou receber sugestões de outros nomes?</summary>
+        <p class="nm-body mt-3">O PDF gratuito explica a nota e os possíveis bloqueios do seu nome. Testar outras grafias e comparar sugestões faz parte da Harmonização Magnética.</p>
+      </details>
+    </section>
   </main>
 
   <LandingFooter client:load />

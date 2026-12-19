@@ -62,10 +62,10 @@ export const NOME_ARTISTICO_COPY: NichePageCopy = {
     description:
       'Além de zerar os bloqueios no Triângulo da Vida, o sistema mostra o arquétipo que o nome projeta e avalia a Expressão do nome artístico frente ao seu Destino e à sua área. Cada nome sugerido vem com uma frase curta explicando por que ele combina com o seu trabalho.', // [TEXTO]
     leftBlock: {
-      badge: 'Estrela Comparativa', // [TEXTO]
+      badge: 'Prévia sequencial', // [TEXTO]
       title: 'Do nome de registro ao nome de palco', // [TEXTO]
       description: 'Veja a passagem do seu mapa atual para um nome artístico com Expressão forte para o público, número por número.', // [TEXTO]
-      srSummary: 'Animação da Estrela Cabalística comparando o mapa original e o nome artístico sugerido.', // [TEXTO]
+      srSummary: 'A Estrela Cabalística mostra primeiro o nome de nascimento e depois o nome artístico escolhido.', // [TEXTO]
     },
     rightBlock: {
       badge: 'Afinidade Número × Área', // [TEXTO]
@@ -138,7 +138,7 @@ export const NOME_ARTISTICO_COPY: NichePageCopy = {
         'Sim. Escrita, personagem, drag e humor são áreas do próprio chat, cada uma com perguntas de estilo e com a sua referência de afinidade.', // [TEXTO]
     },
     {
-      question: 'Qual a diferença para o caminho de Nome Social?', // [TEXTO]
+      question: 'Qual a diferença entre Nome artístico e Meu nome atual?', // [TEXTO]
       answer:
         'Os dois usam o mesmo rigor cabalístico no Triângulo da Vida. O caminho artístico pergunta área, estilo e imagem de palco e pode sugerir nomes totalmente novos, pensados para o público.', // [TEXTO]
     },
