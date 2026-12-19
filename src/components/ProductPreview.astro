@@ -1,4 +1,5 @@
 ---
+import MapDeck from './MapDeck.astro';
 import LandingLayout from '../layouts/LandingLayout.astro';
 import { LandingHeader } from '../frontend/components/landing/LandingHeader';
 import { LandingFooter } from '../frontend/components/landing/LandingFooter';
@@ -46,7 +47,7 @@ const questions = cycle ? [
           {cycle ? 'Explorar Meu Ciclo' : 'Conhecer o mapa'}
         </a>
       </div>
-      <figure class="mx-auto w-full max-w-md">
+      <figure class="mx-auto w-full min-w-0 max-w-md">
         {cycle ? (
           <div class="panel rounded-3xl border border-[#A78BFA]/30 bg-[#1A1A1A] p-5 sm:p-8">
             <div class="flex items-center justify-between">
@@ -69,24 +70,9 @@ const questions = cycle ? [
             </div>
           </div>
         ) : (
-          <div class="stack relative isolate mx-auto mt-5 mb-10 max-w-[85%] rounded-xl">
-            <div class="panel sheet rounded-xl border border-[#A78BFA]/40 bg-[#1A1A1A] px-5 py-9 text-center">
-              <p class="text-xs uppercase tracking-[.22em] text-[#D4AF37]">Nome Magnético</p>
-              <svg class="mx-auto my-5 w-4/5" viewBox="-110 -110 220 220" aria-hidden="true">
-                <g stroke="#D4AF37" fill="none" stroke-width=".65">
-                  <circle r="103"/><circle r="76"/><circle r="42"/>
-                  <path d="M0 -76L66 38H-66Z M0 76L66 -38H-66Z"/>
-                </g>
-                {['#D4AF37','#A78BFA','#E879C6','#FB923C','#2DD4BF','#60A5FA'].map((color,i) =>
-                  <circle transform={'rotate(' + i*60 + ')'} cy="-76" r="6" fill={color}/>)}
-                <text text-anchor="middle" y="13" font-size="38" fill="#E8C84A" class="font-cinzel">7</text>
-              </svg>
-              <h2 class="font-cinzel text-2xl">Mapa Magnético</h2>
-              <p class="mt-3 text-sm text-[#ccc]">Uma leitura dos seus padrões e ciclos</p>
-            </div>
-          </div>
+          <MapDeck />
         )}
-        <figcaption class="mt-6 text-center text-sm text-[#bbb]">Amostra fictícia · {cycle ? 'Painel ilustrativo' : 'Capa ilustrativa do PDF'}</figcaption>
+        <figcaption class="mt-6 text-center text-sm text-[#bbb]">{cycle ? 'Amostra fictícia · Painel ilustrativo' : 'Amostra fictícia dos temas do mapa'}</figcaption>
       </figure>
     </section>
     <section id="leitura" class="mx-auto max-w-6xl scroll-mt-24 border-y border-white/10 px-6 py-16">
@@ -118,7 +104,7 @@ const questions = cycle ? [
   <LandingFooter client:visible />
 </LandingLayout>
 <style>
-  main { --accent: #D4AF37; }
+  main { --accent: #D4AF37; overflow-x: clip; }
   .cycle { --accent: #A78BFA; }
   span, .nm-eyebrow { color: var(--accent); }
   .action { background: #D4AF37; color: #111; }
@@ -127,14 +113,4 @@ const questions = cycle ? [
   .cycle .action:hover { background: #6D28D9; }
   :is(a, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
   .panel { box-shadow: 0 16px 64px #0008; }
-  .sheet { transform: rotate(-6deg); }
-  .stack::before, .stack::after {
-    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
-    background: #1A1A1A; border: 1px solid #A78BFA66;
-  }
-  .stack::after { transform: rotate(5deg); border-color: #2DD4BF66; z-index: -2; }
-  .sheet p:first-child::before {
-    content: ''; display: block; height: 2px; margin-bottom: 1.5rem;
-    background: linear-gradient(90deg,#D4AF37,#A78BFA,#E879C6,#FB923C,#2DD4BF,#60A5FA);
-  }
 </style>

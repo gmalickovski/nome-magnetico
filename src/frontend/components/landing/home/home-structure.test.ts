@@ -144,6 +144,11 @@ describe('DEV-512 · Vitrine pública', () => {
     const preview = read('components/ProductPreview.astro');
     assert.match(preview, /<LandingLayout preview/);
     assert.match(preview, /Amostra fictícia/);
-    assert.doesNotMatch(preview, /<form|<input|checkout|R\$|teste-bloqueio|fetch\(/i);
+    const deck = read('components/MapDeck.astro');
+    assert.match(preview, /<MapDeck \/>/);
+    for (const topic of ['Padrões', 'Ciclos', 'Bloqueios', 'Seu momento']) {
+      assert.ok(deck.includes(topic));
+    }
+    assert.doesNotMatch(preview + deck, /<form|<input|checkout|R\$|teste-bloqueio|fetch\(/i);
   });
 });

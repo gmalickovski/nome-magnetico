@@ -1,0 +1,210 @@
+---
+const topics = [
+  { id: 'patterns', name: 'Padrões', color: '#2DD4BF', question: 'Que escolhas você repete, mesmo quando muda de caminho?' },
+  { id: 'cycles', name: 'Ciclos', color: '#A78BFA', question: 'Que fases da sua história marcaram o começo de algo novo?' },
+  { id: 'blocks', name: 'Bloqueios', color: '#FB923C', question: 'Em que situações você sente que volta ao mesmo obstáculo?' },
+  { id: 'now', name: 'Seu momento', color: '#60A5FA', question: 'O que a sua trajetória revela sobre as prioridades de hoje?' },
+];
+---
+<map-deck role="region" aria-label="Temas do Mapa Magnético" aria-roledescription="carrossel">
+  <div class="stack">
+    {topics.map(({id, name, color, question}, i) => (
+      <article style={{'--tone': color}} data-depth={i} aria-hidden={i !== 0}>
+        <div class="label">Mapa Magnético</div>
+        <svg viewBox="-110 -110 220 220" fill="none" stroke="currentColor" aria-hidden="true">
+          <circle r="101" opacity=".4"/>
+          <circle r="94" stroke-dasharray="1 6.38" stroke-width="3"/>
+          {Array.from({length: 4}, (_, n) => (
+            <path transform={`rotate(${90*n})`} d="M0 -107 L4 -101 0 -95 -4 -101Z" fill="currentColor"/>
+          ))}
+          <g stroke="var(--tone)">
+            {id === 'patterns' && Array.from({length: 12}, (_, n) => (
+              <g transform={`rotate(${30*n})`}>
+                <ellipse cy="-35" rx="23" ry="44" opacity=".75"/>
+                <circle cy="-79" r="2.5" fill="currentColor" stroke="none"/>
+              </g>
+            ))}
+            {id === 'cycles' && <>
+              <circle r="64" stroke-dasharray="2 4"/>
+              {Array.from({length: 8}, (_, n) => (
+                <g transform={`rotate(${45*n}) translate(0 -64) rotate(${-45*n})`}>
+                  <circle r="13" fill="#1A1A1A"/>
+                  {n === 4 ? <circle r="13" fill="var(--tone)"/> : n > 0 &&
+                    <path transform={n > 4 ? 'scale(-1 1)' : ''} fill="var(--tone)"
+                      d={`M0 -13 A13 13 0 0 1 0 13 Q${(Math.abs(4-n)-2)*18} 0 0 -13Z`}/>}
+                </g>
+              ))}
+              <circle r="28" stroke="currentColor"/>
+            </>}
+            {id === 'blocks' && <>
+              {Array.from({length: 6}, (_, n) => (
+                <path transform={`rotate(${n*75})`} d={`M-7 -${26+n*11} A${26+n*11} ${26+n*11} 0 1 0 7 -${26+n*11}`} stroke-width="2" stroke-linecap="round"/>
+              ))}
+              <path d="M0 -88 V-66 L49 -15" stroke="currentColor" stroke-dasharray="3 4"/>
+            </>}
+            {id === 'now' && <>
+              <circle r="70"/>
+              <circle r="52" stroke-dasharray="2 4"/>
+              {Array.from({length: 8}, (_, n) => (
+                <g transform={`rotate(${n*45 + 22.5})`}>
+                  <path d={`M-12 -12 L0 ${n%2 ? -49 : -82} 12 -12Z`}/>
+                  <path d={`M0 -12 V${n%2 ? -49 : -82} L12 -12Z`} fill="var(--tone)" opacity=".35"/>
+                </g>
+              ))}
+              <path d="M0 -82 10 -12H-10Z" transform="rotate(22.5)" fill="currentColor" stroke="currentColor"/>
+            </>}
+          </g>
+          <circle r="13" fill="#1A1A1A"/>
+          <path d="M0 -10 Q1 -1 9 0 Q1 1 0 10 Q-1 1 -9 0 Q-1 -1 0 -10" fill="currentColor"/>
+        </svg>
+        <h2 class="font-cinzel">{name}</h2>
+        <p>{question}</p>
+      </article>
+    ))}
+  </div>
+  <div class="controls" hidden>
+    <button type="button" aria-label="Carta anterior">←</button>
+    <span aria-live="polite" aria-atomic="true">
+      <span class="count">1</span> / {topics.length}
+      <span class="sr-only">{topics[0].name}</span>
+    </span>
+    <button type="button" aria-label="Próxima carta">→</button>
+  </div>
+  <p class="hint">Arraste para explorar os temas</p>
+</map-deck>
+
+<script>
+  class MapDeck extends HTMLElement {
+    connectedCallback() {
+      const stack = this.querySelector<HTMLElement>('.stack')!;
+      const cards = Array.from(stack.querySelectorAll('article'));
+      const controls = this.querySelector<HTMLElement>('.controls')!;
+      const [back, next] = controls.querySelectorAll('button');
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+      let index = 0;
+      let drag: PointerEvent | null = null;
+      let busy = false;
+      let direction = 1;
+      const transform = (offset: number) =>
+        `translateX(${offset * 100}%) rotate(${-6 + offset * 12}deg)`;
+
+      // A carta de baixo depende do sentido do gesto, inclusive na volta.
+      function order(direction: number) {
+        cards.forEach((card, i) => {
+          const depth = ((i - index) * direction + cards.length) % cards.length;
+          card.dataset.depth = String(depth);
+          card.setAttribute('aria-hidden', String(depth !== 0));
+        });
+      }
+
+      function reveal(step: number) {
+        if (direction === step) return;
+        direction = step;
+        order(step);
+      }
+
+      async function move(step: number) {
+        if (busy || drag) return;
+        busy = true;
+        const top = cards[index];
+        reveal(step);
+        if (!reduced.matches) {
+          const exit = top.animate([
+            { transform: getComputedStyle(top).transform, opacity: 1 },
+            { transform: transform(-step * 1.05), opacity: 0 },
+          ], { duration: 240, easing: 'ease-out' });
+          await exit.finished;
+        }
+        top.style.removeProperty('transform');
+        index = (index + step + cards.length) % cards.length;
+        order(step);
+        if (!reduced.matches) {
+          cards[index].animate([{ transform: 'rotate(0deg)' }, { transform: transform(0) }],
+            { duration: 220, easing: 'ease-out' });
+        }
+        controls.querySelector('.count')!.textContent = String(index + 1);
+        controls.querySelector('.sr-only')!.textContent = cards[index].querySelector('h2')!.textContent;
+        busy = false;
+      }
+
+      function reset() {
+        const top = cards[index];
+        const from = top.style.transform;
+        top.style.removeProperty('transform');
+        if (from && !reduced.matches) {
+          top.animate([{ transform: from }, { transform: transform(0) }], { duration: 160, easing: 'ease-out' });
+        }
+        drag = null;
+      }
+
+      stack.onpointerdown = event => {
+        if (busy || drag || !event.isPrimary || event.button !== 0) return;
+        cards[index].getAnimations().forEach(animation => animation.finish());
+        stack.setPointerCapture(event.pointerId);
+        drag = event;
+      };
+      stack.onpointermove = event => {
+        if (!drag || event.pointerId !== drag.pointerId || reduced.matches) return;
+        const dx = event.clientX - drag.clientX;
+        if (dx) reveal(dx < 0 ? 1 : -1);
+        cards[index].style.transform = transform(Math.max(-1, Math.min(1, dx / stack.clientWidth)));
+      };
+      stack.onpointerup = event => {
+        if (!drag || event.pointerId !== drag.pointerId) return;
+        const dx = event.clientX - drag.clientX;
+        const dy = event.clientY - drag.clientY;
+        if (Math.abs(dx) <= Math.max(stack.clientWidth * .16, Math.abs(dy))) return reset();
+        drag = null;
+        move(dx < 0 ? 1 : -1);
+      };
+      stack.onlostpointercapture = event => {
+        if (event.pointerId === drag?.pointerId) reset();
+      };
+      back.onclick = () => move(-1);
+      next.onclick = () => move(1);
+      this.onkeydown = event => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          event.preventDefault();
+          move(event.key === 'ArrowRight' ? 1 : -1);
+        }
+      };
+      controls.hidden = false;
+    }
+  }
+  customElements.define('map-deck', MapDeck);
+</script>
+
+<style>
+  map-deck { display: flow-root; color: #D4AF37; text-align: center; }
+  .stack {
+    display: grid; isolation: isolate; width: 85%; margin: 1.5rem auto 2.5rem;
+    touch-action: pan-y pinch-zoom; user-select: none; -webkit-user-select: none; cursor: grab;
+    container-type: inline-size;
+  }
+  .stack:active { cursor: grabbing; }
+  article {
+    grid-area: 1 / 1; min-width: 0; padding: 8cqw 6cqw; border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--tone) 42%, transparent);
+    background: #1A1A1A; box-shadow: 0 12px 36px #0005;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  article[data-depth="0"] { z-index: 3; transform: rotate(-6deg); }
+  article[data-depth="1"] { z-index: 2; }
+  article[data-depth="2"] { z-index: 1; transform: rotate(5deg); }
+  article[data-depth="3"] { visibility: hidden; }
+  .label { width: 100%; font: 600 .75rem Inter,sans-serif; letter-spacing: .16em; text-transform: uppercase; }
+  .label::before {
+    content: ''; display: block; height: 2px; margin-bottom: 6cqw;
+    background: linear-gradient(90deg,#D4AF37,#A78BFA,#E879C6,#FB923C,#2DD4BF,#60A5FA);
+  }
+  svg { width: 72%; margin: 5cqw auto; }
+  h2 { font-size: clamp(1.25rem,7.6cqw,1.8rem); color: #E5E7EB; }
+  .hint { margin-top: .5rem; font-size: .875rem; color: #ccc; }
+  .controls[hidden] + .hint { display: none; }
+  article p { margin-top: .6rem; font-size: clamp(.875rem,4.5cqw,1rem); color: #ccc; text-wrap: balance; }
+  .controls:not([hidden]) { display: flex; justify-content: center; align-items: center; gap: 1.25rem; font-variant-numeric: tabular-nums; }
+  button { width: 44px; height: 44px; border: 1px solid #D4AF3777; border-radius: 50%; font-size: 1.4rem; }
+  button:hover { background: #D4AF371A; }
+  button:focus-visible { outline: 2px solid #E8C84A; outline-offset: 4px; }
+</style>
