@@ -19,7 +19,9 @@ Promessa: **"Seu nome pode estar travando seu potencial. Harmonize e atraia cois
 
 Ambientes da conta (arquitetura aprovada, a implementar): **Minha área** (pessoal) × **Área profissional** (Pro), uma conta só. A cada login o sistema analisa os acessos ativos: só Pro abre direto a Área profissional; só produto pessoal abre direto a Minha área; os dois lados abrem tela com cards para escolher o ambiente; nenhum lado cai na Minha área em descoberta. Botão de trocar de ambiente só aparece com os dois lados ativos.
 
-Workflow: **ideia/plano no Notion; Linear só quando dividido em implementação**. Papéis: Guilherme decide, Cláudia valida metodologia, Farofa (Muse) marketing/UX/operação, Cleiton (GPT) implementação. Bots antigos encerrados não recebem tarefa nem entram em registro novo.
+Workflow: **ideia/plano no Notion; Linear só quando dividido em implementação**.
+
+Estrutura de páginas fechada (19/12/2026): Home `/` como resumo da marca-mãe em dourado/escuro (cor de produto só contida no card/seção dele); Harmonização em **página única** `/harmonizacao` com âncoras `#meu-nome-atual`, `#nome-artistico`, `#nome-do-bebe`; landings `/mapa-magnetico`, `/meu-ciclo`, `/pro` e `/analise-gratuita`. Símbolos por produto: Mapa = linha ondulada vibracional com nós (decisão de Guilherme); Meu Ciclo = anel com seta roxo; Harmonização = assinatura dourada; Pro = bússola petróleo; análise gratuita = primeiro ponto da onda (propostas). Blueprint, dashboards, cards e handoff: [`docs/architecture/paginas-produtos-simbolos.md`](docs/architecture/paginas-produtos-simbolos.md) e Notion (Parte 2A do copy/visual, seção 6A do design system, handoff na arquitetura). Papéis: Guilherme decide, Cláudia valida metodologia, Farofa (Muse) marketing/UX/operação, Cleiton (GPT) implementação. Bots antigos encerrados não recebem tarefa nem entram em registro novo.
 
 ## Projeto
 

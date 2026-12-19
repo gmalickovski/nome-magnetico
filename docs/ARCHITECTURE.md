@@ -87,6 +87,8 @@ Tabelas de conversão, faixas de score e compatibilidade Expressão × Destino: 
 
 Publicamente, o produto implementado é a **Harmonização Magnética** (Meu nome atual, Nome artístico, Nome do bebê) sobre o tipo interno `nome_social`, com motor, painel e PDF próprios por caminho. "Nome Social" é só termo interno/legado. Nome da empresa não existe como produto e não se anuncia; tipos antigos ficam só para análises legadas.
 
+Páginas, símbolos e dashboards (19/12/2026): estrutura fechada com Home dourado/escuro, Harmonização em página única com âncoras e landing por produto; blueprint resumido, símbolos, dashboards Meu Ciclo/Pro, cards, reaproveitamento do VibraWeb e ponteiro do handoff em [`architecture/paginas-produtos-simbolos.md`](architecture/paginas-produtos-simbolos.md). Fonte vigente: Notion.
+
 Arquitetura aprovada no Notion, ainda não implementada: Análise gratuita (diagnóstico), Mapa Magnético (avulso, em breve), Meu Ciclo (assinatura em piloto) e Nome Magnético Pro (B2B), com ambientes Minha área × Área profissional e regra de login por acessos ativos. Detalhe, fronteiras, preços registrados e ordem de implementação: página de arquitetura no Notion.
 
 Modelo comercial atual: pagamento único por ciclo de 30 dias, self-service ("Acesso imediato"), sem promessa de entrega manual ou revisão individual.
