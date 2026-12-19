@@ -28,7 +28,7 @@ export function withCurrentOfferFaq<T extends { slug?: string | null; question: 
   return items.map(item => {
     if (item.slug !== OFFER_FAQ_SLUG && (item.slug || item.question.trim() !== 'Quais são os preços de cada produto?')) return item;
     const price = hasCheckoutPrice(cents) ? ` por ${formatBRLDisplayFromCents(cents!)}` : '';
-    const answer = `Há um único plano, com pagamento único${price}, sem mensalidade. No chat, escolha Nome Social, Nome Artístico ou Nome do Bebê. O preço é o mesmo para os três caminhos.`;
+    const answer = `Há um único plano, com pagamento único${price}, sem mensalidade. No chat, escolha Meu nome atual, Nome Artístico ou Nome do Bebê. O preço é o mesmo para os três caminhos.`;
     return {
       ...item,
       question: 'Quanto custa a análise completa?',

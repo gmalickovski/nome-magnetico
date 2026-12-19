@@ -19,7 +19,7 @@ export function LandingFooter() {
           <div>
             <p className="font-inter text-sm font-semibold text-[#E5E2E1] mb-4">Produto</p>
             <ul className="space-y-2">
-              <li><a href="/nome-social" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Nome Social</a></li>
+              <li><a href="/nome-social" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Meu nome atual</a></li>
               <li><a href="/nome-artistico" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Nome Artístico</a></li>
               <li><a href="/nome-bebe" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Nome do Bebê</a></li>
               <li><a href="/precos" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Preços</a></li>

@@ -84,7 +84,7 @@ const PATH_CHOICES: readonly PathChoiceItem[] = [
     theme: 'social',
     label: 'Harmonizar o meu nome',
     description: 'Ajustar sua assinatura no dia a dia sem bloqueios.',
-    previewTitle: 'Caminho · Nome Social',
+    previewTitle: 'Caminho · Meu nome atual',
     previewBullets: ['Triângulo da Vida cabalístico', 'Nota 0 a 100 + bloqueios', 'Sugestões com nota 80+'],
   },
   {

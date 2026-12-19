@@ -1,0 +1,138 @@
+---
+import LandingLayout from '../layouts/LandingLayout.astro';
+import { LandingHeader } from '../frontend/components/landing/LandingHeader';
+import { LandingFooter } from '../frontend/components/landing/LandingFooter';
+
+interface Props { product: 'ciclo' | 'mapa' }
+const cycle = Astro.props.product === 'ciclo';
+const loggedIn = !!Astro.locals.user;
+if (loggedIn) Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const name = cycle ? 'Meu Ciclo' : 'Mapa Magnético';
+const description = cycle
+  ? 'Acompanhe seu ano, mês e dia pessoal. Uma leitura do seu momento para refletir sobre quando começar, esperar ou fechar um ciclo.'
+  : 'Um mapa cabalístico em PDF para entender seus padrões, ciclos e bloqueios e refletir sobre as escolhas que se repetem na sua vida.';
+const steps = cycle ? [
+  ['Escolha o nome', 'Comece com o nome de nascimento ou acompanhe o nome harmonizado que já usa.'],
+  ['Observe o mês', 'Veja o tema do ano e como ele se relaciona com as prioridades do mês.'],
+  ['Consulte o dia', 'Explore os dias favoráveis e use a leitura como apoio para organizar a agenda.'],
+] : [
+  ['Seu nome', 'A leitura começa com as letras do seu nome e os números que elas representam.'],
+  ['Sua história', 'A data de nascimento ajuda a situar seus ciclos e a observar padrões ao longo do tempo.'],
+  ['Seu retrato', 'A proposta é reunir a leitura em um PDF que você possa consultar no seu ritmo.'],
+];
+const questions = cycle ? [
+  ['Preciso ter harmonizado meu nome?', 'Você pode começar pelo nome de nascimento. Se já harmonizou, a proposta é acompanhar o nome que escolheu.'],
+  ['Um dia favorável garante um bom resultado?', 'A leitura é simbólica. Considere também seus compromissos, suas prioridades e as circunstâncias de cada escolha.'],
+  ['Já posso participar?', 'Meu Ciclo está em preparação para um piloto fechado. Ainda não há inscrições abertas.'],
+] : [
+  ['O mapa sugere um novo nome?', 'O mapa aprofunda a leitura do seu nome e da sua data de nascimento. Para comparar grafias ou criar um nome, conheça a Harmonização Magnética.'],
+  ['O mapa acompanha as mudanças de cada mês?', 'O mapa é uma leitura avulsa. Para acompanhar o ano, o mês e o dia pessoal, veja a prévia de Meu Ciclo.'],
+  ['Posso gerar meu PDF agora?', 'O Mapa Magnético ainda está em preparação. A amostra mostra como a leitura poderá ser organizada.'],
+];
+---
+<LandingLayout preview title={name + ' · Em breve'} description={description} keywords={name + ', numerologia cabalística'}>
+  <LandingHeader preview client:load isLoggedIn={loggedIn} />
+  <main class:list={['bg-[#111111] text-[#E5E7EB]', { cycle }]}>
+    <section class="mx-auto grid max-w-7xl items-center gap-12 px-6 pb-20 pt-28 sm:px-12 lg:grid-cols-2 lg:gap-20 lg:py-40">
+      <div>
+        <p class="nm-eyebrow mb-5">{name} · Em breve</p>
+        <h1 class="nm-h1">
+          {cycle ? <>Nem todo <span>mês</span> pede a mesma coisa de você</> :
+            <>Conheça o retrato completo dos seus <span>números</span></>}
+        </h1>
+        <p class="nm-body-lg mt-6 max-w-[50ch]">{description}</p>
+        <a class="action mt-8 inline-flex min-h-12 items-center rounded-full px-7 py-3 font-semibold" href="#leitura">
+          {cycle ? 'Explorar Meu Ciclo' : 'Conhecer o mapa'}
+        </a>
+      </div>
+      <figure class="mx-auto w-full max-w-md">
+        {cycle ? (
+          <div class="panel rounded-3xl border border-[#A78BFA]/30 bg-[#1A1A1A] p-5 sm:p-8">
+            <div class="flex items-center justify-between">
+              <h2 class="font-cinzel text-2xl">Este mês</h2>
+              <span class="text-sm">Janeiro</span>
+            </div>
+            <div class="my-6 grid grid-cols-3 divide-x divide-white/10 text-center">
+              {['Ano','Mês','Dia'].map((label,i) => (
+                <div><p class="text-sm text-[#ccc]">{label} pessoal</p>
+                  <span class="font-cinzel text-4xl">{[3,4,6][i]}</span></div>
+              ))}
+            </div>
+            <div class="rounded-2xl bg-[#2A1B4A] p-5">
+              <p class="mb-2 text-xs uppercase tracking-widest text-[#d8c6ff]">Para refletir</p>
+              <p class="text-lg">Que espaço você quer abrir na agenda para o que importa?</p>
+            </div>
+            <p class="mt-6 text-sm text-[#ccc]">Dias favoráveis</p>
+            <div class="mt-3 flex gap-3">
+              {['02','11','20','29'].map(day => <span class="grid size-11 place-items-center rounded-full border border-[#A78BFA]/50">{day}</span>)}
+            </div>
+          </div>
+        ) : (
+          <div class="panel sheet relative mx-auto max-w-[85%] rounded-xl border border-white/15 bg-[#1A1A1A] px-5 py-9 text-center">
+            <p class="text-xs uppercase tracking-[.22em] text-[#D4AF37]">Nome Magnético</p>
+            <svg class="mx-auto my-5 w-4/5" viewBox="-110 -110 220 220" aria-hidden="true">
+              <g stroke="#D4AF37" fill="none" stroke-width=".65">
+                <circle r="103"/><circle r="76"/><circle r="42"/>
+                <path d="M0 -76L66 38H-66Z M0 76L66 -38H-66Z"/>
+              </g>
+              {['#D4AF37','#A78BFA','#E879C6','#FB923C','#2DD4BF','#60A5FA'].map((color,i) =>
+                <circle transform={'rotate(' + i*60 + ')'} cy="-76" r="6" fill={color}/>)}
+              <text text-anchor="middle" y="13" font-size="38" fill="#E8C84A" font-family="Cinzel,serif">7</text>
+            </svg>
+            <h2 class="font-cinzel text-2xl">Mapa Magnético</h2>
+            <p class="mt-3 text-sm text-[#ccc]">Uma leitura dos seus padrões e ciclos</p>
+          </div>
+        )}
+        <figcaption class="mt-6 text-center text-sm text-[#bbb]">Amostra fictícia · {cycle ? 'Painel ilustrativo' : 'Capa ilustrativa do PDF'}</figcaption>
+      </figure>
+    </section>
+    <section id="leitura" class="mx-auto max-w-6xl scroll-mt-24 border-y border-white/10 px-6 py-16">
+      <h2 class="nm-h2">{cycle ? 'Seu nome, acompanhado mês a mês' : 'Por que certas situações se repetem?'}</h2>
+      <div class="mt-10 grid gap-8 md:grid-cols-3">
+        {steps.map(([title, body], i) => (
+          <div>
+            <span class="font-cinzel text-xl">0{i+1}</span>
+            <h3 class="nm-h4 my-3">{title}</h3>
+            <p class="nm-body">{body}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+    <section class="mx-auto max-w-3xl px-6 py-20">
+      <h2 class="nm-h3 mb-8">Dúvidas sobre {cycle ? 'Meu Ciclo' : 'o Mapa Magnético'}</h2>
+      {questions.map(([question, answer]) => (
+        <details class="border-b border-white/15">
+          <summary class="cursor-pointer py-5 font-medium">{question}</summary>
+          <p class="nm-body pb-6">{answer}</p>
+        </details>
+      ))}
+      <div class="mt-14 text-center">
+        <p class="nm-body">Quer começar pelo seu nome de nascimento?</p>
+        <a href="/analise-gratuita" class="inline-block py-3 text-[#E8C84A] underline underline-offset-4">Fazer minha análise gratuita</a>
+      </div>
+    </section>
+  </main>
+  <LandingFooter client:visible />
+</LandingLayout>
+<style>
+  main { --accent: #D4AF37; }
+  .cycle { --accent: #A78BFA; }
+  span, .nm-eyebrow { color: var(--accent); }
+  .action { background: #D4AF37; color: #111; }
+  .action:hover { background: #E8C84A; }
+  .cycle .action { background: #7C3AED; color: white; }
+  .cycle .action:hover { background: #6D28D9; }
+  :is(a, summary):focus-visible { outline: 3px solid var(--accent); outline-offset: 5px; }
+  .panel { box-shadow: 0 16px 64px #0008; }
+  .sheet { isolation: isolate; }
+  .sheet::before, .sheet::after {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
+    background: #1A1A1A; border: 1px solid #A78BFA66; transform: rotate(-6deg);
+  }
+  .sheet::after { transform: rotate(5deg); border-color: #2DD4BF66; z-index: -2; }
+  .sheet p:first-child::before {
+    content: ''; display: block; height: 2px; margin-bottom: 1.5rem;
+    background: linear-gradient(90deg,#D4AF37,#A78BFA,#E879C6,#FB923C,#2DD4BF,#60A5FA);
+  }
+</style>

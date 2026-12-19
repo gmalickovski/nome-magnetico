@@ -1,20 +1,27 @@
 import React, { useState, useEffect, useRef } from 'react';
 
+const PREVIEWS = [
+  { href: '/mapa-magnetico', label: 'Mapa Magnético' },
+  { href: '/meu-ciclo', label: 'Meu Ciclo' },
+] as const;
+
 const NICHE_NAV_LINKS = [
-  { href: '/nome-social', label: 'Nome Social' },
+  { href: '/#para-quem-e', label: 'Ver os três caminhos' },
+  { href: '/nome-social', label: 'Meu nome atual' },
   { href: '/nome-artistico', label: 'Nome Artístico' },
   { href: '/nome-bebe', label: 'Nome do Bebê' },
 ] as const;
 
-export function LandingHeader({ isLoggedIn = false, analysisHref = '/app' }: {
+export function LandingHeader({ isLoggedIn = false, preview = false, analysisHref = '/app' }: {
   isLoggedIn?: boolean;
   analysisHref?: string;
+  preview?: boolean;
 } = {}) {
   const loginHref = isLoggedIn ? '/app' : '/auth/login';
   const loginLabel = isLoggedIn ? 'Minha conta' : 'Entrar';
-  const primaryHref = isLoggedIn ? analysisHref : '/auth/cadastro';
-  const primaryLabel = isLoggedIn ? 'Abrir análise' : 'Começar Agora';
-  const primaryCtaId = isLoggedIn ? 'abrir_analise' : 'comecar';
+  const primaryHref = isLoggedIn ? analysisHref : preview ? '/analise-gratuita' : '/auth/cadastro';
+  const primaryLabel = isLoggedIn ? 'Abrir análise' : preview ? 'Começar grátis' : 'Começar Agora';
+  const primaryCtaId = isLoggedIn ? 'abrir_analise' : preview ? 'analise_gratis' : 'comecar';
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [nomeMenuOpen, setNomeMenuOpen] = useState(false);
@@ -156,7 +163,7 @@ export function LandingHeader({ isLoggedIn = false, analysisHref = '/app' }: {
                   : 'text-gray-400 hover:text-[#D4AF37]'
               }`}
             >
-              <span>Nome</span>
+              <span>Harmonização</span>
               <svg
                 className={`w-3.5 h-3.5 transition-transform duration-200 ${nomeMenuOpen ? 'rotate-180' : ''}`}
                 fill="none"
@@ -170,7 +177,7 @@ export function LandingHeader({ isLoggedIn = false, analysisHref = '/app' }: {
             {nomeMenuOpen && (
               <div
                 role="menu"
-                aria-label="Caminhos de Nome"
+                aria-label="Caminhos de Harmonização"
                 className="absolute left-0 top-full mt-3 w-52 rounded-2xl bg-[#19191c]/95 backdrop-blur-xl p-2 shadow-overlay ring-1 ring-white/10 z-50"
               >
                 {NICHE_NAV_LINKS.map((item) => {
@@ -195,6 +202,9 @@ export function LandingHeader({ isLoggedIn = false, analysisHref = '/app' }: {
             )}
           </div>
 
+          {PREVIEWS.map(({ href, label }) => (
+            <a key={href} href={href} className={navLink(href)}>{label}</a>
+          ))}
           <a href="/precos" className={`${navLink('/precos')} whitespace-nowrap shrink-0`}>
             Preços
           </a>
@@ -221,6 +231,8 @@ export function LandingHeader({ isLoggedIn = false, analysisHref = '/app' }: {
 
           {/* Menu mobile toggle */}
           <button
+            aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+            aria-expanded={menuOpen}
             onClick={() => setMenuOpen(!menuOpen)}
             className={`${menuButtonClass} text-[#D4AF37] hover:text-[#f2ca50] transition-colors`}
           >
@@ -237,10 +249,10 @@ export function LandingHeader({ isLoggedIn = false, analysisHref = '/app' }: {
 
       {/* Menu mobile aberto */}
       {menuOpen && (
-        <div className={`${menuButtonClass} bg-[#111111] border-t border-[#D4AF37]/20 px-4 py-6 space-y-1`}>
+        <div className={`${menuButtonClass} max-h-[80dvh] overflow-y-auto bg-[#111111] border-t border-[#D4AF37]/20 px-4 py-6 space-y-1`}>
           <a href="/analise-gratuita" className="block text-gray-400 hover:text-[#D4AF37] py-2.5 text-sm" onClick={() => setMenuOpen(false)}>Análise Gratuita</a>
           <div className="py-1.5">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-[#D4AF37]/80 pb-1">Nome</p>
+            <p className="text-[11px] uppercase tracking-[0.14em] text-[#D4AF37]/80 pb-1">Harmonização</p>
             <div className="pl-3 space-y-0.5">
               {NICHE_NAV_LINKS.map((item) => (
                 <a
@@ -254,6 +266,9 @@ export function LandingHeader({ isLoggedIn = false, analysisHref = '/app' }: {
               ))}
             </div>
           </div>
+          {PREVIEWS.map(({ href, label }) => (
+            <a key={href} href={href} className={mobileLink(href)} onClick={() => setMenuOpen(false)}>{label} · Em breve</a>
+          ))}
           <a href="/precos" className="block text-gray-400 hover:text-[#D4AF37] py-2.5 text-sm" onClick={() => setMenuOpen(false)}>Preços</a>
           <a href="/blog" className="block text-gray-400 hover:text-[#D4AF37] py-2.5 text-sm" onClick={() => setMenuOpen(false)}>Blog</a>
 

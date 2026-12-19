@@ -124,3 +124,26 @@ describe('DEV-338 · Ordem das 10 seções em src/pages/index.astro', () => {
     assert.match(src, /useCasesStage/);
   });
 });
+
+describe('DEV-512 · Vitrine pública', () => {
+  const read = (file: string) => readFileSync(path.join(process.cwd(), 'src', file), 'utf8');
+
+  it('mantém a análise gratuita no hero e as duas prévias na home e no menu', () => {
+    const home = read('pages/index.astro');
+    const header = read('frontend/components/landing/LandingHeader.tsx');
+    assert.equal(HOME_COPY.hero.freeLinkHref, '#analise-gratuita');
+    assert.match(home, /href=\{heroCopy.freeLinkHref\}/);
+    for (const route of ['meu-ciclo', 'mapa-magnetico']) {
+      assert.ok(home.includes("href: '/" + route + "'"));
+      assert.ok(header.includes("href: '/" + route + "'"));
+      assert.match(read('pages/' + route + '.astro'), /<ProductPreview product=/);
+    }
+  });
+
+  it('mantém as amostras fictícias sem envio, oferta ou preço', () => {
+    const preview = read('components/ProductPreview.astro');
+    assert.match(preview, /<LandingLayout preview/);
+    assert.match(preview, /Amostra fictícia/);
+    assert.doesNotMatch(preview, /<form|<input|checkout|R\$|teste-bloqueio|fetch\(/i);
+  });
+});

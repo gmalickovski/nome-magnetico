@@ -24,7 +24,7 @@ export interface PdfFlipSceneProps {
 
 /** Páginas reais dos PDFs de exemplo (scripts/generate-landing-pdf-previews.mts). */
 const REAL_PDF_NAMES: Record<MockupTheme, string> = {
-  social: 'Aléxandra M. Vale · Relatório Nome Social',
+  social: 'Aléxandra M. Vale · Relatório Meu nome atual',
   artistico: 'Luna Vale · Relatório Nome Artístico',
   bebe: 'Ingrid Silva · Manual para os pais',
 };

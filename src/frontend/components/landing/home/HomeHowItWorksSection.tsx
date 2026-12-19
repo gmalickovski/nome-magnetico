@@ -58,7 +58,7 @@ function PdfExample() {
     <figure className="nm-how-frame">
       <figcaption className="mb-3 font-cinzel font-bold text-gold">Página de resumo do relatório</figcaption>
       <img src="/landing/pdf/social-2.webp" width={909} height={1286} loading="lazy" decoding="async"
-        alt="Página de resumo do relatório de exemplo do Nome Social: nota, bloqueios e os 5 números antes e depois"
+        alt="Página de resumo do relatório de exemplo do Meu nome atual: nota, bloqueios e os 5 números antes e depois"
         className="mx-auto block h-auto w-full max-w-[420px] rounded-lg" />
     </figure>
   );
