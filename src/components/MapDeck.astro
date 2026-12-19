@@ -6,7 +6,7 @@ const topics = [
   { id: 'now', name: 'Seu momento', color: '#60A5FA', question: 'O que a sua trajetória revela sobre as prioridades de hoje?' },
 ];
 ---
-<map-deck role="region" aria-label="Temas do Mapa Magnético" aria-roledescription="carrossel">
+<map-deck role="region" aria-label="Temas do Mapa Magnético" aria-roledescription="pilha de cartas">
   <div class="stack">
     {topics.map(({id, name, color, question}, i) => (
       <article style={{'--tone': color}} data-depth={i} aria-hidden={i !== 0}>
@@ -70,7 +70,7 @@ const topics = [
     </span>
     <button type="button" aria-label="Próxima carta">→</button>
   </div>
-  <p class="hint">Arraste para explorar os temas</p>
+  <p class="hint">Arraste para a direita para avançar ou para a esquerda para voltar.</p>
 </map-deck>
 
 <script>
@@ -84,55 +84,54 @@ const topics = [
       let index = 0;
       let drag: PointerEvent | null = null;
       let busy = false;
-      let direction = 1;
-      const transform = (offset: number) =>
-        `translateX(${offset * 100}%) rotate(${-6 + offset * 12}deg)`;
-
-      // A carta de baixo depende do sentido do gesto, inclusive na volta.
-      function order(direction: number) {
-        cards.forEach((card, i) => {
-          const depth = ((i - index) * direction + cards.length) % cards.length;
-          card.dataset.depth = String(depth);
-          card.setAttribute('aria-hidden', String(depth !== 0));
-        });
-      }
-
-      function reveal(step: number) {
-        if (direction === step) return;
-        direction = step;
-        order(step);
-      }
-
-      async function move(step: number) {
-        if (busy || drag) return;
-        busy = true;
-        const top = cards[index];
-        reveal(step);
-        if (!reduced.matches) {
-          const exit = top.animate([
-            { transform: getComputedStyle(top).transform, opacity: 1 },
-            { transform: transform(-step * 1.05), opacity: 0 },
-          ], { duration: 240, easing: 'ease-out' });
-          await exit.finished;
-        }
-        top.style.removeProperty('transform');
-        index = (index + step + cards.length) % cards.length;
-        order(step);
-        if (!reduced.matches) {
-          cards[index].animate([{ transform: 'rotate(0deg)' }, { transform: transform(0) }],
-            { duration: 220, easing: 'ease-out' });
-        }
+      function updateControls() {
+        back.disabled = index === 0;
+        next.disabled = index === cards.length - 1;
         controls.querySelector('.count')!.textContent = String(index + 1);
         controls.querySelector('.sr-only')!.textContent = cards[index].querySelector('h2')!.textContent;
+      }
+
+      async function move(step: 1 | -1) {
+        const target = cards[index + step];
+        if (busy || drag || !target) return;
+        busy = true;
+        const top = cards[index];
+        const focused = document.activeElement;
+
+        // Só a carta retirada ou devolvida se move. O restante mantém a posição no grid.
+        if (step === 1) {
+          if (!reduced.matches) {
+            await top.animate([
+              { translate: top.style.translate || '0%', opacity: 1 },
+              { translate: '115% 5%', transform: 'rotate(9deg)', opacity: 0 },
+            ], { duration: 260, easing: 'cubic-bezier(.3,0,.7,.5)' }).finished;
+          }
+          top.style.visibility = 'hidden';
+          top.style.removeProperty('translate');
+        } else {
+          target.style.removeProperty('visibility');
+          if (!reduced.matches) {
+            await target.animate([
+              { translate: '-85% -3%', transform: 'rotate(-8deg)', opacity: 0 },
+              { translate: '0% 0%', transform: 'rotate(0deg)', opacity: 1 },
+            ], { duration: 180, easing: 'cubic-bezier(.2,.8,.25,1)' }).finished;
+          }
+        }
+        top.setAttribute('aria-hidden', 'true');
+        target.setAttribute('aria-hidden', 'false');
+        index += step;
+        updateControls();
+        if (focused === next && next.disabled) back.focus({ preventScroll: true });
+        if (focused === back && back.disabled) next.focus({ preventScroll: true });
         busy = false;
       }
 
       function reset() {
         const top = cards[index];
-        const from = top.style.transform;
-        top.style.removeProperty('transform');
+        const from = top.style.translate;
+        top.style.removeProperty('translate');
         if (from && !reduced.matches) {
-          top.animate([{ transform: from }, { transform: transform(0) }], { duration: 160, easing: 'ease-out' });
+          top.animate([{ translate: from }, { translate: '0%' }], { duration: 140, easing: 'ease-out' });
         }
         drag = null;
       }
@@ -144,18 +143,18 @@ const topics = [
         drag = event;
       };
       stack.onpointermove = event => {
-        if (!drag || event.pointerId !== drag.pointerId || reduced.matches) return;
+        if (!drag || event.pointerId !== drag.pointerId || reduced.matches || next.disabled) return;
         const dx = event.clientX - drag.clientX;
-        if (dx) reveal(dx < 0 ? 1 : -1);
-        cards[index].style.transform = transform(Math.max(-1, Math.min(1, dx / stack.clientWidth)));
+        cards[index].style.translate = dx > 0 ? Math.min(dx, stack.clientWidth) + 'px' : '';
       };
       stack.onpointerup = event => {
         if (!drag || event.pointerId !== drag.pointerId) return;
         const dx = event.clientX - drag.clientX;
         const dy = event.clientY - drag.clientY;
         if (Math.abs(dx) <= Math.max(stack.clientWidth * .16, Math.abs(dy))) return reset();
+        if (dx < 0) cards[index].style.removeProperty('translate');
         drag = null;
-        move(dx < 0 ? 1 : -1);
+        move(dx > 0 ? 1 : -1);
       };
       stack.onlostpointercapture = event => {
         if (event.pointerId === drag?.pointerId) reset();
@@ -168,6 +167,7 @@ const topics = [
           move(event.key === 'ArrowRight' ? 1 : -1);
         }
       };
+      updateControls();
       controls.hidden = false;
     }
   }
@@ -189,10 +189,10 @@ const topics = [
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     pointer-events: none;
   }
-  article[data-depth="0"] { z-index: 3; transform: rotate(-6deg); }
-  article[data-depth="1"] { z-index: 2; }
-  article[data-depth="2"] { z-index: 1; transform: rotate(5deg); }
-  article[data-depth="3"] { visibility: hidden; }
+  article[data-depth="0"] { z-index: 4; rotate: -6deg; }
+  article[data-depth="1"] { z-index: 3; rotate: 5deg; }
+  article[data-depth="2"] { z-index: 2; rotate: -2.5deg; }
+  article[data-depth="3"] { z-index: 1; rotate: 2deg; }
   .label { width: 100%; font: 600 .75rem Inter,sans-serif; letter-spacing: .16em; text-transform: uppercase; }
   .label::before {
     content: ''; display: block; height: 2px; margin-bottom: 6cqw;
@@ -200,11 +200,12 @@ const topics = [
   }
   svg { width: 72%; margin: 5cqw auto; }
   h2 { font-size: clamp(1.25rem,7.6cqw,1.8rem); color: #E5E7EB; }
-  .hint { margin-top: .5rem; font-size: .875rem; color: #ccc; }
+  .hint { text-wrap: balance; margin-top: .5rem; font-size: .875rem; color: #ccc; }
   .controls[hidden] + .hint { display: none; }
   article p { margin-top: .6rem; font-size: clamp(.875rem,4.5cqw,1rem); color: #ccc; text-wrap: balance; }
   .controls:not([hidden]) { display: flex; justify-content: center; align-items: center; gap: 1.25rem; font-variant-numeric: tabular-nums; }
   button { width: 44px; height: 44px; border: 1px solid #D4AF3777; border-radius: 50%; font-size: 1.4rem; }
-  button:hover { background: #D4AF371A; }
+  button:disabled { opacity: .4; cursor: default; }
+  button:enabled:hover { background: #D4AF371A; }
   button:focus-visible { outline: 2px solid #E8C84A; outline-offset: 4px; }
 </style>
