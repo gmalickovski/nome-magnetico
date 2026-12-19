@@ -2,7 +2,7 @@
 
 > Resumo operacional para agente no repositório (19/12/2026). **Fonte vigente: Notion.** Em conflito, vale o Notion.
 > - Arquitetura + handoff para o Cleiton: https://app.notion.com/p/43ae245f84b581c38a59d531c422188c
-> - Copy e blueprint detalhado seção por seção (Parte 2A): https://app.notion.com/p/43ae245f84b5817fb46eea74ecc3913c
+> - Copy e blueprint detalhado seção por seção (Parte 2A) e copy potente por seção com conceitos de hero da Home (Parte 2B): https://app.notion.com/p/43ae245f84b5817fb46eea74ecc3913c
 > - Design system mesclado, tokens e símbolos (seção 6A): https://app.notion.com/p/423e245f84b581df9664c5f2ae1d0759
 >
 > Estado: plano detalhado para implementação. Mapa Magnético, Meu Ciclo e Nome Magnético Pro ainda não estão implementados neste código; não descrever como disponíveis. Preços só os registrados: Harmonização R$ 98; Meu Ciclo R$ 24,90/mês é hipótese interna do piloto; Mapa e Pro em aberto. Metodologia é da Cláudia; item marcado **[decisão]** no Notion não se inventa.
