@@ -52,6 +52,7 @@ secretkey-*.tx
 !.agents/skills/
 .agents/skills/*
 !.agents/skills/slate/
+!.agents/skills/slate-codex/
 !.agents/skills/hallmark/
 !.agents/skills/impeccable/
 !.agents/skills/ponytail/
