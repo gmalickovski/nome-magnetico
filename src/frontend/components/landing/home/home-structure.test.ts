@@ -146,7 +146,7 @@ describe('DEV-512 · Vitrine pública', () => {
     assert.match(preview, /Amostra fictícia/);
     const deck = read('components/MapDeck.astro');
     assert.match(preview, /<MapDeck \/>/);
-    for (const topic of ['Padrões', 'Ciclos', 'Bloqueios', 'Seu momento']) {
+    for (const topic of ['Talento oculto', 'Ciclos de vida', 'Desafios', 'Missão']) {
       assert.ok(deck.includes(topic));
     }
     assert.doesNotMatch(preview + deck, /<form|<input|checkout|R\$|teste-bloqueio|fetch\(/i);

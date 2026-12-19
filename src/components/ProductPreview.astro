@@ -12,23 +12,24 @@ if (loggedIn) Astro.response.headers.set('Cache-Control', 'private, no-store');
 const name = cycle ? 'Meu Ciclo' : 'Mapa Magnético';
 const description = cycle
   ? 'Acompanhe seu ano, mês e dia pessoal. Uma leitura do seu momento para refletir sobre quando começar, esperar ou fechar um ciclo.'
-  : 'Um mapa cabalístico em PDF para entender seus padrões, ciclos e bloqueios e refletir sobre as escolhas que se repetem na sua vida.';
+  : 'A partir do seu nome completo e da sua data de nascimento, o Mapa Magnético reúne em um PDF uma leitura da sua personalidade, das suas aptidões profissionais e dos seus ciclos de vida.';
 const steps = cycle ? [
   ['Escolha o nome', 'Comece com o nome de nascimento ou acompanhe o nome harmonizado que já usa.'],
   ['Observe o mês', 'Veja o tema do ano e como ele se relaciona com as prioridades do mês.'],
   ['Consulte o dia', 'Explore os dias favoráveis e use a leitura como apoio para organizar a agenda.'],
 ] : [
-  ['Seu nome', 'A leitura começa com as letras do seu nome e os números que elas representam.'],
-  ['Sua história', 'A data de nascimento ajuda a situar seus ciclos e a observar padrões ao longo do tempo.'],
-  ['Seu retrato', 'A proposta é reunir a leitura em um PDF que você possa consultar no seu ritmo.'],
+  ['Talento oculto', 'Na primeira semana de uma colega, você criou um guia que a equipe inteira passou a usar. Talvez ensinar seja um talento que você já exerce sem perceber.'],
+  ['Ciclos de vida', 'Na fase de formação, você aprendia observando os outros. Agora, no ciclo produtivo, pode experimentar o outro lado dessa troca e orientar quem está começando.'],
+  ['Desafios e missão', 'Se ensinar dá sentido ao seu trabalho, como ajudar sem assumir as tarefas dos outros? Experimente mostrar o primeiro passo e deixar a pessoa tentar o próximo.'],
 ];
 const questions = cycle ? [
   ['Preciso ter harmonizado meu nome?', 'Você pode começar pelo nome de nascimento. Se já harmonizou, a proposta é acompanhar o nome que escolheu.'],
   ['Um dia favorável garante um bom resultado?', 'A leitura é simbólica. Considere também seus compromissos, suas prioridades e as circunstâncias de cada escolha.'],
   ['Já posso participar?', 'Meu Ciclo está em preparação para um piloto fechado. Ainda não há inscrições abertas.'],
 ] : [
+  ['Que outros assuntos aparecem no PDF?', 'A leitura da personalidade reúne Motivação, Impressão e Expressão. O mapa também aborda lições cármicas, harmonia conjugal, momentos decisivos, bloqueios no Triângulo da Vida e a linha do tempo dos arcanos.'],
   ['O mapa sugere um novo nome?', 'O mapa aprofunda a leitura do seu nome e da sua data de nascimento. Para comparar grafias ou criar um nome, conheça a Harmonização Magnética.'],
-  ['O mapa acompanha as mudanças de cada mês?', 'O mapa é uma leitura avulsa. Para acompanhar o ano, o mês e o dia pessoal, veja a prévia de Meu Ciclo.'],
+  ['Qual é a diferença entre o mapa e o Meu Ciclo?', 'O PDF traz o ano pessoal, os próximos 12 meses pessoais, um guia do dia pessoal e os dias favoráveis. O Meu Ciclo é um painel para acompanhar essas informações no dia a dia.'],
   ['Posso gerar meu PDF agora?', 'O Mapa Magnético ainda está em preparação. A amostra mostra como a leitura poderá ser organizada.'],
 ];
 ---
@@ -40,7 +41,7 @@ const questions = cycle ? [
         <p class="nm-eyebrow mb-5">{name} · Em breve</p>
         <h1 class="nm-h1">
           {cycle ? <>Nem todo <span>mês</span> pede a mesma coisa de você</> :
-            <>Conheça o retrato completo dos seus <span>números</span></>}
+            <>O que seus <span>números</span> dizem sobre você?</>}
         </h1>
         <p class="nm-body-lg mt-6 max-w-[50ch]">{description}</p>
         <a class="action mt-8 inline-flex min-h-12 items-center rounded-full px-7 py-3 font-semibold" href="#leitura">
@@ -76,7 +77,7 @@ const questions = cycle ? [
       </figure>
     </section>
     <section id="leitura" class="mx-auto max-w-6xl scroll-mt-24 border-y border-white/10 px-6 py-16">
-      <h2 class="nm-h2">{cycle ? 'Seu nome, acompanhado mês a mês' : 'Por que certas situações se repetem?'}</h2>
+      <h2 class="nm-h2">{cycle ? 'Seu nome, acompanhado mês a mês' : 'Um exemplo fictício de leitura'}</h2>
       <div class="mt-10 grid gap-8 md:grid-cols-3">
         {steps.map(([title, body], i) => (
           <div>
