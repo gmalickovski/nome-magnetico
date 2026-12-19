@@ -105,7 +105,7 @@ export function PdfFlipScene({
   // Folha A4 do exemplo, sem moldura de aparelho.
   const framelessContent = (
     <div className="flex flex-col items-center gap-4">
-      <div className="relative grid w-full max-w-[460px]">
+      <div className="relative grid w-full rounded-xl shadow-card max-w-[460px]">
         {[1, 2, 3, 4].map((n) => (
           <img
             key={`${activeTheme}-${n}`}
@@ -120,7 +120,7 @@ export function PdfFlipScene({
             height={1286}
             loading="lazy"
             decoding="async"
-            className={`col-start-1 row-start-1 w-full aspect-[595/842] rounded-xl bg-white object-cover ring-1 ring-white/10 shadow-card transition-opacity duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`col-start-1 row-start-1 w-full aspect-[595/842] rounded-xl bg-white object-cover ring-1 ring-white/10 transition-opacity duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
               n === activePage ? 'opacity-100' : 'opacity-0'
             }`}
           />

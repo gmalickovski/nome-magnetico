@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=Inter:wght@300;400;500;600;700;800&display=swap');
 
 @import './app-typography.css';
 @import './calendario-dias.css';
@@ -1161,46 +1161,41 @@
    - Não criar shadow-lg/xl/2xl/md nem shadow-[...] escura em card.
    - Brilho dourado de botão ou destaque não é sombra de card e fica no
      próprio componente.
-   - Duas camadas (uma curta e uma difusa) com spread negativo: sem halo
-     no topo e sem borda dura.
+   - Uma camada difusa por superfície, com deslocamento leve e spread negativo.
    ============================================= */
 
 :root {
-  --nm-card-shadow: 1px 2px 4px -1px rgba(0, 0, 0, 0.35), 4px 10px 22px -10px rgba(0, 0, 0, 0.55);
-  --nm-card-shadow-hover: 2px 4px 8px -2px rgba(0, 0, 0, 0.4), 6px 16px 30px -12px rgba(0, 0, 0, 0.6);
-  --nm-overlay-shadow: 2px 6px 12px -4px rgba(0, 0, 0, 0.45), 8px 24px 48px -16px rgba(0, 0, 0, 0.7);
-  --nm-sheet-shadow-up: 0 -6px 24px -10px rgba(0, 0, 0, 0.6);
-  --nm-sheet-shadow-left: -6px 0 24px -10px rgba(0, 0, 0, 0.6);
-  --nm-sheet-shadow-right: 6px 0 24px -10px rgba(0, 0, 0, 0.6);
+  --nm-shadow-ink: rgb(0 0 0 / 32%);
 }
 
-/* Blog no tema claro: mesmos tokens, com tinta mais leve para fundo claro. */
 [data-blog-theme="light"] {
-  --nm-card-shadow: 1px 2px 4px -1px rgba(28, 25, 23, 0.06), 4px 10px 22px -10px rgba(28, 25, 23, 0.12);
-  --nm-card-shadow-hover: 2px 4px 8px -2px rgba(28, 25, 23, 0.08), 6px 16px 30px -12px rgba(28, 25, 23, 0.16);
-  --nm-overlay-shadow: 2px 6px 12px -4px rgba(28, 25, 23, 0.08), 8px 24px 48px -16px rgba(28, 25, 23, 0.18);
-  --nm-sheet-shadow-up: 0 -6px 24px -10px rgba(28, 25, 23, 0.18);
+  --nm-shadow-ink: rgb(28 25 23 / 12%);
 }
 
-.nm-floating-card {
-  position: relative;
-  border-radius: 1rem;
-  background-color: #1c1c1c;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: var(--nm-card-shadow);
+:root,
+[data-blog-theme="light"] {
+  --nm-card-shadow: 3px 6px 16px -5px var(--nm-shadow-ink);
+  --nm-card-shadow-hover: 4px 8px 20px -5px var(--nm-shadow-ink);
+  --nm-overlay-shadow: 5px 10px 26px -6px var(--nm-shadow-ink);
+  --nm-sheet-shadow-up: 0 -5px 20px -6px var(--nm-shadow-ink);
+  --nm-sheet-shadow-left: -5px 0 20px -6px var(--nm-shadow-ink);
+  --nm-sheet-shadow-right: 5px 0 20px -6px var(--nm-shadow-ink);
 }
 
-/* Mesmo card, flutuando acima da página (popover, overlay). */
-.nm-floating-card--overlay {
-  box-shadow: var(--nm-overlay-shadow);
-}
-
+.nm-floating-card,
 .nm-floating-card-interactive {
   position: relative;
   border-radius: 1rem;
   background-color: #1c1c1c;
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: var(--nm-card-shadow);
+}
+
+.nm-floating-card--overlay {
+  box-shadow: var(--nm-overlay-shadow);
+}
+
+.nm-floating-card-interactive {
   transition:
     transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 300ms cubic-bezier(0.22, 1, 0.36, 1),

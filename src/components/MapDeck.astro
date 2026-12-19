@@ -187,10 +187,12 @@ const topics = [
   article {
     grid-area: 1 / 1; min-width: 0; padding: 8cqw 6cqw; border-radius: 14px;
     border: 1px solid color-mix(in srgb, var(--tone) 42%, transparent);
-    background: #1A1A1A; box-shadow: 0 12px 36px #0005;
+    background: #1A1A1A;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
     pointer-events: none;
   }
+  /* A última carta permanece no monte durante toda a navegação. */
+  article:last-child { box-shadow: var(--nm-card-shadow); }
   article[data-depth="0"] { z-index: 4; rotate: -6deg; }
   article[data-depth="1"] { z-index: 3; rotate: 5deg; }
   article[data-depth="2"] { z-index: 2; rotate: -2.5deg; }
@@ -198,7 +200,7 @@ const topics = [
   .label { width: 100%; font: 600 .75rem Inter,sans-serif; letter-spacing: .16em; text-transform: uppercase; }
   .label::before {
     content: ''; display: block; height: 2px; margin-bottom: 6cqw;
-    background: linear-gradient(90deg,#D4AF37,#A78BFA,#E879C6,#FB923C,#2DD4BF,#60A5FA);
+    background: var(--map-spectrum);
   }
   svg { width: 72%; margin: 5cqw auto; }
   h2 { font-size: clamp(1.25rem,7.6cqw,1.8rem); color: #E5E7EB; }

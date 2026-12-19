@@ -15,11 +15,11 @@ Toda sombra de card, overlay e painel lateral do Nome Magnético (site, blog, ap
 
 Em CSS puro ou `style=""`, use `var(--nm-card-shadow)` e os demais tokens. As classes `.nm-floating-card`, `.nm-floating-card-interactive`, `.nm-floating-tile` e `.nm-glossary-card` já usam os tokens. Para um popover com `.nm-floating-card`, some `.nm-floating-card--overlay`.
 
-## Valores
+## Direção e intensidade
 
-- Card: `1px 2px 4px -1px rgba(0,0,0,.35), 4px 10px 22px -10px rgba(0,0,0,.55)`. Duas camadas, uma curta e uma difusa, para baixo e um pouco à direita. O spread negativo tira o halo do topo e a borda dura.
-- Hover e overlay seguem a mesma forma, com mais deslocamento e desfoque.
-- No blog em tema claro (`[data-blog-theme="light"]`), os mesmos tokens são redefinidos com tinta mais leve. Não é preciso classe extra.
+Cada superfície projeta uma única sombra difusa para baixo e à direita. O deslocamento e o desfoque aumentam no hover e nos elementos flutuantes. Painéis fixos projetam a sombra para dentro da tela. O tema claro muda apenas a cor e a opacidade em `--nm-shadow-ink`.
+
+Em pilhas e transições entre páginas, aplique a sombra à base ou ao contêiner comum. Assim a intensidade permanece constante quando muda o número de itens visíveis.
 
 ## Regras
 

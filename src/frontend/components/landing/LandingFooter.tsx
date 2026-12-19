@@ -1,5 +1,7 @@
 import React from 'react';
 
+const footerLink = 'text-brand-text-secondary hover:text-gray-300 text-sm transition-colors';
+
 export function LandingFooter() {
   return (
     <footer className="bg-[#0a0a0a] border-t border-white/5 py-12 md:py-16 blog-footer">
@@ -19,10 +21,10 @@ export function LandingFooter() {
           <div>
             <p className="font-inter text-sm font-semibold text-[#E5E2E1] mb-4">Produto</p>
             <ul className="space-y-2">
-              <li><a href="/nome-social" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Meu nome atual</a></li>
-              <li><a href="/nome-artistico" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Nome Artístico</a></li>
-              <li><a href="/nome-bebe" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Nome do Bebê</a></li>
-              <li><a href="/precos" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Preços</a></li>
+              <li><a href="/nome-social" className={footerLink}>Meu nome atual</a></li>
+              <li><a href="/nome-artistico" className={footerLink}>Nome Artístico</a></li>
+              <li><a href="/nome-bebe" className={footerLink}>Nome do Bebê</a></li>
+              <li><a href="/precos" className={footerLink}>Preços</a></li>
             </ul>
           </div>
 
@@ -30,13 +32,13 @@ export function LandingFooter() {
           <div>
             <p className="font-inter text-sm font-semibold text-[#E5E2E1] mb-4">Ferramentas</p>
             <ul className="space-y-2">
-              <li><a href="/analise-gratuita" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Análise Gratuita</a></li>
-              <li><a href="/como-funciona-o-score" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Como calculamos a nota</a></li>
-              <li><a href="/perguntas-frequentes" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Perguntas Frequentes</a></li>
-              <li><a href="/blog" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Blog</a></li>
-              <li><a href="/glossario" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Glossário</a></li>
-              <li><a href="/suporte" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Suporte</a></li>
-              <li><a href="/auth/login" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Entrar</a></li>
+              <li><a href="/analise-gratuita" className={footerLink}>Análise Gratuita</a></li>
+              <li><a href="/como-funciona-o-score" className={footerLink}>Como calculamos a nota</a></li>
+              <li><a href="/perguntas-frequentes" className={footerLink}>Perguntas Frequentes</a></li>
+              <li><a href="/blog" className={footerLink}>Blog</a></li>
+              <li><a href="/glossario" className={footerLink}>Glossário</a></li>
+              <li><a href="/suporte" className={footerLink}>Suporte</a></li>
+              <li><a href="/auth/login" className={footerLink}>Entrar</a></li>
             </ul>
           </div>
 
@@ -44,24 +46,24 @@ export function LandingFooter() {
           <div>
             <p className="font-inter text-sm font-semibold text-[#E5E2E1] mb-4">Institucional</p>
             <ul className="space-y-2">
-              <li><a href="/sobre" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Sobre Nós</a></li>
-              <li><a href="/privacidade" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Política de Privacidade</a></li>
-              <li><a href="/termos" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Termos de Uso</a></li>
-              <li><a href="/reembolso" className="text-gray-500 hover:text-gray-300 text-sm transition-colors">Política de Reembolso</a></li>
+              <li><a href="/sobre" className={footerLink}>Sobre Nós</a></li>
+              <li><a href="/privacidade" className={footerLink}>Política de Privacidade</a></li>
+              <li><a href="/termos" className={footerLink}>Termos de Uso</a></li>
+              <li><a href="/reembolso" className={footerLink}>Política de Reembolso</a></li>
             </ul>
           </div>
         </div>
 
         <div className="border-t border-white/5 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="text-center md:text-left">
-            <p className="nm-caption">
+            <p className="nm-caption text-brand-text-secondary">
               &copy;{' '}{new Date().getFullYear()}{' '}Nome Magnético. Todos os direitos reservados.
             </p>
-            <p className="nm-caption mt-1">
+            <p className="nm-caption text-brand-text-secondary mt-1">
               Nome Magnético é um produto Studio MLK · CNPJ 63.865.049/0001-27
             </p>
           </div>
-          <p className="nm-caption">
+          <p className="nm-caption text-brand-text-secondary">
             Numerologia cabalística para fins educacionais e de autoconhecimento.
           </p>
         </div>
