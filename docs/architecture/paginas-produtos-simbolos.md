@@ -34,7 +34,9 @@ SVG de linha fina, formas simples, funciona em 20–24px (dock/selo), card e her
 - **Meu Ciclo:** anel aberto com seta de retorno e pontos de ano/mês/dia, roxo `#A78BFA`/`#7C3AED`. Aprovado por Guilherme em 19/12/2026.
 - **Harmonização Magnética:** assinatura que se escreve terminando em ponto dourado `#D4AF37`. Aprovado por Guilherme em 19/12/2026.
 - **Nome Magnético Pro:** bússola profissional sóbria, petróleo `#2A9D8F` aprovado por Guilherme em 19/12/2026. Aprovado por Guilherme em 19/12/2026.
-- **Análise gratuita:** primeiro ponto da onda, dourado claro `#E8C84A`. Aprovado por Guilherme em 19/12/2026.
+- **Análise gratuita:** sem logo (decisão de Guilherme, 19/12/2026).
+
+**Regra de aplicação (19/12/2026):** cada produto é identificado pelo seu logo onde o produto aparece — página, card, dock, post e peça. Cor do produto sobre fundo escuro; dourado monocromático na Home e uso neutro; preto (`#111111`) sobre fundo claro; branco (`#FFFFFF`) só onde a aplicação pedir. Análise gratuita sem logo. O logo geral do Nome Magnético continua sendo o oficial da marca e não é substituído pelos símbolos. SVGs finais (cor, dourado, preto e branco por produto + logo oficial completo recolorido) em `docs/assets/logos-produtos/`; regra completa no `DESIGN.md` seção 8 e desenho técnico na seção 6A do design system no Notion.
 
 ## Blueprint resumido (detalhe na Parte 2A do Notion)
 

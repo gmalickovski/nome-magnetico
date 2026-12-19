@@ -6,11 +6,19 @@ Padrão comum: traço fino consistente, caixa 64×64 (`viewBox="0 0 64 64"`), po
 
 | Produto | Símbolo | Cor de destaque | Arquivos |
 |---|---|---|---|
-| Harmonização Magnética | Assinatura cursiva dourada sobre linha-base, com ponto dourado claro | Dourado `#D4AF37` | `harmonizacao.svg`, `harmonizacao-dourado.svg` |
-| Mapa Magnético | Linha ondulada vibracional com cinco nós multicoloridos por área (`#A78BFA`, `#E879C6`, `#2DD4BF`, `#FB923C` sobre a linha dourada) | Multicolorido sobre dourado | `mapa.svg`, `mapa-dourado.svg` |
-| Meu Ciclo | Anel aberto com seta; a linha engrossa gradualmente até a seta; pontos ano/mês/dia | Roxo `#A78BFA` | `meu-ciclo.svg`, `meu-ciclo-dourado.svg` |
-| Nome Magnético Pro | Bússola de aro único, circulozinhos cardeais junto à borda (norte dourado), agulha losango | Petróleo `#2A9D8F` | `pro.svg`, `pro-dourado.svg` |
+| Harmonização Magnética | Assinatura cursiva dourada sobre linha-base, com ponto dourado claro | Dourado `#D4AF37` | `harmonizacao.svg` + variantes |
+| Mapa Magnético | Linha ondulada vibracional com cinco nós multicoloridos por área (`#A78BFA`, `#E879C6`, `#2DD4BF`, `#FB923C` sobre a linha dourada) | Multicolorido sobre dourado | `mapa.svg` + variantes |
+| Meu Ciclo | Anel aberto com seta; a linha engrossa gradualmente até a seta; pontos ano/mês/dia | Roxo `#A78BFA` | `meu-ciclo.svg` + variantes |
+| Nome Magnético Pro | Bússola de aro único, circulozinhos cardeais junto à borda (norte dourado), agulha losango | Petróleo `#2A9D8F` | `pro.svg` + variantes |
 
-Cada produto tem duas versões: `<produto>.svg` na cor do produto e `<produto>-dourado.svg` dourada monocromática (`#D4AF37`), para Home/uso neutro. Na Harmonização, cuja cor já é o dourado, as duas versões são idênticas.
+Cada produto tem quatro versões: `<produto>.svg` na cor do produto, `<produto>-dourado.svg` dourada monocromática (`#D4AF37`), `<produto>-preto.svg` preta (`#111111`) e `<produto>-branco.svg` branca (`#FFFFFF`). Na Harmonização, cuja cor já é o dourado, a versão em cor e a dourada são idênticas.
 
-O pacote completo de PNGs (transparente, fundo escuro e dourado, em vários tamanhos) fica fora do repositório, com Guilherme; aqui ficam só os SVGs-fonte.
+## Logo oficial completo
+
+`nome-magnetico-dourado.svg`, `nome-magnetico-preto.svg` e `nome-magnetico-branco.svg` — logo oficial completo (monograma + escrita), recolorido a partir do arquivo oficial existente, sem redesenho. Continua sendo o logo oficial da marca; os símbolos de produto não o substituem.
+
+## Regra de aplicação
+
+Cada produto é identificado pelo seu logo onde o produto aparece: página, card, dock, post e peça. Cor do produto sobre fundo escuro; dourado monocromático na Home e uso neutro; preto sobre fundo claro; branco só onde a aplicação pedir. Análise gratuita sem logo.
+
+O pacote completo de PNGs (transparente, fundo escuro/claro, dourado, preto e branco, em vários tamanhos) fica fora do repositório, com Guilherme; aqui ficam só os SVGs-fonte.

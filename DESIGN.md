@@ -170,6 +170,7 @@ Thin-line SVG symbols, one per product, never replacing the official N+M logo. P
 - **Meu Ciclo:** open ring with return arrow and year/month/day dots, purple. Approved by Guilherme 19/12/2026.
 - **Harmonização Magnética:** signature drawing itself, ending in a gold dot. Approved by Guilherme 19/12/2026.
 - **Nome Magnético Pro:** sober professional compass, petrol approved. Approved by Guilherme 19/12/2026.
-- **Análise gratuita:** first point of the wave, light gold. Approved by Guilherme 19/12/2026.
+- **Análise gratuita:** no logo (Guilherme's decision, 19/12/2026).
 - **Home rule:** the Home is the parent-brand page — gold on dark, without many differentiated color elements. Each product's color appears only contained inside its section/card (symbol, badge, detail, button); the strong product color lives on its landing page.
-- **Final SVG assets:** the approved product symbols live in `docs/assets/logos-produtos/` (product-color and gold-monochrome variants, with a README describing each symbol). The full PNG package stays outside the repo.
+- **Application rule (19/12/2026):** each product is identified by its own logo wherever the product appears — page, card, dock, post and piece. Use the product-color version on dark backgrounds, gold monochrome on the Home and neutral uses, black (`#111111`) on light backgrounds, and white (`#FFFFFF`) only where the application calls for it. Análise gratuita has no logo. The general Nome Magnético logo remains the official brand logo and is never replaced by the product symbols.
+- **Final SVG assets:** the approved product symbols live in `docs/assets/logos-produtos/` (product-color, gold-monochrome, black and white variants per product, plus the official full logo recolored in gold/black/white as `nome-magnetico-*.svg`, with a README describing each symbol and the application rule). The full PNG package stays outside the repo.

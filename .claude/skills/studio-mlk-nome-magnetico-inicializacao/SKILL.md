@@ -34,7 +34,7 @@ Antes de produzir, **analise a cor do produto em questão** e aplique assim: o d
 
 Paleta resumida (extensão proposta em 18/12/2026, aguardando aprovação de Guilherme/Cláudia nos pontos pendentes do design system):
 
-- **Base:** #111111 fundo, #1A1A1A card, #131313 superfície profunda, dourado #D4AF37 (claro #E8C84A, escuro #B8960E), texto #E5E7EB / #A0A0A0, sucesso #10B981, erro #FF6B6B. Vermelho antigo #923733 proibido; branco puro no logo proibido.
+- **Base:** #111111 fundo, #1A1A1A card, #131313 superfície profunda, dourado #D4AF37 (claro #E8C84A, escuro #B8960E), texto #E5E7EB / #A0A0A0, sucesso #10B981, erro #FF6B6B. Vermelho antigo #923733 proibido; branco puro no logo só na variante branca aprovada, onde a aplicação pedir.
 - **Harmonização Magnética:** dourado #D4AF37, profundo #2A2110, botão dourado com texto #111111. Caminhos sem cores próprias concorrentes.
 - **Meu Ciclo:** roxo #A78BFA, botão/gradiente #7C3AED → #A78BFA, profundo #2A1B4A. Família roxa harmonizada com o roxo já existente #C084FC (destaque espiritual pontual fora do ciclo) — não criar roxo concorrente.
 - **Mapa Magnético:** multicolorido controlado por área sobre base escura (dourado, roxo, magenta #E879C6, coral #FB923C, turquesa #2DD4BF, azul #60A5FA, verde #4ADE80); correspondência cor × área é proposta para a Cláudia fechar. Headline e CTA continuam dourados.
@@ -42,7 +42,9 @@ Paleta resumida (extensão proposta em 18/12/2026, aguardando aprovação de Gui
 - **Análise gratuita:** dourado claro #E8C84A, profundo #2A2110.
 
 Confira o checklist rápido no fim do design system antes de entregar qualquer peça ou página.
-Símbolos por produto e estrutura de páginas (19/12/2026): Mapa = linha ondulada vibracional com nós (decisão de Guilherme); Meu Ciclo = anel com seta roxo; Harmonização = assinatura dourada; Pro = bússola petróleo; análise gratuita = primeiro ponto da onda (propostas). Home é marca-mãe dourado/escuro, cor de produto só contida no card/seção dele; Harmonização é página única com âncoras dos caminhos. Blueprint/dashboards/cards na Parte 2A do documento de copy/visual, desenho dos símbolos na seção 6A do design system e handoff na página de arquitetura do Notion; resumo no repo em `docs/architecture/paginas-produtos-simbolos.md`.
+Símbolos por produto e estrutura de páginas (19/12/2026): Mapa = linha ondulada vibracional com nós (decisão de Guilherme); Meu Ciclo = anel com seta roxo; Harmonização = assinatura dourada; Pro = bússola petróleo; análise gratuita sem logo. Home é marca-mãe dourado/escuro, cor de produto só contida no card/seção dele; Harmonização é página única com âncoras dos caminhos. Blueprint/dashboards/cards na Parte 2A do documento de copy/visual, desenho dos símbolos na seção 6A do design system e handoff na página de arquitetura do Notion; resumo no repo em `docs/architecture/paginas-produtos-simbolos.md`.
+
+**Logo do produto (regra de aplicação, 19/12/2026):** ao produzir página, card, dock, post ou peça de um produto, use o logo daquele produto — cor do produto sobre fundo escuro, dourado monocromático na Home/uso neutro, preto sobre fundo claro, branco só onde a aplicação pedir; análise gratuita sem logo; o logo geral continua o oficial. SVGs finais em `docs/assets/logos-produtos/` (README da pasta descreve cada símbolo); regra completa no `DESIGN.md` seção 8 e desenho técnico na seção 6A do design system no Notion.
 
 
 ## 2. O produto, em resumo
