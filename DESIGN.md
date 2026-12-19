@@ -172,3 +172,4 @@ Thin-line SVG symbols, one per product, never replacing the official N+M logo. P
 - **Nome Magnético Pro:** sober professional compass, petrol approved. Approved by Guilherme 19/12/2026.
 - **Análise gratuita:** first point of the wave, light gold. Approved by Guilherme 19/12/2026.
 - **Home rule:** the Home is the parent-brand page — gold on dark, without many differentiated color elements. Each product's color appears only contained inside its section/card (symbol, badge, detail, button); the strong product color lives on its landing page.
+- **Final SVG assets:** the approved product symbols live in `docs/assets/logos-produtos/` (product-color and gold-monochrome variants, with a README describing each symbol). The full PNG package stays outside the repo.
