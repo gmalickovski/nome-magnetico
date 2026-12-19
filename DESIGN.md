@@ -148,7 +148,7 @@ We reject the drop-shadows of 2014. Elevation in this system is achieved through
 
 ---
 
-## 7. Product Color Extension (18/12/2026, proposal)
+## 7. Product Color Extension (18/12/2026; approved by Guilherme 19/12/2026)
 
 The Celestial Alchemist base above stays canonical: dark base, gold primary, purple secondary, Cinzel + Inter, official logo, breathing room, pill buttons. Product color is an accent layer only — keyword, badge, icon, short gradient, soft card tint — never a full page background or body text color.
 
@@ -157,18 +157,18 @@ The Celestial Alchemist base above stays canonical: dark base, gold primary, pur
 | Harmonização Magnética | `#D4AF37` gold | `#2A2110` | Brand signature; paths share it |
 | Meu Ciclo | `#A78BFA`, gradient `#7C3AED → #A78BFA` | `#2A1B4A` | VibraWeb purple heritage, harmonized with Mystical Purple above |
 | Mapa Magnético | Multicolor by life area: gold, purple, magenta `#E879C6`, coral `#FB923C`, turquoise `#2DD4BF`, blue `#60A5FA`, green `#4ADE80` | dark base | Area-to-color mapping pending Cláudia; headline and CTA stay gold |
-| Nome Magnético Pro | Petrol `#2A9D8F`, button `#0F766E` | `#12312E` | Sober B2B; graphite alternative pending decision |
+| Nome Magnético Pro | Petrol `#2A9D8F`, button `#0F766E` | `#12312E` | Sober B2B; petrol approved by Guilherme 19/12/2026 |
 | Análise gratuita | Light gold `#E8C84A` | `#2A2110` | Entry point |
 
-Suggested code tokens (proposal): `--nm-base`, `--nm-gold`, `--produto-harmonizacao`, `--produto-ciclo`, `--produto-mapa-*`, `--produto-pro`. Full merged design system, components, examples and agent checklist: Notion, linked from `AGENTS.md`. Copy per page/section: "Copy e direção visual das páginas" in Notion.
+Suggested code tokens: `--nm-base`, `--nm-gold`, `--produto-harmonizacao`, `--produto-ciclo`, `--produto-mapa-*`, `--produto-pro`. Full merged design system, components, examples and agent checklist: Notion, linked from `AGENTS.md`. Copy per page/section: "Copy e direção visual das páginas" in Notion.
 
-## 8. Product Symbols & Home Rule (19/12/2026)
+## 8. Product Symbols & Home Rule (19/12/2026; approved by Guilherme 19/12/2026)
 
 Thin-line SVG symbols, one per product, never replacing the official N+M logo. Product color/symbol is an accent only — never a full page background. Subtle animation with a complete static state for reduced motion/mobile/PDF. Full drawing spec: merged design system in Notion, section 6A; page blueprint: `docs/architecture/paginas-produtos-simbolos.md`.
 
 - **Mapa Magnético:** vibrational wavy line as a timeline/process, with chapter nodes; multicolor-by-area variant and vertical wave spine for the chapters section. Guilherme's decision, already implemented by him on the page being built.
-- **Meu Ciclo:** open ring with return arrow and year/month/day dots, purple. Proposal.
-- **Harmonização Magnética:** signature drawing itself, ending in a gold dot. Proposal.
-- **Nome Magnético Pro:** sober professional compass, petrol proposed vs graphite. Proposal.
-- **Análise gratuita:** first point of the wave, light gold. Proposal.
+- **Meu Ciclo:** open ring with return arrow and year/month/day dots, purple. Approved by Guilherme 19/12/2026.
+- **Harmonização Magnética:** signature drawing itself, ending in a gold dot. Approved by Guilherme 19/12/2026.
+- **Nome Magnético Pro:** sober professional compass, petrol approved. Approved by Guilherme 19/12/2026.
+- **Análise gratuita:** first point of the wave, light gold. Approved by Guilherme 19/12/2026.
 - **Home rule:** the Home is the parent-brand page — gold on dark, without many differentiated color elements. Each product's color appears only contained inside its section/card (symbol, badge, detail, button); the strong product color lives on its landing page.

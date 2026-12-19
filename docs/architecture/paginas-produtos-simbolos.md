@@ -5,6 +5,8 @@
 > - Copy e blueprint detalhado seção por seção (Parte 2A) e copy potente por seção com conceitos de hero da Home (Parte 2B): https://app.notion.com/p/43ae245f84b5817fb46eea74ecc3913c
 > - Design system mesclado, tokens e símbolos (seção 6A): https://app.notion.com/p/423e245f84b581df9664c5f2ae1d0759
 >
+> **APROVADO por Guilherme em 19/12/2026:** copy da Parte 2B do Notion, conceito recomendado do hero da Home ("o nome vira número, o número vira caminho"), desenhos dos símbolos por produto, cor do Pro petróleo `#2A9D8F` e rotas/estrutura de páginas. Pendentes só: metodologia da Cláudia e preços em aberto (Mapa/Pro; Meu Ciclo hipótese do piloto).
+>
 > Estado: plano detalhado para implementação. Mapa Magnético, Meu Ciclo e Nome Magnético Pro ainda não estão implementados neste código; não descrever como disponíveis. Preços só os registrados: Harmonização R$ 98; Meu Ciclo R$ 24,90/mês é hipótese interna do piloto; Mapa e Pro em aberto. Metodologia é da Cláudia; item marcado **[decisão]** no Notion não se inventa.
 
 ## Estrutura fechada de páginas e rotas
@@ -29,10 +31,10 @@ Menu: Início · Produtos ▾ (Harmonização, Mapa, Meu Ciclo, Pro) · Blog · 
 SVG de linha fina, formas simples, funciona em 20–24px (dock/selo), card e hero. Símbolo não substitui o logo oficial N+M. Animação sutil com estado parado para `prefers-reduced-motion`/mobile/PDF.
 
 - **Mapa Magnético:** linha ondulada vibracional como linha do tempo/processo, nós dos capítulos, variação multicolorida por área e onda vertical como espinha da seção de capítulos. Decisão de Guilherme, já implementada por ele na página em montagem.
-- **Meu Ciclo:** anel aberto com seta de retorno e pontos de ano/mês/dia, roxo `#A78BFA`/`#7C3AED`. Proposta de desenho final.
-- **Harmonização Magnética:** assinatura que se escreve terminando em ponto dourado `#D4AF37`. Proposta.
-- **Nome Magnético Pro:** bússola profissional sóbria, petróleo `#2A9D8F` proposto contra grafite. Proposta.
-- **Análise gratuita:** primeiro ponto da onda, dourado claro `#E8C84A`. Proposta.
+- **Meu Ciclo:** anel aberto com seta de retorno e pontos de ano/mês/dia, roxo `#A78BFA`/`#7C3AED`. Aprovado por Guilherme em 19/12/2026.
+- **Harmonização Magnética:** assinatura que se escreve terminando em ponto dourado `#D4AF37`. Aprovado por Guilherme em 19/12/2026.
+- **Nome Magnético Pro:** bússola profissional sóbria, petróleo `#2A9D8F` aprovado por Guilherme em 19/12/2026. Aprovado por Guilherme em 19/12/2026.
+- **Análise gratuita:** primeiro ponto da onda, dourado claro `#E8C84A`. Aprovado por Guilherme em 19/12/2026.
 
 ## Blueprint resumido (detalhe na Parte 2A do Notion)
 
