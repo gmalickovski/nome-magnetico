@@ -42,6 +42,8 @@ Paleta resumida (extensão proposta em 18/12/2026, aguardando aprovação de Gui
 - **Análise gratuita:** dourado claro #E8C84A, profundo #2A2110.
 
 Confira o checklist rápido no fim do design system antes de entregar qualquer peça ou página.
+Símbolos por produto e estrutura de páginas (19/12/2026): Mapa = linha ondulada vibracional com nós (decisão de Guilherme); Meu Ciclo = anel com seta roxo; Harmonização = assinatura dourada; Pro = bússola petróleo; análise gratuita = primeiro ponto da onda (propostas). Home é marca-mãe dourado/escuro, cor de produto só contida no card/seção dele; Harmonização é página única com âncoras dos caminhos. Blueprint/dashboards/cards na Parte 2A do documento de copy/visual, desenho dos símbolos na seção 6A do design system e handoff na página de arquitetura do Notion; resumo no repo em `docs/architecture/paginas-produtos-simbolos.md`.
+
 
 ## 2. O produto, em resumo
 

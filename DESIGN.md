@@ -161,3 +161,14 @@ The Celestial Alchemist base above stays canonical: dark base, gold primary, pur
 | Análise gratuita | Light gold `#E8C84A` | `#2A2110` | Entry point |
 
 Suggested code tokens (proposal): `--nm-base`, `--nm-gold`, `--produto-harmonizacao`, `--produto-ciclo`, `--produto-mapa-*`, `--produto-pro`. Full merged design system, components, examples and agent checklist: Notion, linked from `AGENTS.md`. Copy per page/section: "Copy e direção visual das páginas" in Notion.
+
+## 8. Product Symbols & Home Rule (19/12/2026)
+
+Thin-line SVG symbols, one per product, never replacing the official N+M logo. Product color/symbol is an accent only — never a full page background. Subtle animation with a complete static state for reduced motion/mobile/PDF. Full drawing spec: merged design system in Notion, section 6A; page blueprint: `docs/architecture/paginas-produtos-simbolos.md`.
+
+- **Mapa Magnético:** vibrational wavy line as a timeline/process, with chapter nodes; multicolor-by-area variant and vertical wave spine for the chapters section. Guilherme's decision, already implemented by him on the page being built.
+- **Meu Ciclo:** open ring with return arrow and year/month/day dots, purple. Proposal.
+- **Harmonização Magnética:** signature drawing itself, ending in a gold dot. Proposal.
+- **Nome Magnético Pro:** sober professional compass, petrol proposed vs graphite. Proposal.
+- **Análise gratuita:** first point of the wave, light gold. Proposal.
+- **Home rule:** the Home is the parent-brand page — gold on dark, without many differentiated color elements. Each product's color appears only contained inside its section/card (symbol, badge, detail, button); the strong product color lives on its landing page.
