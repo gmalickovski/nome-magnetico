@@ -126,6 +126,7 @@ React island → fetch /api/* → Astro API route → src/backend/* → Supabase
 | [`.agents/workflows/`](.agents/workflows/) | Workflows criar-* , Stripe, docs |
 | [`.claude/commands/`](.claude/commands/) | Comandos Claude espelhados |
 | [Skill de inicialização](.agents/skills/studio-mlk-nome-magnetico-inicializacao/SKILL.md) | Abertura de sessão do Nome Magnético (idêntica em `.claude/skills/`) |
+| [Skills externas adotadas](docs/skills-externas.md) | Hallmark, Ponytail, subconjunto Matt Pocock e security-audit (Cloudflare) vendorizadas em `.agents/skills/` = `.claude/skills/`; mapa de uso na seção 7 da skill de inicialização |
 
 
 ## Cursor Cloud specific instructions
