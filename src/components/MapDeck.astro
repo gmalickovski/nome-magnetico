@@ -98,23 +98,30 @@ const topics = [
         const top = cards[index];
         const focused = document.activeElement;
 
-        // Só a carta retirada ou devolvida se move. O restante mantém a posição no grid.
+        // A caixa já inclui a inclinação da carta e o deslocamento feito pelo dedo.
         if (step === 1) {
           if (!reduced.matches) {
-            await top.animate([
-              { translate: top.style.translate || '0%', opacity: 1 },
-              { translate: '115% 5%', transform: 'rotate(9deg)', opacity: 0 },
-            ], { duration: 260, easing: 'cubic-bezier(.3,0,.7,.5)' }).finished;
+            const start = parseFloat(top.style.translate) || 0;
+            const remaining = document.documentElement.clientWidth - top.getBoundingClientRect().left;
+            const exit = top.animate([
+              { translate: start + 'px' },
+              { translate: (start + remaining) + 'px' },
+            ], { duration: 260, easing: 'ease-in', fill: 'forwards' });
+            await exit.finished;
+            top.style.visibility = 'hidden';
+            exit.cancel();
+          } else {
+            top.style.visibility = 'hidden';
           }
-          top.style.visibility = 'hidden';
           top.style.removeProperty('translate');
         } else {
+          const start = -target.getBoundingClientRect().right;
           target.style.removeProperty('visibility');
           if (!reduced.matches) {
             await target.animate([
-              { translate: '-85% -3%', transform: 'rotate(-8deg)', opacity: 0 },
-              { translate: '0% 0%', transform: 'rotate(0deg)', opacity: 1 },
-            ], { duration: 180, easing: 'cubic-bezier(.2,.8,.25,1)' }).finished;
+              { translate: start + 'px' },
+              { translate: '0px' },
+            ], { duration: 180, easing: 'ease-out' }).finished;
           }
         }
         top.setAttribute('aria-hidden', 'true');
@@ -127,12 +134,7 @@ const topics = [
       }
 
       function reset() {
-        const top = cards[index];
-        const from = top.style.translate;
-        top.style.removeProperty('translate');
-        if (from && !reduced.matches) {
-          top.animate([{ translate: from }, { translate: '0%' }], { duration: 140, easing: 'ease-out' });
-        }
+        cards[index].style.removeProperty('translate');
         drag = null;
       }
 
