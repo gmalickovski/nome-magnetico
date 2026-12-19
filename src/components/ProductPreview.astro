@@ -6,6 +6,7 @@ import { LandingFooter } from '../frontend/components/landing/LandingFooter';
 
 interface Props { product: 'ciclo' | 'mapa' }
 const cycle = Astro.props.product === 'ciclo';
+const reveal = cycle ? undefined : 'animate-on-scroll';
 const loggedIn = !!Astro.locals.user;
 if (loggedIn) Astro.response.headers.set('Cache-Control', 'private, no-store');
 
@@ -87,8 +88,17 @@ const questions = cycle ? [
         <figcaption class="mt-6 text-center text-sm text-neutral-300">{cycle ? 'Amostra fictícia do painel' : 'Amostra fictícia dos temas do mapa'}</figcaption>
       </figure>
     </section>
+    {!cycle && (
+      <div class="map-wave" aria-hidden="true">
+        <svg viewBox="0 0 1440 80" preserveAspectRatio="none" fill="none" stroke="currentColor">
+          <path d="M0 40 C360 80 1080 0 1440 40" />
+          <path d="M0 40 C360 -8 1080 88 1440 40" />
+          <path d="M0 40 C360 110 1080 -30 1440 40" />
+        </svg>
+      </div>
+    )}
     <section id="leitura" class="mx-auto grid max-w-6xl scroll-mt-20 gap-8 border-y border-white/10 px-6 py-16 lg:grid-cols-[2fr_3fr] lg:gap-20 lg:py-24">
-      <div>
+      <div class={reveal}>
         <h2 class="nm-h2">{cycle ? <>É hora de começar, esperar ou <span>concluir</span>?</> : <>Por que certos <span>padrões</span> se repetem?</>}</h2>
         <p class="nm-body-lg mt-5 max-w-[44ch]">{cycle
           ? 'Se você quer acompanhar seu momento ao longo do tempo, use o painel para comparar o tema do ano com as prioridades deste mês.'
@@ -96,7 +106,7 @@ const questions = cycle ? [
       </div>
       <dl class="divide-y divide-white/10" aria-label={cycle ? 'O que você acompanha' : 'O que o mapa contém'}>
         {topics.map(([title, body]) => (
-          <div class="py-6 first:pt-0 last:pb-0">
+          <div class:list={["py-6 first:pt-0 last:pb-0", reveal]}>
             <dt class="nm-h4 mb-2">{title}</dt>
             <dd class="nm-body">{body}</dd>
           </div>
@@ -108,7 +118,7 @@ const questions = cycle ? [
       <h2 class="nm-h2 max-w-[26ch]">{cycle ? <>Como tirar uma ideia do papel em <span>janeiro</span>?</> : <>E se o seu talento for <span>ensinar</span>?</>}</h2>
       <div class="mt-10 grid gap-8 md:grid-cols-3">
         {steps.map(([title, body], i) => (
-          <div>
+          <div class={reveal}>
             <span class="font-cinzel text-xl">0{i+1}</span>
             <h3 class="nm-h4 my-3">{title}</h3>
             <p class="nm-body">{body}</p>
@@ -148,6 +158,31 @@ const questions = cycle ? [
         background-clip: text;
         color: transparent;
       }
+    }
+  }
+  main:not(.cycle) #leitura { border-top: 0; }
+  .map-wave {
+    height: clamp(4rem, 7vw, 7rem);
+    margin-block: -1.5rem;
+    color: var(--accent);
+    pointer-events: none;
+  }
+  .map-wave svg { width: 100%; height: 100%; overflow: visible; }
+  .map-wave path {
+    vector-effect: non-scaling-stroke;
+    transform-origin: center;
+    transform: scaleX(1.6);
+    opacity: .65;
+  }
+  .map-wave path:nth-child(2) { opacity: .35; }
+  .map-wave path:last-child { opacity: .22; }
+  @media (prefers-reduced-motion: no-preference) {
+    .map-wave path { animation: wave-drift 14s ease-in-out infinite; }
+    .map-wave path:nth-child(2) { animation-direction: reverse; animation-duration: 18s; }
+    .map-wave path:last-child { animation-delay: -4s; }
+    @keyframes wave-drift {
+      0%, 100% { transform: translateX(-20%) scaleX(1.6); }
+      50% { transform: translateX(20%) scaleX(1.6); }
     }
   }
   .cycle { --accent: theme('colors.violet.400'); }
