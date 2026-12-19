@@ -5,10 +5,10 @@
  */
 
 export const HOME_PATH_URLS = {
-  social: '/nome-social',
-  artistico: '/nome-artistico',
-  bebe: '/nome-bebe',
-  analiseGratuita: '#analise-gratuita',
+  social: '/harmonizacao#meu-nome-atual',
+  artistico: '/harmonizacao#nome-artistico',
+  bebe: '/harmonizacao#nome-do-bebe',
+  analiseGratuita: '/analise-gratuita',
 } as const;
 
 export const HOME_COPY = {
@@ -45,7 +45,7 @@ export const HOME_COPY = {
         variant: 'secondary' as const,
       },
     ],
-    freeLinkLabel: 'Fazer minha análise gratuita', // [TEXTO]
+    freeLinkLabel: 'Fazer a análise gratuita', // [TEXTO]
     freeLinkHref: HOME_PATH_URLS.analiseGratuita,
     trustLine:
       'Gratuita · Sem cartão · Você recebe a leitura em PDF', // [TEXTO]

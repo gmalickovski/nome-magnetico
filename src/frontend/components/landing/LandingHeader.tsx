@@ -1,15 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 
-const PREVIEWS = [
+import { harmonyHref } from '../../lib/legacy-product-url';
+
+const PRODUCTS = [
+  { href: '/harmonizacao', label: 'Harmonização Magnética' },
   { href: '/mapa-magnetico', label: 'Mapa Magnético' },
   { href: '/meu-ciclo', label: 'Meu Ciclo' },
-] as const;
-
-const NICHE_NAV_LINKS = [
-  { href: '/#para-quem-e', label: 'Ver os três caminhos' },
-  { href: '/nome-social', label: 'Meu nome atual' },
-  { href: '/nome-artistico', label: 'Nome Artístico' },
-  { href: '/nome-bebe', label: 'Nome do Bebê' },
 ] as const;
 
 export function LandingHeader({ isLoggedIn = false, preview = false, analysisHref = '/app' }: {
@@ -19,13 +15,14 @@ export function LandingHeader({ isLoggedIn = false, preview = false, analysisHre
 } = {}) {
   const loginHref = isLoggedIn ? '/app' : '/auth/login';
   const loginLabel = isLoggedIn ? 'Minha conta' : 'Entrar';
-  const primaryHref = isLoggedIn ? analysisHref : preview ? '/analise-gratuita' : '/auth/cadastro';
-  const primaryLabel = isLoggedIn ? 'Abrir análise' : preview ? 'Começar grátis' : 'Começar Agora';
-  const primaryCtaId = isLoggedIn ? 'abrir_analise' : preview ? 'analise_gratis' : 'comecar';
+  const primaryHref = isLoggedIn ? analysisHref : '/analise-gratuita';
+  const primaryLabel = isLoggedIn ? 'Abrir análise' : 'Análise gratuita';
+  const primaryCtaId = isLoggedIn ? 'abrir_analise' : 'analise_gratis';
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [nomeMenuOpen, setNomeMenuOpen] = useState(false);
   const [currentPath, setCurrentPath] = useState('');
+  const [harmony, setHarmony] = useState('/harmonizacao');
   const [compact, setCompact] = useState<boolean | null>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
@@ -36,6 +33,7 @@ export function LandingHeader({ isLoggedIn = false, preview = false, analysisHre
 
   useEffect(() => {
     setCurrentPath(window.location.pathname);
+    setHarmony(harmonyHref(new URL(window.location.href)));
   }, []);
 
   useEffect(() => {
@@ -127,7 +125,7 @@ export function LandingHeader({ isLoggedIn = false, preview = false, analysisHre
       : `${base} text-gray-400 hover:text-[#D4AF37] after:w-0 hover:after:w-full`;
   }
 
-  const isNicheRoute = NICHE_NAV_LINKS.some(
+  const isProductRoute = PRODUCTS.some(
     (item) => currentPath === item.href || currentPath.startsWith(item.href + '/'),
   );
 
@@ -154,8 +152,8 @@ export function LandingHeader({ isLoggedIn = false, preview = false, analysisHre
 
         {/* Coluna Central: Textos do menu centralizados no header */}
         <nav ref={navRef} className={desktopNavClass} aria-hidden={compact === true}>
-          <a href="/analise-gratuita" className={`${navLink('/analise-gratuita')} whitespace-nowrap shrink-0`}>
-            Análise Gratuita
+          <a href="/" className={`${navLink('/')} whitespace-nowrap shrink-0`}>
+            Início
           </a>
 
           <div ref={nomeDropdownRef} className="relative shrink-0">
@@ -163,14 +161,14 @@ export function LandingHeader({ isLoggedIn = false, preview = false, analysisHre
               type="button"
               onClick={() => setNomeMenuOpen((prev) => !prev)}
               aria-expanded={nomeMenuOpen}
-              aria-haspopup="menu"
+              aria-controls={nomeMenuOpen ? "nav-products" : undefined}
               className={`relative inline-flex items-center gap-1.5 transition-colors text-sm whitespace-nowrap cursor-pointer ${
-                isNicheRoute || nomeMenuOpen
+                isProductRoute || nomeMenuOpen
                   ? 'text-[#D4AF37]'
                   : 'text-gray-400 hover:text-[#D4AF37]'
               }`}
             >
-              <span>Harmonização</span>
+              <span>Produtos</span>
               <svg
                 className={`w-3.5 h-3.5 motion-safe:transition-transform duration-200 ${nomeMenuOpen ? 'rotate-180' : ''}`}
                 fill="none"
@@ -183,17 +181,16 @@ export function LandingHeader({ isLoggedIn = false, preview = false, analysisHre
             </button>
             {nomeMenuOpen && (
               <div
-                role="menu"
-                aria-label="Caminhos de Harmonização"
-                className="absolute left-0 top-full mt-3 w-52 rounded-2xl bg-[#19191c]/95 backdrop-blur-xl p-2 shadow-overlay ring-1 ring-white/10 z-50"
+                id="nav-products"
+                aria-label="Produtos"
+                className="absolute left-0 top-full mt-3 w-64 rounded-2xl bg-[#19191c]/95 backdrop-blur-xl p-2 shadow-overlay ring-1 ring-white/10 z-50"
               >
-                {NICHE_NAV_LINKS.map((item) => {
+                {PRODUCTS.map((item) => {
                   const active = currentPath === item.href || currentPath.startsWith(item.href + '/');
                   return (
                     <a
                       key={item.href}
-                      href={item.href}
-                      role="menuitem"
+                      href={item.href === '/harmonizacao' ? harmony : item.href}
                       onClick={() => setNomeMenuOpen(false)}
                       className={`block rounded-xl px-3.5 py-2.5 text-sm transition-colors ${
                         active
@@ -209,12 +206,6 @@ export function LandingHeader({ isLoggedIn = false, preview = false, analysisHre
             )}
           </div>
 
-          {PREVIEWS.map(({ href, label }) => (
-            <a key={href} href={href} className={navLink(href)}>{label}</a>
-          ))}
-          <a href="/precos" className={`${navLink('/precos')} whitespace-nowrap shrink-0`}>
-            Preços
-          </a>
           <a href="/blog" className={`${navLink('/blog')} whitespace-nowrap shrink-0`}>
             Blog
           </a>
@@ -259,14 +250,14 @@ export function LandingHeader({ isLoggedIn = false, preview = false, analysisHre
       {/* Menu mobile aberto */}
       {menuOpen && (
         <div className={`${menuButtonClass} overflow-y-auto overscroll-contain bg-[#111111] border-t border-[#D4AF37]/20 px-4 py-6 space-y-1`}>
-          <a href="/analise-gratuita" className="block text-gray-400 hover:text-[#D4AF37] py-2.5 text-sm" onClick={() => setMenuOpen(false)}>Análise Gratuita</a>
+          <a href="/" className="block text-gray-400 hover:text-[#D4AF37] py-2.5 text-sm" onClick={() => setMenuOpen(false)}>Início</a>
           <div className="py-1.5">
-            <p className="text-[11px] uppercase tracking-[0.14em] text-[#D4AF37]/80 pb-1">Harmonização</p>
+            <p className="text-[11px] uppercase tracking-[0.14em] text-[#D4AF37]/80 pb-1">Produtos</p>
             <div className="pl-3 space-y-0.5">
-              {NICHE_NAV_LINKS.map((item) => (
+              {PRODUCTS.map((item) => (
                 <a
                   key={item.href}
-                  href={item.href}
+                  href={item.href === '/harmonizacao' ? harmony : item.href}
                   className={mobileLink(item.href)}
                   onClick={() => setMenuOpen(false)}
                 >
@@ -275,10 +266,6 @@ export function LandingHeader({ isLoggedIn = false, preview = false, analysisHre
               ))}
             </div>
           </div>
-          {PREVIEWS.map(({ href, label }) => (
-            <a key={href} href={href} className={mobileLink(href)} onClick={() => setMenuOpen(false)}>{label} · Em breve</a>
-          ))}
-          <a href="/precos" className="block text-gray-400 hover:text-[#D4AF37] py-2.5 text-sm" onClick={() => setMenuOpen(false)}>Preços</a>
           <a href="/blog" className="block text-gray-400 hover:text-[#D4AF37] py-2.5 text-sm" onClick={() => setMenuOpen(false)}>Blog</a>
 
           <div className="pt-3 space-y-3">

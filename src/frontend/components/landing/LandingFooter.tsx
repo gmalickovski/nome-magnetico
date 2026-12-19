@@ -9,9 +9,7 @@ export function LandingFooter() {
         <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-8 mb-10">
           {/* Brand */}
           <div>
-            <h3 className="nm-h4 text-[#D4AF37] mb-3">
-              Nome Magnético
-            </h3>
+            <a href="/"><img className="mb-4 h-10 w-auto" src="/logo-nm-header.svg" alt="Nome Magnético" /></a>
             <p className="nm-body">
               Numerologia Cabalística para descobrir a nota do seu nome e escolher versões sem bloqueios: para assinar, para o palco ou para o seu bebê.
             </p>
@@ -19,11 +17,11 @@ export function LandingFooter() {
 
           {/* Produtos */}
           <div>
-            <p className="font-inter text-sm font-semibold text-[#E5E2E1] mb-4">Produto</p>
+            <p className="font-inter text-sm font-semibold text-[#E5E2E1] mb-4">Produtos</p>
             <ul className="space-y-2">
-              <li><a href="/nome-social" className={footerLink}>Meu nome atual</a></li>
-              <li><a href="/nome-artistico" className={footerLink}>Nome Artístico</a></li>
-              <li><a href="/nome-bebe" className={footerLink}>Nome do Bebê</a></li>
+              <li><a href="/harmonizacao" className={footerLink}>Harmonização Magnética</a></li>
+              <li><a href="/mapa-magnetico" className={footerLink}>Mapa Magnético</a></li>
+              <li><a href="/meu-ciclo" className={footerLink}>Meu Ciclo</a></li>
               <li><a href="/precos" className={footerLink}>Preços</a></li>
             </ul>
           </div>

@@ -1,0 +1,179 @@
+---
+import LandingLayout from '../layouts/LandingLayout.astro';
+import { LandingHeader } from '../frontend/components/landing/LandingHeader';
+import { LandingFooter } from '../frontend/components/landing/LandingFooter';
+import { ChatScene } from '../frontend/components/landing/mockups/ChatScene';
+import { publicCheckoutHref } from '../frontend/lib/public-checkout';
+import { loadPagePricing } from '../backend/pricing/astro-pricing';
+import Block from '../components/vitrine/Block.astro';
+import Links from '../components/vitrine/Links.astro';
+import Symbol from '../components/vitrine/Symbol.astro';
+import Questions from '../components/vitrine/Questions.astro';
+import '../styles/vitrine.css';
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const offer = publicCheckoutHref(Astro.url.href);
+if (Astro.url.searchParams.get('checkout') === 'nome_social') return Astro.redirect(offer);
+const pricing = await loadPagePricing().catch(() => null);
+const price = pricing?.prices?.nome_social;
+const paths = [
+  {
+    id: 'meu-nome-atual',
+    name: 'Meu nome atual',
+    title: 'A assinatura que você usa pode trabalhar a seu favor.',
+    text: 'Compare seu nome de nascimento com formas de assinar e se apresentar. Veja a leitura de cada opção e escolha uma grafia que você reconhece como sua, sem precisar alterar documentos.',
+    cta: 'Harmonizar meu nome atual',
+    cover: 'social',
+  },
+  {
+    id: 'nome-artistico',
+    name: 'Nome artístico',
+    title: 'Um nome de palco com a sua essência.',
+    text: 'Experimente ideias para o seu trabalho, compare grafias e veja a leitura de sugestões artísticas. Antes de divulgar, confira a disponibilidade do nome nas redes e nos registros de marca.',
+    cta: 'Criar meu nome artístico',
+    cover: 'artistico',
+  },
+  {
+    id: 'nome-do-bebe',
+    name: 'Nome do bebê',
+    title: 'A primeira escolha que você faz por ele.',
+    text: 'Para quem ainda vai escolher, compare nomes e sobrenomes com a leitura de cada combinação. Se o bebê já tem registro, conheça o nome registrado e explore formas harmonizadas de uso.',
+    cta: 'Escolher o nome do meu bebê',
+    cover: 'bebe',
+  },
+];
+---
+
+<LandingLayout
+  basicSchema
+  title="Harmonização Magnética | Seu nome, nome artístico ou do bebê"
+  description="Compare opções de assinatura, nome artístico ou nome do bebê. Entenda cada sugestão e leve sua leitura em PDF."
+  schemaOfferPrice={price && price.cents > 0 ? (price.cents / 100).toFixed(2) : undefined}
+>
+  <LandingHeader isLoggedIn={!!Astro.locals.user} client:load />
+  <main class="vitrine">
+    <section class="story-block split opening">
+      <div>
+        <p class="flex items-center justify-center min-[900px]:justify-start gap-3 ink mb-5">
+          <Symbol product="harmonizacao" size={58} />Harmonização Magnética
+        </p>
+        <h1 class="nm-h1">Seu nome pode estar travando seu potencial. <span class="ink">Harmonize.</span></h1>
+        <p class="nm-body-lg mt-5">
+          Descubra como o nome que você usa conversa com quem você é. Compare opções sem bloqueios e entenda o motivo de
+          cada sugestão.
+        </p>
+        <div class="actions">
+          <a href="#preco" class="pill">Começar minha harmonização</a><a href="/analise-gratuita" class="more"
+            >Fazer a análise gratuita antes</a>
+        </div>
+      </div>
+      <div class="illustration">
+        <ChatScene device="phone" client:idle /><p class="nm-caption text-center mt-3">Conversa ilustrativa</p>
+      </div>
+    </section>
+    <Block
+      title="Você ouve esse nome todos os dias."
+      text="É como te chamam, como você assina e como se apresenta. Se a forma que você usa hoje já não combina com você, que parte gostaria de preservar?"
+    />
+    <Block title="Qual nome você quer harmonizar?">
+      <nav class="mt-7 flex justify-center flex-wrap gap-x-6">
+        {
+          paths.map((p) => (
+            <a class="ink py-3 underline underline-offset-4" href={'#' + p.id}>
+              {p.name}
+            </a>
+          ))
+        }
+      </nav>
+    </Block>
+    <Block id="como-funciona" title="Uma conversa simples, uma leitura profunda.">
+      <ol class="steps">
+        <li>Escolha o caminho no chat e responda às perguntas sobre o nome.</li><li>
+          Teste suas ideias e compare as sugestões que passam pelos critérios do cálculo.
+        </li><li>Escolha uma opção para consultar a leitura e baixar o PDF.</li>
+      </ol>
+    </Block>
+    {
+      paths.map((p, i) => (
+        <Block id={p.id} label={p.name} title={p.title} text={p.text} reverse={i !== 1}>
+          <a href="#preco" class="pill">
+            {p.cta}
+          </a>
+          <figure slot="art" class="cover">
+            <img
+              src={'/landing/pdf/' + p.cover + '-1.webp'}
+              loading="lazy"
+              alt={'Capa ilustrativa do PDF de ' + p.name}
+            />
+            <figcaption class="nm-caption mt-5 text-center">Amostra fictícia</figcaption>
+          </figure>
+        </Block>
+      ))
+    }
+    <Block title="Você não recebe uma lista. Recebe direção."
+      ><ul class="steps">
+        <li>A leitura do nome com o Triângulo da Vida.</li><li>
+          Comparações entre opções e uma explicação para cada sugestão.
+        </li><li>Um PDF para consultar o nome escolhido e suas possibilidades de uso.</li>
+      </ul></Block
+    >
+    <Block
+      title="Critério cabalístico, linguagem humana."
+      text="O cálculo verifica as sequências do Triângulo da Vida. Nomes digitados podem apresentar bloqueios. As sugestões passam pelos filtros antes de aparecer."
+      ><a class="more" href="/como-funciona-o-score">Entender a pontuação</a></Block
+    >
+    <Block title="Harmonizar é agir." text="Quer começar pela nota, aprofundar o retrato ou acompanhar o mês?"
+      ><Links /></Block
+    >
+    <Block
+      id="preco"
+      label="Harmonização Magnética"
+      title="Um passo, um preço claro."
+      text="Pagamento único por 30 dias de acesso. Você escolhe o caminho no chat."
+    >
+      {
+        price && price.cents > 0 && (
+          <p class="mt-6 font-cinzel text-3xl ink">
+            {(price.hasDiscount && price.discountedFormatted) || price.formatted}
+          </p>
+        )
+      }
+      <a class="pill" href={offer}>{price && price.cents > 0 ? 'Começar agora' : 'Consultar preço e condições'}</a>
+    </Block>
+    <Questions
+      items={[
+        [
+          'Preciso alterar meus documentos?',
+          'Não. A assinatura de uso pode ser diferente do nome de registro. Em documentos e contratos, siga as exigências legais.',
+        ],
+        [
+          'Posso testar um nome que já pensei?',
+          'Sim. Você vê o resultado do cálculo, inclusive se a grafia que digitou apresentar bloqueios.',
+        ],
+        [
+          'Quantas sugestões vou receber?',
+          'A quantidade varia com o nome e os critérios de cada caminho. Só aparecem opções que passam pelos filtros.',
+        ],
+        ['O registro do bebê muda?', 'Não. A leitura preserva o registro e separa as opções de uso.'],
+      ]}
+    />
+    <Block title="Assine o nome que atrai coisas boas."
+      ><div class="actions">
+        <a href="#preco" class="pill">Começar minha harmonização</a><a href="/analise-gratuita" class="more"
+          >Fazer a análise gratuita</a>
+      </div></Block
+    >
+  </main>
+  <LandingFooter client:visible />
+</LandingLayout>
+<style>
+  .cover img {
+    margin: auto;
+    width: 65%;
+    border-radius: 0.6rem;
+    box-shadow: var(--nm-card-shadow);
+    transform: rotate(-4deg);
+  }
+  .reverse .cover img {
+    transform: rotate(4deg);
+  }
+</style>

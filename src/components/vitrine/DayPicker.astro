@@ -1,0 +1,39 @@
+---
+const days = [
+  ['02', 'Quem poderia se beneficiar de algo que você aprendeu?'],
+  ['11', 'Que tarefa você pode dividir com alguém?'],
+  ['20', 'Qual conversa merece um pouco mais de atenção?'],
+  ['29', 'O que ficou pendente e ainda dá tempo de concluir?'],
+];
+---
+
+<div class="rounded-2xl bg-cycle-deep p-5 text-left">
+  <p class="mb-2 text-sm font-medium text-violet-200">Para refletir</p>
+  <p class="text-lg min-h-[5.25rem]" aria-live="polite" id="day-reading">{days[0][1]}</p>
+</div>
+<p class="mt-6 text-sm text-neutral-300">Escolha um dia para refletir</p>
+<div class="mt-3 flex gap-2 justify-between" role="group" aria-label="Dias de janeiro">
+  {
+    days.map(([day, question], i) => (
+      <button
+        class="grid size-11 place-items-center rounded-full border border-violet-400/50 aria-pressed:bg-violet-700"
+        aria-pressed={i === 0 ? 'true' : 'false'}
+        aria-label={Number(day) + ' de janeiro'}
+        data-day={day}
+        data-question={question}
+      >
+        {day}
+      </button>
+    ))
+  }
+</div>
+<script>
+  const buttons = document.querySelectorAll<HTMLButtonElement>('button[data-day]');
+  buttons.forEach((button) =>
+    button.addEventListener('click', () => {
+      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
+      document.querySelector('#day-reading')!.textContent = button.dataset.question!;
+      document.querySelector('#selected-day')!.textContent = Number(button.dataset.day) + ' de janeiro';
+    }),
+  );
+</script>

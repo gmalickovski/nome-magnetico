@@ -1,0 +1,88 @@
+---
+import Triangle from './Triangle.astro';
+import Block from './Block.astro';
+import Links from './Links.astro';
+import Orbit from './Orbit.astro';
+interface Props {
+  cycle: boolean;
+}
+const { cycle } = Astro.props;
+const steps = cycle
+  ? [
+      'Escolha uma data no painel.',
+      'Leia o tema do ano e a prioridade do mês.',
+      'Use a pergunta do dia para pensar no próximo passo.',
+    ]
+  : [
+      'O ponto de partida é seu nome completo de nascimento e sua data.',
+      'Cada letra recebe um número. A leitura reúne os resultados por tema.',
+      'Com o mapa em PDF, você poderá voltar a cada tema no seu ritmo.',
+    ];
+---
+
+<Block
+  title={cycle ? 'Do ano ao dia de hoje.' : 'Do seu nome ao seu retrato, em poucos passos.'}
+  label="Como funciona"
+  reverse
+>
+  <ol class="steps">{steps.map((step) => <li>{step}</li>)}</ol>
+  <Orbit
+    slot="art"
+    values={cycle ? ['3', '4', '6'] : ['1', '5', '1']}
+    center={cycle ? 'Hoje' : 'Ana'}
+    caption={cycle ? 'Ano, mês e dia · Exemplo fictício' : 'Exemplo de conversão das letras de Ana'}
+  />
+</Block>
+<Block
+  title={cycle ? 'Para quem já começou a se ouvir.' : 'Para quem quer se conhecer de verdade.'}
+  text={cycle
+    ? 'Se você já tem uma leitura e quer retomá-la na rotina, o painel oferece perguntas para planejar e rever escolhas. Para analisar seu nome pela primeira vez, comece pela análise gratuita.'
+    : 'Se você quer entender padrões e revisitar sua história, o mapa reúne essa leitura em um só lugar. Se quer testar uma grafia ou escolher um novo nome, a Harmonização é o caminho.'}
+>
+  <a class="more" href="/analise-gratuita">Fazer a análise gratuita</a>
+</Block>
+{
+  cycle && (
+    <Block
+      label="Seu nome neste ciclo"
+      title="E o seu nome, como conversa com este momento?"
+      text="Ao preparar uma apresentação, por exemplo, pense em como quer ser lembrado. Você se sente à vontade com o nome que usa para se apresentar?"
+    >
+      <a class="more" href="/harmonizacao#meu-nome-atual">
+        Conhecer a Harmonização
+      </a>
+    </Block>
+  )
+}
+<Block
+  label="Numerologia cabalística"
+  title={cycle ? 'Orientação, não garantia.' : 'Profundidade com responsabilidade.'}
+  text={cycle
+    ? 'Uma data pode servir de lembrete para retomar uma conversa. O que acontece nela depende das suas escolhas e de quem está com você.'
+    : 'A leitura combina o valor das letras e os números da sua data de nascimento. É uma interpretação simbólica para refletir sobre experiências, sem prever acontecimentos.'}
+>
+  {
+    cycle ? (
+      <div slot="art" class="sheet">
+        <>
+          <p class="ink mb-4">Pergunta do mês</p>
+          <p class="nm-h3">Qual compromisso merece espaço na próxima semana?</p>
+          <p class="nm-body mt-5">Anote uma prioridade e reserve uma data para voltar a ela.</p>
+        </>
+      </div>
+    ) : (
+      <Triangle slot="art" />
+    )
+  }
+  <a class="more" href="/como-funciona-o-score">Entender a leitura do nome</a>
+</Block>
+<Block title={cycle ? 'Conhecer sua história ou mudar sua assinatura?' : 'Mapa é conhecer. Harmonizar é agir.'}
+  ><Links /></Block
+>
+<Block
+  label={cycle ? 'Piloto fechado' : 'Em breve'}
+  title={cycle ? 'Começa pequeno, para nascer certo.' : 'O Mapa Magnético está em preparação.'}
+  text={cycle
+    ? 'O primeiro grupo vai testar o painel ao longo dos meses. As inscrições ainda não estão abertas.'
+    : 'A amostra é ilustrativa. A versão personalizada ainda não está disponível para compra.'}
+/>

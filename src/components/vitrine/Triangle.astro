@@ -1,0 +1,49 @@
+---
+const rows = [['A', 'N', 'A'], ['1', '5', '1'], ['6', '6'], ['3']];
+---
+
+<figure class="triangle">
+  <svg viewBox="0 0 340 300" aria-hidden="true">
+    <path
+      d="M60 89H280L170 261Z M115 175H225L170 89Z"
+      stroke="currentColor"
+      stroke-opacity=".5"
+      fill="none"
+      stroke-dasharray="4 4"></path>
+    {
+      rows.map((row, i) =>
+        row.map((value, j) => (
+          <g transform={'translate(' + (170 + (j - (row.length - 1) / 2) * 110) + ' ' + [24, 89, 175, 261][i] + ')'}>
+            {i > 0 && <circle r="29" fill="#181818" stroke="currentColor" />}
+            <text text-anchor="middle" y="8" fill={i ? '#e5e2e1' : 'currentColor'}>
+              {value}
+            </text>
+          </g>
+        )),
+      )
+    }
+  </svg>
+  <figcaption class="nm-caption mt-4 text-center">
+    Exemplo simplificado com Ana. As letras valem 1, 5 e 1. As somas dão 6 e 6, depois 3.
+  </figcaption>
+</figure>
+<style>
+  .triangle {
+    max-width: 21rem;
+    margin: auto;
+    color: var(--accent);
+    font:
+      600 1.5rem Cinzel,
+      serif;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    path {
+      animation: trace 4s linear infinite;
+    }
+    @keyframes trace {
+      to {
+        stroke-dashoffset: -32;
+      }
+    }
+  }
+</style>

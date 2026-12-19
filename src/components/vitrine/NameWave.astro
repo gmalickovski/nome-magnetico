@@ -1,0 +1,116 @@
+---
+import Symbol from './Symbol.astro';
+---
+
+<figure
+  class="wave"
+  aria-label="Exemplo de Ana. As letras A, N, A viram os números 1, 5 e 1, que levam aos caminhos da leitura."
+>
+  <svg viewBox="0 0 600 140" aria-hidden="true" fill="none">
+    <path d="M0 70 Q50 70 100 36 T200 36 T300 70 Q350 50 400 98 T500 104 T600 70" stroke="currentColor" opacity=".22"
+    ></path>
+    <path
+      d="M0 70 C50 70 50 35 100 35 S200 105 300 70 S400 104 500 104 S550 70 600 70"
+      pathLength="1"
+      stroke="currentColor"
+      stroke-width="1.6"></path>
+  </svg>
+  {
+    (['harmonizacao', 'mapa', 'meu-ciclo'] as const).map((p, i) => (
+      <div style={{ left: ((i * 2 + 1) * 100) / 6 + '%', top: [25, 50, 74][i] + '%' }} aria-hidden="true">
+        <>
+          <span>{'ANA'[i]}</span>
+          <span>{'151'[i]}</span>
+        </>
+        <div>
+          <Symbol product={p} variant="dourado" size={56} />
+        </div>
+      </div>
+    ))
+  }
+</figure>
+<style>
+  .wave {
+    position: relative;
+    max-width: 45rem;
+    margin: clamp(2rem, 5vw, 4rem) auto;
+    aspect-ratio: 600/140;
+    color: theme('colors.gold.light');
+  }
+  .wave > div {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    width: clamp(3.35rem, 10vw, 6rem);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: theme('colors.dark.DEFAULT');
+    border: 1px solid theme('colors.gold.DEFAULT / 33%');
+  }
+  .wave > div > * {
+    grid-area: 1/1;
+  }
+  .wave > div > div {
+    width: 65%;
+  }
+  span {
+    opacity: 0;
+    font:
+      600 clamp(1.35rem, 4vw, 2.6rem) Cinzel,
+      serif;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    span:first-child {
+      animation: letters 1s both;
+    }
+    span:nth-child(2) {
+      animation: numbers 1.35s 0.84s both;
+    }
+    path:last-child {
+      stroke-dasharray: 1;
+      animation: draw 1.3s 1.7s both;
+    }
+    .wave > div > div {
+      animation: appear 0.8s 2.45s both;
+    }
+    @keyframes letters {
+      0%,
+      65% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+    }
+    @keyframes numbers {
+      0%,
+      100% {
+        opacity: 0;
+      }
+      20%,
+      75% {
+        opacity: 1;
+      }
+    }
+    @keyframes draw {
+      from {
+        stroke-dashoffset: 1;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+    @keyframes appear {
+      from {
+        opacity: 0;
+        transform: scale(0.75);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+  }
+</style>

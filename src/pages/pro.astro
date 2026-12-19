@@ -1,0 +1,144 @@
+---
+import LandingLayout from '../layouts/LandingLayout.astro';
+import { LandingHeader } from '../frontend/components/landing/LandingHeader';
+import { LandingFooter } from '../frontend/components/landing/LandingFooter';
+import Block from '../components/vitrine/Block.astro';
+import Symbol from '../components/vitrine/Symbol.astro';
+import Questions from '../components/vitrine/Questions.astro';
+import '../styles/vitrine.css';
+---
+
+<LandingLayout
+  preview
+  title="Nome Magnético Pro · Em breve"
+  description="Uma prévia da área profissional para preparar leituras de numerologia com a sua marca."
+>
+  <LandingHeader preview isLoggedIn={!!Astro.locals.user} client:load />
+  <main class="vitrine pro">
+    <section class="story-block split opening">
+      <div>
+        <p class="ink flex gap-3 items-center justify-center min-[900px]:justify-start mb-4">
+          <Symbol product="pro" size={54} />Nome Magnético Pro · Em breve
+        </p>
+        <h1 class="nm-h1">Atenda com a sua marca, <span class="ink">sem montar mapa na mão.</span></h1>
+        <p class="nm-body-lg mt-6">
+          Estamos preparando uma área para você organizar clientes, revisar leituras e entregar mapas com a sua
+          identidade.
+        </p>
+        <a class="pill" href="#como-funciona">Ver como funciona</a>
+      </div>
+      <figure class="sheet illustration preview">
+        <p class="ink text-sm">Área profissional · Exemplo fictício</p>
+        <h2 class="nm-h4 my-6">Atendimento de Ana</h2>
+        <p class="nm-body">Mapa Magnético</p>
+        <div class="mt-6 flex gap-4 items-center">
+          <div class="mini">Lume<br /><small>Numerologia</small></div><p class="nm-body">
+            Identidade<br /><strong class="ink">Studio Lume</strong>
+          </p>
+        </div>
+        <figcaption class="mt-6 text-gold-light">Pronto para revisão</figcaption>
+      </figure>
+    </section>
+    <Block
+      title="Feito para quem atende com numerologia."
+      text="Você sabe atender. O que consome seu tempo é o operacional. A proposta do Pro é reunir o trabalho que hoje fica espalhado entre cálculos, arquivos e modelos."
+      ><a class="more" href="/mapa-magnetico">Quero conhecer meu próprio mapa</a></Block
+    >
+    <Block label="Recursos em preparação" title="Sua área profissional, completa."
+      ><ul class="steps">
+        <li>Histórico organizado por cliente e atendimento.</li><li>
+          Leituras e harmonizações para revisar antes de entregar.
+        </li><li>PDF com capa e identidade do seu atendimento.</li>
+      </ul></Block
+    >
+    <Block id="como-funciona" label="Fluxo ilustrativo" title="Da primeira conversa à entrega."
+      ><ol class="steps">
+        <li>Configure a identidade do seu atendimento.</li><li>Com autorização, cadastre os dados do cliente.</li><li>
+          Gere a leitura e confira os resultados.
+        </li><li>Revise a apresentação e entregue o documento.</li>
+      </ol></Block
+    >
+    <Block
+      title="O cliente recebe a sua marca."
+      text="A ideia é que você personalize a capa, as cores e os contatos no documento final. Veja um exemplo com uma marca fictícia."
+      reverse
+    >
+      <div slot="art" class="flex gap-5 justify-center">
+        <div class="mini neutral">Mapa<br />pessoal</div><div class="mini">Lume<br /><small>Numerologia</small></div>
+      </div>
+    </Block>
+    <Block
+      title="Escala sem perder critério."
+      text="A ferramenta organizará cálculos e materiais. A interpretação, a revisão e a conversa com cada cliente continuarão sob responsabilidade do profissional."
+    />
+    <Block
+      id="estado"
+      label="Em breve"
+      title="Primeiros atendimentos em preparação."
+      text="Esta é uma demonstração. O cadastro profissional ainda não está aberto."
+    />
+    <Questions
+      items={[
+        [
+          'Já posso atender clientes pela plataforma?',
+          'Ainda não. O painel que aparece aqui é uma ilustração do fluxo previsto.',
+        ],
+        [
+          'Posso usar minha conta pessoal para atender?',
+          'A área pessoal é para suas próprias leituras. O Pro terá um espaço separado para atendimentos.',
+        ],
+        ['Quanto vai custar?', 'O preço ainda não foi definido.'],
+      ]}
+    />
+    <Block title="Sua marca no mapa. Seu tempo no atendimento."
+      ><a class="more" href="#como-funciona">Rever o fluxo ilustrativo</a></Block
+    >
+  </main>
+  <LandingFooter client:visible />
+</LandingLayout>
+<style>
+  .mini {
+    display: grid;
+    place-content: center;
+    aspect-ratio: 0.72;
+    width: 42%;
+    text-align: center;
+    font:
+      600 1.2rem Cinzel,
+      serif;
+    background: linear-gradient(150deg, theme('colors.pro.deep'), theme('colors.pro.shade'));
+    border-radius: 0.6rem;
+    color: theme('colors.chat.orb');
+    outline: 1px solid theme('colors.gold.DEFAULT / 45%');
+    outline-offset: -8px;
+  }
+  .mini small {
+    font-size: 0.65rem;
+  }
+  .neutral {
+    background: theme('colors.neutral.800');
+    color: theme('colors.neutral.300');
+    outline-color: theme('colors.neutral.600');
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .preview > * {
+      animation: reveal 0.65s both;
+    }
+    .preview > div {
+      animation-delay: 1s;
+    }
+    .preview figcaption {
+      animation-delay: 2.5s;
+    }
+    @keyframes reveal {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  }
+</style>
