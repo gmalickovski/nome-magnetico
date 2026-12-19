@@ -3,7 +3,7 @@ name: slate-codex
 description: >
   Inicia ou retoma o Nome Magnético no Codex local ou no Codex Cloud.
   Use para preparar issue, worktree e PR, integrar a main para testes,
-  rodar npm run dev com credenciais de TESTE e abrir o sistema na máquina da conversa.
+  escolher uma porta livre, iniciar npm run dev em sandbox e entregar o link de TESTE.
 ---
 
 # Slate para Codex
@@ -28,27 +28,27 @@ Confira o ambiente selecionado na conversa antes de iniciar processos. A ausênc
 
 Antes da injeção, valide as referências de `.env.1password` pelo ID do cofre de TESTE e confirme em DEV-253 o destino de `nome_magnetico_teste`. Nunca imprima valores de chaves. Sem acesso de TESTE, indique a dependência ausente. Não use produção. Serviços opcionais sem configuração de teste ficam desligados.
 
-Exemplo em Bash com 1Password autorizado e porta 4321 disponível. Ajuste a porta no endereço e no comando juntos. A opção do npm evita que o hook `predev` grave um arquivo com segredos já injetados em memória. Confira o hook ao atualizar a main.
+### Selecionar e iniciar automaticamente
+
+Ao pedir para rodar, testar ou ver o sistema, execute este fluxo sem pedir ao usuário que escolha uma porta. Use a raiz da worktree de teste. A skill é acionada pela conversa e não instala um serviço permanente.
+
+1. No Cloud consulte `cloud_environment.environment_status({})` a cada execução. Passe somente os campos `protocol`, `port` e `url` dos portais HTTP retornados para a máquina atual. Descarte portas reservadas ou destinadas a outros projetos. Nunca deduza a URL pela porta.
+2. Antes de criar um processo, confira se o servidor da mesma worktree e versão já responde na origem desejada, com TESTE confirmado. Se estiver saudável, reutilize e valide. Preserve processos de outras tarefas.
+3. Use o [iniciador](scripts/sandbox.mjs). Em Cloud com prévias, defina `PORTAIS` no shell com a lista JSON obtida no passo 1. Passe o JSON como um único argumento. Se houver proxy de saída, exporte `NODE_USE_ENV_PROXY=1`.
 
 ```bash
-op run --env-file=.env.1password -- bash -ec '
-  unset OP_SERVICE_ACCOUNT_TOKEN OPENAI_API_KEY GROQ_API_KEY TYPESAFE_API_KEY N8N_WEBHOOK_SUPPORT
-  [[ "$SUPABASE_URL" == https://kbqrkkltjvmxomrgsrbc.supabase.co &&
-     "$PUBLIC_SUPABASE_URL" == "$SUPABASE_URL" &&
-     -n "$SUPABASE_SERVICE_ROLE_KEY" && -n "$PUBLIC_SUPABASE_ANON_KEY" ]] || exit 42
-  [[ "$STRIPE_SECRET_KEY" == sk_test_* &&
-     "$STRIPE_PUBLISHABLE_KEY" == pk_test_* &&
-     "$PUBLIC_STRIPE_PUBLISHABLE_KEY" == pk_test_* ]] || exit 43
-  export NODE_ENV=development APP_ENV=development APP_URL=http://127.0.0.1:4321
-  exec npm --ignore-scripts run dev -- --host 127.0.0.1 --port 4321
-'
+op run --env-file=.env.1password -- node .agents/skills/slate-codex/scripts/sandbox.mjs cloud "$PORTAIS"
 ```
 
-No Cloud com proxy de saída configurado, exporte `NODE_USE_ENV_PROXY=1` antes de iniciar o Node. Para variáveis de TESTE já injetadas pela plataforma, aplique as mesmas verificações dentro do processo sem o prefixo do 1Password. Não habilite chamadas pagas de IA sem autorização e teto de custo.
+- **Cloud** — o iniciador testa a 4329 quando cadastrada e depois as outras portas HTTP autorizadas. Usa a primeira livre, fixa a origem da aplicação e permite o hostname da prévia no Vite. Se todas estiverem ocupadas ou o servidor perder a porta durante o início, consulte o status novamente e reavalie os processos. Não encerre serviços alheios.
+- **Local** — troque `cloud "$PORTAIS"` por `local`. Tente 4329 e depois uma porta livre atribuída pelo sistema, limitada a 127.0.0.1.
+- **Cloud sem prévia utilizável** — use `desktop` no lugar de `cloud "$PORTAIS"` para teste interno. Para acesso pelo celular, solicite o cadastro do número da porta em Pré-visualizações HTTP e a aplicação nesta conversa. Quando o portal aparecer, reinicie apenas a própria instância temporária em modo cloud se necessário. O script não cadastra portas no painel.
+- Com variáveis de TESTE já injetadas pela plataforma, execute a partir de `node` sem o prefixo do 1Password. O processo valida Supabase e Stripe antes de iniciar. O npm pula o hook predev que gravaria segredos em disco. Não salve comandos com credenciais de sessão para reinício automático.
 
 ## Validar e entregar
 
-- Confira a porta efetiva, `/api/health?deep=1` com banco OK, home, rota solicitada, login e proteção de `/app` sem sessão. Teste o menu no navegador e confira erros do React. Um HTTP 200 sozinho não confirma interatividade.
+- Compare o número informado pelo iniciador com a porta efetiva do servidor. No Cloud HTTP confirme escuta em 0.0.0.0 e teste pelo IP não loopback com o Host do portal. Compartilhe somente a URL exata desse portal após confirmar o app. Diferencie a autenticação do portal do login da aplicação.
+- Confira `/api/health?deep=1` com banco OK, home, rota solicitada, login e proteção de `/app` sem sessão. Teste o menu no navegador e confira erros do React. Um HTTP 200 sozinho não confirma interatividade.
 - Localmente, forneça o link da máquina local. No Cloud, use a prévia HTTP autenticada configurada para a porta ou o encaminhamento SSH oferecido pelo Codex. Siga as instruções do runtime para host e origem. Sem prévia, abra no Desktop da nuvem e oriente como assumir o controle. O localhost da nuvem só funciona ali.
 - Informe a máquina, branch, base, rota, resultados e integrações desativadas. Deixe o servidor ativo durante o teste. Revalide ao retomar a conversa.
 - Para mudanças de código rode `npm test`, `npx astro check` e `npm run build`. Simulação de integração e build não autorizam merge, tag ou deploy. Mantenha o PR em rascunho conforme AGENTS.md.
