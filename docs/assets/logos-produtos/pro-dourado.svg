@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nome Magnético Pro">
+<title>Nome Magnético Pro — Nome Magnético</title>
+<circle cx="32" cy="32" r="19.9" fill="none" stroke="#D4AF37" stroke-width="3.4"/>
+<circle cx="32" cy="18.40" r="1.8" fill="#E8C84A"/>
+<circle cx="45.60" cy="32" r="1.8" fill="#D4AF37"/>
+<circle cx="32" cy="45.60" r="1.8" fill="#D4AF37"/>
+<circle cx="18.40" cy="32" r="1.8" fill="#D4AF37"/>
+<path d="M39.30 25.87 Q40.97 24.99 39.71 26.40 L33.65 34.11 L24.70 38.13 Q23.03 39.01 24.29 37.60 L30.35 29.89 Z" fill="#D4AF37"/>
+<circle cx="32" cy="32" r="2.4" fill="#111111"/>
+<circle cx="32" cy="32" r="1.65" fill="#E8C84A"/>
+</svg>

@@ -360,11 +360,11 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
                   {temGanho && notaAlta && (
                     <p className="mt-3 text-xs text-gray-400 text-center leading-relaxed">
                       Também dá para{' '}
-                      <a href="/nome-artistico" className="text-[#D4AF37] underline" onClick={() => track('upsell_modal_click', { ...ctaProps, destino: 'nome_artistico' })}>
+                      <a href="/harmonizacao#nome-artistico" className="text-[#D4AF37] underline" onClick={() => track('upsell_modal_click', { ...ctaProps, destino: 'nome_artistico' })}>
                         criar um nome artístico
                       </a>{' '}
                       ou{' '}
-                      <a href="/nome-bebe" className="text-[#D4AF37] underline" onClick={() => track('upsell_modal_click', { ...ctaProps, destino: 'nome_bebe' })}>
+                      <a href="/harmonizacao#nome-do-bebe" className="text-[#D4AF37] underline" onClick={() => track('upsell_modal_click', { ...ctaProps, destino: 'nome_bebe' })}>
                         escolher o nome do bebê
                       </a>
                       .

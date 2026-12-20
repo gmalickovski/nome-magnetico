@@ -1,0 +1,268 @@
+---
+import Symbol from './Symbol.astro';
+
+// O centro de cada logo é um ponto da curva no viewBox de 600 × 140.
+const points = [[100, 35], [300, 70], [500, 104]] as const;
+const curve = `M0 70 C50 70 50 35 ${points[0]} S200 105 ${points[1]} S400 104 ${points[2]} S550 70 600 70`;
+
+const products = [
+  {
+    product: 'harmonizacao',
+    name: 'Harmonização Magnética',
+    text: 'Compare formas de assinar seu nome, crie um nome artístico ou escolha o nome do seu bebê.',
+  },
+  {
+    product: 'mapa',
+    name: 'Mapa Magnético',
+    text: 'Explore seus talentos, ciclos e desafios em um PDF feito com seu nome e sua data de nascimento.',
+  },
+  {
+    product: 'meu-ciclo',
+    name: 'Meu Ciclo',
+    text: 'Veja o que os números do seu ano, mês e dia sugerem para as decisões de hoje.',
+  },
+] as const;
+---
+
+<figure class="wave" aria-label="Produtos do Nome Magnético">
+  {
+    [false, true].map((vertical) => (
+      <svg
+        class={vertical ? 'vertical' : 'horizontal'}
+        viewBox={vertical ? '0 0 140 600' : '0 0 600 140'}
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+      >
+        <g transform={vertical ? 'translate(140 0) rotate(90)' : undefined}>
+          <path d="M0 70 Q50 70 100 36 T200 36 T300 70 Q350 50 400 98 T500 104 T600 70" opacity=".22" />
+          <path d={curve} pathLength="1" stroke-width="1.6" />
+        </g>
+      </svg>
+    ))
+  }
+  {
+    products.map(({ product, name, text }, i) => (
+      <div class="product" style={{ '--across': points[i][1] / 140 }}>
+        <input
+          class="sr-only"
+          type="radio"
+          name="home-product"
+          id={`wave-${product}`}
+          aria-label={name}
+          aria-describedby={`summary-${product}`}
+          checked={i === 0}
+        />
+        <label
+          for={`wave-${product}`}
+          style={{ '--along': (points[i][0] / 600) * 100 + '%' }}
+        >
+          <span aria-hidden="true">{'ANA'[i]}</span>
+          <span aria-hidden="true">{'151'[i]}</span>
+          <span class="symbol">
+            <Symbol product={product} size={96} />
+          </span>
+        </label>
+        <div class="summary">
+          <h2 class:list={['nm-h3', product]}>{name}</h2>
+          <p class="nm-body-lg mt-2" id={`summary-${product}`}>{text}</p>
+        </div>
+      </div>
+    ))
+  }
+</figure>
+<style>
+  .wave {
+    position: relative;
+    display: grid;
+    --diameter: clamp(3.35rem, 10vw, 6rem);
+    max-width: 45rem;
+    margin: clamp(2rem, 5vw, 4rem) auto;
+    color: theme('colors.gold.light');
+  }
+  svg, label {
+    grid-area: 1/1/2/2;
+  }
+  svg {
+    width: 100%;
+  }
+  .vertical {
+    display: none;
+  }
+  label {
+    position: absolute;
+    left: var(--along);
+    top: calc(100% * var(--across));
+    translate: -50% -50%;
+    width: var(--diameter);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: theme('colors.dark.DEFAULT');
+    border: 1px solid theme('colors.gold.DEFAULT / 33%');
+  }
+  label > * {
+    grid-area: 1/1/2/2;
+  }
+  .symbol {
+    width: 94%;
+  }
+  label > span:not(.symbol) {
+    opacity: 0;
+    @apply font-cinzel font-bold;
+    font-size: clamp(1.35rem, 4vw, 2.6rem);
+  }
+  .summary {
+    grid-area: 2/1;
+    max-width: 52ch;
+    justify-self: center;
+    padding-top: 2rem;
+  }
+  .harmonizacao {
+    color: var(--accent);
+  }
+  .meu-ciclo {
+    color: theme('colors.violet.400');
+  }
+  @supports (background-clip: text) {
+    @media (forced-colors: none) {
+      .mapa {
+        display: inline-block;
+        background: var(--map-spectrum);
+        background-clip: text;
+        color: transparent;
+      }
+    }
+  }
+  @media (min-width: 48rem) {
+    .product {
+      display: contents;
+    }
+    label {
+      cursor: pointer;
+    }
+    input:focus-visible + label {
+      outline: 2px solid currentColor;
+      outline-offset: 6px;
+    }
+    label:hover {
+      border-color: currentColor;
+      scale: 1.07;
+    }
+    input:checked + label {
+      scale: 1.14;
+      border-color: currentColor;
+      box-shadow: 0 0 0 5px theme('colors.gold.DEFAULT / 10%');
+    }
+    input:not(:checked) + label + .summary {
+      visibility: hidden;
+      opacity: 0;
+    }
+  }
+  @media (width < 48rem) {
+    .wave {
+      max-width: 30rem;
+      --rail: clamp(5rem, 25vw, 7rem);
+      grid-template-rows: repeat(3, 1fr);
+      text-align: left;
+    }
+    .horizontal, input {
+      display: none;
+    }
+    .vertical {
+      grid-area: auto;
+      display: block;
+      position: absolute;
+      width: var(--rail);
+      height: 100%;
+    }
+    .product {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding-block: 1.25rem;
+      padding-left: calc(var(--rail) * (1 - var(--across)));
+    }
+    label {
+      position: relative;
+      inset: auto;
+      translate: none;
+      flex: none;
+      margin-left: calc(var(--diameter) / -2);
+      pointer-events: none;
+    }
+    .summary {
+      padding-top: 0;
+      min-width: 0;
+    }
+  }
+  @media (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
+    label {
+      transition: scale 240ms ease, border-color 240ms, box-shadow 240ms;
+    }
+    input:checked + label + .summary {
+      animation: slide 320ms ease-out;
+    }
+    @keyframes slide {
+      from {
+        opacity: 0;
+        translate: 1.5rem 0;
+      }
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    span:first-child {
+      animation: letters 1s both;
+    }
+    span:nth-child(2) {
+      animation: numbers 1.35s 0.84s both;
+    }
+    path:last-child {
+      stroke-dasharray: 1;
+      animation: draw 1.3s 1.7s both;
+    }
+    .symbol {
+      animation: appear 0.8s 2.45s both;
+    }
+    @keyframes letters {
+      0%,
+      65% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+    }
+    @keyframes numbers {
+      0%,
+      100% {
+        opacity: 0;
+      }
+      20%,
+      75% {
+        opacity: 1;
+      }
+    }
+    @keyframes draw {
+      from {
+        stroke-dashoffset: 1;
+      }
+      to {
+        stroke-dashoffset: 0;
+      }
+    }
+    @keyframes appear {
+      from {
+        opacity: 0;
+        transform: scale(0.75);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+  }
+</style>

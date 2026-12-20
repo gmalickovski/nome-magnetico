@@ -7,6 +7,8 @@ metadata:
   opencode/slash: "true"
 ---
 
+> **Adaptação Nome Magnético (precedência local):** No Nome Magnético, esta skill é ferramenta de direção/auditoria visual subordinada: arquitetura, copy aprovada e design system mesclado (base escura/dourado, cores por produto como destaque) mandam acima de qualquer tema, gênero ou regra da Hallmark. Em página da marca use modo custom/audit/redesign nomeado, sem trocar paleta, fontes ou logo; temas são só inspiração para projeto sem marca definida. Não usar imagegen, download de fotos, instalador nem hook; scripts permitidos: sloplint (estático/render local) e theme apenas para consultar, sem baixar foto sem OK do Guilherme.
+
 # Hallmark
 
 Makes the UIs a coding assistant generates look made, not generated: a hard floor against the defaults every model was trained into, a dealt direction so consecutive builds do not converge, one idea per screen. Above the floor the page is yours: you are a capable designer.

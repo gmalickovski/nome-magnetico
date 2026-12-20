@@ -1,0 +1,87 @@
+---
+const stages = [
+  ['Letras', 'Em Ana, cada A vale 1 e o N vale 5. A primeira linha fica 1, 5, 1.'],
+  ['Somas', 'Some os vizinhos. Tanto 1 + 5 quanto 5 + 1 dão 6.'],
+  ['Resultado', '6 + 6 dá 12. Somando 1 + 2, chegamos ao 3 na ponta do triângulo.'],
+];
+const rows = [['A', 'N', 'A'], ['1', '5', '1'], ['6', '6'], ['3']];
+---
+
+<figure class="triangle">
+  <svg viewBox="0 0 340 300" aria-hidden="true">
+    <path
+      d="M60 89H280L170 261Z M115 175H225L170 89Z"
+      stroke="currentColor"
+      stroke-opacity=".5"
+      fill="none"
+      stroke-dasharray="4 4"></path>
+    {
+      rows.map((row, i) =>
+        row.map((value, j) => (
+          <g data-row={i} transform={'translate(' + (170 + (j - (row.length - 1) / 2) * 110) + ' ' + [24, 89, 175, 261][i] + ')'}>
+            {i > 0 && <circle r="29" fill="#181818" stroke="currentColor" />}
+            <text text-anchor="middle" y="8" fill={i ? '#e5e2e1' : 'currentColor'}>
+              {value}
+            </text>
+          </g>
+        )),
+      )
+    }
+  </svg>
+  <figcaption class="text-center">
+    <fieldset class="samples">
+      <legend class="sr-only">Entenda o Triângulo da Vida com o nome Ana</legend>
+      {stages.map(([title, description], i) => (
+        <>
+          <label>
+            <input class="sr-only" type="radio" name="triangulo" value={i} checked={i === 0} aria-label={title + '. ' + description} />
+            {title}
+          </label>
+          <p class="nm-body">{description}</p>
+        </>
+      ))}
+    </fieldset>
+  </figcaption>
+</figure>
+<style>
+  .triangle {
+    max-width: 21rem;
+    margin: auto;
+    color: var(--accent);
+    font:
+      600 1.5rem Cinzel,
+      serif;
+  }
+  fieldset {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-top: 1rem;
+    font: 400 1rem Inter, sans-serif;
+  }
+  p {
+    display: none;
+    flex-basis: 100%;
+    order: 1;
+    margin-top: 1rem;
+    min-height: 5em;
+  }
+  label:has(:checked) + p { display: block; }
+  .triangle:has([value="0"]:checked) [data-row="1"] circle,
+  .triangle:has([value="1"]:checked) [data-row="2"] circle,
+  .triangle:has([value="2"]:checked) [data-row="3"] circle {
+    fill: theme('colors.gold.DEFAULT / 20%');
+    stroke-width: 2.5;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    circle { transition: fill .35s, stroke-width .35s; }
+    path {
+      animation: trace 4s linear infinite;
+    }
+    @keyframes trace {
+      to {
+        stroke-dashoffset: -32;
+      }
+    }
+  }
+</style>

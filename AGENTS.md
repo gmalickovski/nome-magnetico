@@ -19,7 +19,9 @@ Promessa: **"Seu nome pode estar travando seu potencial. Harmonize e atraia cois
 
 Ambientes da conta (arquitetura aprovada, a implementar): **Minha área** (pessoal) × **Área profissional** (Pro), uma conta só. A cada login o sistema analisa os acessos ativos: só Pro abre direto a Área profissional; só produto pessoal abre direto a Minha área; os dois lados abrem tela com cards para escolher o ambiente; nenhum lado cai na Minha área em descoberta. Botão de trocar de ambiente só aparece com os dois lados ativos.
 
-Workflow: **ideia/plano no Notion; Linear só quando dividido em implementação**. Papéis: Guilherme decide, Cláudia valida metodologia, Farofa (Muse) marketing/UX/operação, Cleiton (GPT) implementação. Bots antigos encerrados não recebem tarefa nem entram em registro novo.
+Workflow: **ideia/plano no Notion; Linear só quando dividido em implementação**.
+
+Estrutura de páginas fechada (19/12/2026): Home `/` como resumo da marca-mãe em dourado/escuro (cor de produto só contida no card/seção dele); Harmonização em **página única** `/harmonizacao` com âncoras `#meu-nome-atual`, `#nome-artistico`, `#nome-do-bebe`; landings `/mapa-magnetico`, `/meu-ciclo`, `/pro` e `/analise-gratuita`. Símbolos por produto: Mapa = linha ondulada vibracional com nós (decisão de Guilherme); Meu Ciclo = anel com seta roxo; Harmonização = assinatura dourada; Pro = bússola petróleo; análise gratuita **sem logo**. **Aprovado por Guilherme em 19/12/2026** (símbolos, cor petróleo do Pro, rotas/estrutura, copy Parte 2B e hero da Home recomendado no Notion); pendentes só metodologia da Cláudia e preços em aberto. Blueprint, dashboards, cards e handoff: [`docs/architecture/paginas-produtos-simbolos.md`](docs/architecture/paginas-produtos-simbolos.md) e Notion (Parte 2A do copy/visual, seção 6A do design system, handoff na arquitetura). **Regra de aplicação dos logos (19/12/2026):** cada produto é identificado pelo seu logo em página, card, dock, post e peça; cor do produto sobre fundo escuro, dourado monocromático na Home/uso neutro, preto sobre fundo claro, branco só onde a aplicação pedir; análise gratuita sem logo; o logo geral continua o oficial da marca. SVGs finais em [`docs/assets/logos-produtos/`](docs/assets/logos-produtos/README.md); regra completa no `DESIGN.md` seção 8. Papéis: Guilherme decide, Cláudia valida metodologia, Farofa (Muse) marketing/UX/operação, Cleiton (GPT) implementação. Bots antigos encerrados não recebem tarefa nem entram em registro novo.
 
 ## Projeto
 
@@ -74,15 +76,6 @@ Validação mínima quando a mudança tocar TS/Astro/frontend/backend/build: `np
 - **PDF:** as seções pai Essência, Harmonização, Nome Harmonizado e Anexos sempre começam em página nova, mesmo com espaço na anterior. Preservar essa separação em `<Page>` independentes e no sumário/bookmarks.
 - **Documentação nova:** em `docs/architecture/`, `docs/sops/`, `docs/snippets/` ou `docs/devops/` — nunca `.md` solto na raiz de `docs/`.
 
-## Auditoria visual das próximas entregas
-
-- Antes da revisão de uma interface, use [Hallmark audit](.agents/skills/hallmark/references/redesign.md) para avaliar composição e hierarquia e [Impeccable audit](.agents/skills/impeccable/reference/audit.md) para acessibilidade, responsividade e desempenho. Separe achados técnicos de preferências estéticas. Auditar não autoriza redesenhar.
-- Preserve o [design system do Nome Magnético](https://app.notion.com/p/423e245f84b581df9664c5f2ae1d0759), o [DESIGN.md](DESIGN.md) e o visual aprovado. A base escura, o dourado, Cinzel, Inter, a marca e os destaques próprios de cada produto prevalecem sobre sugestões genéricas das skills.
-- Confira a renderização com as fontes carregadas em celular estreito, paisagem, tablet, desktop e tela ampla. Teste toque, teclado, movimento reduzido e cortes de texto. Em cartões empilhados, gire o cartão com seu conteúdo e mantenha a legenda externa fora da rotação.
-- Aplique [Ponytail](.agents/skills/ponytail/SKILL.md) ao código da entrega. Reutilize componentes e remova duplicação sem sacrificar acessibilidade, validações ou testes.
-
-Fontes das skills locais, com licenças nas respectivas pastas: [Hallmark](https://github.com/Nutlope/hallmark/tree/04977e15f3dfd6ee4b74c887dac3eb52665d6c92/skills/hallmark), [Impeccable](https://github.com/pbakaus/impeccable/tree/46fe6de8d5e75961bf8c950f2b6126ca9044c7a6/.agents/skills/impeccable) e [Ponytail](https://github.com/DietrichGebert/ponytail/tree/c01848810e995f356b91dfcf5d1d24fa8c5dda67/skills/ponytail).
-
 ## Playbooks Studio MLK (obrigatório) <!-- pragma: allowlist secret -->
 
 Time **Desenvolvimento** (`DEV-*`). Labels `area:frontend` / `area:backend`.
@@ -133,6 +126,7 @@ React island → fetch /api/* → Astro API route → src/backend/* → Supabase
 | [`.agents/workflows/`](.agents/workflows/) | Workflows criar-* , Stripe, docs |
 | [`.claude/commands/`](.claude/commands/) | Comandos Claude espelhados |
 | [Skill de inicialização](.agents/skills/studio-mlk-nome-magnetico-inicializacao/SKILL.md) | Abertura de sessão do Nome Magnético (idêntica em `.claude/skills/`) |
+| [Skills externas adotadas](docs/skills-externas.md) | Hallmark, Ponytail, subconjunto Matt Pocock e security-audit (Cloudflare) vendorizadas em `.agents/skills/` = `.claude/skills/`; mapa de uso na seção 7 da skill de inicialização |
 
 
 ## Cursor Cloud specific instructions

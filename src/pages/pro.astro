@@ -1,0 +1,155 @@
+---
+import LandingLayout from '../layouts/LandingLayout.astro';
+import { LandingHeader } from '../frontend/components/landing/LandingHeader';
+import { LandingFooter } from '../frontend/components/landing/LandingFooter';
+import SamplePages from '../components/vitrine/SamplePages.astro';
+import Block from '../components/vitrine/Block.astro';
+import Symbol from '../components/vitrine/Symbol.astro';
+import Questions from '../components/vitrine/Questions.astro';
+import '../styles/vitrine.css';
+---
+
+<LandingLayout
+  preview
+  title="Nome Magnético Pro · Em breve"
+  description="Uma prévia da área profissional para preparar leituras de numerologia com a sua marca."
+>
+  <LandingHeader preview isLoggedIn={!!Astro.locals.user} client:load />
+  <main class="vitrine pro">
+    <section class="story-block split opening">
+      <div>
+        <p class="ink flex gap-3 items-center justify-center min-[900px]:justify-start mb-4">
+          <Symbol product="pro" size={54} />Nome Magnético Pro · Em breve
+        </p>
+        <h1 class="nm-h1">Atenda com a sua marca, <span class="ink">sem montar mapa na mão.</span></h1>
+        <p class="nm-body-lg mt-6">
+          Estamos preparando uma área para você organizar clientes, revisar leituras e entregar mapas com a
+          sua identidade.
+        </p>
+        <a class="pill" href="#como-funciona">Ver como funciona</a>
+      </div>
+      <figure class="sheet illustration preview">
+        <p class="ink text-sm">Área profissional · Exemplo fictício</p>
+        <h2 class="nm-h4 my-6">Atendimento de Ana Clara</h2>
+        <p class="nm-body">Mapa Magnético</p>
+        <div class="mt-6 flex gap-4 items-center">
+          <img src="/landing/pdf/pro-1.webp" class="w-2/5 rounded-lg" alt="Capa fictícia da Lume" /><p
+            class="nm-body"
+          >
+            Identidade<br /><strong class="ink">Lume</strong>
+          </p>
+        </div>
+        <figcaption class="mt-6 text-gold-light">Pronto para revisão</figcaption>
+      </figure>
+    </section>
+    <Block
+      title="Quanto tempo você leva para preparar cada mapa?"
+      text="Depois da consulta, ainda falta conferir os cálculos, revisar a leitura e montar o PDF. A proposta do Pro é reunir essas etapas no mesmo atendimento."
+    />
+    <Block
+      title="Feito para quem atende com numerologia."
+      text="Numerólogos, terapeutas e consultores poderão organizar as leituras por cliente e entregar cada documento com a própria marca."
+      ><a class="more" href="/mapa-magnetico">Quero conhecer meu próprio mapa</a></Block
+    >
+    <Block label="Recursos em preparação" title="O que você poderá fazer no Pro?">
+      <div class="sheet mt-8 divide-y divide-white/10">
+        {
+          [
+            ['Consultar os cálculos', 'Veja os números enquanto preenche os dados do atendimento.'],
+            [
+              'Preparar mapas e harmonizações',
+              'Reúna as leituras no histórico de cada cliente e revise antes de entregar.',
+            ],
+            ['Usar sua marca no PDF', 'Escolha a capa, as cores e os contatos que aparecem no documento.'],
+            ['Revisar os textos', 'Adapte a linguagem ao seu atendimento antes de gerar a versão final.'],
+            ['Fazer consultas rápidas', 'Confira um dado durante a conversa sem gerar um mapa completo.'],
+            ['Comparar nomes de bebê', 'Veja as combinações lado a lado para conversar com a família.'],
+          ].map(([title, body]) => (
+            <details name="recursos" class="py-4 first:pt-0 last:pb-0">
+              <summary class="nm-h4 cursor-pointer">{title}</summary>
+              <p class="nm-body mt-3">{body}</p>
+            </details>
+          ))
+        }
+      </div>
+    </Block>
+    <Block id="como-funciona" label="Fluxo ilustrativo" title="Da primeira conversa à entrega."
+      ><ol class="steps">
+        <li>Configure a marca que vai aparecer nos documentos.</li>
+        <li>Com autorização, cadastre os dados do cliente.</li>
+        <li>Gere a leitura e revise os cálculos e a interpretação.</li>
+        <li>Confira a capa e entregue o PDF com seus contatos.</li>
+      </ol></Block
+    >
+    <Block
+      id="marca"
+      title="O cliente recebe a sua marca."
+      text="No Pro, você poderá personalizar a identidade visual, os textos e a ordem dos capítulos. Escolha uma marca fictícia para ver como a capa muda para a mesma cliente."
+      reverse
+    >
+      <SamplePages slot="art" cover="pro" name="Nome Magnético Pro" />
+    </Block>
+    <Block
+      title="Escala sem perder critério."
+      text="O Pro vai organizar os cálculos e montar o documento com a mesma base cabalística do Nome Magnético. Antes de assinar a leitura, você confere os dados, revisa a interpretação e decide o que aprofundar na conversa."
+    >
+      <a class="more" href="/como-funciona-o-score">Ver como a nota é calculada</a>
+    </Block>
+    <Block
+      id="estado"
+      label="Em breve"
+      title="O Pro está em preparação."
+      text="O cadastro profissional ainda não está aberto. Enquanto isso, experimente as capas de exemplo e veja como sua marca poderá aparecer no mapa de um cliente."
+    >
+      <a class="more" href="#marca">Comparar as capas</a>
+    </Block>
+    <Questions title="Dúvidas sobre o Pro"
+      items={[
+        [
+          'Já posso atender clientes pela plataforma?',
+          'Ainda não. O painel que aparece aqui é uma ilustração do fluxo previsto.',
+        ],
+        [
+          'Posso usar minha conta pessoal para atender?',
+          'A área pessoal é para suas próprias leituras. O Pro terá um espaço separado para atendimentos.',
+        ],
+        [
+          'O que vou poder personalizar?',
+          'A proposta é escolher logo, cores e contatos, organizar os capítulos e adaptar os textos ao seu atendimento. Os cálculos seguem a mesma metodologia.',
+        ],
+        [
+          'Como vou revisar o mapa antes de entregar?',
+          'Na prévia, você poderá conferir o nome, a data de nascimento e a leitura de cada capítulo antes de gerar o PDF.',
+        ],
+        ['Quanto vai custar?', 'O preço ainda não foi definido.'],
+      ]}
+    />
+    <Block title="Sua marca no mapa. Seu tempo no atendimento."
+      ><a class="more" href="#como-funciona">Rever o fluxo ilustrativo</a></Block
+    >
+  </main>
+  <LandingFooter client:visible />
+</LandingLayout>
+<style>
+  @media (prefers-reduced-motion: no-preference) {
+    .preview > * {
+      animation: reveal 0.65s both;
+    }
+    .preview > div {
+      animation-delay: 1s;
+    }
+    .preview figcaption {
+      animation-delay: 2.5s;
+    }
+    @keyframes reveal {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  }
+</style>

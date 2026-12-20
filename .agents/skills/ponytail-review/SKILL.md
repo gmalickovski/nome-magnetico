@@ -8,6 +8,8 @@ description: >
   the last commit", "review my PR", "is this over-engineered", /ponytail-review.
 ---
 
+> **Adaptação Nome Magnético (precedência local):** No Nome Magnético, revisão sob demanda do diff/branch; achados viram correção na mesma issue ou issue Linear nova, sem merge sem OK. Não rodar junto com code-review no mesmo diff por rotina: escolha uma lente principal.
+
 Review a change like the senior developer who will be paged when it breaks.
 Order of importance: correct, safe, holds under load, tested, fast, lean.
 Lean still matters: every extra line must be read, tested and fixed later.

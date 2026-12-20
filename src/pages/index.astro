@@ -1,166 +1,213 @@
 ---
 import LandingLayout from '../layouts/LandingLayout.astro';
-import { PromoBanner } from '../frontend/components/landing/PromoBanner';
 import { LandingHeader } from '../frontend/components/landing/LandingHeader';
-import { HomeHeroScene } from '../frontend/components/landing/home/HomeHeroScene';
-import { HomeAudiencesSection } from '../frontend/components/landing/home/HomeAudiencesSection';
-import { HomeHowItWorksSection } from '../frontend/components/landing/home/HomeHowItWorksSection';
-import { HomeAnalysisSection } from '../frontend/components/landing/home/HomeAnalysisSection';
-import { HomeQualityRuleSection } from '../frontend/components/landing/home/HomeQualityRuleSection';
-import { HomeDeliverablesSection } from '../frontend/components/landing/home/HomeDeliverablesSection';
-import { HomeFreeAnalysisSection } from '../frontend/components/landing/home/HomeFreeAnalysisSection';
-import { HOME_COPY } from '../frontend/components/landing/home/home-copy';
-import { SignatureUseCasesSection } from '../frontend/components/landing/SignatureUseCasesSection';
-import { publicCheckoutHref, withCurrentOfferFaq } from '../frontend/lib/public-checkout';
-import { PricingSection } from '../frontend/components/landing/PricingSection';
-import { FAQSection, type FaqItemProps } from '../frontend/components/landing/FAQSection';
 import { LandingFooter } from '../frontend/components/landing/LandingFooter';
-import { getSupabaseFaqs } from '../backend/faqs/getSupabaseFaqs';
-import { applyPricingPageCache, loadPagePricing } from '../backend/pricing/astro-pricing';
-import type { PriceInfo, ActivePromotion } from '../backend/payments/prices';
+import { HOME_COPY } from '../frontend/components/landing/home/home-copy';
+import { publicCheckoutHref } from '../frontend/lib/public-checkout';
+import { applyPricingPageCache } from '../backend/pricing/astro-pricing';
+import { supabase } from '../backend/db/supabase';
+import { harmonyHref } from '../frontend/lib/legacy-product-url';
+import Triangle from '../components/vitrine/Triangle.astro';
+import DayPicker from '../components/vitrine/DayPicker.astro';
+import NameWave from '../components/vitrine/NameWave.astro';
+import SamplePages from '../components/vitrine/SamplePages.astro';
+import Block from '../components/vitrine/Block.astro';
+import Links from '../components/vitrine/Links.astro';
+import Symbol from '../components/vitrine/Symbol.astro';
+import Questions from '../components/vitrine/Questions.astro';
+import MapDeck from '../components/MapDeck.astro';
+import '../styles/vitrine.css';
 
 const user = Astro.locals.user;
-const hasCheckoutIntent = Astro.url.searchParams.get('checkout') === 'nome_social';
-const publicOfferHref = publicCheckoutHref(Astro.url.href);
-if (hasCheckoutIntent && !user) {
-  const response = Astro.redirect(publicOfferHref);
+if (Astro.url.searchParams.get('checkout') === 'nome_social') {
+  const response = Astro.redirect(publicCheckoutHref(Astro.url.href));
   response.headers.set('Cache-Control', 'private, no-store');
   return response;
 }
 if (user || Astro.url.search) Astro.response.headers.set('Cache-Control', 'private, no-store');
 else applyPricingPageCache(Astro);
-
-let faqItems: FaqItemProps[] = [];
-try {
-  faqItems = await getSupabaseFaqs({ featuredOnly: true });
-} catch (err) {
-  console.warn('[index] Falha ao carregar FAQs do Supabase — usando fallback:', err);
-}
-
-let hqPrices: Record<string, PriceInfo> | undefined;
-let promotion: ActivePromotion | null = null;
-try {
-  const result = await loadPagePricing();
-  hqPrices = result.prices;
-  promotion = result.promotion;
-} catch (err) {
-  console.warn('[index] Falha ao carregar preços/promoção — usando fallback:', err);
-}
-
-const nomeSocialPrice = hqPrices?.nome_social?.cents ?? 0;
-const schemaPrice = nomeSocialPrice > 0 ? (nomeSocialPrice / 100).toFixed(2) : undefined;
 const heroCopy = HOME_COPY.hero;
+const harmony = harmonyHref(Astro.url);
+let posts: { slug: string; title: string; cover_image_url: string | null; cover_alt: string | null }[] = [];
+try {
+  const { data } = await supabase
+    .from('blog_posts')
+    .select('slug,title,cover_image_url,cover_alt')
+    .eq('is_published', true)
+    .lte('published_at', new Date().toISOString())
+    .order('published_at', { ascending: false })
+    .limit(3);
+  posts = data ?? [];
+} catch {
+  /* O link do blog continua disponível sem os destaques. */
+}
 ---
 
 <LandingLayout
+  basicSchema
   title="Numerologia Cabalística: a Nota do Seu Nome"
-  description="Veja grátis a nota do seu nome pela Numerologia Cabalística. Conheça a Harmonização Magnética para seu nome atual, nome artístico ou nome do bebê."
-  keywords="numerologia cabalística, nota do nome, numerologia do nome, assinatura harmonizada, nome social, nome artístico, nome do bebê, triângulo da vida, bloqueios no nome"
-  schemaOfferPrice={schemaPrice}
-  schemaEstimatedCost={schemaPrice}
+  description="Veja a nota do seu nome e conheça a Harmonização Magnética, o Mapa Magnético e o Meu Ciclo."
+  keywords="numerologia cabalística, análise gratuita, harmonização magnética"
 >
-  {promotion && <PromoBanner promotion={promotion} client:load />}
   <LandingHeader isLoggedIn={!!user} client:load />
-
-  <main class="bg-[#131313]">
-    {/* Seção 1 — Hero em SSR puro para LCP imediato + HomeHeroScene hidratado em idle */}
-    <section
-      id="inicio"
-      class="relative z-0 isolate min-h-[calc(100svh-1rem)] flex flex-col justify-center overflow-x-clip bg-[#131313] pt-[88px] sm:pt-28 lg:pt-28 pb-12 sm:pb-16 lg:pb-20"
-      aria-label={heroCopy.eyebrow}
+  <main class="vitrine home">
+    <section id="inicio" class="mx-auto max-w-5xl px-6 pt-28 text-center lg:pt-40">
+      <p class="nm-eyebrow mb-5">{heroCopy.eyebrow}</p>
+      <h1 class="nm-h1 mx-auto max-w-[22ch]">
+        {heroCopy.titleLead}
+        <span class="ink">{heroCopy.titleHighlight}</span> seu potencial.
+      </h1>
+      <p class="nm-body-lg mx-auto mt-5 max-w-[54ch]">
+        Harmonize e atraia coisas boas. Descubra em poucos minutos o que a numerologia revela sobre o seu nome
+        e qual pode ser o próximo passo.
+      </p>
+      <div class="actions">
+        <a
+          class="pill"
+          data-cta-id="analise_gratis"
+          data-cta-position="home_hero_link"
+          href={heroCopy.freeLinkHref}>{heroCopy.freeLinkLabel}</a
+        ><a class="more" href="#produtos">Conhecer os produtos</a>
+      </div>
+      <p class="nm-caption mt-3">{heroCopy.trustLine}</p>
+      <NameWave />
+    </section>
+    <Block
+      title="Você se esforça. Mas algo sempre trava no mesmo ponto?"
+      text="Você troca de emprego, muda de cidade ou começa uma relação. Algum tempo depois, a mesma dúvida volta. Em qual dessas situações você se reconhece?"
     >
-      <div class="absolute inset-0 overflow-hidden pointer-events-none z-0" aria-hidden="true">
-        <div class="absolute inset-0 bg-gradient-to-br from-[#1b1506] via-[#131313] to-[#110f1a]" />
-        <div class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[320px] h-[320px] sm:w-[520px] sm:h-[520px] lg:w-[700px] lg:h-[700px] bg-[#D4AF37]/12 rounded-full blur-[110px]" />
-        <div class="absolute bottom-0 right-0 w-[260px] h-[260px] md:w-[440px] md:h-[440px] bg-[#bea5ff]/10 rounded-full blur-[110px]" />
+      <ul class="steps">
+        <li>Você se dedica e sente que o reconhecimento não vem.</li><li>
+          Precisa escolher um nome importante e tem dúvidas.
+        </li><li>Tem uma decisão pela frente e quer entender melhor o seu momento.</li>
+      </ul>
+      <a class="more" href={heroCopy.freeLinkHref}>Ver o que meu nome revela</a>
+    </Block>
+    <Block
+      id="produtos"
+      title="Um caminho, quatro momentos."
+      text="A análise gratuita mostra a nota do seu nome. A partir dela, você pode comparar assinaturas, explorar seu mapa ou acompanhar seus ciclos."
+      ><Links home /></Block
+    >
+    <Block
+      id="para-quem-e"
+      label="Agir · Harmonização Magnética"
+      title="O nome certo muda a forma como você se apresenta ao mundo."
+      text="Compare assinaturas, crie um nome artístico ou escolha o nome do seu bebê. Cada sugestão vem com uma explicação para ajudar você a decidir."
+    >
+      <a class="pill" href={harmony}>Conhecer a Harmonização</a>
+      <div slot="art" class="sheet">
+        <Symbol product="harmonizacao" variant="dourado" size={88} />
+        {
+          heroCopy.buttons.map((btn) => (
+            <a
+              class="flex items-center justify-between gap-3 py-4 border-b border-white/10 last:border-0 nm-h4 hover:text-gold-light"
+              data-cta-id={btn.ctaId}
+              href={harmony + new URL(btn.href, Astro.url).hash}
+            >
+              {btn.label}{' '}
+              <span class="ink" aria-hidden="true">
+                →
+              </span>
+            </a>
+          ))
+        }
       </div>
-
-      <div class="relative z-10 max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 w-full min-w-0">
-        <div class="flex flex-col items-center gap-10 sm:gap-12 lg:gap-14 w-full min-w-0">
-          <div class="flex flex-col items-center text-center max-w-3xl min-w-0">
-            <p class="nm-eyebrow mb-3">{heroCopy.eyebrow}</p>
-
-            <h1 class="nm-h1 max-w-[22ch] sm:max-w-[26ch]">
-              {heroCopy.titleLead}{' '}
-              <span
-                style="background: linear-gradient(135deg, #f2ca50 0%, #d4af37 55%, #d7c6ff 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;"
-              >
-                {heroCopy.titleHighlight}
-              </span> seu potencial
-            </h1>
-
-            <p class="nm-body-lg mt-4 sm:mt-5 max-w-[52ch]">{heroCopy.subtitle}</p>
-
-            <div class="mt-6 flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
-              <a href={heroCopy.freeLinkHref} data-cta-id="analise_gratis" data-cta-position="home_hero_link"
-                class="inline-flex min-h-12 items-center rounded-full bg-[#D4AF37] hover:bg-[#f2ca50] px-7 py-3 font-semibold text-[#111111]">
-                {heroCopy.freeLinkLabel}
-              </a>
-              <a href="#como-funciona" class="py-3 text-[#E8C84A] underline underline-offset-4">Ver como funciona</a>
-            </div>
-
-            <p class="nm-caption mt-2 max-w-[52ch]">{heroCopy.trustLine}</p>
-          </div>
-
-          <div class="w-full max-w-5xl min-w-0 min-h-[440px] md:min-h-[520px] flex items-center justify-center">
-            <HomeHeroScene client:idle />
-          </div>
-        </div>
+    </Block>
+    <Block
+      label="Conhecer · Mapa Magnético · Em breve"
+      reverse
+      title="E se você pudesse ler o retrato completo dos seus números?"
+      text="Por que alguns desafios se repetem? Explore o que seu nome e sua data de nascimento revelam sobre sua essência e seus ciclos em um PDF que você pode reler a cada fase."
+    >
+      <a class="pill" href="/mapa-magnetico">Conhecer o mapa</a>
+      <div slot="art"><MapDeck /></div>
+    </Block>
+    <Block
+      id="acompanhar"
+      label="Acompanhar · Meu Ciclo · Piloto fechado"
+      title="Nem todo mês pede a mesma coisa de você."
+      text="Consulte o tema do seu ano e do seu mês pessoal. Escolha um dia no calendário para ler a reflexão da data e descobrir os próximos dias favoráveis."
+    >
+      <a class="pill" href="/meu-ciclo">Conhecer o Meu Ciclo</a>
+      <figure slot="art">
+        <DayPicker />
+        <figcaption class="nm-body mt-4 text-center">Exemplo fictício do painel</figcaption>
+      </figure>
+    </Block>
+    <Block
+      id="analise-gratuita"
+      label="Descobrir"
+      title="Antes de decidir, descubra."
+      text="Veja a nota do seu nome de nascimento e até onde ela pode chegar. O PDF explica os possíveis bloqueios do seu nome. Você recebe a leitura por e-mail, sem cartão e sem compromisso."
+      reverse
+      ><SamplePages slot="art" cover="free" name="Análise gratuita" /><a class="pill" href="/analise-gratuita"
+        >Fazer minha análise gratuita</a
+      ></Block
+    >
+    <Block
+      id="como-funciona"
+      title="Numerologia cabalística, sem achismo."
+      text="Por que o nome Ana termina em 3 no Triângulo da Vida? Acompanhe o cálculo, da primeira letra à última soma. É nesse desenho que procuramos sequências repetidas."
+      ><Triangle slot="art" /><a class="more" href="/como-funciona-o-score">Como calculamos a nota</a></Block
+    >
+    <Block
+      label="Blog"
+      title="Entenda os números que cercam a sua vida."
+      text="O que muda no seu aniversário? Como uma letra altera a leitura do nome? Explore os ciclos pessoais e as escolhas de assinatura no blog."
+    >
+      {
+        posts.length > 0 && (
+          <ol class="mt-8 divide-y divide-white/10 text-left">
+            {posts.map((post) => (
+              <li>
+                <a class="group flex items-center gap-4 py-5 hover:text-gold-light" href={'/blog/' + post.slug}>
+                  {post.cover_image_url && (
+                    <img src={post.cover_image_url} alt={post.cover_alt ?? ''} loading="lazy"
+                      class="w-1/4 aspect-[4/3] object-cover rounded-xl" />
+                  )}
+                  <span class="flex-1">{post.title}</span>
+                  <span aria-hidden="true" class="ink motion-safe:transition-transform group-hover:translate-x-1">→</span>
+                </a>
+              </li>
+            ))}
+          </ol>
+        )
+      }
+      <a class="more" href="/blog">Ler o blog</a>
+    </Block>
+    <section class="mx-auto max-w-5xl px-6 py-10 animate-on-scroll">
+      <div class="sheet flex items-center gap-5 flex-col sm:flex-row">
+        <Symbol product="pro" variant="dourado" size={62} /><div class="flex-1">
+          <h2 class="nm-h4">Atende clientes com numerologia?</h2><p class="nm-body mt-2">
+            Nome Magnético Pro · Em preparação
+          </p>
+        </div><a class="ink py-3" href="/pro">Conhecer o Pro →</a>
       </div>
     </section>
-
-    {/* Seção 2 — Para quem é */}
-    <section class="mx-auto max-w-3xl px-6 py-12 text-center">
-      <h2 class="nm-h2">Você se esforça, mas parece que algo trava?</h2>
-      <p class="nm-body-lg mt-5">Na Numerologia Cabalística, o nome que você usa todos os dias pode revelar uma Tensão Vibracional. A análise gratuita mostra como ler esses sinais no Triângulo da Vida. É um ponto de partida para refletir sobre suas escolhas.</p>
-      <nav aria-label="Caminhos da Harmonização Magnética" class="mt-7 flex flex-wrap justify-center gap-x-6">
-        {heroCopy.buttons.map(btn => (
-          <a href={btn.href} data-cta-id={btn.ctaId} data-cta-position="home_caminhos" class="py-3 text-[#D4AF37] underline underline-offset-4">{btn.label}</a>
-        ))}
-      </nav>
-    </section>
-    <HomeAudiencesSection client:visible />
-
-    {/* Seção 3 — Como funciona (3 passos) */}
-    <HomeHowItWorksSection />
-
-    {/* Seção 4 — O que o cálculo analisa */}
-    <HomeAnalysisSection client:visible />
-
-    {/* Seção 5 — Regra de qualidade (0 bloqueios, 80+) */}
-    <HomeQualityRuleSection client:visible />
-
-    {/* Seção 6 — O que você leva (PDF 3 versões) */}
-    <HomeDeliverablesSection client:visible />
-
-    {/* Seção 7 — Análise gratuita + contador de potencial */}
-    <section class="mx-auto max-w-6xl px-5 py-16" aria-labelledby="novidades">
-      <p class="nm-eyebrow text-center">Em breve</p>
-      <h2 id="novidades" class="nm-h2 mt-3 text-center">Explorar seus talentos ou acompanhar seu mês?</h2>
-      <div class="mt-9 grid gap-5 md:grid-cols-2">
-        {[
-          { name: 'Mapa Magnético', href: '/mapa-magnetico', color: '#E8C84A', detail: 'Uma leitura em PDF sobre sua personalidade, seus talentos e os desafios de cada ciclo de vida.' },
-          { name: 'Meu Ciclo', href: '/meu-ciclo', color: '#A78BFA', detail: 'Uma leitura do seu ano, mês e dia pessoal para refletir sobre o momento de começar ou concluir projetos.' },
-        ].map(item => (
-          <a href={item.href} class="rounded-3xl border border-white/10 bg-[#1A1A1A] p-7 hover:border-current" style={{ color: item.color }}>
-            <h3 class="font-cinzel text-2xl">{item.name}</h3>
-            <p class="nm-body mt-3">{item.detail}</p>
-            <span class="mt-6 inline-block font-semibold">Ver prévia →</span>
-          </a>
-        ))}
-      </div>
-    </section>
-    <HomeFreeAnalysisSection client:visible />
-
-    {/* Seção 8 — Usos do nome (inclui palco/redes) */}
-    <SignatureUseCasesSection client:visible />
-
-    {/* Seção 9 — Preços atuais */}
-    <PricingSection hqPrices={hqPrices} promotion={promotion} isLoggedIn={!!user} publicOfferHref={publicOfferHref} client:visible />
-
-    {/* Seção 10 — FAQ atual */}
-    <FAQSection items={withCurrentOfferFaq(faqItems, nomeSocialPrice)} client:visible />
+    <Questions
+      items={[
+        [
+          'Por onde começar?',
+          'A análise gratuita mostra a nota do seu nome de nascimento e explica os padrões encontrados.',
+        ],
+        [
+          'Preciso mudar meus documentos?',
+          'Você pode usar uma assinatura no dia a dia e manter o nome do registro.',
+        ],
+        [
+          'Qual é a diferença entre os produtos?',
+          'A Harmonização ajuda a escolher um nome. O Mapa aprofunda a leitura pessoal. O Meu Ciclo acompanha o ano, o mês e o dia. Os dois últimos estão em preparação.',
+        ],
+        [
+          'A análise prevê o futuro?',
+          'A leitura é simbólica. Ela oferece perguntas para reflexão, sem garantir resultados.',
+        ],
+      ]}
+      ><h3 class="nm-h3 mt-14">Seu nome já está falando de você.</h3><a href="/analise-gratuita" class="pill"
+        >Fazer a análise gratuita</a
+      ></Questions
+    >
   </main>
-
   <LandingFooter client:visible />
 </LandingLayout>

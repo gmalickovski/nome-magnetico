@@ -8,6 +8,8 @@ description: >
   "find bloat", "what can I delete", /ponytail-audit.
 ---
 
+> **Adaptação Nome Magnético (precedência local):** No Nome Magnético, auditoria de repo é sob demanda e cara em contexto: só com escopo e estimativa aprovados por Guilherme. Achados não viram refactor automático; registrar no Notion/Linear conforme workflow.
+
 Audit the whole repo like the senior developer who just inherited it and
 will be paged when it breaks. Order of importance: correct, safe, holds under
 load, tested, fast, lean. Lean still matters: every extra line must be read,

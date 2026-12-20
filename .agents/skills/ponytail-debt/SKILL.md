@@ -6,6 +6,8 @@ description: >
   shortcuts", /ponytail-debt.
 ---
 
+> **Adaptação Nome Magnético (precedência local):** No Nome Magnético, use só para colher comentários shortcut: quando Guilherme pedir limpeza; o ledger vai para a issue/Notion, não para arquivo solto no repo sem decisão.
+
 Every deliberate ponytail shortcut is marked with a `shortcut:` comment naming
 its ceiling and upgrade path (older code may say `ponytail:`). This collects them into one ledger so a deferral
 can't quietly become permanent.

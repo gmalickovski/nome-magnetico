@@ -34,7 +34,7 @@ Antes de produzir, **analise a cor do produto em questão** e aplique assim: o d
 
 Paleta resumida (extensão proposta em 18/12/2026, aguardando aprovação de Guilherme/Cláudia nos pontos pendentes do design system):
 
-- **Base:** #111111 fundo, #1A1A1A card, #131313 superfície profunda, dourado #D4AF37 (claro #E8C84A, escuro #B8960E), texto #E5E7EB / #A0A0A0, sucesso #10B981, erro #FF6B6B. Vermelho antigo #923733 proibido; branco puro no logo proibido.
+- **Base:** #111111 fundo, #1A1A1A card, #131313 superfície profunda, dourado #D4AF37 (claro #E8C84A, escuro #B8960E), texto #E5E7EB / #A0A0A0, sucesso #10B981, erro #FF6B6B. Vermelho antigo #923733 proibido; branco puro no logo só na variante branca aprovada, onde a aplicação pedir.
 - **Harmonização Magnética:** dourado #D4AF37, profundo #2A2110, botão dourado com texto #111111. Caminhos sem cores próprias concorrentes.
 - **Meu Ciclo:** roxo #A78BFA, botão/gradiente #7C3AED → #A78BFA, profundo #2A1B4A. Família roxa harmonizada com o roxo já existente #C084FC (destaque espiritual pontual fora do ciclo) — não criar roxo concorrente.
 - **Mapa Magnético:** multicolorido controlado por área sobre base escura (dourado, roxo, magenta #E879C6, coral #FB923C, turquesa #2DD4BF, azul #60A5FA, verde #4ADE80); correspondência cor × área é proposta para a Cláudia fechar. Headline e CTA continuam dourados.
@@ -42,6 +42,10 @@ Paleta resumida (extensão proposta em 18/12/2026, aguardando aprovação de Gui
 - **Análise gratuita:** dourado claro #E8C84A, profundo #2A2110.
 
 Confira o checklist rápido no fim do design system antes de entregar qualquer peça ou página.
+Símbolos por produto e estrutura de páginas (19/12/2026): Mapa = linha ondulada vibracional com nós (decisão de Guilherme); Meu Ciclo = anel com seta roxo; Harmonização = assinatura dourada; Pro = bússola petróleo; análise gratuita sem logo. Home é marca-mãe dourado/escuro, cor de produto só contida no card/seção dele; Harmonização é página única com âncoras dos caminhos. Blueprint/dashboards/cards na Parte 2A do documento de copy/visual, desenho dos símbolos na seção 6A do design system e handoff na página de arquitetura do Notion; resumo no repo em `docs/architecture/paginas-produtos-simbolos.md`.
+
+**Logo do produto (regra de aplicação, 19/12/2026):** ao produzir página, card, dock, post ou peça de um produto, use o logo daquele produto — cor do produto sobre fundo escuro, dourado monocromático na Home/uso neutro, preto sobre fundo claro, branco só onde a aplicação pedir; análise gratuita sem logo; o logo geral continua o oficial. SVGs finais em `docs/assets/logos-produtos/` (README da pasta descreve cada símbolo); regra completa no `DESIGN.md` seção 8 e desenho técnico na seção 6A do design system no Notion.
+
 
 ## 2. O produto, em resumo
 
@@ -98,3 +102,20 @@ Ao ser invocado, responda curto confirmando o preparo antes de executar: o que l
 Texto de invocação para o Guilherme colar no início de uma conversa:
 
 > Use a skill studio-mlk-nome-magnetico-inicializacao: leia a arquitetura do Nome Magnético no Notion, prepare o ambiente e só então trabalhe no pedido abaixo.
+
+## 7. Skills externas adotadas: mapa de uso por etapa
+
+Skills vendorizadas no repositório em `.agents/skills/` e `.claude/skills/` (cópias iguais; origem, licença, versão e adaptações em `docs/skills-externas.md`). **Precedência em conflito, sempre:** decisão do Guilherme > metodologia da Cláudia > arquitetura e design system do Nome Magnético > workflow Notion/Linear/slate/sandbox > skill externa. Skill externa nunca cria tema, `PRODUCT.md`/`DESIGN.md`, glossário ou processo concorrente, e nunca autoriza deploy, merge, gasto, hook automático ou uso de produção.
+
+| Etapa | Chamar | Quando não chamar / cuidado |
+|---|---|---|
+| Alinhamento e plano (Notion) | `grilling`/`grill-with-docs` para destravar decisão; `domain-modeling` para termo confuso; `research` para fonte primária | Não transformar conversa simples em interrogatório; decisão e termo vão para a arquitetura/Notion, não para glossário solto |
+| Spec e divisão (Notion → Linear) | `to-spec` para sintetizar o aprovado; `to-tickets` só quando o plano aprovado virar implementação | Linear só na implementação de verdade; não duplicar issue existente |
+| Design visual | `hallmark` (importante): direção anti-slop, audit/redesign nomeado e sloplint em página nova ou revisão visual, sempre subordinada ao design system mesclado e à copy aprovada | Tema da Hallmark nunca troca paleta/fontes/logo da marca; sem imagegen, download de foto, instalador ou hook. `impeccable` é só referência/sob demanda (não vendorizada): se Guilherme aprovar instalar, usar critique/audit/polish/harden/adapt com o `DESIGN.md` existente, telemetria desligada e sem `init`/`document` sobrescrevendo contexto |
+| Implementação | `ponytail` full por tarefa (lite em mudança delicada; ultra só a pedido), `tdd` em lógica com risco, `prototype` para pergunta descartável, `codebase-design` em interface/módulo novo | Ponytail não corta escopo aprovado, validação, segurança, acessibilidade nem teste necessário; protótipo não vira produção sem revisão |
+| Debug | `diagnosing-bugs` em bug difícil/regressão | Bug simples e óbvio: corrigir direto com teste de regressão |
+| Revisão e limpeza | `code-review` (padrões × spec) antes de fechar PR relevante; `ponytail-review` quando a lente é risco/simplificação; `ponytail-debt` para colher `shortcut:` a pedido | Não rodar as duas revisões no mesmo diff por rotina; `ponytail-audit` e `improve-codebase-architecture` são sob demanda, com escopo/estimativa aprovados, e achado não vira refactor automático |
+| Segurança | `security-audit` (Cloudflare): orientação/threat model quando precisar; diff review em mudança sensível (auth, pagamento, dados pessoais, Supabase/RLS, webhooks) | Auditoria completa é cara (referência do autor: repo médio ~1–2,5 h e US$ 17–51 em esforço médio): só periódica ou antes de lançamento grande, com estimativa e aprovação antes; seis fases só pedido explícito. Não altera código; relatório/baseline privados fora do repo; issue no Linear sanitizada, sem payload/exploit; OSV/baixar fonte de dependência só com OK na hora |
+| Documentação para agentes e handoff | `writing-for-agents` ao criar/editar skill, `AGENTS.md`/`CLAUDE.md`; `handoff` ao passar trabalho entre agentes/sessões | Não duplicar a arquitetura em documento novo; apontar para a fonte vigente |
+
+Fora do pacote, de propósito: hooks e modos persistentes automáticos (Ponytail band/hooks, hook da Hallmark/Impeccable), instaladores de terceiros, `ponytail-task-to-pr` (duplica slate/Linear), triage/implement/implement-spec/wayfinder/ask-matt do Matt Pocock (duplicam workflow atual; wayfinder só referência para trabalho gigante), in-progress/misc/deprecated, e a Impeccable vendorizada (binário que baixa, hook, telemetria e contexto concorrente) — ela entra só sob demanda aprovada. Atualizar skill externa é tarefa própria: comparar com a origem, reaplicar o bloco de adaptação local e registrar a nova versão em `docs/skills-externas.md`, sem atualizar no meio de uma implementação.
