@@ -34,7 +34,7 @@ SVG de formas simples, funciona em 20–24px (dock/selo), card e hero. Assinatur
 - **Meu Ciclo:** anel roxo `#A78BFA` engrossando até seta triangular, ponta inicial reta, 3 círculos vazados dourados. Final aprovado em 20/12/2026.
 - **Harmonização Magnética:** assinatura dourada `#D4AF37` de traço levemente mais grosso, círculo vazado no fim seguindo a direção do traçado. Final aprovado em 20/12/2026.
 - **Nome Magnético Pro:** bússola petróleo `#2A9D8F` com traços curtos tipo relógio (leste/sul/oeste) e círculo vazado dourado maior no Norte. Final aprovado em 20/12/2026.
-- **Análise gratuita:** agora tem logo (decisão de Guilherme, 20/12/2026) — onda de um pico só em "A" arredondado sem traço no meio, ponta inicial reta e vazia (pessoa perdida), círculo vazado dourado no final do traço seguindo a direção da linha (ponto de chegada). **Coral `#FF7A66`** é a cor padrão de destaque da análise gratuita, inclusive na página `/analise-gratuita`.
+- **Análise gratuita:** agora tem logo (decisão de Guilherme, 20/12/2026) — onda de um pico só em "A" arredondado sem traço no meio, ponta inicial reta e vazia (pessoa perdida), círculo vazado dourado no final do traço seguindo a direção da linha (ponto de chegada). **Coral `#FF7A66`** é a cor padrão de destaque da Análise da Essência, inclusive na página dela (rota atual `/analise-gratuita`, renomeação de rota é decisão de implementação).
 
 **Regra de aplicação (19/12/2026, atualizada em 20/12/2026):** cada um dos cinco produtos (incluindo a Análise gratuita) é identificado pelo seu logo onde aparece — página, card, dock, post e peça. Nome ao lado é o padrão; nome abaixo para espaços estreitos/verticais; só símbolo em dock/avatar/ícones. Cor do produto sobre fundo escuro; dourado monocromático na Home e uso neutro; preto (`#111111`) sobre fundo claro; branco (`#FFFFFF`) e cinza (`#8A8A8A`) só onde a aplicação pedir. O logo geral do Nome Magnético continua sendo o oficial da marca e não é substituído pelos símbolos. SVGs finais (símbolo cor/dourado/preto/branco/cinza, nome ao lado e abaixo cor/preto/branco/cinza + logo oficial completo recolorido) em `docs/assets/logos-produtos/`; pacote PNG completo fora do repo; regra completa no `DESIGN.md` seção 8 e desenho técnico na seção 6A do design system no Notion.
 
@@ -60,3 +60,9 @@ Inventário de 19/12/2026 no repo `gmalickovski/vibraweb`: landing com hero/mock
 ## Handoff de implementação
 
 Ordem de leitura, regras de execução, agrupamento sugerido em issues no Linear (fundação visual → Home → Harmonização página única → landing Mapa → landing Meu Ciclo → dashboard Meu Ciclo → landing Pro → área profissional → análise gratuita → QA transversal), dependências e critérios de aceite: seção "Handoff para o Cleiton" da página de arquitetura no Notion. Quem cria as issues é o Cleiton a partir da leitura; este documento não é fila de implementação.
+
+## Análise da Essência — novo nome e reestruturação (20/12/2026)
+
+O produto antes chamado Análise Gratuita passa a se chamar **Análise da Essência**, primeiro passo da jornada ligada. Coral `#FF7A66` é a cor de destaque da página; tag **"gratuita" em pílula dourada** ao lado do nome na página; CTAs mantêm **"Análise gratuita"**.
+
+Proposta de reestruturação (ideia/plano no Notion, sem Linear ainda): porta de entrada que mostra trechos dos outros produtos — três números resumidos apontando para a Harmonização, trecho do Mapa com restante bloqueado, Dia Pessoal/Dias Favoráveis apontando para o Meu Ciclo, diagnóstico final com próximo passo e CTA — sem entregar demais de graça.
