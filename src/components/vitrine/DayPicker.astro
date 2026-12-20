@@ -48,10 +48,7 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
         <span class="next"><span aria-hidden="true">★</span> <span data-next>{today.next}</span></span>
       </span>
     </button>
-    <div class="flex items-center justify-between gap-1 my-2">
-      <strong>{calendar ? 'Seu calendário do mês' : 'Escolha um dia'}</strong>
-      <button type="button" class="min-h-11 text-sm text-violet-300 hover:underline" data-toggle>Pausar</button>
-    </div>
+    <strong class="block my-5">{calendar ? 'Seu calendário do mês' : 'Escolha um dia'}</strong>
     <div class:list={[calendar ? 'grid grid-cols-7 gap-y-1' : 'flex justify-between']} role="group" aria-label="Dezembro de 2026">
       {calendar && Array.from('DSTQQSS', letter => <b aria-hidden="true" class="text-center text-sm text-neutral-400 mb-2">{letter}</b>)}
       {dates.map(({ day, date, weekday, next, value }) => (
@@ -227,6 +224,7 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
       align-items: stretch;
     }
   }
+  cycle-example[data-paused] [data-message][aria-hidden='false'] { animation-play-state: paused; }
   @media (prefers-reduced-motion: no-preference) {
     [data-message][aria-hidden='false'] { animation: reveal-day 360ms ease-out; }
     .date { transition: background-color 300ms, border-color 300ms; }
@@ -236,16 +234,13 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
   }
 </style>
 <script>
+  import { cyclePlayback } from './cycle-playback';
+
   class CycleExample extends HTMLElement {
     connectedCallback() {
       const buttons = [...this.querySelectorAll<HTMLButtonElement>('[data-day]')];
-      const toggle = this.querySelector<HTMLButtonElement>('[data-toggle]')!;
       const reading = this.querySelector('[data-reading]')!;
-      const motion = matchMedia('(prefers-reduced-motion: reduce)');
       let current = buttons.findIndex(button => button.getAttribute('aria-pressed') === 'true');
-      let playing = !motion.matches;
-      let visible = false;
-      let timer: number | undefined;
 
       const show = (index: number) => {
         current = index;
@@ -264,31 +259,17 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
         const options = buttons.filter(button => button.dataset.value !== buttons[current].dataset.value);
         show(buttons.indexOf(options[Math.floor(Math.random() * options.length)]));
       };
-      const schedule = () => {
-        window.clearTimeout(timer);
-        if (playing && visible && !document.hidden) {
-          timer = window.setTimeout(() => {
-            shuffle();
-            schedule();
-          }, 7000);
-        }
-      };
-      const play = (enabled: boolean) => {
-        playing = enabled;
-        toggle.textContent = playing ? 'Pausar' : 'Reproduzir';
-        reading.setAttribute('aria-live', playing ? 'off' : 'polite');
-        schedule();
-      };
-      toggle.onclick = () => play(!playing);
+      const shuffleButton = this.querySelector<HTMLButtonElement>('[data-shuffle]')!;
+      const playback = cyclePlayback(this, this.querySelector('.panel')!, 7000, shuffle);
       buttons.forEach((button, i) => {
         button.onclick = () => {
-          play(false);
           show(i);
+          playback.restart();
         };
       });
-      this.querySelector<HTMLButtonElement>('[data-shuffle]')!.onclick = () => {
-        play(false);
+      shuffleButton.onclick = () => {
         shuffle();
+        playback.restart();
       };
       const switchName = this.querySelector<HTMLButtonElement>('[data-change-name]');
       if (switchName) {
@@ -297,21 +278,7 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
           for (const name of names) name.hidden = !name.hidden;
         };
       }
-      const observer = new IntersectionObserver(([entry]) => {
-        visible = entry.intersectionRatio >= 0.4;
-        schedule();
-      }, { threshold: 0.4 });
-      observer.observe(this.querySelector('[data-shuffle]')!);
-      play(playing);
-      const controller = new AbortController();
-      const { signal } = controller;
-      document.addEventListener('visibilitychange', schedule, { signal });
-      motion.addEventListener('change', () => play(false), { signal });
-      this.cleanup = () => {
-        controller.abort();
-        observer.disconnect();
-        window.clearTimeout(timer);
-      };
+      this.cleanup = playback.destroy;
     }
 
     private cleanup?: () => void;

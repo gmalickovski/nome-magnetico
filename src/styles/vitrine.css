@@ -175,3 +175,11 @@
 .vitrine :is(.pill, .more, button:enabled):active {
   transform: translateY(1px);
 }
+
+@media (any-pointer: coarse) {
+  .vitrine :is([data-cycle-story] .deck, cycle-example .panel) {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}

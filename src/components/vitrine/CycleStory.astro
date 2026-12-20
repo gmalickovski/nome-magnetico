@@ -20,15 +20,9 @@ const scenes = [
       {scenes.map(({ day, title }, i) => (
         <button type="button" aria-pressed={i === 0 ? 'true' : 'false'} aria-label={day + ' de dezembro · ' + title}>
           {day} dez
-          <span class="track" aria-hidden="true"></span>
+          <span class="track" aria-hidden="true"><span data-progress></span></span>
         </button>
       ))}
-      <button type="button" class="toggle" aria-label="Pausar animação" data-toggle>
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
-          <path class="pause" d="M5 4h5v16H5zM14 4h5v16h-5z"></path>
-          <path class="play" d="M6 3l15 9-15 9z"></path>
-        </svg>
-      </button>
     </div>
   </div>
   <div class="deck" aria-live="off" aria-atomic="true">
@@ -95,25 +89,12 @@ const scenes = [
     background: theme('colors.white / 12%');
     overflow: hidden;
   }
-  [aria-pressed='true'] .track::before {
-    content: '';
+  [aria-pressed='true'] [data-progress] {
     display: block;
     height: 100%;
     background: currentColor;
     transform-origin: left;
   }
-  [data-playing] [aria-pressed='true'] .track::before {
-    animation: progress 9s linear forwards;
-  }
-  .controls .toggle {
-    display: grid;
-    place-items: center;
-    flex: 0 0 44px;
-    border-radius: 50%;
-    border: 1px solid theme('colors.violet.400 / 40%');
-    color: theme('colors.violet.300');
-  }
-  .story:not([data-playing]) .pause, [data-playing] .play { display: none; }
   .deck {
     display: grid;
     position: relative;
@@ -187,7 +168,6 @@ const scenes = [
     .intro { text-align: left; }
     .controls { margin-left: 0; }
   }
-  @keyframes progress { from { transform: scaleX(0); } }
   @media (prefers-reduced-motion: no-preference) {
     [aria-hidden='false'].sheet { animation: deal 500ms cubic-bezier(.2,.8,.2,1) both; }
     [aria-hidden='false'] .chosen { animation: choose 450ms 350ms both; }
@@ -197,51 +177,31 @@ const scenes = [
     @keyframes choose { from { transform: scale(.75); background: transparent; } 65% { transform: scale(1.13); } }
     @keyframes lift { from { opacity: 0; transform: translateY(12px); } }
   }
-  .story[data-paused] [aria-pressed] .track::before,
   .story[data-paused] article,
   .story[data-paused] article * { animation-play-state: paused; }
 </style>
 <script>
+  import { cyclePlayback } from './cycle-playback';
+
   const root = document.querySelector<HTMLElement>('[data-cycle-story]');
   if (root) {
     const deck = root.querySelector<HTMLElement>('.deck')!;
     const tabs = [...root.querySelectorAll<HTMLButtonElement>('[aria-pressed]')];
-    const toggle = root.querySelector<HTMLButtonElement>('[data-toggle]')!;
-    const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    const play = (enabled: boolean) => {
-      root.toggleAttribute('data-playing', enabled);
-      toggle.setAttribute('aria-label', enabled ? 'Pausar animação' : 'Reproduzir animação');
-      deck.setAttribute('aria-live', enabled ? 'off' : 'polite');
-    };
+    let current = 0;
     const select = (index: number) => {
+      current = index;
       tabs.forEach((tab, i) => {
         tab.setAttribute('aria-pressed', String(index === i));
         deck.children[i].setAttribute('aria-hidden', String(index !== i));
       });
     };
+    const playback = cyclePlayback(root, deck, 9000, () => select((current + 1) % tabs.length));
     tabs.forEach((tab, i) => {
-      tab.onclick = () => { play(false); select(i); };
-      tab.onanimationend = (event) => {
-        if (event.pseudoElement === '::before' && root.hasAttribute('data-playing')) select((i + 1) % tabs.length);
+      tab.onclick = () => {
+        select(i);
+        playback.restart();
       };
     });
-    toggle.onclick = () => play(!root.hasAttribute('data-playing'));
-    play(!motion.matches);
-    let inView = false;
-    const syncVisibility = () => root.toggleAttribute('data-paused', !inView || document.hidden);
-    syncVisibility();
-    document.addEventListener('visibilitychange', syncVisibility);
-    const observer = new IntersectionObserver(([entry]) => {
-      inView = entry.intersectionRatio >= 0.35;
-      syncVisibility();
-    }, { threshold: 0.35 });
-    observer.observe(deck);
-    const reduce = () => play(false);
-    motion.addEventListener('change', reduce);
-    document.addEventListener('astro:before-swap', () => {
-      observer.disconnect();
-      document.removeEventListener('visibilitychange', syncVisibility);
-      motion.removeEventListener('change', reduce);
-    }, { once: true });
+    document.addEventListener('astro:before-swap', playback.destroy, { once: true });
   }
 </script>
