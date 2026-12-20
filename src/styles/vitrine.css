@@ -1,6 +1,10 @@
 /* Hallmark · theme: custom (Nome Magnético) · posture: restrained · hero: stage
  * nav: LandingHeader · footer: LandingFooter */
 .vitrine {
+  --map-colors:
+    theme('colors.gold.light'), theme('colors.fuchsia.400'), theme('colors.violet.400'), theme('colors.blue.400'),
+    theme('colors.teal.400');
+  --map-spectrum: linear-gradient(100deg, var(--map-colors));
   --accent: theme('colors.gold.light');
   background: theme('colors.dark.deeper');
   color: theme('colors.chat.ink');
@@ -16,7 +20,7 @@
   text-wrap: balance;
   overflow-wrap: break-word;
 }
-.vitrine :is(h1, .nm-h2) {
+.vitrine:where(:not(.home)) :is(h1, .nm-h2) {
   @apply font-inter;
   font-weight: 800;
 }

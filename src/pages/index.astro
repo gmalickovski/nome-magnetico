@@ -48,7 +48,7 @@ try {
   keywords="numerologia cabalística, análise gratuita, harmonização magnética"
 >
   <LandingHeader isLoggedIn={!!user} client:load />
-  <main class="vitrine">
+  <main class="vitrine home">
     <section id="inicio" class="mx-auto max-w-5xl px-6 pt-28 text-center lg:pt-40">
       <p class="nm-eyebrow mb-5">{heroCopy.eyebrow}</p>
       <h1 class="nm-h1 mx-auto max-w-[22ch]">
@@ -202,3 +202,30 @@ try {
   </main>
   <LandingFooter client:visible />
 </LandingLayout>
+
+<style>
+  @font-face {
+    font-family: 'Cinzel';
+    src: url('/fonts/Cinzel-Bold.ttf') format('truetype');
+    font-weight: 700;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Cinzel';
+    src: url('/fonts/Cinzel-Regular.ttf') format('truetype');
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Inter';
+    src: url('/fonts/Inter-Regular.woff') format('woff');
+    font-weight: 400;
+    font-display: swap;
+  }
+  @font-face {
+    font-family: 'Inter';
+    src: url('/fonts/Inter-Bold.woff') format('woff');
+    font-weight: 700;
+    font-display: swap;
+  }
+</style>
