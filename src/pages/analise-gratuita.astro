@@ -5,6 +5,7 @@ import { LandingFooter } from '../frontend/components/landing/LandingFooter';
 import { PublicAnalysisForm } from '../frontend/components/landing/PublicAnalysisForm';
 import { FreePdfPreviewScene } from '../frontend/components/landing/mockups/FreePdfPreviewScene';
 
+import Questions from '../components/vitrine/Questions.astro';
 import Block from '../components/vitrine/Block.astro';
 import Links from '../components/vitrine/Links.astro';
 import '../styles/vitrine.css';
@@ -43,22 +44,26 @@ if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
           <p class="nm-eyebrow mb-3">Análise gratuita</p>
           <h1 class="nm-h1">E o seu nome, <span class="ink">ajuda ou trava?</span></h1>
           <p class="nm-body-lg mt-5 mx-auto max-w-[56ch]">
-            Digite o seu nome completo de nascimento e a sua data. Na hora, você vê a nota do seu nome de 0 a 100 e até
-            onde ela pode chegar. Depois, recebe por e-mail um PDF gratuito com o Triângulo da Vida, os bloqueios
-            encontrados, as suas lições kármicas e um arquétipo simbólico.
+            Digite o seu nome completo de nascimento e a sua data. Na hora, você vê a nota do seu nome de 0 a
+            100 e até onde ela pode chegar. Depois, recebe por e-mail um PDF gratuito com o Triângulo da Vida,
+            os bloqueios encontrados, as suas lições kármicas e um arquétipo simbólico.
           </p>
-          <ul class="mt-6 flex flex-col sm:flex-row sm:flex-wrap items-center sm:justify-center gap-x-6 gap-y-2">
+          <ul
+            class="mt-6 flex flex-col sm:flex-row sm:flex-wrap items-center sm:justify-center gap-x-6 gap-y-2"
+          >
             {
-              ['Resultado na hora, sem cartão', 'PDF gratuito no seu e-mail', 'Uma análise gratuita por pessoa'].map(
-                (item) => (
-                  <li class="flex items-center gap-2 nm-caption">
-                    <span class="text-[#D4AF37] text-xs" aria-hidden="true">
-                      ✦
-                    </span>
-                    {item}
-                  </li>
-                ),
-              )
+              [
+                'Resultado na hora, sem cartão',
+                'PDF gratuito no seu e-mail',
+                'Uma análise gratuita por pessoa',
+              ].map((item) => (
+                <li class="flex items-center gap-2 nm-caption">
+                  <span class="text-[#D4AF37] text-xs" aria-hidden="true">
+                    ✦
+                  </span>
+                  {item}
+                </li>
+              ))
             }
           </ul>
         </div>
@@ -81,7 +86,8 @@ if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
     <section id="formulario" tabindex="-1" class="mx-auto max-w-4xl px-5 py-14">
       <h2 class="nm-h2 text-center mb-4">Como funciona a análise gratuita?</h2>
       <p class="nm-body-lg text-center mb-8">
-        Digite seu nome como aparece na certidão de nascimento. Preencha a data de nascimento e informe o e-mail em que quer receber o PDF.
+        Digite seu nome como aparece na certidão de nascimento. Preencha a data de nascimento e informe o
+        e-mail em que quer receber o PDF.
       </p>
       <PublicAnalysisForm client:load analyticsUserId={user?.id} />
     </section>
@@ -89,30 +95,38 @@ if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
       <Links describe />
     </Block>
     <Block
+      id="privacidade"
       title="Gratuita, de verdade."
-      text="Sem custo, sem cartão e sem obrigação de compra. Confira como os dados da leitura são usados antes de enviar."
-      ><a class="more" href="/privacidade">Política de privacidade</a></Block
+      text="Você vê a nota na tela e recebe o PDF por e-mail. Não precisa informar cartão nem comprar a Harmonização. Receber dicas e novidades é opcional."
     >
-    <section class="mx-auto max-w-3xl px-6 pb-20">
-      <h2 class="nm-h3 mb-6">Dúvidas sobre a análise gratuita</h2>
-      <details class="border-t border-white/15 py-4">
-        <summary class="cursor-pointer text-[#E8C84A]">Que nome devo informar?</summary>
-        <p class="nm-body mt-3">
-          Use seu nome completo de nascimento, como consta no registro. O diagnóstico considera apenas esse nome.
-        </p>
-      </details>
-      <details class="border-t border-white/15 py-4">
-        <summary class="cursor-pointer text-[#E8C84A]">Vou receber sugestões de outros nomes?</summary>
-        <p class="nm-body mt-3">
-          O PDF gratuito explica a nota e os possíveis bloqueios do seu nome. Testar outras grafias e comparar sugestões
-          faz parte da Harmonização Magnética.
-        </p>
-      </details>
-      <div class="text-center mt-10">
-        <h3 class="nm-h3">Descubra o que o seu nome está dizendo.</h3><a class="pill" href="#formulario"
-          >Fazer minha análise gratuita</a>
+      <a class="more" href="/privacidade">Como cuidamos dos seus dados</a>
+    </Block>
+    <Questions
+      title="Dúvidas sobre a análise gratuita"
+      items={[
+        [
+          'Que nome devo informar?',
+          'Use seu nome completo de nascimento, como consta no registro. Mesmo que hoje você assine de outra forma, a análise gratuita considera apenas o nome de nascimento.',
+        ],
+        [
+          'O que vou encontrar no PDF?',
+          'Você vai ver como a nota foi calculada, o desenho do seu Triângulo da Vida e a leitura dos possíveis bloqueios do nome.',
+        ],
+        [
+          'Vou receber sugestões de outros nomes?',
+          'O PDF gratuito traz a leitura do nome informado. Para testar grafias e comparar sugestões de assinatura, conheça a Harmonização Magnética.',
+        ],
+        [
+          'E se o PDF não chegar?',
+          'Confira a pasta de spam e a aba de promoções do e-mail que você informou no formulário.',
+        ],
+      ]}
+    >
+      <div class="mt-12">
+        <h3 class="nm-h3">Descubra o que o seu nome está dizendo.</h3>
+        <a class="pill" href="#formulario">Fazer minha análise gratuita</a>
       </div>
-    </section>
+    </Questions>
   </main>
 
   <LandingFooter client:load />

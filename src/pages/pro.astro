@@ -2,6 +2,7 @@
 import LandingLayout from '../layouts/LandingLayout.astro';
 import { LandingHeader } from '../frontend/components/landing/LandingHeader';
 import { LandingFooter } from '../frontend/components/landing/LandingFooter';
+import SamplePages from '../components/vitrine/SamplePages.astro';
 import Block from '../components/vitrine/Block.astro';
 import Symbol from '../components/vitrine/Symbol.astro';
 import Questions from '../components/vitrine/Questions.astro';
@@ -22,18 +23,20 @@ import '../styles/vitrine.css';
         </p>
         <h1 class="nm-h1">Atenda com a sua marca, <span class="ink">sem montar mapa na mão.</span></h1>
         <p class="nm-body-lg mt-6">
-          Estamos preparando uma área para você organizar clientes, revisar leituras e entregar mapas com a sua
-          identidade.
+          Estamos preparando uma área para você organizar clientes, revisar leituras e entregar mapas com a
+          sua identidade.
         </p>
         <a class="pill" href="#como-funciona">Ver como funciona</a>
       </div>
       <figure class="sheet illustration preview">
         <p class="ink text-sm">Área profissional · Exemplo fictício</p>
-        <h2 class="nm-h4 my-6">Atendimento de Ana</h2>
+        <h2 class="nm-h4 my-6">Atendimento de Ana Clara</h2>
         <p class="nm-body">Mapa Magnético</p>
         <div class="mt-6 flex gap-4 items-center">
-          <div class="mini">Lume<br /><small>Numerologia</small></div><p class="nm-body">
-            Identidade<br /><strong class="ink">Studio Lume</strong>
+          <img src="/landing/pdf/pro-1.webp" class="w-2/5 rounded-lg" alt="Capa fictícia da Lume" /><p
+            class="nm-body"
+          >
+            Identidade<br /><strong class="ink">Lume</strong>
           </p>
         </div>
         <figcaption class="mt-6 text-gold-light">Pronto para revisão</figcaption>
@@ -50,19 +53,24 @@ import '../styles/vitrine.css';
     >
     <Block label="Recursos em preparação" title="O que você poderá fazer no Pro?">
       <div class="sheet mt-8 divide-y divide-white/10">
-        {[
-          ['Consultar os cálculos', 'Veja os números enquanto preenche os dados do atendimento.'],
-          ['Preparar mapas e harmonizações', 'Reúna as leituras no histórico de cada cliente e revise antes de entregar.'],
-          ['Usar sua marca no PDF', 'Escolha a capa, as cores e os contatos que aparecem no documento.'],
-          ['Revisar os textos', 'Adapte a linguagem ao seu atendimento antes de gerar a versão final.'],
-          ['Fazer consultas rápidas', 'Confira um dado durante a conversa sem gerar um mapa completo.'],
-          ['Comparar nomes de bebê', 'Veja as combinações lado a lado para conversar com a família.'],
-        ].map(([title, body]) => (
-          <details name="recursos" class="py-4 first:pt-0 last:pb-0">
-            <summary class="nm-h4 cursor-pointer">{title}</summary>
-            <p class="nm-body mt-3">{body}</p>
-          </details>
-        ))}
+        {
+          [
+            ['Consultar os cálculos', 'Veja os números enquanto preenche os dados do atendimento.'],
+            [
+              'Preparar mapas e harmonizações',
+              'Reúna as leituras no histórico de cada cliente e revise antes de entregar.',
+            ],
+            ['Usar sua marca no PDF', 'Escolha a capa, as cores e os contatos que aparecem no documento.'],
+            ['Revisar os textos', 'Adapte a linguagem ao seu atendimento antes de gerar a versão final.'],
+            ['Fazer consultas rápidas', 'Confira um dado durante a conversa sem gerar um mapa completo.'],
+            ['Comparar nomes de bebê', 'Veja as combinações lado a lado para conversar com a família.'],
+          ].map(([title, body]) => (
+            <details name="recursos" class="py-4 first:pt-0 last:pb-0">
+              <summary class="nm-h4 cursor-pointer">{title}</summary>
+              <p class="nm-body mt-3">{body}</p>
+            </details>
+          ))
+        }
       </div>
     </Block>
     <Block id="como-funciona" label="Fluxo ilustrativo" title="Da primeira conversa à entrega."
@@ -74,18 +82,19 @@ import '../styles/vitrine.css';
       </ol></Block
     >
     <Block
+      id="marca"
       title="O cliente recebe a sua marca."
-      text="A ideia é que você personalize a capa, as cores e os contatos no documento final. Veja um exemplo com uma marca fictícia."
+      text="No Pro, você poderá personalizar a identidade visual, os textos e a ordem dos capítulos. Escolha uma marca fictícia para ver como a capa muda para a mesma cliente."
       reverse
     >
-      <div slot="art" class="flex gap-5 justify-center">
-        <div class="mini neutral">Mapa<br />pessoal</div><div class="mini">Lume<br /><small>Numerologia</small></div>
-      </div>
+      <SamplePages slot="art" cover="pro" name="Nome Magnético Pro" />
     </Block>
     <Block
       title="Escala sem perder critério."
-      text="A ferramenta organizará cálculos e materiais. A interpretação, a revisão e a conversa com cada cliente continuarão sob responsabilidade do profissional."
-    />
+      text="O Pro vai organizar os cálculos e montar o documento com a mesma base cabalística do Nome Magnético. Antes de assinar a leitura, você confere os dados, revisa a interpretação e decide o que aprofundar na conversa."
+    >
+      <a class="more" href="/como-funciona-o-score">Ver como a nota é calculada</a>
+    </Block>
     <Block
       id="estado"
       label="Em breve"
@@ -112,29 +121,6 @@ import '../styles/vitrine.css';
   <LandingFooter client:visible />
 </LandingLayout>
 <style>
-  .mini {
-    display: grid;
-    place-content: center;
-    aspect-ratio: 0.72;
-    width: 42%;
-    text-align: center;
-    font:
-      600 1.2rem Cinzel,
-      serif;
-    background: linear-gradient(150deg, theme('colors.pro.deep'), theme('colors.pro.shade'));
-    border-radius: 0.6rem;
-    color: theme('colors.chat.orb');
-    outline: 1px solid theme('colors.gold.DEFAULT / 45%');
-    outline-offset: -8px;
-  }
-  .mini small {
-    font-size: 0.65rem;
-  }
-  .neutral {
-    background: theme('colors.neutral.800');
-    color: theme('colors.neutral.300');
-    outline-color: theme('colors.neutral.600');
-  }
   @media (prefers-reduced-motion: no-preference) {
     .preview > * {
       animation: reveal 0.65s both;

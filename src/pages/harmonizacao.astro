@@ -5,6 +5,7 @@ import { LandingFooter } from '../frontend/components/landing/LandingFooter';
 import { ChatScene } from '../frontend/components/landing/mockups/ChatScene';
 import { publicCheckoutHref } from '../frontend/lib/public-checkout';
 import { loadPagePricing } from '../backend/pricing/astro-pricing';
+import SamplePages from '../components/vitrine/SamplePages.astro';
 import Block from '../components/vitrine/Block.astro';
 import Links from '../components/vitrine/Links.astro';
 import Symbol from '../components/vitrine/Symbol.astro';
@@ -23,25 +24,25 @@ const paths = [
     text: 'Veja a leitura do seu nome de nascimento e compare a pontuação de cada assinatura sugerida. Escolha a que você quer usar nas mensagens, no trabalho e nas apresentações, sem alterar documentos.',
     cta: 'Harmonizar meu nome atual',
     summary: 'Compare formas de assinar no dia a dia.',
-    cover: 'social',
+    cover: 'social' as const,
   },
   {
     id: 'nome-artistico',
     name: 'Nome artístico',
     title: 'Um nome de palco com a sua essência.',
-    text: 'Experimente ideias para o seu trabalho, compare grafias e veja a leitura de sugestões artísticas. Antes de divulgar, confira a disponibilidade do nome nas redes e nos registros de marca.',
+    text: 'Como você quer aparecer nos créditos de uma música ou no cartaz de um show? Compare grafias e veja a leitura de cada nome sugerido. Antes de divulgar, confira a disponibilidade do nome nas redes e nos registros de marca.',
     cta: 'Criar meu nome artístico',
     summary: 'Explore um nome para o palco e as redes.',
-    cover: 'artistico',
+    cover: 'artistico' as const,
   },
   {
     id: 'nome-do-bebe',
     name: 'Nome do bebê',
     title: 'A primeira escolha que você faz por ele.',
-    text: 'Para quem ainda vai escolher, compare nomes e sobrenomes com a leitura de cada combinação. Se o bebê já tem registro, conheça o nome registrado e explore formas harmonizadas de uso.',
+    text: 'Ainda estão escolhendo? Combine os sobrenomes da família e compare a leitura de cada sugestão. Se o bebê já tem registro, veja a leitura desse nome e as formas de usá-lo no dia a dia sem alterar a certidão.',
     cta: 'Escolher o nome do meu bebê',
     summary: 'Combine nomes e sobrenomes ou veja a leitura do nome registrado.',
-    cover: 'bebe',
+    cover: 'bebe' as const,
   },
 ];
 ---
@@ -61,16 +62,19 @@ const paths = [
         </p>
         <h1 class="nm-h1">Seu nome pode estar travando seu potencial. <span class="ink">Harmonize.</span></h1>
         <p class="nm-body-lg mt-5">
-          Descubra como o nome que você usa conversa com quem você é. Compare opções sem bloqueios e entenda o motivo de
-          cada sugestão.
+          Descubra como o nome que você usa conversa com quem você é. Compare opções sem bloqueios e entenda o
+          motivo de cada sugestão.
         </p>
         <div class="actions">
           <a href="#preco" class="pill">Começar minha harmonização</a><a href="/analise-gratuita" class="more"
-            >Fazer a análise gratuita antes</a>
+            >Fazer a análise gratuita antes</a
+          >
         </div>
       </div>
       <div class="illustration">
-        <ChatScene device="phone" client:idle /><p class="nm-caption text-center mt-3">Conversa ilustrativa</p>
+        <ChatScene device="phone" client:idle /><p class="nm-caption text-center mt-3">
+          Conversa ilustrativa
+        </p>
       </div>
     </section>
     <Block
@@ -86,7 +90,9 @@ const paths = [
                 <span class="nm-h4 ink group-hover:underline underline-offset-4">{p.name}</span>
                 <span class="nm-body block mt-2">{p.summary}</span>
               </span>
-              <span aria-hidden="true" class="ink text-xl">↓</span>
+              <span aria-hidden="true" class="ink text-xl">
+                ↓
+              </span>
             </a>
           ))
         }
@@ -106,14 +112,20 @@ const paths = [
           <a href="#preco" class="pill">
             {p.cta}
           </a>
-          <figure slot="art" class="cover">
-            <img
-              src={'/landing/pdf/' + p.cover + '-1.webp'}
-              loading="lazy"
-              alt={'Capa ilustrativa do PDF de ' + p.name}
-            />
-            <figcaption class="nm-caption mt-5 text-center">Amostra fictícia</figcaption>
-          </figure>
+          <div slot="art">
+            {p.cover === 'social' ? (
+              <figure class="cover">
+                <img
+                  src="/landing/pdf/social-1.webp"
+                  loading="lazy"
+                  alt="Capa ilustrativa do PDF de Meu nome atual"
+                />
+                <figcaption class="nm-caption mt-5 text-center">Amostra fictícia</figcaption>
+              </figure>
+            ) : (
+              <SamplePages cover={p.cover} name={p.name} />
+            )}
+          </div>
         </Block>
       ))
     }
@@ -145,7 +157,9 @@ const paths = [
           </p>
         )
       }
-      <a class="pill" href={offer}>{price && price.cents > 0 ? 'Começar agora' : 'Consultar preço e condições'}</a>
+      <a class="pill" href={offer}
+        >{price && price.cents > 0 ? 'Começar agora' : 'Consultar preço e condições'}</a
+      >
     </Block>
     <Questions
       items={[
@@ -167,7 +181,8 @@ const paths = [
     <Block title="Assine o nome que atrai coisas boas."
       ><div class="actions">
         <a href="#preco" class="pill">Começar minha harmonização</a><a href="/analise-gratuita" class="more"
-          >Fazer a análise gratuita</a>
+          >Fazer a análise gratuita</a
+        >
       </div></Block
     >
   </main>

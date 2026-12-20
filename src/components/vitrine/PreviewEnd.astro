@@ -9,37 +9,59 @@ interface Props {
 const { cycle } = Astro.props;
 const steps = cycle
   ? [
-      'Escolha uma data no painel.',
-      'Leia o tema do ano e a prioridade do mês.',
-      'Use a pergunta do dia para pensar no próximo passo.',
+      'Abra o calendário para ver o tema do ano e do mês.',
+      'Toque em uma data para ler a mensagem daquele dia.',
+      'Volte na virada do mês e compare a nova leitura com o que você viveu.',
     ]
   : [
-      'O ponto de partida é seu nome completo de nascimento e sua data.',
-      'Cada letra recebe um número. A leitura reúne os resultados por tema.',
-      'Com o mapa em PDF, você poderá voltar a cada tema no seu ritmo.',
+      'Informe seu nome completo de nascimento e sua data de nascimento.',
+      'A leitura cabalística combina o valor das letras com os números da sua data.',
+      'O PDF segue um modelo único. Seus resultados determinam quais textos você vai ler em cada capítulo.',
     ];
 ---
 
 <Block
   title={cycle ? 'Do ano ao dia de hoje.' : 'Do seu nome ao seu retrato, em poucos passos.'}
-  label="Como funciona"
+  id="passos"
+  label={cycle ? 'Como funciona · Piloto fechado' : 'Como vai funcionar · Em breve'}
   reverse
 >
   <ol class="steps">{steps.map((step) => <li>{step}</li>)}</ol>
-  <Orbit
-    slot="art"
-    values={cycle ? ['3', '4', '6'] : ['1', '5', '1']}
-    center={cycle ? 'Hoje' : 'Ana'}
-    caption={cycle ? 'Ano, mês e dia · Exemplo fictício' : 'Exemplo de conversão das letras de Ana'}
-  />
+  {
+    cycle ? (
+      <Orbit
+        slot="art"
+        values={['5', '11', '3']}
+        center="19/12"
+        caption="Ano 5 · Mês 11 · Dia 3 · Exemplo fictício"
+      />
+    ) : (
+      <figure slot="art" class="text-center">
+        <a href="/landing/pdf/mapa-1.webp" target="_blank" rel="noopener">
+          <img
+            class="w-2/3 mx-auto rounded-lg -rotate-3"
+            loading="lazy"
+            src="/landing/pdf/mapa-1.webp"
+            alt="Ampliar capa fictícia do Mapa Magnético em nova aba"
+          />
+        </a>
+        <figcaption class="nm-caption mt-6">Capa do mapa · Exemplo fictício</figcaption>
+      </figure>
+    )
+  }
 </Block>
 <Block
   title={cycle ? 'Para quem já começou a se ouvir.' : 'Para quem quer se conhecer de verdade.'}
   text={cycle
-    ? 'Se você já tem uma leitura e quer retomá-la na rotina, o painel oferece perguntas para planejar e rever escolhas. Para analisar seu nome pela primeira vez, comece pela análise gratuita.'
-    : 'Se você quer entender padrões e revisitar sua história, o mapa reúne essa leitura em um só lugar. Se quer testar uma grafia ou escolher um novo nome, a Harmonização é o caminho.'}
+    ? 'Já leu seu mapa ou harmonizou seu nome? Ao escolher uma data para apresentar um projeto, por exemplo, você pode consultar o tema do dia e pensar no que quer comunicar.'
+    : 'Uma mudança de carreira pode trazer uma pergunta antiga. Quais talentos você deixou de lado? O mapa reúne seus padrões e ciclos de vida para você voltar a essa pergunta em fases diferentes.'}
 >
-  <a class="more" href="/analise-gratuita">Fazer a análise gratuita</a>
+  <div class="actions">
+    <a class="more" href={cycle ? '/mapa-magnetico' : '/meu-ciclo'}>
+      {cycle ? 'Quero conhecer meu mapa' : 'Quero acompanhar meu mês'}
+    </a>
+    <a class="more" href="/harmonizacao#meu-nome-atual">Quero rever minha assinatura</a>
+  </div>
 </Block>
 {
   cycle && (
@@ -76,7 +98,8 @@ const steps = cycle
   }
   <a class="more" href="/como-funciona-o-score">Entender a leitura do nome</a>
 </Block>
-<Block title={cycle ? 'Conhecer sua história ou mudar sua assinatura?' : 'Mapa é conhecer. Harmonizar é agir.'}
+<Block
+  title={cycle ? 'Conhecer sua história ou mudar sua assinatura?' : 'Mapa é conhecer. Harmonizar é agir.'}
   ><Links /></Block
 >
 <Block

@@ -10,6 +10,7 @@ import { harmonyHref } from '../frontend/lib/legacy-product-url';
 import Triangle from '../components/vitrine/Triangle.astro';
 import DayPicker from '../components/vitrine/DayPicker.astro';
 import NameWave from '../components/vitrine/NameWave.astro';
+import SamplePages from '../components/vitrine/SamplePages.astro';
 import Block from '../components/vitrine/Block.astro';
 import Links from '../components/vitrine/Links.astro';
 import Symbol from '../components/vitrine/Symbol.astro';
@@ -57,12 +58,15 @@ try {
         <span class="ink">{heroCopy.titleHighlight}</span> seu potencial.
       </h1>
       <p class="nm-body-lg mx-auto mt-5 max-w-[54ch]">
-        Harmonize e atraia coisas boas. Descubra em poucos minutos o que a numerologia revela sobre o seu nome e qual
-        pode ser o próximo passo.
+        Harmonize e atraia coisas boas. Descubra em poucos minutos o que a numerologia revela sobre o seu nome
+        e qual pode ser o próximo passo.
       </p>
       <div class="actions">
-        <a class="pill" data-cta-id="analise_gratis" data-cta-position="home_hero_link" href={heroCopy.freeLinkHref}
-          >{heroCopy.freeLinkLabel}</a
+        <a
+          class="pill"
+          data-cta-id="analise_gratis"
+          data-cta-position="home_hero_link"
+          href={heroCopy.freeLinkHref}>{heroCopy.freeLinkLabel}</a
         ><a class="more" href="#produtos">Conhecer os produtos</a>
       </div>
       <p class="nm-caption mt-3">{heroCopy.trustLine}</p>
@@ -101,7 +105,10 @@ try {
               data-cta-id={btn.ctaId}
               href={harmony + new URL(btn.href, Astro.url).hash}
             >
-              {btn.label} <span class="ink" aria-hidden="true">→</span>
+              {btn.label}{' '}
+              <span class="ink" aria-hidden="true">
+                →
+              </span>
             </a>
           ))
         }
@@ -117,9 +124,10 @@ try {
       <div slot="art"><MapDeck /></div>
     </Block>
     <Block
+      id="acompanhar"
       label="Acompanhar · Meu Ciclo · Piloto fechado"
       title="Nem todo mês pede a mesma coisa de você."
-      text="Acompanhe seu ano, mês e dia pessoal e reflita sobre quando começar, esperar ou concluir."
+      text="Consulte o tema do seu ano e do seu mês pessoal. Escolha um dia no calendário para ler a reflexão da data e descobrir os próximos dias favoráveis."
     >
       <a class="pill" href="/meu-ciclo">Conhecer o Meu Ciclo</a>
       <figure slot="art">
@@ -131,8 +139,11 @@ try {
       id="analise-gratuita"
       label="Descobrir"
       title="Antes de decidir, descubra."
-      text="Veja a nota do seu nome completo de nascimento, possíveis bloqueios e o potencial de uma assinatura harmonizada."
-      ><a class="pill" href="/analise-gratuita">Fazer a análise gratuita</a></Block
+      text="Veja a nota do seu nome de nascimento e até onde ela pode chegar. O PDF explica os possíveis bloqueios do seu nome. Você recebe a leitura por e-mail, sem cartão e sem compromisso."
+      reverse
+      ><SamplePages slot="art" cover="free" name="Análise gratuita" /><a class="pill" href="/analise-gratuita"
+        >Fazer minha análise gratuita</a
+      ></Block
     >
     <Block
       id="como-funciona"
@@ -175,7 +186,10 @@ try {
           'Por onde começar?',
           'A análise gratuita mostra a nota do seu nome de nascimento e explica os padrões encontrados.',
         ],
-        ['Preciso mudar meus documentos?', 'Você pode usar uma assinatura no dia a dia e manter o nome do registro.'],
+        [
+          'Preciso mudar meus documentos?',
+          'Você pode usar uma assinatura no dia a dia e manter o nome do registro.',
+        ],
         [
           'Qual é a diferença entre os produtos?',
           'A Harmonização ajuda a escolher um nome. O Mapa aprofunda a leitura pessoal. O Meu Ciclo acompanha o ano, o mês e o dia. Os dois últimos estão em preparação.',
