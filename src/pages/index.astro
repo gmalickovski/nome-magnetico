@@ -28,11 +28,11 @@ if (user || Astro.url.search) Astro.response.headers.set('Cache-Control', 'priva
 else applyPricingPageCache(Astro);
 const heroCopy = HOME_COPY.hero;
 const harmony = harmonyHref(Astro.url);
-let posts: { slug: string; title: string }[] = [];
+let posts: { slug: string; title: string; cover_image_url: string | null; cover_alt: string | null }[] = [];
 try {
   const { data } = await supabase
     .from('blog_posts')
-    .select('slug,title')
+    .select('slug,title,cover_image_url,cover_alt')
     .eq('is_published', true)
     .lte('published_at', new Date().toISOString())
     .order('published_at', { ascending: false })
@@ -148,21 +148,26 @@ try {
     <Block
       id="como-funciona"
       title="Numerologia cabalística, sem achismo."
-      text="Cada letra do seu nome recebe um valor. O Triângulo da Vida organiza esses números e ajuda a identificar sequências repetidas. Você pode conferir o cálculo e a interpretação simbólica."
+      text="Por que o nome Ana termina em 3 no Triângulo da Vida? Acompanhe o cálculo, da primeira letra à última soma. É nesse desenho que procuramos sequências repetidas."
       ><Triangle slot="art" /><a class="more" href="/como-funciona-o-score">Como calculamos a nota</a></Block
     >
     <Block
       label="Blog"
       title="Entenda os números que cercam a sua vida."
-      text="Leituras sobre nome, ciclos pessoais e numerologia cabalística."
+      text="O que muda no seu aniversário? Como uma letra altera a leitura do nome? Explore os ciclos pessoais e as escolhas de assinatura no blog."
     >
       {
         posts.length > 0 && (
-          <ol class="steps">
+          <ol class="mt-8 divide-y divide-white/10 text-left">
             {posts.map((post) => (
               <li>
-                <a class="hover:text-gold-light" href={'/blog/' + post.slug}>
-                  {post.title}
+                <a class="group flex items-center gap-4 py-5 hover:text-gold-light" href={'/blog/' + post.slug}>
+                  {post.cover_image_url && (
+                    <img src={post.cover_image_url} alt={post.cover_alt ?? ''} loading="lazy"
+                      class="w-1/4 aspect-[4/3] object-cover rounded-xl" />
+                  )}
+                  <span class="flex-1">{post.title}</span>
+                  <span aria-hidden="true" class="ink motion-safe:transition-transform group-hover:translate-x-1">→</span>
                 </a>
               </li>
             ))}

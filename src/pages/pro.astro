@@ -98,10 +98,12 @@ import '../styles/vitrine.css';
     <Block
       id="estado"
       label="Em breve"
-      title="Primeiros atendimentos em preparação."
-      text="Esta é uma demonstração. O cadastro profissional ainda não está aberto."
-    />
-    <Questions
+      title="O Pro está em preparação."
+      text="O cadastro profissional ainda não está aberto. Enquanto isso, experimente as capas de exemplo e veja como sua marca poderá aparecer no mapa de um cliente."
+    >
+      <a class="more" href="#marca">Comparar as capas</a>
+    </Block>
+    <Questions title="Dúvidas sobre o Pro"
       items={[
         [
           'Já posso atender clientes pela plataforma?',
@@ -110,6 +112,14 @@ import '../styles/vitrine.css';
         [
           'Posso usar minha conta pessoal para atender?',
           'A área pessoal é para suas próprias leituras. O Pro terá um espaço separado para atendimentos.',
+        ],
+        [
+          'O que vou poder personalizar?',
+          'A proposta é escolher logo, cores e contatos, organizar os capítulos e adaptar os textos ao seu atendimento. Os cálculos seguem a mesma metodologia.',
+        ],
+        [
+          'Como vou revisar o mapa antes de entregar?',
+          'Na prévia, você poderá conferir o nome, a data de nascimento e a leitura de cada capítulo antes de gerar o PDF.',
         ],
         ['Quanto vai custar?', 'O preço ainda não foi definido.'],
       ]}

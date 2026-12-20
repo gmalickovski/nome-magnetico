@@ -1,17 +1,18 @@
 ---
+const sections = {
+  pro: ['Lume', 'Íris', 'Sol'],
+  free: ['Capa', 'Nota', 'Perfil'],
+  bebe: ['Capa', 'Família', 'Nomes', 'Fases'],
+  artistico: ['Capa', 'Leitura', 'Uso', 'Triângulo'],
+  mapa: ['Capa', 'Perfil', 'Ciclos', 'Triângulo'],
+  social: ['Capa', 'Nota', 'Leitura', 'Uso'],
+};
 interface Props {
-  cover: 'pro' | 'free' | 'bebe' | 'artistico';
+  cover: keyof typeof sections;
   name: string;
 }
 const { cover, name } = Astro.props;
-const labels =
-  cover === 'pro'
-    ? ['Lume', 'Íris', 'Sol']
-    : cover === 'free'
-      ? ['Capa', 'Nota', 'Perfil']
-      : cover === 'bebe'
-        ? ['Capa', 'Família', 'Nomes', 'Fases']
-        : ['Capa', 'Leitura', 'Uso', 'Triângulo'];
+const labels = sections[cover];
 ---
 
 <fieldset class="samples">
@@ -61,6 +62,7 @@ const labels =
     border-radius: 0.6rem;
     margin: auto;
     box-shadow: var(--nm-card-shadow);
+    outline: 1px solid theme('colors.white / 12%');
   }
   a:first-of-type img {
     transform: rotate(-4deg);
