@@ -28,15 +28,15 @@ Menu: Início · Produtos ▾ (Harmonização, Mapa, Meu Ciclo, Pro) · Blog · 
 
 ## Símbolos por produto (resumo; desenho técnico no design system 6A)
 
-SVG de linha fina, formas simples, funciona em 20–24px (dock/selo), card e hero. Símbolo não substitui o logo oficial N+M. Animação sutil com estado parado para `prefers-reduced-motion`/mobile/PDF.
+SVG de formas simples, funciona em 20–24px (dock/selo), card e hero. Assinatura da família desde 20/12/2026: **círculos vazados** (anel dourado de borda fina, centro oco, recorte côncavo na linha, respiro ao redor); nome em Cinzel Bold na cor do produto, ao lado (padrão) ou abaixo (espaços estreitos/verticais). Símbolo não substitui o logo oficial N+M. Animação sutil com estado parado para `prefers-reduced-motion`/mobile/PDF.
 
-- **Mapa Magnético:** linha ondulada vibracional como linha do tempo/processo, nós dos capítulos, variação multicolorida por área e onda vertical como espinha da seção de capítulos. Decisão de Guilherme, já implementada por ele na página em montagem.
-- **Meu Ciclo:** anel aberto com seta de retorno e pontos de ano/mês/dia, roxo `#A78BFA`/`#7C3AED`. Aprovado por Guilherme em 19/12/2026.
-- **Harmonização Magnética:** assinatura que se escreve terminando em ponto dourado `#D4AF37`. Aprovado por Guilherme em 19/12/2026.
-- **Nome Magnético Pro:** bússola profissional sóbria, petróleo `#2A9D8F` aprovado por Guilherme em 19/12/2026. Aprovado por Guilherme em 19/12/2026.
-- **Análise gratuita:** sem logo (decisão de Guilherme, 19/12/2026).
+- **Mapa Magnético:** onda em degradê contínuo (dourado → coral → magenta → roxo → turquesa) com **3 círculos vazados** dourados (começo, meio, final). Final aprovado em 20/12/2026.
+- **Meu Ciclo:** anel roxo `#A78BFA` engrossando até seta triangular, ponta inicial reta, 3 círculos vazados dourados. Final aprovado em 20/12/2026.
+- **Harmonização Magnética:** assinatura dourada `#D4AF37` de traço levemente mais grosso, círculo vazado no fim seguindo a direção do traçado. Final aprovado em 20/12/2026.
+- **Nome Magnético Pro:** bússola petróleo `#2A9D8F` com traços curtos tipo relógio (leste/sul/oeste) e círculo vazado dourado maior no Norte. Final aprovado em 20/12/2026.
+- **Análise gratuita:** agora tem logo (decisão de Guilherme, 20/12/2026) — onda de um pico só em "A" arredondado sem traço no meio, ponta inicial reta e vazia (pessoa perdida), círculo vazado dourado no final do traço seguindo a direção da linha (ponto de chegada). **Coral `#FF7A66`** é a cor padrão de destaque da análise gratuita, inclusive na página `/analise-gratuita`.
 
-**Regra de aplicação (19/12/2026):** cada produto é identificado pelo seu logo onde o produto aparece — página, card, dock, post e peça. Cor do produto sobre fundo escuro; dourado monocromático na Home e uso neutro; preto (`#111111`) sobre fundo claro; branco (`#FFFFFF`) só onde a aplicação pedir. Análise gratuita sem logo. O logo geral do Nome Magnético continua sendo o oficial da marca e não é substituído pelos símbolos. SVGs finais (cor, dourado, preto e branco por produto + logo oficial completo recolorido) em `docs/assets/logos-produtos/`; regra completa no `DESIGN.md` seção 8 e desenho técnico na seção 6A do design system no Notion.
+**Regra de aplicação (19/12/2026, atualizada em 20/12/2026):** cada um dos cinco produtos (incluindo a Análise gratuita) é identificado pelo seu logo onde aparece — página, card, dock, post e peça. Nome ao lado é o padrão; nome abaixo para espaços estreitos/verticais; só símbolo em dock/avatar/ícones. Cor do produto sobre fundo escuro; dourado monocromático na Home e uso neutro; preto (`#111111`) sobre fundo claro; branco (`#FFFFFF`) e cinza (`#8A8A8A`) só onde a aplicação pedir. O logo geral do Nome Magnético continua sendo o oficial da marca e não é substituído pelos símbolos. SVGs finais (símbolo cor/dourado/preto/branco/cinza, nome ao lado e abaixo cor/preto/branco/cinza + logo oficial completo recolorido) em `docs/assets/logos-produtos/`; pacote PNG completo fora do repo; regra completa no `DESIGN.md` seção 8 e desenho técnico na seção 6A do design system no Notion.
 
 ## Blueprint resumido (detalhe na Parte 2A do Notion)
 
