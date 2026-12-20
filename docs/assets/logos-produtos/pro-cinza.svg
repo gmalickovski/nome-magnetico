@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Nome Magnético Pro"><title>Nome Magnético Pro — Nome Magnético</title><mask id="recorte38" maskUnits="userSpaceOnUse" x="-100" y="-100" width="800" height="400"><rect x="-100" y="-100" width="800" height="400" fill="#FFFFFF" /><circle cx="32" cy="18.70" r="2.75" fill="#000000" /><circle cx="32" cy="32" r="2.4" fill="#000000" /></mask><g mask="url(#recorte38)"><circle cx="32" cy="32" r="19.9" fill="none" stroke="#8A8A8A" stroke-width="3.4" />
+<path d="M43.70 32 L47.50 32" stroke="#8A8A8A" stroke-width="1.7" stroke-linecap="round" fill="none" />
+<path d="M32 43.70 L32 47.50" stroke="#8A8A8A" stroke-width="1.7" stroke-linecap="round" fill="none" />
+<path d="M20.30 32 L16.50 32" stroke="#8A8A8A" stroke-width="1.7" stroke-linecap="round" fill="none" />
+<path d="M39.30 25.87 Q40.97 24.99 39.71 26.40 L33.65 34.11 L24.70 38.13 Q23.03 39.01 24.29 37.60 L30.35 29.89 Z" fill="#8A8A8A" />
+<circle cx="32" cy="32" r="1.65" fill="#8A8A8A" />
+</g><circle cx="32" cy="18.70" r="2.75" fill="none" stroke="#8A8A8A" stroke-width="1.0" />
+</svg>
