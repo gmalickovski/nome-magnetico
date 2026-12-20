@@ -2,14 +2,14 @@
 
 Símbolos finais dos produtos, aprovados por Guilherme em 19/12/2026. São os SVGs-fonte para reutilização (site, peças, documentos); não substituem o logo oficial do Nome Magnético. A análise gratuita **não tem logo** (decisão dele).
 
-Padrão comum: traço fino consistente, caixa 64×64 (`viewBox="0 0 64 64"`), ponto dourado claro `#E8C84A` como assinatura da família, pensados para base escura `#111111`. Regras de uso: `DESIGN.md`, seção 8 (Product Symbols & Home Rule).
+Padrão comum: presença de linha padronizada entre os símbolos, caixa 64×64 (`viewBox="0 0 64 64"`), ponto dourado claro `#E8C84A` como assinatura da família, pensados para base escura `#111111`. Regras de uso: `DESIGN.md`, seção 8 (Product Symbols & Home Rule).
 
 | Produto | Símbolo | Cor de destaque | Arquivos |
 |---|---|---|---|
 | Harmonização Magnética | Assinatura cursiva dourada sobre linha-base, com ponto dourado claro | Dourado `#D4AF37` | `harmonizacao.svg` + variantes |
-| Mapa Magnético | Linha ondulada vibracional com cinco nós multicoloridos por área (`#A78BFA`, `#E879C6`, `#2DD4BF`, `#FB923C` sobre a linha dourada) | Multicolorido sobre dourado | `mapa.svg` + variantes |
-| Meu Ciclo | Anel aberto com seta; a linha engrossa gradualmente até a seta; pontos ano/mês/dia | Roxo `#A78BFA` | `meu-ciclo.svg` + variantes |
-| Nome Magnético Pro | Bússola de aro único mais grosso/presente, círculos cardeais maiores com espaçamento padrão da borda (norte dourado), agulha losango | Petróleo `#2A9D8F` | `pro.svg` + variantes |
+| Mapa Magnético | Onda curta e compacta, linha grossa em degradê contínuo (dourado → coral → magenta → roxo → turquesa), cinco nós todos dourados com margem/respiro padrão | Degradê multicolorido + dourado `#D4AF37` | `mapa.svg` + variantes |
+| Meu Ciclo | Anel compacto roxo engrossando até seta triangular perfeita; três bolinhas douradas (diâmetro 1,3× a espessura local) com margem padrão | Roxo `#A78BFA` + dourado `#D4AF37` | `meu-ciclo.svg` + variantes |
+| Nome Magnético Pro | Bússola de aro grosso, círculos cardeais espaçados da borda com respiro visível (norte dourado), agulha menor com pontas levemente arredondadas | Petróleo `#2A9D8F` | `pro.svg` + variantes |
 
 Cada produto tem quatro versões: `<produto>.svg` na cor do produto, `<produto>-dourado.svg` dourada monocromática (`#D4AF37`), `<produto>-preto.svg` preta (`#111111`) e `<produto>-branco.svg` branca (`#FFFFFF`). Na Harmonização, cuja cor já é o dourado, a versão em cor e a dourada são idênticas.
 
