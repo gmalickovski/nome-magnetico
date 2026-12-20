@@ -54,16 +54,16 @@ const topics = cycle
 const steps = cycle
   ? [
       [
-        'Ano pessoal 3',
-        'Você quer compartilhar o que sabe. Uma ideia para este ano é apresentar ao time uma técnica que facilita seu trabalho.',
+        'Ano pessoal 5',
+        'Marina quer experimentar uma forma nova de trabalhar. Ela decide compartilhar uma técnica com a equipe.',
       ],
       [
-        'Mês pessoal 4',
-        'Em janeiro, dê forma à ideia. Escolha um exemplo, prepare um roteiro curto e reserve tempo para praticar.',
+        'Mês pessoal 11',
+        'Em dezembro, uma conversa inspira Marina a transformar a ideia em uma oficina. Ela anota o que os colegas querem aprender.',
       ],
       [
-        'Dia pessoal 6',
-        'No dia 2, pense em quem vai participar. Que dificuldade da equipe você poderia resolver nessa apresentação?',
+        'Dia pessoal 3',
+        'No dia 19, Marina ensaia a apresentação com uma amiga e testa uma maneira mais simples de explicar a técnica.',
       ],
     ]
   : [
@@ -177,7 +177,7 @@ const questions = cycle
         </figure>
         <a
           class="action justify-self-start lg:self-start inline-flex min-h-12 items-center rounded-full px-7 py-3 font-semibold"
-          href="#leitura"
+          href={cycle ? '#painel' : '#leitura'}
         >
           {cycle ? 'Conhecer o painel' : 'Conhecer o mapa'}
         </a>
@@ -201,30 +201,35 @@ const questions = cycle
       >
         <a class="more" href="/analise-gratuita">Analisar meu nome gratuitamente</a>
       </Block>
-      <Block
-        label={cycle ? 'Meu Ciclo' : 'Mapa cabalístico em PDF'}
-        title={cycle ? 'Uma companhia para ler o seu tempo.' : 'O que seu nome e sua data de nascimento revelam?'}
-        text={cycle
-          ? 'O ano pessoal dá o tema. O mês ajuda a rever prioridades. Para o dia, o painel propõe uma pergunta que você pode levar para a rotina.'
-          : 'O mapa reúne seus números em capítulos. Comece pela motivação, explore os ciclos da sua vida e volte ao PDF quando quiser rever uma leitura.'}
-      >
-        {
-          cycle ? (
-            <div slot="art"><DayPicker calendar /></div>
-          ) : (
+      {
+        cycle ? (
+          <section id="painel" class="mx-auto max-w-6xl px-6 py-16 lg:py-24">
+            <div class={reveal}>
+              <p class="nm-eyebrow text-center mb-4">Meu Ciclo · Exemplo fictício</p>
+              <h2 class="nm-h2 text-center">Uma companhia para ler o seu tempo.</h2>
+              <p class="nm-body-lg mx-auto mt-5 max-w-[52ch] text-center">
+                Escolha uma data de dezembro e veja como a leitura do dia se relaciona com o mês e o ano de Marina.
+              </p>
+            </div>
+            <div class="mt-10"><DayPicker calendar /></div>
+          </section>
+        ) : (
+          <Block
+            label="Mapa cabalístico em PDF"
+            title="O que seu nome e sua data de nascimento revelam?"
+            text="O mapa reúne seus números em capítulos. Comece pela motivação, explore os ciclos da sua vida e volte ao PDF quando quiser rever uma leitura."
+          >
             <div slot="art" class="sheet book">
-              <>
-                <Symbol product="mapa" size={76} />
-                <p class="font-cinzel text-2xl mt-6">Mapa Magnético</p>
-              </>
+              <Symbol product="mapa" size={76} />
+              <p class="font-cinzel text-2xl mt-6">Mapa Magnético</p>
               <p class="text-neutral-400 mt-3">Amostra fictícia</p>
               <p class="mt-12 text-gold-light">01　Motivação</p>
               <p class="mt-2 text-teal-300">02　Ciclos de vida</p>
               <p class="mt-2 text-violet-300">03　Desafios</p>
             </div>
-          )
-        }
-      </Block>
+          </Block>
+        )
+      }
       <section
         id="leitura"
         class="mx-auto grid max-w-6xl scroll-mt-20 gap-8 border-y border-white/10 px-6 py-16 lg:grid-cols-[2fr_3fr] lg:gap-20 lg:py-24"
@@ -278,7 +283,7 @@ const questions = cycle
           {
             cycle ? (
               <>
-                Como tirar uma ideia do papel em <span>janeiro</span>?
+                Como tirar uma ideia do papel em <span>dezembro</span>?
               </>
             ) : (
               <>
