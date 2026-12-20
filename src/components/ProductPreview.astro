@@ -166,23 +166,7 @@ const questions = cycle
         >
           {
             cycle ? (
-              <div class="shadow-card rounded-3xl border border-violet-400/30 bg-dark p-5 sm:p-8">
-                <div class="flex items-center justify-between">
-                  <h2 class="font-cinzel text-2xl">Janeiro</h2>
-                  <span id="selected-day" class="text-sm">
-                    2 de janeiro
-                  </span>
-                </div>
-                <div class="my-6 grid grid-cols-3 divide-x divide-white/10 text-center">
-                  {['Ano', 'Mês', 'Dia'].map((label, i) => (
-                    <div>
-                      <p class="text-sm text-neutral-300">{label} pessoal</p>
-                      <span class="font-cinzel text-4xl">{[3, 4, 6][i]}</span>
-                    </div>
-                  ))}
-                </div>
-                <DayPicker />
-              </div>
+              <DayPicker />
             ) : (
               <MapDeck />
             )
@@ -212,31 +196,21 @@ const questions = cycle
       <Block
         title={cycle ? 'É hora de começar, esperar ou fechar?' : 'Por que você repete as mesmas situações?'}
         text={cycle
-          ? 'Tem mês em que tudo pede iniciativa. Em outros, o trabalho mais importante é terminar o que ficou aberto. Como decidir onde colocar sua energia agora?'
-          : 'Você muda de trabalho, conhece gente nova e, aos poucos, volta a assumir tudo sozinho. Que papel você costuma ocupar quando alguém precisa de ajuda?'}
+          ? 'Você tem uma ideia nova e dois projetos pela metade. Qual deles merece sua atenção agora? O Meu Ciclo traz uma pergunta para ajudar você a escolher.'
+          : 'Você muda de trabalho e, pouco a pouco, volta a assumir tudo sozinho. Ao ler sobre seus talentos e desafios no mapa, pergunte a si mesmo em que momento ajudar virou fazer tudo.'}
       >
-        <a class="more" href="/analise-gratuita">Fazer a análise gratuita enquanto isso</a>
+        <a class="more" href="/analise-gratuita">Analisar meu nome gratuitamente</a>
       </Block>
       <Block
         label={cycle ? 'Meu Ciclo' : 'Mapa cabalístico em PDF'}
-        title={cycle ? 'Uma companhia para ler o seu tempo.' : 'Não é leitura genérica. É o seu mapa.'}
+        title={cycle ? 'Uma companhia para ler o seu tempo.' : 'O que seu nome e sua data de nascimento revelam?'}
         text={cycle
-          ? 'Um painel para consultar o tema do ano, rever prioridades no mês e escolher uma pergunta para o dia.'
-          : 'Seu nome e sua data dão origem a uma leitura individual por áreas da vida. Cada número vem acompanhado de uma explicação em linguagem simples.'}
+          ? 'O ano pessoal dá o tema. O mês ajuda a rever prioridades. Para o dia, o painel propõe uma pergunta que você pode levar para a rotina.'
+          : 'O mapa reúne seus números em capítulos. Comece pela motivação, explore os ciclos da sua vida e volte ao PDF quando quiser rever uma leitura.'}
       >
         {
           cycle ? (
-            <div slot="art" class="sheet">
-              <p class="text-violet-300">Janeiro · Exemplo fictício</p>
-              <div class="grid grid-cols-7 text-center my-6 gap-y-3">
-                {Array.from({ length: 31 }, (_, i) => (
-                  <span class:list={['py-1', { 'rounded-full bg-violet-400/20': [2, 11, 20, 29].includes(i + 1) }]}>
-                    {i + 1}
-                  </span>
-                ))}
-              </div>
-              <p class="nm-body">Dia 11 · Que tarefa você pode dividir com alguém?</p>
-            </div>
+            <div slot="art"><DayPicker calendar /></div>
           ) : (
             <div slot="art" class="sheet book">
               <>

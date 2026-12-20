@@ -22,6 +22,7 @@ const paths = [
     title: 'A assinatura que você usa pode trabalhar a seu favor.',
     text: 'Compare seu nome de nascimento com formas de assinar e se apresentar. Veja a leitura de cada opção e escolha uma grafia que você reconhece como sua, sem precisar alterar documentos.',
     cta: 'Harmonizar meu nome atual',
+    summary: 'Compare formas de assinar no dia a dia.',
     cover: 'social',
   },
   {
@@ -30,6 +31,7 @@ const paths = [
     title: 'Um nome de palco com a sua essência.',
     text: 'Experimente ideias para o seu trabalho, compare grafias e veja a leitura de sugestões artísticas. Antes de divulgar, confira a disponibilidade do nome nas redes e nos registros de marca.',
     cta: 'Criar meu nome artístico',
+    summary: 'Explore um nome para o palco e as redes.',
     cover: 'artistico',
   },
   {
@@ -38,6 +40,7 @@ const paths = [
     title: 'A primeira escolha que você faz por ele.',
     text: 'Para quem ainda vai escolher, compare nomes e sobrenomes com a leitura de cada combinação. Se o bebê já tem registro, conheça o nome registrado e explore formas harmonizadas de uso.',
     cta: 'Escolher o nome do meu bebê',
+    summary: 'Combine nomes e sobrenomes ou veja a leitura do nome registrado.',
     cover: 'bebe',
   },
 ];
@@ -72,14 +75,18 @@ const paths = [
     </section>
     <Block
       title="Você ouve esse nome todos os dias."
-      text="É como te chamam, como você assina e como se apresenta. Se a forma que você usa hoje já não combina com você, que parte gostaria de preservar?"
+      text="Na assinatura do e-mail, no palco ou quando alguém chama você pelo nome, qual versão soa mais sua? A harmonização ajuda a comparar possibilidades sem mudar o registro."
     />
     <Block title="Qual nome você quer harmonizar?">
-      <nav class="mt-7 flex justify-center flex-wrap gap-x-6">
+      <nav class="sheet mt-7 divide-y divide-white/10" aria-label="Caminhos da harmonização">
         {
           paths.map((p) => (
-            <a class="ink py-3 underline underline-offset-4" href={'#' + p.id}>
-              {p.name}
+            <a class="flex items-center gap-4 py-4 group" href={'#' + p.id}>
+              <span class="flex-1">
+                <span class="nm-h4 ink group-hover:underline underline-offset-4">{p.name}</span>
+                <span class="nm-body block mt-2">{p.summary}</span>
+              </span>
+              <span aria-hidden="true" class="ink text-xl">↓</span>
             </a>
           ))
         }

@@ -1,3 +1,28 @@
+@font-face {
+  font-family: 'Cinzel';
+  src: url('/fonts/Cinzel-Bold.ttf') format('truetype');
+  font-weight: 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cinzel';
+  src: url('/fonts/Cinzel-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter-Regular.woff') format('woff');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('/fonts/Inter-Bold.woff') format('woff');
+  font-weight: 700;
+  font-display: swap;
+}
+
 /* Hallmark · theme: custom (Nome Magnético) · posture: restrained · hero: stage
  * nav: LandingHeader · footer: LandingFooter */
 .vitrine {

@@ -1,39 +1,166 @@
 ---
+import Symbol from './Symbol.astro';
+
+interface Props { calendar?: boolean }
+const { calendar = false } = Astro.props;
+const id = calendar ? 'calendar' : 'day';
+
+// Exemplo fictício de janeiro, com ano pessoal 3 e mês pessoal 4.
 const days = [
-  ['02', 'Quem poderia se beneficiar de algo que você aprendeu?'],
-  ['11', 'Que tarefa você pode dividir com alguém?'],
-  ['20', 'Qual conversa merece um pouco mais de atenção?'],
-  ['29', 'O que ficou pendente e ainda dá tempo de concluir?'],
+  { day: '02', number: 6, question: 'Quem poderia se beneficiar de algo que você aprendeu?' },
+  { day: '05', number: 9, question: 'Que compromisso você pode concluir para abrir espaço na agenda?' },
+  { day: '11', number: 6, question: 'Que tarefa você pode dividir com alguém?' },
+  { day: '20', number: 6, question: 'Qual conversa merece um pouco mais de atenção?' },
+  { day: '29', number: 6, question: 'Que gesto de cuidado faria diferença em casa hoje?' },
 ];
+const dates = calendar
+  ? Array.from({ length: 31 }, (_, i) => String(i + 1).padStart(2, '0'))
+  : days.map(({ day }) => day);
 ---
 
-<div class="rounded-2xl bg-cycle-deep p-5 text-left">
-  <p class="mb-2 text-sm font-medium text-violet-200">Para refletir</p>
-  <p class="text-lg min-h-[5.25rem]" aria-live="polite" id="day-reading">{days[0][1]}</p>
-</div>
-<p class="mt-6 text-sm text-neutral-300">Escolha um dia para refletir</p>
-<div class="mt-3 flex gap-2 justify-between" role="group" aria-label="Dias de janeiro">
-  {
-    days.map(([day, question], i) => (
-      <button
-        class="grid size-11 place-items-center rounded-full border border-violet-400/50 aria-pressed:bg-violet-700"
-        aria-pressed={i === 0 ? 'true' : 'false'}
-        aria-label={Number(day) + ' de janeiro'}
-        data-day={day}
-        data-question={question}
-      >
-        {day}
-      </button>
-    ))
+<cycle-example class="block rounded-3xl border border-violet-400/30 bg-dark p-5 text-left shadow-card sm:p-8">
+  <div class="flex items-center gap-2">
+    <Symbol product="meu-ciclo" size={38} />
+    <h2 class="nm-h3">Janeiro</h2>
+    <button type="button" class="ml-auto min-h-11 text-sm text-violet-300" data-toggle>
+      Pausar
+    </button>
+  </div>
+  {!calendar && <div class="my-6 grid grid-cols-3 divide-x divide-white/10 text-center">
+    {['Ano', 'Mês', 'Dia'].map((label, i) => (
+      <div>
+        <p class="text-sm text-neutral-300">{label} pessoal</p>
+        <span class="font-cinzel text-4xl text-violet-400" data-number={i === 2 || undefined}>
+          {[3, 4, days[0].number][i]}
+        </span>
+      </div>
+    ))}
+  </div>}
+  <button type="button" class="w-full rounded-2xl bg-cycle-deep p-4 text-left hover:bg-violet-900/60" data-shuffle>
+    <span class="flex justify-between text-sm text-violet-200">
+      <span id={`selected-${id}`} data-selected>2 de janeiro</span>
+      <span>Outro dia ↻</span>
+    </span>
+    <span id={`${id}-reading`} data-reading class="mt-3 grid text-base sm:text-lg" aria-live="off" aria-atomic="true">
+      {days.map(({ question }, i) => (
+        <span class="col-start-1 row-start-1" aria-hidden={i !== 0 ? 'true' : 'false'}>{question}</span>
+      ))}
+    </span>
+  </button>
+  <p class="mt-5 text-sm text-neutral-300">
+    {calendar ? 'Escolha um dia destacado · Exemplo fictício' : 'Escolha um dia para refletir'}
+  </p>
+  <div class:list={['mt-3', calendar ? 'grid grid-cols-7 items-center gap-y-1 text-center' : 'flex justify-between']} role="group" aria-label="Dias de janeiro">
+    {
+      dates.map(day => {
+        const entry = days.find(d => d.day === day);
+        if (!entry) return <span aria-hidden="true" class="text-neutral-400">{Number(day)}</span>;
+        return (
+          <button
+            type="button"
+            class:list={[
+              'grid place-items-center rounded-full border border-violet-400/50 hover:border-violet-200 aria-pressed:bg-violet-700',
+              calendar ? 'aspect-square w-full max-w-11 mx-auto' : 'size-11',
+            ]}
+            aria-pressed={day === days[0].day ? 'true' : 'false'}
+            aria-label={Number(day) + ' de janeiro'}
+            data-day={day}
+            data-value={entry.number}
+          >
+            {calendar ? Number(day) : day}
+          </button>
+        );
+      })
+    }
+  </div>
+</cycle-example>
+<style>
+  [data-reading] > [aria-hidden='true'] {
+    visibility: hidden;
   }
-</div>
+  @media (prefers-reduced-motion: no-preference) {
+    [data-reading] > [aria-hidden='false'] {
+      animation: reveal-day 360ms ease-out;
+    }
+    [data-day] {
+      transition: background-color 300ms, border-color 300ms;
+    }
+    @keyframes reveal-day {
+      from { opacity: 0; transform: translateY(6px); }
+    }
+  }
+</style>
 <script>
-  const buttons = document.querySelectorAll<HTMLButtonElement>('button[data-day]');
-  buttons.forEach((button) =>
-    button.addEventListener('click', () => {
-      buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
-      document.querySelector('#day-reading')!.textContent = button.dataset.question!;
-      document.querySelector('#selected-day')!.textContent = Number(button.dataset.day) + ' de janeiro';
-    }),
-  );
+  class CycleExample extends HTMLElement {
+    connectedCallback() {
+      const buttons = [...this.querySelectorAll<HTMLButtonElement>('[data-day]')];
+      const toggle = this.querySelector<HTMLButtonElement>('[data-toggle]')!;
+      const reading = this.querySelector('[data-reading]')!;
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      let current = 0;
+      let playing = !motion.matches;
+      let visible = false;
+      let timer: number | undefined;
+
+      const show = (index: number) => {
+        current = index;
+        buttons.forEach((button, i) => {
+          button.setAttribute('aria-pressed', String(i === index));
+          reading.children[i].setAttribute('aria-hidden', String(i !== index));
+        });
+        const button = buttons[index];
+        this.querySelector('[data-selected]')!.textContent = button.getAttribute('aria-label');
+        const number = this.querySelector('[data-number]');
+        if (number) number.textContent = button.dataset.value!;
+      };
+      const shuffle = () => show((current + 1 + Math.floor(Math.random() * (buttons.length - 1))) % buttons.length);
+      const schedule = () => {
+        window.clearTimeout(timer);
+        if (playing && visible && !document.hidden) {
+          timer = window.setTimeout(() => {
+            shuffle();
+            schedule();
+          }, 7000);
+        }
+      };
+      const play = (enabled: boolean) => {
+        playing = enabled;
+        toggle.textContent = playing ? 'Pausar' : 'Reproduzir';
+        reading.setAttribute('aria-live', playing ? 'off' : 'polite');
+        schedule();
+      };
+      toggle.onclick = () => play(!playing);
+      buttons.forEach((button, i) => {
+        button.onclick = () => {
+          play(false);
+          show(i);
+        };
+      });
+      this.querySelector<HTMLButtonElement>('[data-shuffle]')!.onclick = () => {
+        play(false);
+        shuffle();
+      };
+      const observer = new IntersectionObserver(([entry]) => {
+        visible = entry.intersectionRatio >= 0.4;
+        schedule();
+      }, { threshold: 0.4 });
+      observer.observe(this);
+      play(playing);
+      const controller = new AbortController();
+      const { signal } = controller;
+      document.addEventListener('visibilitychange', schedule, { signal });
+      motion.addEventListener('change', () => play(false), { signal });
+      this.cleanup = () => {
+        controller.abort();
+        observer.disconnect();
+        window.clearTimeout(timer);
+      };
+    }
+
+    private cleanup?: () => void;
+    disconnectedCallback() {
+      this.cleanup?.();
+    }
+  }
+  customElements.define('cycle-example', CycleExample);
 </script>

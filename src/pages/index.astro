@@ -8,6 +8,7 @@ import { applyPricingPageCache } from '../backend/pricing/astro-pricing';
 import { supabase } from '../backend/db/supabase';
 import { harmonyHref } from '../frontend/lib/legacy-product-url';
 import Triangle from '../components/vitrine/Triangle.astro';
+import DayPicker from '../components/vitrine/DayPicker.astro';
 import NameWave from '../components/vitrine/NameWave.astro';
 import Block from '../components/vitrine/Block.astro';
 import Links from '../components/vitrine/Links.astro';
@@ -69,18 +70,19 @@ try {
     </section>
     <Block
       title="Você se esforça. Mas algo sempre trava no mesmo ponto?"
-      text="Muda o emprego, muda a cidade, muda a relação. E a sensação volta. Em qual dessas situações você se reconhece?"
+      text="Você troca de emprego, muda de cidade ou começa uma relação. Algum tempo depois, a mesma dúvida volta. Em qual dessas situações você se reconhece?"
     >
       <ul class="steps">
         <li>Você se dedica e sente que o reconhecimento não vem.</li><li>
           Precisa escolher um nome importante e tem dúvidas.
         </li><li>Tem uma decisão pela frente e quer entender melhor o seu momento.</li>
       </ul>
+      <a class="more" href={heroCopy.freeLinkHref}>Ver o que meu nome revela</a>
     </Block>
     <Block
       id="produtos"
       title="Um caminho, quatro momentos."
-      text="Comece pela análise gratuita. Depois, escolha se quer agir sobre o nome, conhecer seu retrato completo ou acompanhar seu tempo."
+      text="A análise gratuita mostra a nota do seu nome. A partir dela, você pode comparar assinaturas, explorar seu mapa ou acompanhar seus ciclos."
       ><Links home /></Block
     >
     <Block
@@ -120,22 +122,10 @@ try {
       text="Acompanhe seu ano, mês e dia pessoal e reflita sobre quando começar, esperar ou concluir."
     >
       <a class="pill" href="/meu-ciclo">Conhecer o Meu Ciclo</a>
-      <div class="sheet" slot="art">
-        <Symbol product="meu-ciclo" variant="dourado" size={60} /><p class="nm-h4 mt-4">Janeiro</p>
-        <div class="flex justify-between my-6">
-          {
-            ['Ano', 'Mês', 'Dia'].map((l, i) => (
-              <p class="text-center">
-                {l}
-                <b class="ink block font-cinzel text-3xl mt-2">{[3, 4, 6][i]}</b>
-              </p>
-            ))
-          }
-        </div>
-        <p class="nm-body">O que você precisa organizar antes de compartilhar sua ideia?</p><p class="nm-caption mt-3">
-          Exemplo fictício
-        </p>
-      </div>
+      <figure slot="art">
+        <DayPicker />
+        <figcaption class="nm-body mt-4 text-center">Exemplo fictício do painel</figcaption>
+      </figure>
     </Block>
     <Block
       id="analise-gratuita"
@@ -202,30 +192,3 @@ try {
   </main>
   <LandingFooter client:visible />
 </LandingLayout>
-
-<style>
-  @font-face {
-    font-family: 'Cinzel';
-    src: url('/fonts/Cinzel-Bold.ttf') format('truetype');
-    font-weight: 700;
-    font-display: swap;
-  }
-  @font-face {
-    font-family: 'Cinzel';
-    src: url('/fonts/Cinzel-Regular.ttf') format('truetype');
-    font-weight: 400;
-    font-display: swap;
-  }
-  @font-face {
-    font-family: 'Inter';
-    src: url('/fonts/Inter-Regular.woff') format('woff');
-    font-weight: 400;
-    font-display: swap;
-  }
-  @font-face {
-    font-family: 'Inter';
-    src: url('/fonts/Inter-Bold.woff') format('woff');
-    font-weight: 700;
-    font-display: swap;
-  }
-</style>
