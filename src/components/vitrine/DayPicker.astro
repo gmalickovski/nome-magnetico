@@ -17,20 +17,17 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
         <h3 class="nm-h3">Meu Ciclo</h3>
         <p class="text-sm text-neutral-400">Olá, Marina · <span class="long-month">Dezembro de 2026</span><span class="short-month">dez/2026</span></p>
       </div>
-      {calendar && <b class="year">Ano 5</b>}
     </div>
-    {!calendar && (
-      <div class="totals my-5 grid grid-cols-3 divide-x divide-white/10 text-center">
-        {['Ano', 'Mês', 'Dia'].map((label, i) => (
-          <div>
-            <p class="text-sm text-neutral-300">{label} pessoal</p>
-            <span class="font-cinzel text-3xl text-violet-400" data-number={i === 2 || undefined}>
-              {[5, 11, today.value][i]}
-            </span>
-          </div>
-        ))}
-      </div>
-    )}
+    <div class="totals my-5 grid grid-cols-3 divide-x divide-white/10 text-center">
+      {['Ano', 'Mês', 'Dia'].map((label, i) => (
+        <div>
+          <p class="text-sm text-neutral-300">{label} pessoal</p>
+          <span class="font-cinzel text-3xl text-violet-400" data-number={i === 2 || undefined}>
+            {[5, 11, today.value][i]}
+          </span>
+        </div>
+      ))}
+    </div>
     <button type="button" class="reading" data-shuffle aria-label="Sortear outro dia de dezembro" aria-describedby={calendar ? 'calendar-reading' : 'day-reading'}>
       <span id={calendar ? 'calendar-reading' : 'day-reading'} data-reading aria-live="off" aria-atomic="true">
         <span class="flex items-center justify-between gap-1">
@@ -39,8 +36,8 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
         </span>
         <strong class="block mt-1 mb-2 text-2xl">Dia pessoal <span data-number>{today.value}</span></strong>
         <span class="grid">
-          {readings.map((message, i) => (
-            <span class="col-start-1 row-start-1" data-message={i + 1} aria-hidden={i + 1 !== today.value ? 'true' : 'false'}>
+          {Object.entries(readings).map(([number, message]) => (
+            <span class="col-start-1 row-start-1" data-message={number} aria-hidden={Number(number) !== today.value ? 'true' : 'false'}>
               {message}
             </span>
           ))}
@@ -48,10 +45,10 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
         <span class="next"><span aria-hidden="true">★</span> <span data-next>{today.next}</span></span>
       </span>
     </button>
-    <strong class="block my-5">{calendar ? 'Seu calendário do mês' : 'Escolha um dia'}</strong>
+    <strong class="block my-5">{calendar ? 'Agenda de dezembro' : 'Agenda · Dias favoráveis'}</strong>
     <div class:list={[calendar ? 'grid grid-cols-7 gap-y-1' : 'flex justify-between']} role="group" aria-label="Dezembro de 2026">
       {calendar && Array.from('DSTQQSS', letter => <b aria-hidden="true" class="text-center text-sm text-neutral-400 mb-2">{letter}</b>)}
-      {dates.map(({ day, date, weekday, next, value }) => (
+      {dates.map(({ day, date, weekday, next, value, agenda }) => (
         <button
           type="button"
           class:list={['date', { favorable: favorable.includes(day) }]}
@@ -61,13 +58,18 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
           data-day={day}
           data-date={date}
           data-value={value}
-          data-next={next}
+          data-upcoming={next}
+          data-agenda={agenda}
         >{day}</button>
       ))}
     </div>
     <p class="mt-4 text-center text-xs text-neutral-300">
       <span class="text-gold-light">◯ Favorável</span> · <span class="text-violet-300">● Selecionado</span>
     </p>
+    <div class="agenda">
+      <p class="kicker" data-status>19/12 · Dia regular</p>
+      <p class="mt-1 text-sm text-neutral-300" data-reason>{today.agenda}</p>
+    </div>
   </div>
   {calendar && (
     <div class="context">
@@ -88,10 +90,10 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
         <div aria-hidden="true" class="mt-4 h-1.5 rounded-full bg-white/15"><div class="h-full w-[47%] rounded-full bg-gold"></div></div>
       </div>
       <div>
-        <p class="kicker">Seu nome neste ciclo</p>
+        <p class="kicker">Nome acompanhado</p>
         <div aria-live="polite">
-          <div data-name><strong>Marina</strong><p>Expressão 8 no mês 11. Transforme uma ideia em um plano.</p></div>
-          <div data-name hidden><strong>Mari</strong><p>Expressão 6 no mês 11. Convide alguém para criar com você.</p></div>
+          <div data-name><strong>Marina</strong><p>Nome que Marina usa no trabalho.</p></div>
+          <div data-name hidden><strong>Mari</strong><p>Como os amigos chamam Marina.</p></div>
         </div>
         <button type="button" class="min-h-11 mt-1 text-gold-light text-left text-sm hover:underline" data-change-name>Trocar nome ↻</button>
       </div>
@@ -102,7 +104,7 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
       </div>
       <div class="wide question">
         <p class="kicker mb-2">Pergunta do mês</p>
-        <p>O que você quer expressar antes de o ano virar?</p>
+        <p>Neste mês 11, qual ideia você quer testar antes de o ano virar?</p>
       </div>
     </div>
   )}
@@ -134,28 +136,33 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
     border-color: theme('colors.violet.400 / 30%');
     border-radius: 1.5rem;
   }
-  .kicker, .year {
+  .agenda {
+    border-top: 1px solid theme('colors.white / 10%');
+    margin-top: 1rem;
+    padding-top: 1rem;
+    min-height: 7.75rem;
+  }
+  .agenda .kicker { color: theme('colors.gold.light'); }
+  .kicker {
     @apply font-bold uppercase text-violet-300;
     font-size: 0.75rem;
     letter-spacing: 0.04em;
   }
-  .year, .next {
+  .next {
     display: inline-block;
     padding: 0.3rem 0.7rem;
     border-radius: 1.25rem;
     font-weight: 700;
   }
-  .year, .reading, .context .question {
+  .reading, .context .question {
     background: theme('colors.cycle-deep');
   }
-  .year { white-space: nowrap; }
   .reading {
     width: 100%;
     text-align: left;
     padding: clamp(0.875rem, 3vw, 1.25rem);
     border-radius: 1rem;
   }
-  .full .reading { margin-top: 1.25rem; }
   .reading:hover { background: theme('colors.violet.900'); }
   [data-message][aria-hidden='true'] { visibility: hidden; }
   .next {
@@ -209,7 +216,6 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
   }
   @media (max-width: 374px) {
     .context { grid-template-columns: 1fr; }
-    .year { display: none; }
   }
   @media (min-width: 960px) {
     .full .panel {
@@ -247,10 +253,13 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
         buttons.forEach((button, i) => {
           button.setAttribute('aria-pressed', String(i === index));
         });
-        const { date, value, next } = buttons[index].dataset;
+        const { date, value, upcoming, agenda, day } = buttons[index].dataset;
         this.querySelector('[data-selected]')!.textContent = date!;
         this.querySelectorAll('[data-number]').forEach(node => node.textContent = value!);
-        this.querySelector('[data-next]')!.textContent = next!;
+        this.querySelector('[data-next]')!.textContent = upcoming!;
+        const status = buttons[index].classList.contains('favorable') ? 'Dia favorável' : 'Dia regular';
+        this.querySelector('[data-status]')!.textContent = day + '/12 · ' + status;
+        this.querySelector('[data-reason]')!.textContent = agenda!;
         for (const message of reading.querySelectorAll<HTMLElement>('[data-message]')) {
           message.setAttribute('aria-hidden', String(message.dataset.message !== value));
         }

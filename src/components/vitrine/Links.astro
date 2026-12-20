@@ -2,14 +2,15 @@
 import Symbol from './Symbol.astro';
 import { harmonyHref } from '../../frontend/lib/legacy-product-url';
 const products = [
-  { key: 'harmonizacao', title: 'Harmonização Magnética', verb: 'Agir', href: harmonyHref(Astro.url) },
-  { key: 'mapa', title: 'Mapa Magnético', verb: 'Conhecer', href: '/mapa-magnetico' },
-  { key: 'meu-ciclo', title: 'Meu Ciclo', verb: 'Acompanhar', href: '/meu-ciclo' },
+  { key: 'harmonizacao', title: 'Harmonização Magnética', verb: 'Agir', goal: 'Comparar assinaturas', href: harmonyHref(Astro.url) },
+  { key: 'mapa', title: 'Mapa Magnético', verb: 'Conhecer', goal: 'Explorar meu perfil', href: '/mapa-magnetico' },
+  { key: 'meu-ciclo', title: 'Meu Ciclo', verb: 'Acompanhar', goal: 'Planejar meu mês', href: '/meu-ciclo' },
 ] as const;
 interface Props {
   home?: boolean;
+  describe?: boolean;
 }
-const { home } = Astro.props;
+const { home, describe } = Astro.props;
 ---
 
 <nav aria-label="Escolha seu próximo passo" class="paths">
@@ -30,7 +31,7 @@ const { home } = Astro.props;
       .map((p) => (
         <a href={p.href}>
           <Symbol product={p.key} variant={home ? 'dourado' : undefined} size={46} />
-          <span>{p.verb}</span>
+          <span>{describe ? p.goal : p.verb}</span>
           <strong class="font-normal">{p.title}</strong>
         </a>
       ))

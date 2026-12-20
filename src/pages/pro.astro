@@ -48,18 +48,29 @@ import '../styles/vitrine.css';
       text="Numerólogos, terapeutas e consultores poderão organizar as leituras por cliente e entregar cada documento com a própria marca."
       ><a class="more" href="/mapa-magnetico">Quero conhecer meu próprio mapa</a></Block
     >
-    <Block label="Recursos em preparação" title="Sua área profissional, completa."
-      ><ul class="steps">
-        <li>Histórico organizado por cliente e atendimento.</li><li>
-          Leituras e harmonizações para revisar antes de entregar.
-        </li><li>PDF com capa e identidade do seu atendimento.</li>
-      </ul></Block
-    >
+    <Block label="Recursos em preparação" title="O que você poderá fazer no Pro?">
+      <div class="sheet mt-8 divide-y divide-white/10">
+        {[
+          ['Consultar os cálculos', 'Veja os números enquanto preenche os dados do atendimento.'],
+          ['Preparar mapas e harmonizações', 'Reúna as leituras no histórico de cada cliente e revise antes de entregar.'],
+          ['Usar sua marca no PDF', 'Escolha a capa, as cores e os contatos que aparecem no documento.'],
+          ['Revisar os textos', 'Adapte a linguagem ao seu atendimento antes de gerar a versão final.'],
+          ['Fazer consultas rápidas', 'Confira um dado durante a conversa sem gerar um mapa completo.'],
+          ['Comparar nomes de bebê', 'Veja as combinações lado a lado para conversar com a família.'],
+        ].map(([title, body]) => (
+          <details name="recursos" class="py-4 first:pt-0 last:pb-0">
+            <summary class="nm-h4 cursor-pointer">{title}</summary>
+            <p class="nm-body mt-3">{body}</p>
+          </details>
+        ))}
+      </div>
+    </Block>
     <Block id="como-funciona" label="Fluxo ilustrativo" title="Da primeira conversa à entrega."
       ><ol class="steps">
-        <li>Configure a identidade do seu atendimento.</li><li>Com autorização, cadastre os dados do cliente.</li><li>
-          Gere a leitura e confira os resultados.
-        </li><li>Revise a apresentação e entregue o documento.</li>
+        <li>Configure a marca que vai aparecer nos documentos.</li>
+        <li>Com autorização, cadastre os dados do cliente.</li>
+        <li>Gere a leitura e revise os cálculos e a interpretação.</li>
+        <li>Confira a capa e entregue o PDF com seus contatos.</li>
       </ol></Block
     >
     <Block

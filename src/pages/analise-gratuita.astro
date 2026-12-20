@@ -81,12 +81,13 @@ if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
     <section id="formulario" tabindex="-1" class="mx-auto max-w-4xl px-5 py-14">
       <h2 class="nm-h2 text-center mb-4">Como funciona a análise gratuita?</h2>
       <p class="nm-body-lg text-center mb-8">
-        Informe seu nome completo de nascimento e sua data, siga as instruções e confira a nota. O PDF chega pelo e-mail
-        informado.
+        Digite seu nome como aparece na certidão de nascimento. Preencha a data de nascimento e informe o e-mail em que quer receber o PDF.
       </p>
       <PublicAnalysisForm client:load analyticsUserId={user?.id} />
     </section>
-    <Block title="Depois dela, você escolhe."><Links /></Block>
+    <Block title="Depois dela, você escolhe." text="O que você quer descobrir depois de conhecer sua nota?">
+      <Links describe />
+    </Block>
     <Block
       title="Gratuita, de verdade."
       text="Sem custo, sem cartão e sem obrigação de compra. Confira como os dados da leitura são usados antes de enviar."

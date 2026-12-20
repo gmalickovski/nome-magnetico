@@ -32,23 +32,23 @@ const topics = cycle
       ],
       ['Mês pessoal', 'O tema do mês ajuda a escolher uma prioridade e a decidir o que pode esperar.'],
       ['Dia pessoal', 'Use uma pergunta do dia para preparar uma conversa ou retomar um compromisso.'],
-      ['Calendário', 'Volte a uma data do mês para rever uma intenção e acompanhar o que mudou.'],
+      ['Dias favoráveis', 'O dourado marca datas que se repetem a cada mês. Marina usa essas datas para planejar reuniões e rever contratos.'],
     ]
   : [
       [
-        'Essência e identidade',
-        'O que você deseja combina com a forma como os outros veem você? Compare Motivação, Impressão e Expressão para entender essas diferenças.',
+        'Como você se apresenta?',
+        'Compare o que move você por dentro com a impressão que transmite e a maneira como se expressa.',
       ],
       [
-        'Caminho e missão',
-        'Que habilidades você traz para o que faz? O dia do seu nascimento dá pistas sobre suas aptidões. Destino e Missão ajudam a pensar em como usá-las.',
+        'Onde usar seus talentos?',
+        'O dia do seu nascimento dá pistas sobre suas aptidões. Destino e Missão ajudam a pensar em como usá-las.',
       ],
       [
-        'Ciclos e desafios',
-        'Em qual dos três ciclos de vida você está? Percorra os momentos decisivos de cada fase e observe quais desafios se repetem nas suas relações.',
+        'Que fase você atravessa?',
+        'Percorra os três ciclos de vida, identifique momentos decisivos e observe quais desafios se repetem nas suas relações.',
       ],
       [
-        'Ano, mês e dia pessoal',
+        'Como planejar os próximos passos?',
         'Vai começar um projeto ou marcar uma conversa importante? Explore como o ano, o mês e o dia oferecem escalas diferentes para pensar nessa decisão.',
       ],
     ];
@@ -231,7 +231,7 @@ const questions = cycle
                   </>
                 ) : (
                   <>
-                    Seu nome, sua data e <span>quatro leituras</span>
+                    Quatro perguntas para explorar <span>seu mapa</span>
                   </>
                 )
               }
@@ -239,8 +239,7 @@ const questions = cycle
             {
               cycle && (
                 <p class="nm-body-lg mt-5 max-w-[44ch]">
-                  Se você quer acompanhar seu momento ao longo do tempo, use o painel para comparar o tema do ano com as
-                  prioridades deste mês.
+                  O Dia Pessoal muda a cada data. Já os dias favoráveis seguem o dia e o mês de nascimento. No calendário de Marina, o dia 19 tem uma leitura própria e o dia 23 também é favorável.
                 </p>
               )
             }
@@ -283,7 +282,10 @@ const questions = cycle
               ))
             }
           </div>
-          <div class="text-center"><Sample /></div>
+          <div class="text-center mt-10">
+            <p class="nm-body-lg">Folheie três páginas de exemplo sobre motivação, ciclos e desafios.</p>
+            <Sample />
+          </div>
         </section>
       )}
       <PreviewEnd cycle={cycle} />

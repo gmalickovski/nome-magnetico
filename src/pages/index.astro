@@ -89,7 +89,7 @@ try {
       id="para-quem-e"
       label="Agir · Harmonização Magnética"
       title="O nome certo muda a forma como você se apresenta ao mundo."
-      text="Harmonize o nome que você usa, crie um nome artístico com a sua essência ou escolha o nome do seu bebê com mais segurança."
+      text="Compare assinaturas, crie um nome artístico ou escolha o nome do seu bebê. Cada sugestão vem com uma explicação para ajudar você a decidir."
     >
       <a class="pill" href={harmony}>Conhecer a Harmonização</a>
       <div slot="art" class="sheet">
@@ -97,11 +97,11 @@ try {
         {
           heroCopy.buttons.map((btn) => (
             <a
-              class="block py-4 border-b border-white/10 text-lg"
+              class="flex items-center justify-between gap-3 py-4 border-b border-white/10 last:border-0 nm-h4 hover:text-gold-light"
               data-cta-id={btn.ctaId}
               href={harmony + new URL(btn.href, Astro.url).hash}
             >
-              {btn.label} <span class="ink float-right">→</span>
+              {btn.label} <span class="ink" aria-hidden="true">→</span>
             </a>
           ))
         }
@@ -111,7 +111,7 @@ try {
       label="Conhecer · Mapa Magnético · Em breve"
       reverse
       title="E se você pudesse ler o retrato completo dos seus números?"
-      text="Um mapa cabalístico em PDF sobre sua essência, seus ciclos e seus desafios. Uma leitura para retomar em cada fase."
+      text="Por que alguns desafios se repetem? Explore o que seu nome e sua data de nascimento revelam sobre sua essência e seus ciclos em um PDF que você pode reler a cada fase."
     >
       <a class="pill" href="/mapa-magnetico">Conhecer o mapa</a>
       <div slot="art"><MapDeck /></div>
