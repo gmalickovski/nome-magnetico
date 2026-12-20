@@ -1,4 +1,5 @@
 ---
+import CycleStory from './vitrine/CycleStory.astro';
 import DayPicker from './vitrine/DayPicker.astro';
 import Block from './vitrine/Block.astro';
 import Symbol from './vitrine/Symbol.astro';
@@ -51,35 +52,20 @@ const topics = cycle
         'Vai começar um projeto ou marcar uma conversa importante? Explore como o ano, o mês e o dia oferecem escalas diferentes para pensar nessa decisão.',
       ],
     ];
-const steps = cycle
-  ? [
-      [
-        'Ano pessoal 5',
-        'Marina quer experimentar uma forma nova de trabalhar. Ela decide compartilhar uma técnica com a equipe.',
-      ],
-      [
-        'Mês pessoal 11',
-        'Em dezembro, uma conversa inspira Marina a transformar a ideia em uma oficina. Ela anota o que os colegas querem aprender.',
-      ],
-      [
-        'Dia pessoal 3',
-        'No dia 19, Marina ensaia a apresentação com uma amiga e testa uma maneira mais simples de explicar a técnica.',
-      ],
-    ]
-  : [
-      [
-        'Motivação',
-        'Para receber uma colega nova, você criou um guia que a equipe inteira passou a usar. O que te move mais, organizar a explicação ou ver a colega ganhar autonomia?',
-      ],
-      [
-        'Ciclos de vida',
-        'No ciclo formativo, você aprendia observando os outros. No ciclo produtivo, pode ser sua vez de orientar quem está começando.',
-      ],
-      [
-        'Desafios e missão',
-        'Se ensinar dá sentido ao seu trabalho, como ajudar sem assumir as tarefas dos outros? Mostre o primeiro passo e deixe a pessoa tentar o próximo.',
-      ],
-    ];
+const steps = [
+  [
+    'Motivação',
+    'Para receber uma colega nova, você criou um guia que a equipe inteira passou a usar. O que te move mais, organizar a explicação ou ver a colega ganhar autonomia?',
+  ],
+  [
+    'Ciclos de vida',
+    'No ciclo formativo, você aprendia observando os outros. No ciclo produtivo, pode ser sua vez de orientar quem está começando.',
+  ],
+  [
+    'Desafios e missão',
+    'Se ensinar dá sentido ao seu trabalho, como ajudar sem assumir as tarefas dos outros? Mostre o primeiro passo e deixe a pessoa tentar o próximo.',
+  ],
+];
 const questions = cycle
   ? [
       [
@@ -277,47 +263,29 @@ const questions = cycle
           </dl>
         </div>
       </section>
-      <section class="mx-auto max-w-6xl px-6 py-16 lg:py-24">
-        <p class:list={['mb-4 text-sm', reveal]}><span>Exemplo fictício de leitura</span></p>
-        <h2 class:list={['nm-h2 max-w-[26ch]', reveal]}>
-          {
-            cycle ? (
-              <>
-                Como tirar uma ideia do papel em <span>dezembro</span>?
-              </>
-            ) : (
-              <>
-                O que te motiva a <span>ensinar</span>?
-              </>
-            )
-          }
-        </h2>
-        <div class="journey relative mt-10 grid gap-8 md:grid-cols-3">
-          {
-            !cycle && (
-              <svg aria-hidden="true" viewBox="0 0 600 80" preserveAspectRatio="none" fill="none" stroke="currentColor">
-                <path d="M0 40 C100 -4 200 84 300 40 S500 -4 600 40" vector-effect="non-scaling-stroke" />
-              </svg>
-            )
-          }
-          {
-            steps.map(([title, body], i) => (
-              <div class={reveal}>
-                <span class="font-cinzel text-xl">0{i + 1}</span>
-                <h3 class="nm-h4 my-3">{title}</h3>
-                <p class="nm-body">{body}</p>
-              </div>
-            ))
-          }
-        </div>
-        {
-          !cycle && (
-            <div class="text-center">
-              <Sample />
-            </div>
-          )
-        }
-      </section>
+      {cycle ? <CycleStory /> : (
+        <section class="mx-auto max-w-6xl px-6 py-16 lg:py-24">
+          <p class:list={['mb-4 text-sm', reveal]}><span>Exemplo fictício de leitura</span></p>
+          <h2 class:list={['nm-h2 max-w-[26ch]', reveal]}>
+            O que te motiva a <span>ensinar</span>?
+          </h2>
+          <div class="journey relative mt-10 grid gap-8 md:grid-cols-3">
+            <svg aria-hidden="true" viewBox="0 0 600 80" preserveAspectRatio="none" fill="none" stroke="currentColor">
+              <path d="M0 40 C100 -4 200 84 300 40 S500 -4 600 40" vector-effect="non-scaling-stroke" />
+            </svg>
+            {
+              steps.map(([title, body], i) => (
+                <div class={reveal}>
+                  <span class="font-cinzel text-xl">0{i + 1}</span>
+                  <h3 class="nm-h4 my-3">{title}</h3>
+                  <p class="nm-body">{body}</p>
+                </div>
+              ))
+            }
+          </div>
+          <div class="text-center"><Sample /></div>
+        </section>
+      )}
       <PreviewEnd cycle={cycle} />
     </div>
     <section class="mx-auto max-w-3xl border-t border-white/10 px-6 py-16">
