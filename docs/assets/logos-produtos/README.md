@@ -9,7 +9,7 @@ Padrão comum: traço fino consistente, caixa 64×64 (`viewBox="0 0 64 64"`), po
 | Harmonização Magnética | Assinatura cursiva dourada sobre linha-base, com ponto dourado claro | Dourado `#D4AF37` | `harmonizacao.svg` + variantes |
 | Mapa Magnético | Linha ondulada vibracional com cinco nós multicoloridos por área (`#A78BFA`, `#E879C6`, `#2DD4BF`, `#FB923C` sobre a linha dourada) | Multicolorido sobre dourado | `mapa.svg` + variantes |
 | Meu Ciclo | Anel aberto com seta; a linha engrossa gradualmente até a seta; pontos ano/mês/dia | Roxo `#A78BFA` | `meu-ciclo.svg` + variantes |
-| Nome Magnético Pro | Bússola de aro único, circulozinhos cardeais junto à borda (norte dourado), agulha losango | Petróleo `#2A9D8F` | `pro.svg` + variantes |
+| Nome Magnético Pro | Bússola de aro único mais grosso/presente, círculos cardeais maiores com espaçamento padrão da borda (norte dourado), agulha losango | Petróleo `#2A9D8F` | `pro.svg` + variantes |
 
 Cada produto tem quatro versões: `<produto>.svg` na cor do produto, `<produto>-dourado.svg` dourada monocromática (`#D4AF37`), `<produto>-preto.svg` preta (`#111111`) e `<produto>-branco.svg` branca (`#FFFFFF`). Na Harmonização, cuja cor já é o dourado, a versão em cor e a dourada são idênticas.
 
