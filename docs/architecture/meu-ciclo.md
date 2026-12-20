@@ -30,3 +30,5 @@ Mapa = retrato completo avulso. Meu Ciclo = tempo vivo (arcano/ciclo só como fa
 Piloto: Dia/Mês/Ano + Dias Favoráveis + pergunta/histórico + aviso de virada. Depois: arcano com linha do tempo, momento/ciclo/desafio, cores, nome no ciclo pós-Cláudia, prévia do próximo ano.
 
 Pendências da Cláudia: Expressão × Mês, Ano Universal, 29/02, método dos 90 anos no produto, leitura combinada favorável × dia pessoal.
+
+**Direção visual registrada (Guilherme, 19/12/2026):** manter o design do card do Cleiton — trio Ano/Mês/Dia Pessoal + pergunta de reflexão — usando os cards e informações da proposta da Farofa: dias favoráveis rotulados como agenda com o porquê, calendário, arcano vigente, viradas e pergunta amarrada ao ciclo.
