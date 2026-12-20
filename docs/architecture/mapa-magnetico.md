@@ -87,3 +87,102 @@ Cada snapshot registra:
 
 - Modelo exato da OpenAI e teto de custo por geração (definir antes da implementação; registrar aqui e no Notion quando fechados).
 - Limite de latência que dispara o fallback e tamanho da amostra de QA da Cláudia.
+
+## Handoff de implementação (Cleiton)
+
+Backend já em configuração; esta seção é o contrato pronto para implementar, sem código neste PR. Vale tudo acima; aqui só o desenho técnico mínimo.
+
+### Contrato de entrada (JSON)
+
+O chamador monta o pacote fechado e passa um único objeto; a geração não busca nada fora dele além dos trechos já selecionados:
+
+```json
+{
+  "mapa_id": "uuid",
+  "snapshot_id": "uuid",
+  "snapshot_versao": 1,
+  "data_referencia": "2026-12-20",
+  "numeros_principais": [
+    { "tema": "expressao", "valor": 8 }
+  ],
+  "maior_forca": { "tema": "expressao", "valor": 8 },
+  "tensao_central": { "tema": "tensao_vibracional", "valor": 4 },
+  "arcano_dominante_vigente": { "numero": 12, "vigencia": { "inicio": "2026-01-01", "fim": "2031-01-01" } },
+  "ciclo_momento_atual": { "ciclo": "…", "momento": "…", "desafio": "…" },
+  "trechos_curso": [
+    { "id": "id-na-tabela", "tema": "expressao", "valor": 8, "texto": "…", "versao_tabela": "…" }
+  ],
+  "marca": { "tipo": "nome_magnetico | pro_white_label", "profissional_id": null }
+}
+```
+
+- `numeros_principais`, `maior_forca` e `tensao_central` já vêm calculados pelo motor; a geração nunca recalcula.
+- `trechos_curso` é a seleção determinística dos textos da Cláudia no Supabase, cada trecho com `id` e `versao_tabela` para rastreabilidade no snapshot.
+- Sem dados de conta, pagamento ou identificação além de `mapa_id`/`snapshot_id`.
+
+### Endpoint e segredo
+
+- Endpoint interno **somente servidor** (rota de API server-side, autenticada/autorizada no servidor); o client nunca chama a OpenAI nem recebe a chave.
+- Chave OpenAI só no servidor, via 1Password/env do ambiente, sem expor em código, log, resposta ou bundle.
+- Modelo e prompt são versionados no código/configuração (`modelo`, `prompt_versao`) e gravados no snapshot a cada geração; trocar modelo ou prompt gera nova versão de snapshot, não reescreve a anterior.
+
+### Saída estruturada
+
+Resposta interna em JSON, nunca texto livre solto:
+
+```json
+{
+  "paragrafos": ["síntese…", "força/tensão…", "momento…", "próximo passo…"],
+  "origem": "ia | fallback",
+  "metadados": {
+    "modelo": "…",
+    "prompt_versao": "…",
+    "versao_tabela_trechos": "…",
+    "tokens_entrada": 0,
+    "tokens_saida": 0,
+    "custo_estimado": 0,
+    "latencia_ms": 0,
+    "validacao": { "aprovada": true, "motivos_reprovacao": [] }
+  }
+}
+```
+
+4–5 parágrafos na ordem síntese da essência → força/tensão → momento → próximo passo.
+
+### Validação e fallback
+
+Validar antes de gravar o snapshot:
+
+- números citados ⊆ números do pacote de entrada, cada um no tema certo; nenhum número, arcano ou tema novo;
+- termos proibidos ausentes (promessa garantida, saúde, medo) e sem mistura dos três números do nome com o Triângulo da Vida;
+- estrutura e tamanho: 4–5 parágrafos, ordem das seções e limites de tamanho por parágrafo/total definidos na implementação.
+
+Reprovou, deu timeout ou a API errou → **fallback**: template determinístico montado do mesmo pacote, mesma estrutura e mesma saída JSON com `origem: "fallback"` e o motivo registrado. Nunca página/conclusão vazia, nunca loop de novas chamadas para "consertar".
+
+### Cache no snapshot
+
+- Geração grava o resultado no snapshot versionado (`snapshot_id` + `snapshot_versao`); reabrir mapa/PDF lê o snapshot e **não rechama** a API.
+- Regeneração explícita cria nova versão preservando a anterior.
+- Chave de idempotência por `mapa_id` + versão do pacote: repetir a mesma geração não duplica chamada nem custo.
+
+### Logs e métricas
+
+Por geração, registrar: `mapa_id`, `snapshot_id`/versão, origem (IA/fallback), modelo, `prompt_versao`, tokens, custo estimado, latência, resultado da validação e código de erro quando houver. Sem dados sensíveis, sem chave, sem texto integral da conclusão ou dos trechos quando não for necessário para depurar.
+
+### Testes (sandbox, dados fictícios)
+
+Cobrir no mínimo, só em sandbox/teste com dados fictícios:
+
+1. Sucesso: pacote válido → 4–5 parágrafos estruturados, snapshot gravado com modelo/prompt/métricas.
+2. Timeout/erro da API → fallback determinístico completo, snapshot com `origem: "fallback"` e motivo.
+3. Validação reprovada (número inventado, termo proibido, estrutura/tamanho fora) → saída descartada e fallback entregue.
+4. Cache: reabrir mapa/PDF do mesmo snapshot não chama a API; regeneração cria nova versão sem apagar a anterior.
+5. Pro white-label: mesma conclusão e mesmo snapshot lógico, só a marca do profissional aplicada na entrega.
+
+### Critérios de aceite do handoff
+
+- **Dado** um pacote de entrada válido, **quando** o endpoint interno é chamado pelo servidor, **então** retorna o JSON estruturado com 4–5 parágrafos e metadados completos, sem a chave aparecer em resposta, log ou client.
+- **Dado** timeout, erro ou validação reprovada, **quando** a geração termina, **então** o cliente recebe a conclusão de fallback completa e o snapshot registra origem e motivo.
+- **Dado** um snapshot existente, **quando** o mapa/PDF é reaberto, **então** nenhuma chamada à OpenAI ocorre e o texto é o da versão entregue.
+- **Dado** o fluxo Pro, **quando** o mapa white-label é entregue, **então** a conclusão é idêntica à do fluxo padrão, mudando só a marca.
+- **Dado** qualquer geração, **quando** os logs são inspecionados, **então** há custo/tokens/latência/erro registrados e nenhum dado sensível nem texto integral desnecessário.
