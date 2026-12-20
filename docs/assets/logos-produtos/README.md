@@ -9,7 +9,7 @@ Substituem os pacotes de 19/12/2026. A Análise da Essência **agora tem logo** 
 | Análise da Essência | Onda de um pico só em "A" arredondado sem traço no meio, ponta inicial reta e vazia (pessoa perdida), círculo vazado dourado no final do traço seguindo a direção da linha (ponto de chegada) | **Coral avermelhado `#FF7A66`** — cor padrão/destaque da página da Análise da Essência |
 | Harmonização Magnética | Assinatura dourada (traço levemente mais grosso), círculo vazado no fim seguindo a direção do traçado | Dourado `#D4AF37` |
 | Mapa Magnético | Onda em degradê contínuo (dourado → coral → magenta → roxo → turquesa), **3 círculos vazados** dourados (começo, meio, final) | Degradê + dourado |
-| Meu Ciclo | Anel roxo engrossando até seta triangular, ponta inicial **reta**, 3 círculos vazados dourados | Roxo `#A78BFA` + dourado |
+| Meu Ciclo | Anel roxo engrossando até seta triangular, **um único círculo vazado dourado maior no começo da linha**, com recorte côncavo na ponta inicial (forma nova aprovada em 20/12/2026, substitui a de 3 círculos) | Roxo `#A78BFA` + dourado |
 | Nome Magnético Pro | Bússola petróleo, traços curtos tipo relógio (leste/sul/oeste) e círculo vazado dourado maior no Norte | Petróleo `#2A9D8F` + dourado |
 
 Base escura da marca `#111111`; nome em Cinzel Bold na cor do produto (Mapa em degradê).
