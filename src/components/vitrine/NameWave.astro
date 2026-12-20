@@ -44,7 +44,7 @@ const products = [
   }
   {
     products.map(({ product, name, text }, i) => (
-      <>
+      <div class="product" style={{ '--across': points[i][1] / 140 }}>
         <input
           class="sr-only"
           type="radio"
@@ -56,7 +56,7 @@ const products = [
         />
         <label
           for={`wave-${product}`}
-          style={{ '--along': (points[i][0] / 600) * 100 + '%', '--across': (points[i][1] / 140) * 100 + '%' }}
+          style={{ '--along': (points[i][0] / 600) * 100 + '%' }}
         >
           <span aria-hidden="true">{'ANA'[i]}</span>
           <span aria-hidden="true">{'151'[i]}</span>
@@ -68,7 +68,7 @@ const products = [
           <h2 class:list={['nm-h3', product]}>{name}</h2>
           <p class="nm-body-lg mt-2" id={`summary-${product}`}>{text}</p>
         </div>
-      </>
+      </div>
     ))
   }
 </figure>
@@ -76,6 +76,7 @@ const products = [
   .wave {
     position: relative;
     display: grid;
+    --diameter: clamp(3.35rem, 10vw, 6rem);
     max-width: 45rem;
     margin: clamp(2rem, 5vw, 4rem) auto;
     color: theme('colors.gold.light');
@@ -92,9 +93,9 @@ const products = [
   label {
     position: absolute;
     left: var(--along);
-    top: var(--across);
+    top: calc(100% * var(--across));
     translate: -50% -50%;
-    width: clamp(3.35rem, 10vw, 6rem);
+    width: var(--diameter);
     aspect-ratio: 1;
     display: grid;
     place-items: center;
@@ -136,6 +137,9 @@ const products = [
     }
   }
   @media (min-width: 48rem) {
+    .product {
+      display: contents;
+    }
     label {
       cursor: pointer;
     }
@@ -160,31 +164,38 @@ const products = [
   @media (width < 48rem) {
     .wave {
       max-width: 30rem;
-      grid-template-columns: clamp(5rem, 25vw, 7rem) 1fr;
+      --rail: clamp(5rem, 25vw, 7rem);
       grid-template-rows: repeat(3, 1fr);
-      column-gap: 1.25rem;
       text-align: left;
     }
     .horizontal, input {
       display: none;
     }
-    .vertical, label {
-      grid-area: 1/1/4/2;
-    }
     .vertical {
+      grid-area: auto;
       display: block;
-      height: 100%;
       position: absolute;
+      width: var(--rail);
+      height: 100%;
+    }
+    .product {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding-block: 1.25rem;
+      padding-left: calc(var(--rail) * (1 - var(--across)));
     }
     label {
-      left: calc(100% - var(--across));
-      top: var(--along);
+      position: relative;
+      inset: auto;
+      translate: none;
+      flex: none;
+      margin-left: calc(var(--diameter) / -2);
       pointer-events: none;
     }
     .summary {
-      grid-area: auto/2;
-      align-self: center;
-      padding-block: 1.25rem;
+      padding-top: 0;
+      min-width: 0;
     }
   }
   @media (min-width: 48rem) and (prefers-reduced-motion: no-preference) {
