@@ -256,7 +256,7 @@ Regras comuns: sugestão sem bloqueio; nomes novos com nota 80+ e variações co
 
 ### Arquitetura aprovada, ainda não implementada
 
-Análise gratuita (diagnóstico), Mapa Magnético (avulso, em breve), Meu Ciclo (assinatura em piloto) e Nome Magnético Pro (B2B, reaproveita estrutura do VibraWeb) estão estruturados no Notion e **não existem neste código**. Não anunciar como disponíveis. Preços só os registrados: Harmonização R$ 98; Meu Ciclo R$ 24,90/mês é hipótese do piloto; Mapa e Pro em aberto.
+Análise gratuita (diagnóstico), Mapa Magnético (avulso, em breve), Meu Ciclo (assinatura em piloto) e Nome Magnético Pro (B2B, reaproveita estrutura do VibraWeb) estão estruturados no Notion e **não existem neste código**. Não anunciar como disponíveis. Preços só os registrados: Harmonização R$ 98; Meu Ciclo R$ 24,90/mês é hipótese do piloto; Mapa R$ 147 avulso com acesso permanente ao PDF/biblioteca, sem renovação (combo com Harmonização R$ 197 só proposta); Pro plano único R$ 119/mês cheio, fundador R$ 97/mês travado enquanto mantiver, clientes ilimitados, white-label completo (logo/capa/cores/textos), harmonização + mapa; créditos 20/mês em proposta (mapa 2, harmonização 1, extra avulso com valor a definir), anual 10 meses pelo preço de 12, teste 7 dias com cartão e limite/marca d'água, MCP adicional futuro fora do base.
 
 ### Modelo de negócio atual
 Pagamento único por ciclo de 30 dias (não recorrente)
