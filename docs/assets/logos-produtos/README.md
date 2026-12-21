@@ -48,3 +48,19 @@ todas as variantes (cor, monocromáticos e dourado), sem redesenhar as formas:
   5,6 a 8,8. Conferência visual em `folha-qa-proporcao.png` (guias de altura).
 - Teste de traço da Harmonização (atual x +15% x +30%) em
   `folha-qa-harmonizacao-traco.png` — prévia, pacote mantém o traço atual até aprovação.
+
+## Molde único de tamanho e linhas (21/12/2026, tarde)
+Regra do sistema pedida por Guilherme ao usar os dourados na sidebar: os cinco
+logos são feitos no mesmo molde de tamanho e linhas, mudando só o formato da
+linha e os elementos internos; os círculos vazados em comum são idênticos.
+- Altura útil do símbolo 28 (35 no nome abaixo) em todos; símbolos lineares
+  (Essência, Harmonização, Mapa) com largura útil ~40 nessa altura; redondos
+  (Meu Ciclo, Pro) centrados no mesmo molde.
+- Espessura visual da linha principal 2,3 na altura 28 em todos (Meu Ciclo
+  mantém o afunilamento aprovado do anel dentro dessa faixa; traços secundários
+  do Pro 1,5). Antes variava de ~1,3 (Harmonização) a ~4,2 (Mapa).
+- Círculo vazado idêntico: diâmetro externo 6,5, traço 1,1.
+- Harmonização sem o risco/underline: só a assinatura + círculo, em todas as
+  variantes e layouts.
+- Conferência em `folha-qa-molde.png` (símbolos dourados ampliados com molde,
+  em tamanho de sidebar e os cinco logos nome ao lado).
