@@ -41,8 +41,9 @@ todas as variantes (cor, monocromáticos e dourado), sem redesenhar as formas:
   nome ao lado; **35 no nome abaixo** (razão fixa 1,25x, símbolo um pouco maior).
 - **Círculo vazado com diâmetro externo 6,5 e traço 1,0** em todos os produtos e
   layouts (recorte côncavo da máscara com raio 4,95).
-- **Gap símbolo-texto = 10** e padding externo 8. Canvas: símbolo solo 80x64,
-  nome ao lado altura 64, nome abaixo altura 76 (larguras variam pelo nome).
+- **Gap símbolo-texto = 10** no nome ao lado e **14 no nome abaixo** (respiro maior
+  entre símbolo e texto, pedido em 21/12/2026), padding externo 8. Canvas: símbolo
+  solo 80x64, nome ao lado altura 64, nome abaixo altura 80 (larguras variam pelo nome).
 - Antes: alturas do símbolo variavam de 21,2 (Mapa) a 43,2 (Pro) e o círculo de
   5,6 a 8,8. Conferência visual em `folha-qa-proporcao.png` (guias de altura).
 - Teste de traço da Harmonização (atual x +15% x +30%) em
