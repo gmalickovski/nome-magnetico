@@ -1,0 +1,5 @@
+<?xml version='1.0' encoding='utf-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64" role="img" aria-label="Harmonização Magnética"><title>Harmonização Magnética — Nome Magnético</title><rect x="0.0" y="0.0" width="80.0" height="64.0" fill="#D4AF37" /><g transform="translate(40.00 32.00) scale(0.72501) translate(-32.69 -34.19)"><mask id="recorte5" maskUnits="userSpaceOnUse" x="-100" y="-100" width="800" height="400"><rect x="-100" y="-100" width="800" height="400" fill="#FFFFFF" /><circle cx="55.0" cy="21.0" r="3.7930" fill="#000000" /></mask><g mask="url(#recorte5)"><path d="M8 47 C11.5 31 17.5 15.8 22.8 15.8 C27.8 15.8 27.2 24.8 21.8 33.8 C17.2 41.4 12.2 45.2 13.2 40.2 C14.2 34.8 22.8 31.2 31.8 32.2 C39.8 33.1 45.8 30.2 50.8 25.2" fill="none" stroke="#D4AF37" stroke-width="1.75" stroke-linecap="round" />
+<path d="M13 53 H42" stroke="#D4AF37" stroke-width="1" stroke-linecap="round" />
+</g><circle cx="55.0" cy="21.0" r="3.7930" fill="none" stroke="#D4AF37" stroke-width="1.3793" />
+</g></svg>
