@@ -100,6 +100,8 @@ describe('DEV-303 · "Prefiro sem acento"', () => {
         for (const c of visiveis(r)) {
           assert.doesNotMatch(c.nomeCompleto.normalize('NFD'), /\p{M}/u);
           assert.ok(c.score >= 70);
+          const primeiroSemAcento = nasc.normalize('NFD').replace(/\p{M}/gu, '').split(' ')[0];
+          assert.equal(c.nomeCompleto.split(' ')[0]?.toLowerCase(), primeiroSemAcento?.toLowerCase());
         }
         if (visiveis(r).length === 0) {
           assert.equal(r.semOpcoesElegiveis, true);

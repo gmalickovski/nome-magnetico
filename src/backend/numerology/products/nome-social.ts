@@ -563,8 +563,12 @@ export const NIVEL_SEVERO_MIN = 100;
 const CONSOANTES_DUPLICACAO_SUTIL = 'lnmtdfpb';
 
 /** A escolha explícita é um filtro de curadoria, não uma alteração no nome informado. */
-function respeitaPreferenciaDeAcento(nome: string, opcoes?: OpcoesRankingNomeSocial): boolean {
-  return opcoes?.acentoNaAssinatura !== 'prefere_sem' || !/\p{M}/u.test(nome.normalize('NFD'));
+function respeitaGrafiaSolicitada(nome: string, nomeNascimento: string, opcoes?: OpcoesRankingNomeSocial): boolean {
+  if (opcoes?.acentoNaAssinatura !== 'prefere_sem') return true;
+  if (/\p{M}/u.test(nome.normalize('NFD'))) return false;
+  if (!opcoes.manterPrimeiroNome) return true;
+  const primeiro = (valor: string) => valor.trim().split(/\s+/)[0]?.toLowerCase();
+  return primeiro(nome) === primeiro(semAcentos(nomeNascimento));
 }
 
 function semAcentos(t: string): string {
@@ -1164,7 +1168,7 @@ function gerarSugestoesAutoSocial(
     let filtrada = nomesExcluidosSet.size > 0
       ? lista.filter(c => !nomesExcluidosSet.has(c.nomeCompleto.trim().toLowerCase()))
       : [...lista];
-    filtrada = filtrada.filter((c) => respeitaPreferenciaDeAcento(c.nomeCompleto, opcoes));
+    filtrada = filtrada.filter((c) => respeitaGrafiaSolicitada(c.nomeCompleto, nomeNascimento, opcoes));
 
     if (sobrenomesExcluidosNorm.length > 0) {
       const semSobrenomeExcluido = filtrada.filter(
@@ -1306,7 +1310,7 @@ function gerarSugestoesAutoSocialV4ComReserva(
     const out: AnaliseNomeSocial[] = [];
     for (const { nome, nivel } of lista) {
       if (nomesExcluidosSet.has(nome.toLowerCase()) || !respeitaSobrenomesEscolhidos(nome, opcoes) ||
-          !respeitaPreferenciaDeAcento(nome, opcoes)) continue;
+          !respeitaGrafiaSolicitada(nome, nomeNascimento, opcoes)) continue;
       // Uso em contratos/documentos: só nome com primeiro nome e sobrenome, sem apelido nem letra dobrada.
       if (opcoes?.restricaoDocumentosLegais && nivel > 55) continue;
       const grafia = classificarGrafia(nome, nomeNascimento);
@@ -1643,7 +1647,7 @@ export function analisarNomesSocial(
   ).filter(s => !usuariosSet.has(s.nomeCompleto.toLowerCase())
     && !s.temBloqueio && s.score >= SUGESTAO_CONFIG_V4.pisoAbsoluto
     && respeitaSobrenomesEscolhidos(s.nomeCompleto, resolvedOpcoes)
-    && respeitaPreferenciaDeAcento(s.nomeCompleto, resolvedOpcoes));
+    && respeitaGrafiaSolicitada(s.nomeCompleto, nomeNascimento, resolvedOpcoes));
 
   const usuarios = separarOfertaveis(analisesUsuario);
   analisesUsuario = usuarios.ofertaveis;

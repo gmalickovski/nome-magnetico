@@ -1471,7 +1471,7 @@ function NomeSocialChatInner({
       if (data.semOpcoesElegiveis) {
         setSuggestions([]);
         setRegenerateNotice(
-          `Com o que você pediu, nenhuma assinatura ficou sem bloqueios e com nota de ${data.scoreMinimoSugestao ?? 70} ou mais, acima da do seu nome de nascimento. Ajuste suas preferências para explorar outras combinações.`,
+          `Com o que você pediu, nenhuma assinatura ficou sem bloqueios e com nota de ${data.scoreMinimoSugestao ?? 70} ou mais, acima da do seu nome de nascimento. Volte às perguntas para rever sua escolha de acentos, sobrenomes ou abertura a mudanças.`,
         );
       } else if (data.previewTop3 && data.previewTop3.length > 0) {
         setSuggestions(data.previewTop3);
@@ -2209,7 +2209,7 @@ function NomeSocialChatInner({
 
       if (data.semOpcoesElegiveis) {
         setRegenerateNotice(
-          `Não encontramos novas assinaturas sem bloqueios e com nota de ${data.scoreMinimoSugestao ?? 70} ou mais dentro das suas preferências atuais. Revise sobrenomes ou o quanto você topa mudar para ver outras combinações.`,
+          `Não encontramos novas assinaturas sem bloqueios e com nota de ${data.scoreMinimoSugestao ?? 70} ou mais dentro das suas preferências atuais. Volte às perguntas para rever acentos, sobrenomes ou abertura a mudanças.`,
         );
         return;
       }
