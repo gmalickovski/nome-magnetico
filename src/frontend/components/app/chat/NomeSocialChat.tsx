@@ -1826,14 +1826,20 @@ function NomeSocialChatInner({
   /** DEV-324: pergunta anterior para onde o "Voltar" leva (null quando não há como voltar). */
   const previousStepFor = (stepId: string): PostBirthFlowStep | null => {
     if (!birthConfirmed || freePaywallActive || chatPhase === 'free_paywall') return null;
-    const prev = getPreviousFlowStep(stepId, collectState);
-    if (!prev || prev === 'suggestions') return null;
-    // Só volta se a pergunta de destino ainda existir no chat como cartão de resposta: o palpite pode
-    // ter virado campo de texto, e a pergunta de caminho (DEV-326) não é uma pergunta do questionário.
-    const existe = messages.some(
-      (m) => m.sender === 'assistant' && m.stepId === prev && (m.type === 'questionnaire' || m.type === 'guess'),
+    // Só volta para um cartão de resposta que realmente existiu na conversa.
+    const existe = (step: PostBirthFlowStep) => messages.some(
+      (m) => m.sender === 'assistant' && m.stepId === step && (m.type === 'questionnaire' || m.type === 'guess'),
     );
-    return existe ? prev : null;
+    if ((stepId === 'fim_coleta' || stepId === 'conclusao') &&
+        suggestions.length === 0 && regenerateNotice &&
+        collectState.preferenciasAssinatura?.includes('sem_acento') &&
+        !isRamoArtisticoCollect(collectState) && !isRamoBebeCollect(collectState)) {
+      // DEV-373: o roteiro de Nome Atual pode terminar aqui sem um cartão de palpite.
+      if (existe('preferencias_evitar_social')) return 'preferencias_evitar_social';
+      if (existe('preferencias_assinatura')) return 'preferencias_assinatura';
+    }
+    const prev = getPreviousFlowStep(stepId, collectState);
+    return prev && prev !== 'suggestions' && existe(prev) ? prev : null;
   };
 
   /**
@@ -2942,7 +2948,9 @@ function NomeSocialChatInner({
                       onSelect={handleSuggestionSelect}
                       onRegenerate={handleRegenerate}
                       onBack={previousStepFor('fim_coleta') ? handleGoBack : undefined}
-                      backLabel={isRamoBebeCollect(collectState) ? 'Voltar à pergunta anterior' : undefined}
+                      backLabel={isRamoBebeCollect(collectState) ? 'Voltar à pergunta anterior' :
+                        ['preferencias_evitar_social', 'preferencias_assinatura'].some((step) => step === previousStepFor('fim_coleta'))
+                          ? 'Rever preferência de acento' : undefined}
                       isRegenerating={isRegenerating}
                       regenerateNotice={regenerateNotice}
                       canRegenerate={!manualLoading && podePedirGerarMais(contarSugestoesDoSistema(suggestions))}
