@@ -562,6 +562,11 @@ export const NIVEL_SEVERO_MIN = 100;
 /** Consoantes que, dobradas no meio da palavra, mantêm a pronúncia. */
 const CONSOANTES_DUPLICACAO_SUTIL = 'lnmtdfpb';
 
+/** A escolha explícita é um filtro de curadoria, não uma alteração no nome informado. */
+function respeitaPreferenciaDeAcento(nome: string, opcoes?: OpcoesRankingNomeSocial): boolean {
+  return opcoes?.acentoNaAssinatura !== 'prefere_sem' || !/\p{M}/u.test(nome.normalize('NFD'));
+}
+
 function semAcentos(t: string): string {
   return t.normalize('NFD').replace(/[̀-ͯ]/g, '').normalize('NFC');
 }
@@ -1232,7 +1237,7 @@ function garantirMaiorNotaNaFatia(
  * Motor v4 (DEV-301): só devolve sugestões que passam em R1 (zero bloqueio nos
  * 4 triângulos) e R2 (nota >= max(70, nascimento + 1)). Preferências do
  * questionário relaxam em cascata, sempre dentro do conjunto válido:
- * teto de nível → sem acento → primeiro nome intacto → sobrenomes excluídos → etapa 3 → grafia
+ * teto de nível → primeiro nome intacto → sobrenomes excluídos → etapa 3 → grafia
  * artificial (último recurso, sempre atrás das naturais).
  * Nunca devolve candidato inválido, mesmo que a lista fique curta ou vazia.
  */
@@ -1285,7 +1290,6 @@ function gerarSugestoesAutoSocialV4ComReserva(
     if (opcoes?.estiloPreferido === 'curto_direto' && palavras >= palavrasNasc) return false;
     if (opcoes?.estiloPreferido === 'ajuste_sutil' && palavras !== palavrasNasc) return false;
     if (opcoes?.estiloPreferido === 'sobrenome_forte' && (a.temAcentoAdicionado || palavras < 2)) return false;
-    if (opcoes?.acentoNaAssinatura === 'prefere_sem' && a.temAcentoAdicionado) return false;
     // Manter o primeiro nome: tirar o acento de nascimento (Cláudia → Claudia) ainda conta como manter.
     // Acento novo (Pedro → Pêdro) não conta.
     if (opcoes?.manterPrimeiroNome) {
@@ -1300,7 +1304,8 @@ function gerarSugestoesAutoSocialV4ComReserva(
   function avaliar(lista: { nome: string; nivel: number }[]): AnaliseNomeSocial[] {
     const out: AnaliseNomeSocial[] = [];
     for (const { nome, nivel } of lista) {
-      if (nomesExcluidosSet.has(nome.toLowerCase()) || !respeitaSobrenomesEscolhidos(nome, opcoes)) continue;
+      if (nomesExcluidosSet.has(nome.toLowerCase()) || !respeitaSobrenomesEscolhidos(nome, opcoes) ||
+          !respeitaPreferenciaDeAcento(nome, opcoes)) continue;
       // Uso em contratos/documentos: só nome com primeiro nome e sobrenome, sem apelido nem letra dobrada.
       if (opcoes?.restricaoDocumentosLegais && nivel > 55) continue;
       const grafia = classificarGrafia(nome, nomeNascimento);
@@ -1636,7 +1641,8 @@ export function analisarNomesSocial(
       : gerarSugestoesAutoSocial(nomeNascimento, dataNascimento, 10, resolvedOpcoes)
   ).filter(s => !usuariosSet.has(s.nomeCompleto.toLowerCase())
     && !s.temBloqueio && s.score >= SUGESTAO_CONFIG_V4.pisoAbsoluto
-    && respeitaSobrenomesEscolhidos(s.nomeCompleto, resolvedOpcoes));
+    && respeitaSobrenomesEscolhidos(s.nomeCompleto, resolvedOpcoes)
+    && respeitaPreferenciaDeAcento(s.nomeCompleto, resolvedOpcoes));
 
   const usuarios = separarOfertaveis(analisesUsuario);
   analisesUsuario = usuarios.ofertaveis;
