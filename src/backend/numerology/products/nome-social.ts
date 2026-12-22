@@ -1164,6 +1164,7 @@ function gerarSugestoesAutoSocial(
     let filtrada = nomesExcluidosSet.size > 0
       ? lista.filter(c => !nomesExcluidosSet.has(c.nomeCompleto.trim().toLowerCase()))
       : [...lista];
+    filtrada = filtrada.filter((c) => respeitaPreferenciaDeAcento(c.nomeCompleto, opcoes));
 
     if (sobrenomesExcluidosNorm.length > 0) {
       const semSobrenomeExcluido = filtrada.filter(
