@@ -13,10 +13,10 @@ import { captureFluxoException, type Fluxo } from '../../sentry/fluxo';
 import { getAccessAttributesSnapshot } from '../db/access-attributes';
 import { readServerEnv } from '../env/runtime';
 import {
-  buildAccessAttributesPayload,
   type AccessAttributesPayload,
   type AccessAttributeOrigin,
 } from './access-attributes-payload';
+import { accountCreatedLead, accessLead, shouldPublishAccessLead, type LeadEvent } from './lead-events';
 import { enrichNotificationPayload } from './enrich-payload';
 import { getPublicBaseUrl } from '../../utils/public-url';
 
@@ -39,10 +39,8 @@ type NotificationEvent =
   | 'free_analysis.requested'
 ;
 
-type MarketingEvent =
-  | 'marketing.free_analysis_completed'
-  | 'marketing.payment_confirmed'
-  | 'marketing.access_refunded';
+type MarketingEvent = 'marketing.free_analysis_completed';
+type ReportableEvent = NotificationEvent | MarketingEvent | LeadEvent['event'];
 
 interface NotificationPayload {
   email?: string;
@@ -86,8 +84,11 @@ interface MarketingPayload {
 }
 
 /** Opt-in de marketing e avisos de expiração. O payload não vai no evento do Sentry. */
-const FLUXO_DO_EVENTO: Partial<Record<NotificationEvent | MarketingEvent, Fluxo>> = {
+const FLUXO_DO_EVENTO: Partial<Record<ReportableEvent, Fluxo>> = {
   'marketing.free_analysis_completed': 'leads',
+  'marketing.account_created': 'leads',
+  'marketing.payment_confirmed': 'leads',
+  'marketing.access_refunded': 'leads',
   'subscription.expiring_soon': 'notify_expiring',
   'subscription.expired': 'notify_expiring',
   'payment.confirmed': 'notify_transacional',
@@ -97,7 +98,7 @@ const FLUXO_DO_EVENTO: Partial<Record<NotificationEvent | MarketingEvent, Fluxo>
   'cart.abandoned': 'notify_transacional',
 };
 
-function reportNotifyFailure(event: NotificationEvent | MarketingEvent, error: unknown): void {
+function reportNotifyFailure(event: ReportableEvent, error: unknown): void {
   const fluxo = FLUXO_DO_EVENTO[event];
   if (!fluxo) return;
   captureFluxoException(fluxo, error);
@@ -223,22 +224,37 @@ export async function notifyMarketing(
 
 export type AccessAttributesEvent = 'marketing.payment_confirmed' | 'marketing.access_refunded';
 
-/**
- * Atributos de acesso do contato (Brevo via n8n).
- * Mesmo envelope de `notify`: `{ event, payload, timestamp }` em N8N_WEBHOOK_MARKETING.
+/** Contrato do TESTE v2: mesmo endpoint e header, envelope data só nos três eventos novos.
+ * Não usar o transport com payload legado para estes eventos, nem registrar corpo/e-mail em logs.
  */
-export async function notifyAccessAttributes(
-  event: AccessAttributesEvent,
-  payload: AccessAttributesPayload,
-): Promise<boolean> {
+export async function notifyLeadEvent(envelope: LeadEvent | null): Promise<boolean> {
+  if (!envelope) return false;
+  const { event } = envelope;
   const { url } = webhookFor(event);
-
-  if (!url) {
-    console.warn('[notifyAccessAttributes] N8N_WEBHOOK_MARKETING não configurado — evento ignorado');
+  const secret = readServerEnv('N8N_EVENTS_WEBHOOK_SECRET');
+  if (!url || !secret) {
+    console.warn(JSON.stringify({ scope: 'notifyLeadEvent', event, reason: 'webhook_not_configured' }));
     return false;
   }
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: secret },
+      body: JSON.stringify(envelope),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) throw new Error(`lead_webhook_http_${response.status}`);
+    return true;
+  } catch {
+    // Não repetir automaticamente uma entrega com resultado incerto.
+    console.error(JSON.stringify({ scope: 'notifyLeadEvent', event, reason: 'delivery_failed' }));
+    reportNotifyFailure(event, new Error('lead_webhook_delivery_failed'));
+    return false;
+  }
+}
 
-  return sendToWebhook(url, event, payload);
+export async function publishAccountCreated(email: string, fullName: string): Promise<boolean> {
+  return notifyLeadEvent(accountCreatedLead(email, fullName));
 }
 
 export interface PublishAccessAttributesInput {
@@ -256,31 +272,12 @@ export interface PublishAccessAttributesInput {
 }
 
 /**
- * Monta o snapshot e envia os atributos. Quem chama envolve em try/catch:
+ * Consulta o estado atual e envia o estágio do contato. Quem chama envolve em try/catch:
  * falha de leitura ou de rede não pode desfazer o pagamento nem o reembolso.
  */
 export async function publishAccessAttributes(input: PublishAccessAttributesInput): Promise<void> {
   const snapshot = await getAccessAttributesSnapshot(input.userId, input.productType);
-  if (!snapshot) {
-    console.warn(`[notifyAccessAttributes] Sem e-mail para ${input.userId} — ${input.event} ignorado`);
-    return;
-  }
-
-  const payload = buildAccessAttributesPayload({
-    email: snapshot.email,
-    nomeCompleto: snapshot.nomeCompleto,
-    userId: snapshot.userId,
-    origem: input.origem,
-    productType: snapshot.productType || input.productType,
-    purchaseKind: input.subscription.purchase_kind,
-    amountPaidCents: input.subscription.amount_paid,
-    subscriptionId: input.subscription.id,
-    subscriptionStartsAt: input.subscription.starts_at,
-    subscriptionEndsAt: input.subscription.ends_at,
-    now: new Date(),
-    subscriptions: snapshot.subscriptions,
-    optIn: snapshot.optIn,
-  });
-
-  await notifyAccessAttributes(input.event, payload);
+  if (!snapshot) return;
+  if (!shouldPublishAccessLead(input.event, input.subscription.id, snapshot.subscriptions, new Date())) return;
+  await notifyLeadEvent(accessLead(input.event, snapshot.email, snapshot.nomeCompleto));
 }

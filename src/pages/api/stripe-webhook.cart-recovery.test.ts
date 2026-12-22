@@ -495,6 +495,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       constructedEvent = { id: 'evt_pix_pending', type: 'checkout.session.completed', created, data: { object: pix } };
       assert.equal((await dispatchWebhook()).status, 200);
       assert.equal(recordedOrders.size, 1);
+      assert.deepEqual(accessEventCalls, ['marketing.payment_confirmed']);
       assert.equal(recordedOrders.get(card.id)?.paymentMethod, 'card');
 
       constructedEvent = {
@@ -509,6 +510,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       assert.equal((await dispatchWebhook()).status, 200);
       assert.equal(recordedOrders.size, 2);
       assert.equal(recordedOrders.get(pix.id)?.paymentMethod, 'pix');
+      assert.deepEqual(accessEventCalls, ['marketing.payment_confirmed', 'marketing.payment_confirmed']);
       assert.deepEqual(notifyCalls.filter((call) => call.event === 'payment.confirmed')
         .map((call) => call.payload.payment_method), ['card', 'pix']);
     } finally {
