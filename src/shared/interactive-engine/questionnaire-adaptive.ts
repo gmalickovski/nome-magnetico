@@ -720,7 +720,7 @@ export function isRamoArtistico(ctx: QuestionnaireSkipContext): boolean {
  */
 export const PREFERENCIAS_SOCIAL_PROMPTS = {
   preferencias_manter_social: 'Quer manter seu primeiro nome?',
-  preferencias_evitar_social: 'Quer evitar acentos novos no nome?',
+  preferencias_evitar_social: 'Quer receber sugestões sem acento?',
 } as const;
 
 export function isQuestionnaireStepSkipped(
