@@ -1,0 +1,45 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { opsGate } from '../../backend/security/opsGate';
+import { supabase } from '../../backend/db/supabase';
+import { loadAnalysisUsage, PATHS, PATH_LABELS } from '../../backend/ops/analysis-usage';
+
+const gate = await opsGate(Astro.request, Astro.locals, 'analysis-usage');
+if (gate instanceof Response) return gate;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const { days, report } = await loadAnalysisUsage(Astro.url.searchParams.get('dias'), async (first, end) => {
+  const { data, error } = await supabase.rpc('ops_analysis_usage_by_day', { p_start: first, p_end: end });
+  if (error || !data) throw new Error('Agregado indisponível');
+  return data;
+});
+const number = new Intl.NumberFormat('pt-BR');
+const dayLabel = (day: string) => day.split('-').reverse().join('/');
+---
+<AdminLayout title="Análises concluídas por caminho">
+  <section class="space-y-5">
+    <p class="mt-2 text-sm text-[#bcb9af]">Análises salvas e concluídas por dia de São Paulo. Não mede tentativas, escolhas nem compras.</p>
+    <nav aria-label="Período das análises" class="flex flex-wrap gap-2">
+      {[1, 7, 30].map(value => <a href={`?dias=${value}`} aria-current={days === value ? 'page' : undefined}
+        class:list={['inline-flex min-h-11 items-center rounded-full px-5 text-sm', days === value ? 'bg-[#f2ca50] text-[#131313]' : 'bg-white/5 text-[#e5e2e1]']}>
+        {value === 1 ? 'Hoje' : `${value} dias`}</a>)}
+    </nav>
+    {report ? <>
+      <p>Total de análises: <strong>{number.format(report.total)}</strong></p>
+      <h2 class="text-lg font-semibold">Ranking dos três caminhos</h2>
+      <ol class="grid gap-3 sm:grid-cols-3">
+        {report.ranking.map(item => <li class="rounded-2xl bg-[#1c1b1a] p-4">{PATH_LABELS[item.path]} <strong class="block">{number.format(item.count)}</strong></li>)}
+      </ol>
+      <p class="text-sm text-[#bcb9af]">Gratuitas, outros produtos, registros legados e sem classificação entram no total, mas não no ranking.</p>
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-max text-sm">
+          <caption class="text-left font-semibold">Totais por dia</caption>
+          <thead><tr><th class="p-3 text-left" scope="col">Dia</th>{PATHS.map(path => <th class="p-3 text-right" scope="col">{PATH_LABELS[path]}</th>)}</tr></thead>
+          <tbody>{report.timeline.map(item => <tr class="border-t border-white/10">
+            <th class="p-3 text-left font-normal" scope="row">{dayLabel(item.day)}</th>
+            {PATHS.map(path => <td class="p-3 text-right">{number.format(item.counts[path])}</td>)}
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </> : <p role="status" class="rounded-2xl bg-[#1c1b1a] p-4">Dados indisponíveis. Tente novamente mais tarde.</p>}
+  </section>
+</AdminLayout>
