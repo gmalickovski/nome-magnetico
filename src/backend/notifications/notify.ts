@@ -19,6 +19,7 @@ import {
 import { accountCreatedLead, accessLead, shouldPublishAccessLead, type LeadEvent } from './lead-events';
 import { enrichNotificationPayload } from './enrich-payload';
 import { getPublicBaseUrl } from '../../utils/public-url';
+import { optInDataIso } from './free-analysis-payload';
 
 type NotificationEvent =
   | 'user.welcome'
@@ -118,8 +119,15 @@ async function sendToWebhook(
   event: NotificationEvent | MarketingEvent,
   payload: NotificationPayload | MarketingPayload | AccessAttributesPayload,
 ): Promise<boolean> {
-  const payloadToSend = prepareWebhookPayload(payload);
   const secret = readServerEnv('N8N_EVENTS_WEBHOOK_SECRET');
+  // Proteção na fronteira do transporte: chamadas diretas também precisam de prova.
+  let payloadToSend = prepareWebhookPayload(payload);
+  if (event === 'marketing.free_analysis_completed') {
+    const candidate = payload as NotificationPayload;
+    const consentAt = optInDataIso(candidate.opt_in, candidate.opt_in_data);
+    if (!secret || candidate.origem !== 'analise_gratis' || !consentAt) return false;
+    payloadToSend = { ...candidate, opt_in: true, opt_in_data: consentAt };
+  }
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (secret) {

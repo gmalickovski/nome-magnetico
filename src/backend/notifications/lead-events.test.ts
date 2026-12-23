@@ -46,6 +46,7 @@ mock.module('../db/supabase', { namedExports: {
 } });
 mock.module('../../sentry/fluxo', { namedExports: { captureFluxoException: () => {}, reportRouteError: () => {} } });
 const { notifyLeadEvent, publishAccessAttributes, notify } = await import('./notify');
+const { sendFreeAnalysisMarketingEvent } = await import('../marketing/free-analysis-completed');
 const { POST: register } = await import('../../pages/api/auth/register');
 const { POST: ensure } = await import('../../pages/api/auth/ensure-profile');
 const createRequest = () => new Request('http://localhost/api/auth/register', { method: 'POST', body: JSON.stringify({ nome: 'Maria da Silva', email: 'Client@EXAMPLE.TEST', password: 'fixture-password', opt_in: true }) });
@@ -102,11 +103,29 @@ describe('DEV-388 · app → receptor TESTE v2, sem rede externa', () => {
     assert.equal(received.length, 0);
   });
   it('mantém envelope legado de análise grátis e isola a credencial de teste', async () => {
-    await notify('marketing.free_analysis_completed', { email:'fixture@example.test', opt_in:true });
+    await sendFreeAnalysisMarketingEvent({
+      email: ' Fixture+Lead@Example.TEST ', nomeCompleto: 'Pessoa Teste', analiseId: 'fixture-lead',
+      score: 70, concluidaEm: '2026-12-23T02:00:00Z', optIn: true,
+      optInEm: '2026-12-22T18:45:00-03:00', analysisUrl: 'https://example.test/resultado',
+      offerUrl: 'https://example.test/oferta', checkoutUrl: 'https://example.test/checkout',
+    });
     assert.equal(received[0].data.event, 'marketing.free_analysis_completed');
     assert.equal(received[0].data.payload.opt_in, true);
+    assert.equal(received[0].data.payload.opt_in_data, '2026-12-22T21:45:00.000Z');
+    assert.equal(received[0].data.payload.email, 'fixture+lead@example.test');
+    assert.equal(received[0].data.payload.origem, 'analise_gratis');
     assert.equal(received[0].auth, env.N8N_EVENTS_WEBHOOK_SECRET);
     assert.equal(received[0].data.data, undefined);
+  });
+  it('não envia análise grátis com aceite sem prova, origem errada, data falsa ou header ausente', async () => {
+    const valid = { email: 'fixture@example.test', opt_in: true, opt_in_data: '2026-12-22T18:45:00-03:00', origem: 'analise_gratis' };
+    for (const invalid of [
+      { ...valid, opt_in_data: undefined }, { ...valid, opt_in_data: '2026-12-22' },
+      { ...valid, opt_in: 'true' }, { ...valid, opt_in: false }, { ...valid, origem: 'pagamento' },
+    ]) assert.equal(await notify('marketing.free_analysis_completed', invalid), false);
+    delete process.env.N8N_EVENTS_WEBHOOK_SECRET;
+    assert.equal(await notify('marketing.free_analysis_completed', valid), false);
+    assert.equal(received.length, 0);
   });
   it('falha de webhook não invalida cadastro; não repete entrega; sem header não dispara', async () => {
     responseStatus = 503;

@@ -14,11 +14,11 @@ describe('resolvePublicFreeAnalysisMarketingConsent', () => {
   });
 
   it('opt_in true registra consentimento explícito', () => {
-    const result = resolvePublicFreeAnalysisMarketingConsent(true);
+    const result = resolvePublicFreeAnalysisMarketingConsent(true, new Date('2026-12-22T18:45:00-03:00'));
     assert.equal(result.send, true);
     if (result.send) {
       assert.equal(result.optIn, true);
-      assert.match(result.optInEm ?? '', /^\d{4}-\d{2}-\d{2}T/);
+      assert.equal(result.optInEm, '2026-12-22T21:45:00.000Z');
     }
   });
 

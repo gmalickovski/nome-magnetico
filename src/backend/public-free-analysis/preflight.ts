@@ -19,6 +19,8 @@ export type PreflightJsonResponse = { status: number; body: Record<string, unkno
 export type PreflightSuccess = {
   ok: true;
   dedupEmail: string;
+  /** Identidade do contato Brevo: trim/lower, preservando aliases (+). */
+  marketingEmail: string;
   nome_completo: string;
   data_nascimento: string;
   ipHash: string;
@@ -125,6 +127,7 @@ export async function runFreeAnalysisPreflight(
   return {
     ok: true,
     dedupEmail,
+    marketingEmail: email.trim().toLowerCase(),
     nome_completo,
     data_nascimento,
     ipHash,
