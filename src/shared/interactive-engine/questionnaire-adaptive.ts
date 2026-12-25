@@ -329,6 +329,7 @@ export function getQuestionSpec(
     areaFoco: AreaFocoNomeMagnetico | null;
     /** DEV-320 */
     areaArtistica?: string | null;
+    motivoHarmonizacao?: string | null;
   }
 ): QuestionSpec {
   switch (stepId) {
@@ -426,7 +427,9 @@ export function getQuestionSpec(
     case 'sobrenomes_uso':
       return {
         id: stepId,
-        prompt: 'Quais sobrenomes você usa quando assina?',
+        prompt: ctx.motivoHarmonizacao === 'artistico'
+          ? 'Quais sobrenomes você usa no seu nome de uso?'
+          : 'Quais sobrenomes você usa quando assina?',
         mode: 'multi',
         minSelect: 1,
         captionMulti: 'Pode escolher mais de uma',
@@ -485,9 +488,9 @@ export function getQuestionSpec(
         staticOptions: ABERTURA_OPTIONS,
       };
     case 'preferencias_manter_social':
-      return { id: stepId, prompt: PREFERENCIAS_SOCIAL_PROMPTS[stepId], mode: 'single', staticOptions: [PREFERENCIAS_ASSINATURA_OPTIONS[0]!, { id: 'tanto_faz', label: 'Não precisa manter' }] };
+      return { id: stepId, prompt: (ctx.motivoHarmonizacao === 'artistico' ? PREFERENCIAS_ARTISTICAS_PROMPTS : PREFERENCIAS_SOCIAL_PROMPTS)[stepId], mode: 'single', staticOptions: [PREFERENCIAS_ASSINATURA_OPTIONS[0]!, { id: 'tanto_faz', label: 'Não precisa manter' }] };
     case 'preferencias_evitar_social':
-      return { id: stepId, prompt: PREFERENCIAS_SOCIAL_PROMPTS[stepId], mode: 'single', staticOptions: [PREFERENCIAS_ASSINATURA_OPTIONS[1]!, { id: 'tanto_faz', label: 'Pode ter acento' }] };
+      return { id: stepId, prompt: (ctx.motivoHarmonizacao === 'artistico' ? PREFERENCIAS_ARTISTICAS_PROMPTS : PREFERENCIAS_SOCIAL_PROMPTS)[stepId], mode: 'single', staticOptions: [PREFERENCIAS_ASSINATURA_OPTIONS[1]!, { id: 'tanto_faz', label: 'Pode ter acento' }] };
     case 'preferencias_assinatura':
       return {
         id: stepId,
@@ -687,6 +690,7 @@ export function inferAreaFocoFromText(text: string): AreaFocoNomeMagnetico | nul
 }
 
 export interface QuestionnaireSkipContext {
+  tipoNomeArtistico?: string | null;
   relacaoNome?: string | null;
   aberturaMudanca?: string | null;
   ondeAssinaRaw?: readonly string[] | null;
@@ -723,6 +727,14 @@ export const PREFERENCIAS_SOCIAL_PROMPTS = {
   preferencias_evitar_social: 'Quer receber sugestões sem acento?',
 } as const;
 
+export const PREFERENCIAS_ARTISTICAS_PROMPTS = {
+  preferencias_manter_social: 'O que do seu nome você quer levar para o nome artístico?',
+  preferencias_evitar_social: 'O que você não quer no seu nome artístico?',
+} as const;
+
+// Rascunhos anteriores mantêm as escolhas registradas no cartão original.
+export const PREFERENCIAS_ARTISTICAS_LEGADO_PROMPT = 'Tem algo que você quer manter ou evitar no nome artístico?';
+
 export function isQuestionnaireStepSkipped(
   stepId: QuestionnaireStepId,
   ctx: QuestionnaireSkipContext,
@@ -741,8 +753,9 @@ export function isQuestionnaireStepSkipped(
   }
   const artistico = isRamoArtistico(ctx);
   const social = Boolean(ctx.fluxoMotivoAtivo && ctx.motivoHarmonizacao && !artistico);
-  if (stepId === 'preferencias_assinatura' && social) return true;
-  if (stepId === 'preferencias_manter_social' || stepId === 'preferencias_evitar_social') return !social;
+  if (stepId === 'preferencias_assinatura') return social || artistico;
+  if (stepId === 'preferencias_manter_social') return !(social || (artistico && ctx.tipoNomeArtistico !== 'diferente'));
+  if (stepId === 'preferencias_evitar_social') return !(social || artistico);
   if (ARTISTIC_STEPS.includes(stepId)) {
     if (!artistico) return true;
     if (stepId === 'detalhe_artistico') return !areaTemDetalheArtistico(ctx.areaArtistica);

@@ -193,12 +193,15 @@ export function determineNextStep(state: RouterState): NextStepDecision {
       remainingSteps: remaining,
       // DEV-320: o detalhe artístico muda de pergunta conforme a área.
       promptSugestao:
-        qStep === 'detalhe_artistico'
+        qStep === 'detalhe_artistico' || (state.motivoHarmonizacao === 'artistico' && (
+          qStep === 'preferencias_manter_social' || qStep === 'preferencias_evitar_social' || qStep === 'sobrenomes_uso'
+        ))
           ? getQuestionSpec(qStep, {
               nomeCompleto: state.nomeCompleto ?? '',
               sobrenomes: [],
               areaFoco: null,
               areaArtistica: state.areaArtistica ?? null,
+              motivoHarmonizacao: state.motivoHarmonizacao,
             }).prompt
           : PROMPTS[qStep],
     };
