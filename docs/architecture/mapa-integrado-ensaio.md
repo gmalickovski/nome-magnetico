@@ -40,3 +40,11 @@ Para guardar os dois PDFs fictícios e as capturas, acrescente ao último comand
 ## Limites
 
 O processo serializa preparação e confirmação para o escritor isolado. Não é um serviço multiusuário. O isolamento SQL do laboratório complementa a checagem do servidor. O banco é destruído ao final. Não há persistência de produção, autenticação real, renovação, política de reembolso/revogação, autorização de correção, checkout ou IA. Permanecem pendentes metodologia, curadoria, regra de novas gerações, política de PDF após revogação, guarda dos arquivos e integração real de sessão e titular.
+
+## Contrato da conclusão na candidata
+
+A projeção explícita `projetarConclusao` entrega apenas versão, origem e uma cópia congelada dos parágrafos. Pacote, trechos brutos, motivo de falha, identificadores e metadados de simulação ficam no servidor. O leitor aceita as origens `simulado` e `fallback` e preserva cada parágrafo até 800 caracteres. Os resumos e leituras dos cards mantêm o limite de 320. A fixture original do #385 permanece igual.
+
+O ensaio executa quatro vezes o percurso completo. Há uma resposta curta, um timeout que ativa o fallback determinístico e dois parágrafos longos. Na fixture de arcano com dois dígitos, a composição inclui 27 caracteres além dos trechos. Por isso, 318 + 319 produz 664 e 319 + 319 produz 665. Os casos longos são gerados pelo contrato original, sem preencher lacunas de interpretação. Não gravam capturas. A conclusão fica inteira em uma folha ou passa à próxima, sem corte. Se um bloco não couber nem sozinho, a geração falha antes da entrega.
+
+A comparação usa os parágrafos do DOM, o retrato no PostgreSQL, o texto extraído com Poppler (normalizando espaços de diagramação) e os bytes do PDF reaberto. O contador de chamadas ao simulador não pode aumentar durante confirmação, leitura ou download. O ensaio sem flag e o ensaio com NODE_ENV=production devem recusar a inicialização.

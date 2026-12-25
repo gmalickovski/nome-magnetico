@@ -9,12 +9,16 @@ import { cluster, confirmar } from './biblioteca.mjs';
 import { exigirEnsaio, servidor } from './servidor.mjs';
 
 exigirEnsaio();
-test('Mapa integrado • somente fixtures e socket PostgreSQL descartável', { timeout: 120000 }, async t => {
+for (const cenario of ['curto', 'timeout', 'longo664', 'longo665']) {
+  test('Mapa integrado • ' + cenario, { timeout: 180000 }, t => exercitar(t, cenario));
+}
+
+async function exercitar(t, cenario) {
   const db = await cluster(t);
   const sessoes = new Map();
   const perfil = nome => ({ ownerId: 'um', confirmed: true, inUse: 'Nome fora do Mapa',
     saved: { birth_name: nome, birth_date: '1990-10-15' } });
-  const estado = { consultas: 0, geracoes: 0, revisao: 1, perfil: perfil('Cauê Lima') };
+  const estado = { cenario, chamadas: 0, consultas: 0, geracoes: 0, revisao: 1, perfil: perfil('Cauê Lima') };
   const origem = await servidor(t, db, sessoes, estado);
   const grant = v => ({ product: 'mapa', edition: 'exemplo-' + v, status: 'active', startsAt: 0 });
   const titular = { scope: { sessionUserId: 'um', ownerId: 'um' }, grants: [grant(1)],
@@ -64,7 +68,25 @@ test('Mapa integrado • somente fixtures e socket PostgreSQL descartável', { t
   };
   const texto = input => execFileSync('pdftotext', ['-layout', '-', '-'], { input, encoding: 'utf8' })
     .replace(/\s+/g, ' ');
+  const lerParagrafos = () => page.locator('#folhas article').filter({ has: page.locator('h2', { hasText: /^Conclusão$/ }) })
+    .locator('p').allTextContents();
+  const verificarLeitor = async (esperado, versao) => {
+    assert.deepEqual(await lerParagrafos(), esperado);
+    const folhas = page.locator('.miolo');
+    assert.ok(await folhas.evaluateAll((els, v) => els.every(el => {
+      const area = el.querySelector('.fluxo');
+      return area.scrollHeight <= area.clientHeight && area.scrollWidth <= area.clientWidth
+        && el.querySelector('footer').textContent.includes('Versão ' + v + ' ·');
+    }), versao));
+  };
+  const verificarTexto = (bytes, paragrafos, versao) => {
+    const conteudo = texto(bytes);
+    assert.ok(conteudo.includes('Versão ' + versao + ' ·'));
+    assert.ok(conteudo.includes(paragrafos.join(' ')), 'conclusão integral e na ordem do retrato');
+    for (const p of paragrafos) assert.equal(conteudo.split(p).length, 2);
+  };
   let pdf;
+  let previa;
   await t.test('anônimo e outro titular bloqueados antes da fonte', async () => {
     for (const c of ['', terceiro]) {
       assert.equal((await pedir(c, '/preparar', 'POST')).status, 403);
@@ -89,6 +111,10 @@ test('Mapa integrado • somente fixtures e socket PostgreSQL descartável', { t
   });
   await t.test('revalida, confirma uma vez, preserva snapshot e A4', async () => {
     await conferir(1, 22);
+    previa = await lerParagrafos();
+    assert.equal(previa.length, 4);
+    if (cenario.startsWith('longo')) assert.equal(previa[2].length, Number(cenario.slice(5)));
+    await verificarLeitor(previa, 1);
     const chave = await page.locator('input[name=chave]').inputValue();
     titular.geracao = null;
     assert.equal((await pedir(cookie, '/confirmar', 'POST', 'chave=' + chave)).status, 403);
@@ -103,17 +129,24 @@ test('Mapa integrado • somente fixtures e socket PostgreSQL descartável', { t
     assert.equal((await pedir(cookie, '/confirmar', 'POST', 'chave=' + chave)).status, 403);
     const retrato = await lerConclusao(db.leitor, pedido);
     assert.equal(retrato.pacote.metodo, 'curso-letra-v1-candidato');
-    assert.equal(retrato.origem, 'simulado');
+    assert.equal(retrato.origem, cenario === 'timeout' ? 'fallback' : 'simulado');
+    assert.equal(retrato.motivo, cenario === 'timeout' ? 'timeout' : null);
+    assert.deepEqual(previa, retrato.paragrafos);
+    await verificarLeitor(previa, 1);
+    verificarTexto(pdf, previa, 1);
+    assert.equal(estado.chamadas, 2);
     assert.ok(retrato.paragrafos.every(p => texto(pdf).includes(p)));
     const salvo = (await db.leitor.query('SELECT snapshot, pdf FROM mapa_ensaio.biblioteca')).rows[0];
     assert.ok(salvo.pdf.equals(pdf));
+    assert.deepEqual(Object.keys(salvo.snapshot.conclusao).sort(), ['origem', 'paragrafos', 'versao']);
+    assert.equal(salvo.snapshot.conclusao.origem, retrato.origem);
     assert.equal(salvo.snapshot.referencia, retrato.pacote.referencia);
     assert.equal(salvo.snapshot.versao, retrato.versao);
     assert.deepEqual(salvo.snapshot.conclusao.paragrafos, retrato.paragrafos);
     assert.equal(await lerConclusao(db.terceiro, pedido), null);
     assert.equal((await db.terceiro.query('SELECT * FROM mapa_ensaio.biblioteca')).rowCount, 0);
     await assert.rejects(db.escritor.query('UPDATE mapa_ensaio.biblioteca SET versao=3'), { code: '42501' });
-    if (process.env.NM_EVIDENCIAS) {
+    if (cenario === 'curto' && process.env.NM_EVIDENCIAS) {
       writeFileSync(process.env.NM_EVIDENCIAS + '/integrado-v1.pdf', pdf);
       await page.screenshot({ path: process.env.NM_EVIDENCIAS + '/integrado-mobile.png', fullPage: true });
     }
@@ -156,14 +189,21 @@ test('Mapa integrado • somente fixtures e socket PostgreSQL descartável', { t
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(origem);
     await page.getByText('Versão 1').click();
-    assert.ok(pdf.equals(await baixar()));
+    const reaberto = await baixar();
+    assert.ok(pdf.equals(reaberto));
+    await verificarLeitor(previa, 1);
+    verificarTexto(reaberto, previa, 1);
+    assert.equal(estado.chamadas, 2);
     assert.equal(estado.geracoes, 2);
     titular.geracao = 2;
     await page.goto(origem);
     assert.deepEqual(await quantidade(), [1]);
     await conferir(2, 3);
+    const segunda = await lerParagrafos();
+    await verificarLeitor(segunda, 2);
     await clicar('Confirmar versão');
     const novo = await baixar();
+    verificarTexto(novo, segunda, 2);
     assert.match(texto(novo), /Expressão · 3/);
     assert.match(texto(novo), /Versão 2/);
     assert.ok(!novo.equals(pdf));
@@ -171,12 +211,13 @@ test('Mapa integrado • somente fixtures e socket PostgreSQL descartável', { t
     assert.equal((await pedir(cookie, '/preparar', 'POST')).status, 303);
     assert.ok(pdf.equals(Buffer.from(await (await pedir(cookie, '/pdf/1')).arrayBuffer())));
     assert.equal(estado.geracoes, 3);
+    assert.equal(estado.chamadas, 3);
     assert.equal(await page.evaluate(() => localStorage.length + sessionStorage.length), 0);
     assert.deepEqual(await page.evaluate(() => indexedDB.databases()), []);
     assert.deepEqual(desvios, []);
-    if (process.env.NM_EVIDENCIAS) {
+    if (cenario === 'curto' && process.env.NM_EVIDENCIAS) {
       writeFileSync(process.env.NM_EVIDENCIAS + '/integrado-v2.pdf', novo);
       await page.screenshot({ path: process.env.NM_EVIDENCIAS + '/integrado-desktop.png', fullPage: true });
     }
   });
-});
+}

@@ -94,7 +94,7 @@ export async function servidor(t, banco, sessoes, estado) {
         if (previa?.pedido.versao !== versao) {
           estado.geracoes++;
           const pedido = { tenant: 'demo', titular: scope.ownerId, mapa: 'exemplo', versao };
-          previa = await preparar(pedido, scope, estado.perfil);
+          previa = await preparar(pedido, scope, estado.perfil, estado.cenario, () => estado.chamadas++);
           if (!await podeGerar(versao)) return negar();
           previas.set(sessao, previa);
         }

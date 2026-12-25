@@ -19,3 +19,15 @@ test('o retrato é uma cópia imutável até os capítulos e parágrafos', () =>
   for (const item of [s, s.capitulos, ...s.capitulos, s.conclusao, s.conclusao.paragrafos])
     assert.ok(Object.isFrozen(item));
 });
+
+test('conclusão preserva fallback e até 800 caracteres sem alargar os textos dos cards', () => {
+  const longo = 'a'.repeat(800);
+  const conclusao = { ...exemplo.conclusao, origem: 'fallback', paragrafos: [longo, 'dois', 'três', 'quatro'] };
+  const s = validar({ ...exemplo, conclusao });
+  assert.equal(s.conclusao.origem, 'fallback');
+  assert.deepEqual(s.conclusao.paragrafos, conclusao.paragrafos);
+  for (const entrada of [{ pacote: {} }, { modelo: 'simulado' }, { motivo: 'timeout' },
+    { paragrafos: [longo + 'a', 'dois', 'três', 'quatro'] }])
+    assert.throws(() => validar({ ...exemplo, conclusao: { ...conclusao, ...entrada } }));
+  assert.throws(() => validar({ ...exemplo, capitulos: [{ ...exemplo.capitulos[0], leitura: longo }] }));
+});
