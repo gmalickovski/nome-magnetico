@@ -14,6 +14,7 @@ const PRICE_TABLE: Record<string, { input: number; output: number }> = {
   'openai/gpt-oss-20b':      { input: 0.10, output: 0.50 },
   'qwen/qwen3.8-27b':        { input: 0.15, output: 0.60 },
   // OpenAI
+  'gpt-6-luna':              { input: 0.10, output: 0.50 },
   'gpt-4o':                  { input: 2.50, output: 10.00 },
   'gpt-4o-mini':             { input: 0.15, output: 0.60 },
   'gpt-4-turbo':             { input: 10.00, output: 30.00 },

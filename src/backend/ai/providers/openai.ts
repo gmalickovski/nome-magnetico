@@ -1,3 +1,4 @@
+import { chatParameters, OPENAI_CANDIDATE } from '../../../shared/openai-chat';
 import OpenAI from 'openai';
 import { opcoesFetchDoAmbiente } from '../../env/proxy-fetch';
 import type { AITask } from '../config/models';
@@ -19,10 +20,10 @@ function getOpenAIClient(): OpenAI {
 export async function callOpenAI(
   systemPrompt: string,
   userPrompt: string,
-  task: AITask
+  task: AITask,
+  model = getModel('openai', task)
 ): Promise<AIResponse> {
   const client = getOpenAIClient();
-  const model = getModel('openai', task);
   const config = getTaskConfig(task);
 
   const completion = await client.chat.completions.create({
@@ -31,9 +32,8 @@ export async function callOpenAI(
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ],
-    temperature: config.temperature,
-    max_tokens: config.maxTokens,
-  });
+    ...chatParameters(model, config.maxTokens, config.temperature),
+  }, model === OPENAI_CANDIDATE ? { timeout: 60_000, maxRetries: 0 } : {});
 
   const choice = completion.choices[0];
   if (!choice?.message?.content) {
@@ -41,6 +41,7 @@ export async function callOpenAI(
   }
 
   return {
+    model: completion.model || model,
     content: choice.message.content,
     tokensInput: completion.usage?.prompt_tokens ?? 0,
     tokensOutput: completion.usage?.completion_tokens ?? 0,
@@ -50,10 +51,11 @@ export async function callOpenAI(
 export async function* streamOpenAI(
   systemPrompt: string,
   userPrompt: string,
-  task: AITask
+  task: AITask,
+  model = getModel('openai', task),
+  onUsage?: (usage: Omit<AIResponse, 'content'>) => void
 ): AsyncGenerator<string, void, unknown> {
   const client = getOpenAIClient();
-  const model = getModel('openai', task);
   const config = getTaskConfig(task);
 
   const stream = await client.chat.completions.create({
@@ -62,12 +64,17 @@ export async function* streamOpenAI(
       { role: 'system', content: systemPrompt },
       { role: 'user', content: userPrompt },
     ],
-    temperature: config.temperature,
-    max_tokens: config.maxTokens,
+    ...chatParameters(model, config.maxTokens, config.temperature),
     stream: true,
-  });
+    ...(model === OPENAI_CANDIDATE ? { stream_options: { include_usage: true } } : {}),
+  }, model === OPENAI_CANDIDATE ? { timeout: 60_000, maxRetries: 0 } : {});
 
   for await (const chunk of stream) {
+    if (chunk.usage) onUsage?.({
+      model: chunk.model || model,
+      tokensInput: chunk.usage.prompt_tokens,
+      tokensOutput: chunk.usage.completion_tokens,
+    });
     const delta = chunk.choices[0]?.delta?.content;
     if (delta) yield delta;
   }

@@ -58,6 +58,7 @@ function getGroqClient(): Groq {
 }
 
 export interface AIResponse {
+  model?: string;
   content: string;
   tokensInput: number;
   tokensOutput: number;

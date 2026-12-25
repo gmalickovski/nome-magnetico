@@ -1,3 +1,4 @@
+import { OPENAI_CANDIDATE } from '../../../shared/openai-chat';
 import type { AIProvider } from './providers';
 
 export type AITask = 'analysis' | 'suggestions' | 'guide' | 'support_polish' | 'artistic_names';
@@ -31,4 +32,11 @@ export const MODELS: Record<AIProvider, Record<AITask, string>> = {
 
 export function getModel(provider: AIProvider, task: AITask): string {
   return MODELS[provider][task];
+}
+
+/** Apenas a reserva do Groq. Sem configuração, mantém o comportamento da versão vigente. */
+export function getOpenAIReserve(task: AITask, streaming = false): string | null {
+  const value = process.env.OPENAI_FALLBACK_MODEL?.trim();
+  if (!value) return streaming ? null : getModel('openai', task);
+  return value === OPENAI_CANDIDATE ? value : null;
 }

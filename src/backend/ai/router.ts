@@ -47,7 +47,8 @@ export async function callAI(
   systemPrompt: string,
   userPrompt: string,
   task: AITask,
-  providerOverride?: AIProvider
+  providerOverride?: AIProvider,
+  reserveModel?: string
 ): Promise<AIResponse> {
   const provider = providerOverride ?? (await getActiveProvider(task));
 
@@ -57,7 +58,7 @@ export async function callAI(
     case 'claude':
       return callClaude(systemPrompt, userPrompt, task);
     case 'openai':
-      return callOpenAI(systemPrompt, userPrompt, task);
+      return callOpenAI(systemPrompt, userPrompt, task, reserveModel);
     default:
       throw new Error(`Provedor de IA desconhecido: ${provider}`);
   }
@@ -70,7 +71,9 @@ export async function* streamAI(
   systemPrompt: string,
   userPrompt: string,
   task: AITask,
-  providerOverride?: AIProvider
+  providerOverride?: AIProvider,
+  reserveModel?: string,
+  onUsage?: (usage: Omit<AIResponse, 'content'>) => void
 ): AsyncGenerator<string, void, unknown> {
   const provider = providerOverride ?? (await getActiveProvider(task));
 
@@ -82,7 +85,7 @@ export async function* streamAI(
       yield* streamClaude(systemPrompt, userPrompt, task);
       break;
     case 'openai':
-      yield* streamOpenAI(systemPrompt, userPrompt, task);
+      yield* streamOpenAI(systemPrompt, userPrompt, task, reserveModel, onUsage);
       break;
     default:
       throw new Error(`Provedor de IA desconhecido: ${provider}`);

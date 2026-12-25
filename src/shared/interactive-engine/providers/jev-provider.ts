@@ -10,6 +10,7 @@
  *    - Garante funcionamento ininterrupto em testes, CI ou oscilação de rede.
  */
 
+import { chatParameters } from '../../openai-chat';
 import { Image, TypeSafeClient } from '@typesafe-ai/sdk';
 import { isJevMockOnlyMode } from '../adaptive/config';
 import { inferAreaFocoFromText } from '../questionnaire-adaptive';
@@ -309,9 +310,10 @@ async function callOpenAiCompatibleStructuredDecision(
       signal: controller.signal,
       body: JSON.stringify({
         model,
-        temperature: 0,
         // Modelos gpt-oss gastam parte do limite raciocinando: 200 ficava no limite (182 a 199 usados).
-        max_tokens: 600,
+        ...(providerUsed === 'openai-structured'
+          ? chatParameters(model, 600, 0)
+          : { temperature: 0, max_tokens: 600 }),
         ...(model.startsWith('openai/gpt-oss') ? { reasoning_effort: 'low' } : {}),
         messages: buildStructuredDecisionMessages(state),
         response_format: {
@@ -333,7 +335,7 @@ async function callOpenAiCompatibleStructuredDecision(
     // DEV-303: JSON ilegível ou fora do domínio vira `invalid-output` (sem repassar o conteúdo).
     const parsed = parseStructuredDecision(JSON.parse(data.choices?.[0]?.message?.content || '{}'));
     return {
-      model,
+      model: typeof data.model === 'string' && data.model ? data.model : model,
       tokensInput: Number(data.usage?.prompt_tokens) || 0,
       tokensOutput: Number(data.usage?.completion_tokens) || 0,
       result: mapStructuredDecisionJson(state, parsed, providerUsed),
@@ -491,7 +493,7 @@ export async function runJevDecision(
   if (groqKey && hasRelato) {
     chain.push({ provider: 'groq-structured', run: () => evaluateWithGroqStructuredOutputs(state, groqKey) });
   }
-  if (openAiKey && hasRelato) {
+  if (openAiKey && hasRelato && getEnvKey('OPENAI_DECIDE_MODEL') !== 'off') {
     chain.push({ provider: 'openai-structured', run: () => evaluateWithOpenAIStructuredOutputs(state, openAiKey) });
   }
 
