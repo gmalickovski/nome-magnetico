@@ -197,7 +197,7 @@ export function SuggestionPicker({
             {sistema.some((s) => s.principal || s.maiorNota) && (
               <p className="text-sm leading-relaxed text-chat-muted">
                 <strong className="text-chat-ink">Principal</strong> é a maior nota entre os nomes que seguem suas escolhas no chat.{' '}
-                <strong className="text-chat-ink">Maior nota</strong> é a mais alta entre todas as sugestões, mesmo com acento, corte ou fora das suas preferências. Um nome pode receber os dois selos.
+                <strong className="text-chat-ink">Maior nota</strong> é a mais alta entre as sugestões exibidas. Um nome pode receber os dois selos.
               </p>
             )}
             {temSecoesArtisticas(sistema) ? (
