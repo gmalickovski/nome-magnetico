@@ -93,9 +93,9 @@ export const POST: APIRoute = async ({ request, locals }) => {
         return Response.json({ error: 'O reembolso não foi confirmado. Fale com o suporte. Seu acesso não foi alterado.' }, { status: 409 });
       }
       return Response.json({ success: true, status: 'pending' }, { status: 202 });
-    } catch (err) {
-      console.error('[request-refund] Erro ao criar refund no Stripe:', err);
-      reportRouteError('conta', err, { rota: 'request-refund' });
+    } catch {
+      // Provider exceptions can include customer data and the raw request.
+      reportRouteError('conta', new Error('stripe_refund_request_failed'), { rota: 'request-refund' });
       return new Response(
         JSON.stringify({ error: 'Não foi possível verificar o pedido no Stripe. Consulte o suporte antes de repetir.' }),
         { status: 500, headers: { 'Content-Type': 'application/json' } }

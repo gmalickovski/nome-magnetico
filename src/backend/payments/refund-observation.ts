@@ -5,7 +5,7 @@ async function observeRefund(provider: Pick<Stripe, 'charges' | 'refunds'>, char
   const charge = await provider.charges.retrieve(chargeId);
   const captured = charge.amount_captured;
   if (charge.id !== chargeId || stripeObjectId(charge.payment_intent) !== intent ||
-      charge.status !== 'succeeded' || !charge.currency || !Number.isSafeInteger(captured) || captured <= 0 ||
+      charge.captured !== true || charge.status !== 'succeeded' || !charge.currency || !Number.isSafeInteger(captured) || captured <= 0 ||
       !Number.isSafeInteger(charge.amount_refunded) || charge.amount_refunded < 0 ||
       charge.amount_refunded > captured) throw new Error('invalid_charge');
   const seen = new Set<string>();

@@ -629,7 +629,7 @@ export const POST: APIRoute = async ({ request }) => {
         const snapshot = event.data.object;
         const chargeId = snapshot.object === 'charge' ? snapshot.id : stripeObjectId(snapshot.charge);
         const paymentIntentId = stripeObjectId(snapshot.payment_intent);
-        if (!chargeId || !paymentIntentId) break;
+        if (!chargeId || !paymentIntentId) throw new Error('missing_refund_link');
 
         await reconcileRefund(stripe, chargeId, paymentIntentId);
         break;

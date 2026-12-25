@@ -34,6 +34,7 @@ mock.module('../../backend/payments/stripe', {
       assert.equal(intent, subscription.stripe_payment_intent_id);
       assert.equal(purchase, subscription.id);
       callOrder.push('createRefund');
+      if (stripeStatus === 'throw') throw new Error('private@example.invalid');
       return { id: 're_1', status: stripeStatus, charge: 'ch_test_refund' };
     },
     stripe: {},
@@ -60,6 +61,11 @@ mock.module('../../backend/notifications/notify', {
     },
     publishAccessAttributes: async () => {},
   },
+});
+
+const reports: Error[] = [];
+mock.module('../../sentry/fluxo', {
+  namedExports: { reportRouteError: (_flow: string, error: Error) => reports.push(error) },
 });
 
 const { POST } = await import('./request-refund');
@@ -172,6 +178,17 @@ describe('request-refund · provider test', () => {
     }),
     locals: { user: { id: 'user-1', email: 'test@example.com' } },
   } as never);
+
+  it('não repassa detalhes privados da falha do provedor', async () => {
+    subscription.payment_provider = 'stripe';
+    subscription.stripe_payment_intent_id = 'pi_test_123';
+    stripeStatus = 'throw';
+    const response = await requestRefund();
+    assert.equal(response.status, 500);
+    assert.doesNotMatch(await response.text(), /private@example/);
+    assert.deepEqual(reports.map(error => error.message), ['stripe_refund_request_failed']);
+    assert.deepEqual(callOrder, ['notify:refund.requested', 'createRefund']);
+  });
 
   it('não encerra nem confirma enquanto o Stripe está pendente ou não comprova o total', async () => {
     subscription.payment_provider = 'stripe';

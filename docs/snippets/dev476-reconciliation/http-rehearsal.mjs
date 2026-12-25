@@ -15,6 +15,7 @@ await owner.connect();
 await owner.query('CREATE DATABASE ' + database);
 const user = randomUUID();
 const contract = randomUUID();
+let loseRpcResponse = false;
 const supabase = {
   from(table) {
     const parts = [];
@@ -93,6 +94,10 @@ const supabase = {
         p.failed_ids,
       ],
     );
+    if (loseRpcResponse) {
+      loseRpcResponse = false;
+      throw new Error('simulated response loss after commit');
+    }
     return { data: result.rows[0].result, error: null };
   },
 };
@@ -136,6 +141,7 @@ try {
       status: 'succeeded',
       payment_intent: intent,
       currency: 'brl',
+      captured: true,
       amount_captured: row.captured,
       amount_refunded: row.returned,
       refunded: row.refunded ?? row.returned === row.captured,
@@ -250,6 +256,12 @@ try {
   await send('refund.updated');
   assert.equal(await drain(), 0);
   step = 'full';
+  loseRpcResponse = true;
+  await send('refund.updated', 503);
+  assert.equal(loseRpcResponse, false);
+  assert.equal((await db.query(
+    'SELECT refund_blocked FROM subscriptions WHERE stripe_payment_intent_id=$1', [intent],
+  )).rows[0].refund_blocked, true);
   await send('refund.updated');
   assert.equal(await drain(), 1);
   await send('refund.updated');

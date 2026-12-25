@@ -25,6 +25,7 @@ const fixtureUserId = 'abf00000-0000-4000-8000-000000000001';
 let notifyOk = true;
 let disputeSubscription: Record<string, unknown> | null = null;
 let refundAmount = 0;
+let captured: boolean | undefined = true;
 let capturedAmount = 9800;
 let refundRows: { id: string; amount: number; status: string; charge: string; currency: string }[] = [];
 let refundStored = false;
@@ -59,7 +60,7 @@ mock.module('../../backend/payments/stripe', {
     stripe: {
       charges: { retrieve: async (id: string) => id === 'ch_dev476' ? ({
         id, payment_intent: 'pi_dev476', status: 'succeeded', currency: 'brl',
-        amount: 9800, amount_captured: capturedAmount, amount_refunded: refundAmount, refunded: refundAmount === capturedAmount,
+        captured, amount: 9800, amount_captured: capturedAmount, amount_refunded: refundAmount, refunded: refundAmount === capturedAmount,
       }) : ({ metadata: { product_type: 'nome_bebe', user_id: fixtureUserId } }) },
       refunds: { retrieve: async (id: string) => ({ ...refundRows.find(r => r.id === id), payment_intent: 'pi_dev476' }), async *list() { if (refundsUnavailable) throw new Error('fixture Stripe read failed'); for (const row of refundRows) yield { ...row, payment_intent: 'pi_dev476' }; } },
       paymentIntents: {
@@ -825,7 +826,7 @@ describe('DEV-476 · integridade de acesso em reembolsos Stripe', () => {
       : { object: 'refund', id: 're_resto', charge: 'ch_dev476', payment_intent: 'pi_dev476' } },
   });
   beforeEach(() => {
-    refundAmount = 0; capturedAmount = 9800; refundRows = []; refundStored = false; legacy = false;
+    refundAmount = 0; captured = true; capturedAmount = 9800; refundRows = []; refundStored = false; legacy = false;
     refundsUnavailable = false; refundWrites = 0; notifyCalls.length = 0; accessEventCalls.length = 0; sentryCalls.length = 0;
   });
   it('um reembolso parcial não revoga acesso ou envia confirmação', async () => {
@@ -835,6 +836,19 @@ describe('DEV-476 · integridade de acesso em reembolsos Stripe', () => {
     assert.equal(refundWrites, 0);
     assert.deepEqual(notifyCalls, []);
     assert.deepEqual(accessEventCalls, []);
+  });
+  it('exige captura confirmada e vínculo mesmo com total aparentemente integral', async () => {
+    refundAmount = 9800;
+    refundRows = [partial, remaining];
+    constructedEvent = event('charge.refunded');
+    for (captured of [false, undefined]) {
+      assert.equal((await dispatchWebhook()).status, 503);
+    }
+    captured = true;
+    constructedEvent = { ...event('refund.updated'), data: { object: { object: 'refund', charge: null } } };
+    assert.equal((await dispatchWebhook()).status, 503);
+    assert.equal(refundWrites, 0);
+    assert.deepEqual(notifyCalls, []);
   });
   it('usa o total capturado, não o valor autorizado, sem confiar no snapshot', async () => {
     capturedAmount = 8000; refundAmount = 8000;

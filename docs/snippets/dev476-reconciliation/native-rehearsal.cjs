@@ -48,6 +48,24 @@ async function main() {
   await db.query(sql('../../../supabase/migrations/20261214145129_dev476_refund_reconciliation_notices.sql'));
   await db.query(sql('../../../supabase/migrations/20261214213500_dev476_refund_privileges.sql'));
   await db.query(sql('privileges.sql'));
+  // Exercise permissions on a single session, independently of catalog checks.
+  const client = await db.connect();
+  try {
+    for (const role of ['anon', 'authenticated']) {
+      await client.query('SET ROLE ' + role);
+      for (const statement of [
+        'SELECT * FROM public.refund_state',
+        'SELECT * FROM public.refund_status_notice',
+        "SELECT public.apply_refund_observation(gen_random_uuid(),'fake','fake',0,'full','{fake}','{}')",
+        "UPDATE public.refund_status_notice SET confirmation='sent' WHERE false",
+      ]) {
+        await assert.rejects(client.query(statement), { code: '42501' });
+      }
+      await client.query('RESET ROLE');
+    }
+  } finally {
+    client.release(true);
+  }
   await db.query(sql('local-notice-sink.sql'));
   await db.query(`CREATE SCHEMA client_mcp;
     CREATE TABLE client_mcp.client_tokens(id uuid PRIMARY KEY, user_id uuid,
