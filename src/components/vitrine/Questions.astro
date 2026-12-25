@@ -1,0 +1,22 @@
+---
+interface Props {
+  items: string[][];
+  title?: string;
+}
+const { items, title = 'Perguntas frequentes' } = Astro.props;
+---
+
+<section id="faq" class="story-block">
+  <h2 class="nm-h2 mb-8">{title}</h2>
+  {
+    items.map(([q, a]) => (
+      <details class="border-b border-white/10 text-left">
+        <>
+          <summary class="cursor-pointer py-5 font-medium">{q}</summary>
+          <p class="nm-body pb-6">{a}</p>
+        </>
+      </details>
+    ))
+  }
+  <slot />
+</section>

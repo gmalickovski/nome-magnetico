@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 480">
+  <style>
+    /* A máscara mede até 71,5 px no celular e 130 px nas demais telas. */
+    @media (max-width: 72px) {
+      path { stroke-width: 2.5; stroke-dasharray: 26 8; }
+    }
+  </style>
+  <path d="M65 0 C120 87.36 120 152.64 65 240 S10 392.64 65 480"
+    fill="none" stroke="black" stroke-width="2" stroke-dasharray="20 8"
+    vector-effect="non-scaling-stroke"/>
+</svg>

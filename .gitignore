@@ -52,6 +52,7 @@ secretkey-*.tx
 !.agents/skills/
 .agents/skills/*
 !.agents/skills/slate/
+!.agents/skills/slate-codex/
 !.agents/skills/studio-mlk-nome-magnetico-inicializacao/
 !.claude/skills/code-review/
 !.claude/skills/codebase-design/

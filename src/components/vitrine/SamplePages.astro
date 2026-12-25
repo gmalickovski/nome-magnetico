@@ -1,0 +1,84 @@
+---
+const sections = {
+  pro: ['Lume', 'Íris', 'Sol'],
+  free: ['Capa', 'Nota', 'Perfil'],
+  bebe: ['Capa', 'Família', 'Nomes', 'Fases'],
+  artistico: ['Capa', 'Leitura', 'Uso', 'Triângulo'],
+  mapa: ['Capa', 'Perfil', 'Ciclos', 'Triângulo'],
+  social: ['Capa', 'Nota', 'Leitura', 'Uso'],
+};
+interface Props {
+  cover: keyof typeof sections;
+  name: string;
+}
+const { cover, name } = Astro.props;
+const labels = sections[cover];
+---
+
+<fieldset class="samples">
+  <legend class="sr-only"
+    >{cover === 'pro' ? 'Selecione a marca fictícia' : 'Folhear amostra de ' + name}</legend
+  >
+  {
+    labels.map((label, i) => (
+      <>
+        <label>
+          <input class="sr-only" type="radio" name={'sample-' + cover} checked={i === 0} />
+          {label}
+        </label>
+        <a href={'/landing/pdf/' + cover + '-' + (i + 1) + '.webp'} target="_blank" rel="noopener">
+          <img
+            src={'/landing/pdf/' + cover + '-' + (i + 1) + '.webp'}
+            loading="lazy"
+            alt={'Ampliar ' + label.toLowerCase() + ' de ' + name + ' em nova aba'}
+          />
+        </a>
+      </>
+    ))
+  }
+</fieldset>
+<p class="nm-caption text-center mt-3">Amostra fictícia · Clique na página para ampliar</p>
+<style>
+  .samples {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 0.25rem;
+  }
+  a {
+    order: -1;
+    flex-basis: 100%;
+    display: none;
+    padding: 1rem 0 1.75rem;
+    cursor: zoom-in;
+  }
+  label:has(:checked) + a {
+    display: block;
+  }
+  img {
+    width: 65%;
+    aspect-ratio: 1 / 1.414;
+    border-radius: 0.6rem;
+    margin: auto;
+    box-shadow: var(--nm-card-shadow);
+    outline: 1px solid theme('colors.white / 12%');
+  }
+  a:first-of-type img {
+    transform: rotate(-4deg);
+  }
+  :global(.reverse) a:first-of-type img {
+    transform: rotate(4deg);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    a {
+      animation: turn 0.32s ease-out;
+    }
+    @keyframes turn {
+      from {
+        opacity: 0;
+        transform: translateX(-12px) rotate(-3deg);
+      }
+    }
+  }
+</style>

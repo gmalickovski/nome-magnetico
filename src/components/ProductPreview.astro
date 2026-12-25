@@ -1,0 +1,614 @@
+---
+import CycleStory from './vitrine/CycleStory.astro';
+import DayPicker from './vitrine/DayPicker.astro';
+import Block from './vitrine/Block.astro';
+import Symbol from './vitrine/Symbol.astro';
+import Sample from './vitrine/Sample.astro';
+import PreviewEnd from './vitrine/PreviewEnd.astro';
+import '../styles/vitrine.css';
+import MapOrbit from './MapOrbit.astro';
+import MapDeck from './MapDeck.astro';
+import LandingLayout from '../layouts/LandingLayout.astro';
+import { LandingHeader } from '../frontend/components/landing/LandingHeader';
+import { LandingFooter } from '../frontend/components/landing/LandingFooter';
+
+interface Props {
+  product: 'ciclo' | 'mapa';
+}
+const cycle = Astro.props.product === 'ciclo';
+const reveal = 'animate-on-scroll';
+const loggedIn = !!Astro.locals.user;
+if (loggedIn) Astro.response.headers.set('Cache-Control', 'private, no-store');
+
+const name = cycle ? 'Meu Ciclo' : 'Mapa Magnético';
+const description = cycle
+  ? 'Acompanhe seu ano, mês e dia pessoal em um painel e encontre perguntas para planejar a sua agenda.'
+  : 'Seu nome completo e sua data de nascimento dão origem a um mapa numerológico cabalístico em PDF. Explore seus talentos, ciclos de vida e possíveis bloqueios.';
+const topics = cycle
+  ? [
+      [
+        'Ano pessoal',
+        'A leitura do ano dá contexto às decisões que atravessam vários meses, como começar um curso ou mudar de área.',
+      ],
+      ['Mês pessoal', 'O tema do mês ajuda a escolher uma prioridade e a decidir o que pode esperar.'],
+      ['Dia pessoal', 'Use uma pergunta do dia para preparar uma conversa ou retomar um compromisso.'],
+      ['Dias favoráveis', 'O dourado marca datas que se repetem a cada mês. Marina usa essas datas para planejar reuniões e rever contratos.'],
+    ]
+  : [
+      [
+        'Como você se apresenta?',
+        'Compare o que move você por dentro com a impressão que transmite e a maneira como se expressa.',
+      ],
+      [
+        'Onde usar seus talentos?',
+        'O dia do seu nascimento dá pistas sobre suas aptidões. Destino e Missão ajudam a pensar em como usá-las.',
+      ],
+      [
+        'Que fase você atravessa?',
+        'Percorra os três ciclos de vida, identifique momentos decisivos e observe quais desafios se repetem nas suas relações.',
+      ],
+      [
+        'Como planejar os próximos passos?',
+        'Vai começar um projeto ou marcar uma conversa importante? Explore como o ano, o mês e o dia oferecem escalas diferentes para pensar nessa decisão.',
+      ],
+    ];
+const steps = [
+  [
+    'Motivação',
+    'Para receber uma colega nova, você criou um guia que a equipe inteira passou a usar. O que te move mais, organizar a explicação ou ver a colega ganhar autonomia?',
+  ],
+  [
+    'Ciclos de vida',
+    'No ciclo formativo, você aprendia observando os outros. No ciclo produtivo, pode ser sua vez de orientar quem está começando.',
+  ],
+  [
+    'Desafios e missão',
+    'Se ensinar dá sentido ao seu trabalho, como ajudar sem assumir as tarefas dos outros? Mostre o primeiro passo e deixe a pessoa tentar o próximo.',
+  ],
+];
+const questions = cycle
+  ? [
+      [
+        'O Meu Ciclo substitui o mapa?',
+        'O Meu Ciclo é uma assinatura de acompanhamento. Para conhecer sua personalidade e seus ciclos de vida em uma leitura avulsa, consulte a prévia do Mapa Magnético.',
+      ],
+      [
+        'Preciso ter harmonizado meu nome?',
+        'Você pode começar pelo nome de nascimento. Se já harmonizou, a proposta é acompanhar o nome que escolheu.',
+      ],
+      [
+        'A leitura de um dia garante um bom resultado?',
+        'A leitura é simbólica. Considere também seus compromissos, suas prioridades e as circunstâncias de cada escolha.',
+      ],
+      ['Já posso participar?', 'Meu Ciclo está em preparação para um piloto fechado. Ainda não há inscrições abertas.'],
+    ]
+  : [
+      [
+        'Preciso conhecer numerologia para ler o mapa?',
+        'Não. O PDF explica o significado de cada número. Você pode começar por uma pergunta, como “O que me motiva?”, e ir direto à leitura de Motivação.',
+      ],
+      [
+        'Como a numerologia cabalística usa meu nome e minha data de nascimento?',
+        'Cada letra do seu nome recebe um valor. As vogais revelam a Motivação, as consoantes indicam a Impressão e o nome completo dá o número de Expressão. A data de nascimento orienta a leitura dos ciclos. É uma interpretação simbólica, sem previsão de acontecimentos.',
+      ],
+      [
+        'O mapa mostra bloqueios no meu nome?',
+        'O PDF mostra o Triângulo da Vida e explica os bloqueios encontrados, quando houver. Você também pode consultar os números de Motivação, Impressão e Expressão.',
+      ],
+      [
+        'O mapa sugere um novo nome?',
+        'O mapa aprofunda a leitura do seu nome e da sua data de nascimento. Para comparar grafias ou criar um nome, conheça a Harmonização Magnética.',
+      ],
+      [
+        'Qual é a diferença entre o mapa e o Meu Ciclo?',
+        'O mapa é um PDF para consultar no seu ritmo. Já o Meu Ciclo reúne as leituras de ano, mês e dia em um painel para acompanhar a rotina.',
+      ],
+      [
+        'Preciso fazer a análise gratuita antes?',
+        'Não. A análise gratuita é uma opção para conhecer a leitura do seu nome enquanto o mapa está em preparação.',
+      ],
+      [
+        'Posso gerar meu PDF agora?',
+        'O Mapa Magnético ainda está em preparação. A amostra mostra como a leitura poderá ser organizada.',
+      ],
+    ];
+---
+
+<LandingLayout
+  preview
+  title={name + ' · Em breve'}
+  description={description}
+  keywords={name + ', numerologia cabalística'}
+>
+  <LandingHeader preview client:load isLoggedIn={loggedIn} />
+  <main class:list={['vitrine bg-dark-deeper text-brand-text-primary', { cycle }]}>
+    <div class={cycle ? 'contents' : 'map-story'}>
+      {!cycle && <div class="map-spine" aria-hidden="true" />}
+      <section
+        class="mx-auto grid max-w-7xl items-center gap-y-8 px-6 pb-20 pt-28 sm:px-12 lg:grid-cols-2 lg:gap-x-20 lg:pb-24 lg:pt-32"
+      >
+        <div class="lg:self-end">
+          <p class="mb-5 flex items-center gap-2 text-sm font-medium max-[640px]:justify-center">
+            <Symbol product={cycle ? 'meu-ciclo' : 'mapa'} size={40} /><span>{name}</span>
+            · Em breve
+          </p>
+          <h1 class="nm-h1">
+            {
+              cycle ? (
+                <>
+                  Nem todo <span>mês</span> pede a mesma coisa de você
+                </>
+              ) : (
+                <>
+                  Conheça o retrato completo dos seus <span>números</span>
+                </>
+              )
+            }
+          </h1>
+          <p class="nm-body-lg mt-6 max-w-[50ch]">{description}</p>
+        </div>
+        <figure
+          class="order-last mx-auto mt-4 w-full min-w-0 max-w-md lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0"
+        >
+          {
+            cycle ? (
+              <DayPicker />
+            ) : (
+              <MapDeck />
+            )
+          }
+          <figcaption class="mt-6 text-center text-sm text-neutral-300">
+            {cycle ? 'Amostra fictícia do painel' : 'Amostra fictícia dos temas do mapa'}
+          </figcaption>
+        </figure>
+        <a
+          class="action justify-self-start lg:self-start inline-flex min-h-12 items-center rounded-full px-7 py-3 font-semibold"
+          href={cycle ? '#painel' : '#leitura'}
+        >
+          {cycle ? 'Conhecer o painel' : 'Conhecer o mapa'}
+        </a>
+      </section>
+      {
+        !cycle && (
+          <div class="map-wave" aria-hidden="true">
+            <svg viewBox="0 0 1440 80" preserveAspectRatio="none" fill="none" stroke="currentColor">
+              <path d="M0 40 C360 80 1080 0 1440 40" />
+              <path d="M0 40 C360 -8 1080 88 1440 40" />
+              <path d="M0 40 C360 110 1080 -30 1440 40" />
+            </svg>
+          </div>
+        )
+      }
+      <Block
+        title={cycle ? 'É hora de começar, esperar ou fechar?' : 'Por que você repete as mesmas situações?'}
+        text={cycle
+          ? 'Você tem uma ideia nova e dois projetos pela metade. Qual deles merece sua atenção agora? O Meu Ciclo traz uma pergunta para ajudar você a escolher.'
+          : 'Você muda de trabalho e, pouco a pouco, volta a assumir tudo sozinho. Ao ler sobre seus talentos e desafios no mapa, pergunte a si mesmo em que momento ajudar virou fazer tudo.'}
+      >
+        <a class="more" href="/analise-gratuita">Analisar meu nome gratuitamente</a>
+      </Block>
+      {
+        cycle ? (
+          <section id="painel" class="mx-auto max-w-6xl px-6 py-16 lg:py-24">
+            <div class={reveal}>
+              <p class="nm-eyebrow text-center mb-4">Meu Ciclo · Exemplo fictício</p>
+              <h2 class="nm-h2 text-center">Uma companhia para ler o seu tempo.</h2>
+              <p class="nm-body-lg mx-auto mt-5 max-w-[52ch] text-center">
+                Escolha uma data de dezembro e veja como a leitura do dia se relaciona com o mês e o ano de Marina.
+              </p>
+            </div>
+            <div class="mt-10"><DayPicker calendar /></div>
+          </section>
+        ) : (
+          <Block
+            label="Mapa cabalístico em PDF"
+            title="O que seu nome e sua data de nascimento revelam?"
+            text="O mapa reúne seus números em capítulos. Comece pela motivação, explore os ciclos da sua vida e volte ao PDF quando quiser rever uma leitura."
+          >
+            <div slot="art" class="sheet book">
+              <Symbol product="mapa" size={76} />
+              <p class="font-cinzel text-2xl mt-6">Mapa Magnético</p>
+              <p class="text-neutral-400 mt-3">Amostra fictícia</p>
+              <p class="mt-12 text-gold-light">01　Motivação</p>
+              <p class="mt-2 text-teal-300">02　Ciclos de vida</p>
+              <p class="mt-2 text-violet-300">03　Desafios</p>
+            </div>
+          </Block>
+        )
+      }
+      <section
+        id="leitura"
+        class="mx-auto grid max-w-6xl scroll-mt-20 gap-8 border-y border-white/10 px-6 py-16 lg:grid-cols-[2fr_3fr] lg:gap-20 lg:py-24"
+      >
+        {!cycle && <MapOrbit count={topics.length} />}
+        <div class:list={{ contents: cycle }}>
+          <div class={reveal}>
+            <h2 class="nm-h2">
+              {
+                cycle ? (
+                  <>
+                    Seu ano, seu mês e seu dia <span>traduzidos</span>.
+                  </>
+                ) : (
+                  <>
+                    Quatro perguntas para explorar <span>seu mapa</span>
+                  </>
+                )
+              }
+            </h2>
+            {
+              cycle && (
+                <p class="nm-body-lg mt-5 max-w-[44ch]">
+                  O Dia Pessoal muda a cada data. Já os dias favoráveis seguem o dia e o mês de nascimento. No calendário de Marina, o dia 19 tem uma leitura própria e o dia 23 também é favorável.
+                </p>
+              )
+            }
+          </div>
+          <dl
+            class:list={['divide-y divide-white/10', { 'chapters mt-9': !cycle }]}
+            aria-label={cycle ? 'O que você acompanha' : 'O que o mapa contém'}
+          >
+            {
+              topics.map(([title, body], i) => (
+                <div class:list={['py-6 first:pt-0 last:pb-0', reveal]}>
+                  <dt class="nm-h4 mb-2">
+                    {!cycle && <span aria-hidden="true">0{i + 1}</span>}
+                    {title}
+                  </dt>
+                  <dd class="nm-body">{body}</dd>
+                </div>
+              ))
+            }
+          </dl>
+        </div>
+      </section>
+      {cycle ? <CycleStory /> : (
+        <section class="mx-auto max-w-6xl px-6 py-16 lg:py-24">
+          <p class:list={['mb-4 text-sm', reveal]}><span>Exemplo fictício de leitura</span></p>
+          <h2 class:list={['nm-h2 max-w-[26ch]', reveal]}>
+            O que te motiva a <span>ensinar</span>?
+          </h2>
+          <div class="journey relative mt-10 grid gap-8 md:grid-cols-3">
+            <svg aria-hidden="true" viewBox="0 0 600 80" preserveAspectRatio="none" fill="none" stroke="currentColor">
+              <path d="M0 40 C100 -4 200 84 300 40 S500 -4 600 40" vector-effect="non-scaling-stroke" />
+            </svg>
+            {
+              steps.map(([title, body], i) => (
+                <div class={reveal}>
+                  <span class="font-cinzel text-xl">0{i + 1}</span>
+                  <h3 class="nm-h4 my-3">{title}</h3>
+                  <p class="nm-body">{body}</p>
+                </div>
+              ))
+            }
+          </div>
+          <div class="text-center mt-10">
+            <p class="nm-body-lg">Folheie três páginas de exemplo sobre motivação, ciclos e desafios.</p>
+            <Sample />
+          </div>
+        </section>
+      )}
+      <PreviewEnd cycle={cycle} />
+    </div>
+    <section class="mx-auto max-w-3xl border-t border-white/10 px-6 py-16">
+      <h2 class:list={['nm-h3 mb-8', reveal]}>Dúvidas sobre {cycle ? 'Meu Ciclo' : 'o Mapa Magnético'}</h2>
+      {
+        questions.map(([question, answer]) => (
+          <details class:list={['border-b border-white/15', reveal]}>
+            <summary class="cursor-pointer py-5 font-medium">{question}</summary>
+            <p class="nm-body pb-6">{answer}</p>
+          </details>
+        ))
+      }
+    </section>
+    <section class="story-block animate-on-scroll">
+      <h2 class="nm-h2">
+        {cycle ? 'Seu momento muda. Sua leitura acompanha.' : 'Seu retrato completo está a caminho.'}
+      </h2>
+      <p class="nm-body mt-4">Enquanto isso, conheça a nota do seu nome de nascimento e o Triângulo da Vida.</p>
+      <a href="/analise-gratuita" class="pill">Fazer minha análise gratuita</a>
+    </section>
+  </main>
+  <LandingFooter client:visible />
+</LandingLayout>
+<style>
+  main {
+    --accent: theme('colors.gold.DEFAULT');
+    overflow-x: clip;
+  }
+  .map-story {
+    position: relative;
+    isolation: isolate;
+    --wave-width: 130px;
+    --gutter: 138px;
+  }
+  .map-story > :global(section) {
+    isolation: isolate;
+    --container: 72rem;
+    padding-left: max(1.5rem, var(--gutter) - max(0px, (100vw - var(--container)) / 2));
+  }
+  @media (min-width: 641px) {
+    .map-story > :global(.story-block:not(.split)) {
+      --container: 49rem;
+      padding-right: max(1.5rem, var(--gutter) - max(0px, (100vw - var(--container)) / 2));
+    }
+  }
+  .map-story > section:first-of-type {
+    --container: 80rem;
+  }
+  .map-spine,
+  .map-wave {
+    z-index: -1;
+    pointer-events: none;
+  }
+  .map-spine {
+    position: absolute;
+    inset: 0 auto 0 0;
+    --wave-period: calc(var(--wave-width) * 480 / 130);
+    width: var(--wave-width);
+    overflow: hidden;
+    opacity: 0.32;
+    mask: url('/landing/mapa-onda.svg') left top / 100% var(--wave-period) repeat-y;
+  }
+  .map-spine::before {
+    content: '';
+    position: absolute;
+    inset: calc(-1 * var(--wave-period)) 0 0;
+    background: linear-gradient(var(--map-colors), theme('colors.gold.light')) 0 0 / 100% var(--wave-period);
+  }
+  @media (max-width: 640px) {
+    main {
+      text-align: center;
+    }
+    .map-story {
+      --wave-width: min(16vw, 71.5px);
+      --gutter: calc(var(--wave-width) * 0.67 + 12px);
+    }
+    .map-spine {
+      left: calc(var(--wave-width) * -0.15);
+      opacity: 0.44;
+    }
+    .map-story > :global(section) {
+      padding-inline: var(--gutter);
+    }
+    .map-story > section:first-of-type {
+      padding-inline: 24px;
+      padding-bottom: 0;
+    }
+    .map-story > section:first-of-type > div {
+      padding-inline: calc(var(--gutter) - 24px);
+    }
+    main :is(h2, .nm-body-lg) {
+      margin-inline: auto;
+    }
+    .map-story :is(p, dd) {
+      text-wrap: pretty;
+    }
+    main .journey .animate-on-scroll span {
+      margin-inline: auto;
+    }
+    main figure {
+      order: 0;
+    }
+    main .action {
+      justify-self: center;
+    }
+    .map-wave {
+      display: none;
+    }
+    .map-story .chapters > div {
+      padding-left: 0;
+    }
+    .map-story .chapters dt span {
+      position: static;
+      margin-right: 0.75rem;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .animate-on-scroll {
+      transition-property: opacity, transform;
+    }
+    .chapters .translate-y-6 {
+      transform: translateX(1.25rem);
+    }
+    .journey .animate-on-scroll:nth-of-type(2) {
+      transition-delay: 100ms;
+    }
+    .journey .animate-on-scroll:nth-of-type(3) {
+      transition-delay: 200ms;
+    }
+    .animate-on-scroll:focus-within {
+      opacity: 1;
+      transform: none;
+      transition: none;
+    }
+    .map-spine::before {
+      animation: spine-flow 5s linear infinite;
+    }
+    @keyframes spine-flow {
+      to {
+        transform: translateY(var(--wave-period));
+      }
+    }
+  }
+  @supports (background-clip: text) {
+    @media (forced-colors: none) {
+      main:not(.cycle) :is(h1, h2) span {
+        background: var(--map-spectrum);
+        background-clip: text;
+        color: transparent;
+      }
+    }
+  }
+  .book {
+    margin-inline: auto;
+    max-width: 20rem;
+    border-left: 5px double #d4af3760;
+    transform: rotate(-4deg);
+  }
+  main:not(.cycle) #leitura {
+    border: 0;
+    align-items: center;
+  }
+  .chapters > div {
+    padding-left: 3.25rem;
+    position: relative;
+  }
+  .chapters dt span {
+    position: absolute;
+    left: 0;
+    font: 600 1rem/1.75rem theme('fontFamily.inter');
+    color: theme('colors.teal.400');
+  }
+  .chapters > div:nth-child(2) span {
+    color: theme('colors.violet.400');
+  }
+  .chapters > div:nth-child(3) span {
+    color: theme('colors.orange.400');
+  }
+  .chapters > div:nth-child(4) span {
+    color: theme('colors.blue.400');
+  }
+  main:not(.cycle) #leitura + section {
+    @apply border-t border-white/10;
+  }
+  .journey svg {
+    position: absolute;
+    width: calc((100% + 2rem) * 2 / 3);
+    height: 5rem;
+    left: 1.6rem;
+    top: -0.9rem;
+    color: var(--accent);
+    opacity: 0.55;
+    stroke-dasharray: 20 8;
+  }
+  .journey .animate-on-scroll span {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 3.25rem;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: 1px solid currentColor;
+    background: theme('colors.dark.deeper');
+  }
+  @media (max-width: 767px) {
+    .journey svg {
+      display: none;
+    }
+  }
+  @media (min-width: 641px) and (max-width: 767px) {
+    .journey .animate-on-scroll {
+      position: relative;
+      padding-left: 4.25rem;
+    }
+    .journey .animate-on-scroll span {
+      position: absolute;
+      left: 0;
+      top: 0.25rem;
+    }
+    .journey .animate-on-scroll:not(:last-child)::before {
+      content: '';
+      position: absolute;
+      left: 1.6rem;
+      top: 3.5rem;
+      height: calc(100% - 1.25rem);
+      border-left: 1px dashed var(--accent);
+      opacity: 0.5;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .journey path {
+      animation: flow 2.8s linear infinite;
+    }
+    @keyframes flow {
+      to {
+        stroke-dashoffset: -28;
+      }
+    }
+  }
+  .map-wave {
+    position: relative;
+    height: clamp(4rem, 7vw, 7rem);
+    margin-block: -1.5rem;
+    color: var(--accent);
+  }
+  .map-wave svg {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .map-wave path {
+    vector-effect: non-scaling-stroke;
+    transform-origin: center;
+    transform: scaleX(1.6);
+    opacity: 0.65;
+  }
+  .map-wave path:nth-child(2) {
+    opacity: 0.35;
+  }
+  .map-wave path:last-child {
+    opacity: 0.22;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .map-wave path {
+      animation: wave-drift 14s ease-in-out infinite;
+    }
+    .map-wave path:nth-child(2) {
+      animation-direction: reverse;
+      animation-duration: 18s;
+    }
+    .map-wave path:last-child {
+      animation-delay: -4s;
+    }
+    @keyframes wave-drift {
+      0%,
+      100% {
+        transform: translateX(-20%) scaleX(1.6);
+      }
+      50% {
+        transform: translateX(20%) scaleX(1.6);
+      }
+    }
+  }
+  .cycle :global(.pill) {
+    background: theme('colors.violet.600');
+    color: theme('colors.violet.50');
+  }
+
+  span {
+    color: var(--accent);
+  }
+  h1,
+  .nm-h2 {
+    @apply font-inter font-extrabold;
+  }
+  h1,
+  h2,
+  h3,
+  dt {
+    overflow-wrap: break-word;
+    text-wrap: balance;
+  }
+  .action {
+    background: theme('colors.gold.DEFAULT');
+    color: theme('colors.dark.deeper');
+  }
+  .action:hover {
+    background: theme('colors.gold.light');
+  }
+  .cycle .action {
+    background: theme('colors.violet.600');
+    color: theme('colors.violet.50');
+  }
+  .cycle .action:hover {
+    background: theme('colors.violet.700');
+  }
+  .action:active {
+    transform: translateY(1px);
+  }
+  :is(a, summary):focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 5px;
+  }
+</style>

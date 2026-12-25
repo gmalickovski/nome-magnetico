@@ -7,6 +7,11 @@ import { OFFER_FAQ_SLUG, withCurrentOfferFaq } from '../../frontend/lib/public-c
 const ABOUT_FAQ_SLUG = 'o-que-e-nome-magnetico';
 const ABOUT_FAQ_MARKDOWN = 'O **Nome Magnético** usa a numerologia cabalística para interpretar simbolicamente o seu nome e a sua data de nascimento. O **Triângulo da Vida** é a leitura principal: as sequências repetidas são chamadas de bloqueios dentro do método. No PDF completo, os triângulos Pessoal, Social e Destino aparecem como leituras complementares.\n\nA análise é uma ferramenta de autoconhecimento, não uma avaliação científica nem uma previsão.';
 
+// Preserva links e slugs históricos das perguntas da vitrine.
+function publicPathLabel(text: string): string {
+  return text.replaceAll('Nome Social', 'caminho Meu nome atual');
+}
+
 const FAQ_TTL_MS = 10 * 60 * 1000; // 10 minutos em memória (DEV-212)
 const FAQ_ERROR_TTL_MS = 30 * 1000; // 30 segundos em caso de falha/timeout (HOTFIX)
 
@@ -58,9 +63,9 @@ export async function getSupabaseFaqs(opts: GetFaqsOptions = {}): Promise<FaqIte
           .map(item => ({
             id: item.id,
             slug: item.slug,
-            question: item.question,
+            question: publicPathLabel(item.question ?? ''),
             answer: '',
-            answer_html: item.slug === OFFER_FAQ_SLUG ? '' : marked.parse(item.answer_markdown ?? '') as string,
+            answer_html: item.slug === OFFER_FAQ_SLUG ? '' : marked.parse(publicPathLabel(item.answer_markdown ?? '')) as string,
           }));
         // A home e a página de FAQ completam o preço a partir da cotação que já carregam.
         // As demais superfícies mostram a resposta sem valor, com link para a oferta vigente.

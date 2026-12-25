@@ -7,6 +7,8 @@ export interface Props {
   keywords?: string;
   ogImage?: string;
   /** Preço schema.org (ex.: "98.00") — carregado via SSR, não fixo no build */
+  preview?: boolean;
+  basicSchema?: boolean;
   schemaOfferPrice?: string;
   schemaEstimatedCost?: string;
 }
@@ -16,6 +18,8 @@ const {
   description = 'Descubra se o seu nome tem sequências numéricas que a numerologia cabalística lê como bloqueios. Leitura simbólica do Triângulo da Vida, 5 números e sugestões de nome harmonizado.',
   keywords = 'numerologia cabalística, numerologia do nome, mapa numerológico, bloqueios energéticos nome, análise vibracional nome, nome magnético, significado do nome numerologia, cabala numerologia, como meu nome afeta minha vida, nome sem bloqueios, mudar nome numerologia, numerologia nome social, análise vibracional gratuita nome, mapa numerológico completo, arquétipo junguiano nome',
   ogImage = '/og-image.jpg',
+  preview = false,
+  basicSchema = preview,
   schemaOfferPrice,
   schemaEstimatedCost,
 } = Astro.props;
@@ -58,8 +62,8 @@ const schemaService = {
   offers: [
     {
       '@type': 'Offer',
-      name: 'Nome Social',
-      description: 'Análise cabalística do nome social com mapa numerológico, Triângulo da Vida e variações de nome harmonizado.',
+      name: 'Harmonização Magnética',
+      description: 'Análise cabalística do nome atual, Triângulo da Vida e variações de nome harmonizado.',
       price: offerPrice,
       priceCurrency: 'BRL',
       availability: 'https://schema.org/InStock',
@@ -209,12 +213,14 @@ const schemaFAQ = {
   description={description}
   keywords={keywords}
   ogImage={ogImage}
+  noIndex={preview}
+  noIndexFollow={preview}
 >
   <script type="application/ld+json" set:html={JSON.stringify(schemaWebSite)} />
-  <script type="application/ld+json" set:html={JSON.stringify(schemaService)} />
+  {!preview && schemaOfferPrice && <script type="application/ld+json" set:html={JSON.stringify(schemaService)} />}
   <script type="application/ld+json" set:html={JSON.stringify(schemaOrg)} />
-  <script type="application/ld+json" set:html={JSON.stringify(schemaHowTo)} />
-  <script type="application/ld+json" set:html={JSON.stringify(schemaFAQ)} />
+  {!basicSchema && <script type="application/ld+json" set:html={JSON.stringify(schemaHowTo)} />}
+  {!basicSchema && <script type="application/ld+json" set:html={JSON.stringify(schemaFAQ)} />}
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -228,7 +234,7 @@ const schemaFAQ = {
             observer.unobserve(entry.target);
           }
         });
-      }, { threshold: 0.1, rootMargin: '0px 0px -8% 0px' });
+      }, { threshold: 0.01, rootMargin: '0px 0px -8% 0px' });
 
       document.querySelectorAll('.animate-on-scroll').forEach((el) => {
         el.classList.add(

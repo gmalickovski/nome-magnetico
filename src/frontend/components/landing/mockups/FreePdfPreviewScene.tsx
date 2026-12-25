@@ -39,7 +39,7 @@ export function FreePdfPreviewScene({
 
   const framelessContent = (
     <div className="flex flex-col items-center gap-3">
-      <div className="grid w-full max-w-[360px]">
+      <div className="grid w-full rounded-xl shadow-card max-w-[360px]">
         {[1, 2, 3].map((n) => (
           <img
             key={n}
@@ -49,7 +49,7 @@ export function FreePdfPreviewScene({
             height={1286}
             loading="lazy"
             decoding="async"
-            className={`col-start-1 row-start-1 w-full aspect-[595/842] rounded-xl bg-white object-cover ring-1 ring-white/10 shadow-card transition-opacity duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`col-start-1 row-start-1 w-full aspect-[595/842] rounded-xl bg-white object-cover ring-1 ring-white/10 transition-opacity duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
               n === page.n ? 'opacity-100' : 'opacity-0'
             }`}
           />

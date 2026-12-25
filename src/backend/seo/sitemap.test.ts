@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sitemapHandler } from './sitemap';
 
-test('preserva as 17 URLs fixas, os 13 artigos e os verbetes; usa só datas válidas e escapa XML', async (t) => {
+test('preserva as 15 URLs fixas, os 13 artigos e os verbetes; usa só datas válidas e escapa XML', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-15T00:00:00Z') });
   const get = sitemapHandler({
     listPosts: async () => [
@@ -20,8 +20,11 @@ test('preserva as 17 URLs fixas, os 13 artigos e os verbetes; usa só datas vál
   assert.equal(first.status, 200);
   assert.equal(first.headers.get('Cache-Control'), 'public, max-age=3600, s-maxage=3600');
   assert.equal(first.headers.get('Content-Type'), 'application/xml; charset=UTF-8');
-  assert.equal((xml.match(/<loc>/g) ?? []).length, 31);
-  for (const path of ['/', '/blog', '/blog/sobre', '/sobre', '/glossario', '/nome-social', '/nome-artistico', '/nome-bebe', '/precos', '/comprar', '/analise-gratuita', '/como-funciona-o-score', '/perguntas-frequentes', '/suporte', '/privacidade', '/termos', '/reembolso', '/glossario/termo', '/blog/a&amp;b']) {
+  assert.equal((xml.match(/<loc>/g) ?? []).length, 29);
+  for (const old of ['nome-social', 'nome-bebe', 'nome-artistico', 'nome-do-bebe', 'mapa-magnetico', 'meu-ciclo', 'pro']) {
+    assert.ok(!xml.includes('/' + old + '</loc>'));
+  }
+  for (const path of ['/', '/blog', '/blog/sobre', '/sobre', '/glossario', '/harmonizacao', '/precos', '/comprar', '/analise-gratuita', '/como-funciona-o-score', '/perguntas-frequentes', '/suporte', '/privacidade', '/termos', '/reembolso', '/glossario/termo', '/blog/a&amp;b']) {
     assert.ok(xml.includes(`<loc>https://www.nomemagnetico.com.br${path}</loc>`), path);
   }
   assert.deepEqual([...xml.matchAll(/<lastmod>(.*?)<\/lastmod>/g)].map(m => m[1]), ['2026-12-10', '2024-02-29']);

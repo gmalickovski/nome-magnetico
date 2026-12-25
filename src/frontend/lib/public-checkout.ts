@@ -15,6 +15,18 @@ export function checkoutAuthHref(action: 'login' | 'cadastro', currentUrl: strin
   return withAuthUtm(`/auth/${action}?${params.toString()}`, currentUrl);
 }
 
+// A intenção de compra não é uma decisão sobre cookies. Sem decisão anterior,
+// deixe a oferta e seu botão manual disponíveis, inclusive se o storage falhar.
+export function checkoutEntry(currentUrl: string, product: string, decision: string | null) {
+  const url = new URL(currentUrl);
+  if (url.searchParams.get('checkout') !== product) return null;
+  url.searchParams.delete('checkout');
+  return {
+    href: url.pathname + url.search + url.hash,
+    autoOpen: decision === 'essential' || decision === 'all',
+  };
+}
+
 export function hasCheckoutPrice(cents: number | null | undefined): boolean {
   return typeof cents === 'number' && Number.isSafeInteger(cents) && cents > 0;
 }
@@ -28,7 +40,7 @@ export function withCurrentOfferFaq<T extends { slug?: string | null; question: 
   return items.map(item => {
     if (item.slug !== OFFER_FAQ_SLUG && (item.slug || item.question.trim() !== 'Quais são os preços de cada produto?')) return item;
     const price = hasCheckoutPrice(cents) ? ` por ${formatBRLDisplayFromCents(cents!)}` : '';
-    const answer = `Há um único plano, com pagamento único${price}, sem mensalidade. No chat, escolha Nome Social, Nome Artístico ou Nome do Bebê. O preço é o mesmo para os três caminhos.`;
+    const answer = `Há um único plano, com pagamento único${price}, sem mensalidade. No chat, escolha Meu nome atual, Nome Artístico ou Nome do Bebê. O preço é o mesmo para os três caminhos.`;
     return {
       ...item,
       question: 'Quanto custa a análise completa?',

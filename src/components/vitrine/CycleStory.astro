@@ -1,0 +1,210 @@
+---
+import { days, favorable, readings } from './cycle-example';
+import Symbol from './Symbol.astro';
+
+const scenes = [
+  { day: 12, title: 'Uma ideia nova', action: 'Marina decide testar uma oficina curta com a equipe antes de abrir uma turma.' },
+  { day: 19, title: 'O primeiro ensaio', action: 'Ela ensaia a apresentação com uma amiga e descobre onde um exemplo ajuda a explicar a ideia.' },
+  { day: 23, title: 'Hora de revisar', action: 'Marina relê o roteiro, corta uma parte repetida e reserva tempo para as perguntas da turma.' },
+];
+---
+
+<section class="story mx-auto max-w-6xl px-6 py-16 lg:py-24" aria-labelledby="story-title" data-cycle-story>
+  <div class="intro">
+    <p class="nm-eyebrow mb-4">Exemplo fictício · Dezembro de 2026</p>
+    <h2 class="nm-h2" id="story-title">Como tirar uma ideia do papel em <span class="ink">dezembro?</span></h2>
+    <p class="nm-body-lg mt-5">
+      Marina quer dar sua primeira oficina. Acompanhe três dias em que ela consulta o Meu Ciclo para pensar no próximo passo.
+    </p>
+    <label class="static-choice">
+      <input type="checkbox" data-static /> Ver sem movimento
+    </label>
+    <div class="controls" role="group" aria-label="Escolha uma data da história">
+      {scenes.map(({ day, title }, i) => (
+        <button type="button" aria-pressed={i === 0 ? 'true' : 'false'} aria-label={day + ' de dezembro · ' + title}>
+          {day} dez
+          <span class="track" aria-hidden="true"><span data-progress></span></span>
+        </button>
+      ))}
+    </div>
+  </div>
+  <div class="deck" aria-live="off" aria-atomic="true">
+    {scenes.map(({ day, title, action }, i) => {
+      const { value, date, next } = days[day - 1];
+      return (
+        <article class="sheet" aria-hidden={i !== 0 ? 'true' : 'false'}>
+          <div class="flex items-center gap-2">
+            <Symbol product="meu-ciclo" size={36} />
+            <h3 class="nm-h4">Meu Ciclo</h3>
+            <span class="ml-auto text-xs text-violet-300">Marina · Ano 5</span>
+          </div>
+          <div class="week" aria-hidden="true">
+            {days.slice(day - 4, day + 3).map(d => (
+              <div>
+                {'DSTQQSS'[d.weekday]}
+                <b class:list={{ favorable: favorable.includes(d.day), chosen: d.day === day }}>{d.day}</b>
+              </div>
+            ))}
+          </div>
+          <div class="daily">
+            <p class="text-xs uppercase tracking-wide font-bold text-violet-300">{date}</p>
+            <strong class="block mt-1 mb-2 text-2xl">Dia pessoal {value}</strong>
+            <p>{readings[value]}</p>
+            <span class="next">★ {next}</span>
+          </div>
+          <div class="decision">
+            <h4 class="nm-h4">{title}</h4>
+            <p class="nm-body mt-2">{action}</p>
+          </div>
+        </article>
+      );
+    })}
+  </div>
+</section>
+
+<style>
+  .story {
+    display: grid;
+    gap: 3rem;
+    align-items: center;
+    justify-items: center;
+  }
+  .intro { max-width: 28rem; text-align: center; }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 1.75rem auto 0;
+    max-width: 23rem;
+  }
+  .controls button {
+    min-height: 44px;
+    flex: 1;
+    font-size: 0.875rem;
+    color: theme('colors.neutral.400');
+  }
+  .controls button:is(:hover, [aria-pressed='true']) { color: theme('colors.violet.300'); }
+  .track {
+    display: block;
+    border-radius: 4px;
+    height: 3px;
+    margin-top: 8px;
+    background: theme('colors.white / 12%');
+    overflow: hidden;
+  }
+  [aria-pressed='true'] [data-progress] {
+    display: block;
+    height: 100%;
+    background: currentColor;
+    transform-origin: left;
+  }
+  .deck {
+    display: grid;
+    position: relative;
+    isolation: isolate;
+    width: min(100%, 27rem);
+    min-width: 0;
+  }
+  .deck::before, .deck::after {
+    content: '';
+    position: absolute;
+    inset: 0 2%;
+    background: theme('colors.dark.DEFAULT');
+    border: 1px solid theme('colors.violet.400 / 30%');
+    border-radius: 1.5rem;
+    transform: rotate(-3deg);
+    z-index: -1;
+  }
+  .deck::after {
+    transform: rotate(3deg);
+    border-color: theme('colors.gold.DEFAULT / 25%');
+  }
+  .story article {
+    grid-area: 1/1;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(0.875rem, 4vw, 1.5rem);
+    border-color: theme('colors.violet.400 / 30%');
+  }
+  article[aria-hidden='true'] { visibility: hidden; }
+  .week {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    text-align: center;
+    margin: 1.25rem 0;
+    color: theme('colors.neutral.400');
+    font-size: 0.75rem;
+  }
+  .week b {
+    display: grid;
+    place-items: center;
+    width: min(100%, 2.25rem);
+    aspect-ratio: 1;
+    margin: 0.35rem auto 0;
+    border-radius: 50%;
+    font-weight: 400;
+    font-size: 0.875rem;
+    color: theme('colors.chat.ink');
+  }
+  .week .favorable { border: 1px solid theme('colors.gold.DEFAULT'); color: theme('colors.gold.light'); }
+  .week .chosen { background: theme('colors.violet.700'); color: white; font-weight: bold; }
+  .daily {
+    background: theme('colors.cycle-deep');
+    border-radius: 1rem;
+    padding: 1rem;
+    font-size: 0.9375rem;
+    flex: 1;
+  }
+  .next {
+    display: inline-block;
+    margin-top: 1rem;
+    padding: 0.3rem 0.6rem;
+    border-radius: 2rem;
+    background: theme('colors.gold.DEFAULT');
+    color: theme('colors.dark.deeper');
+    font-size: 0.75rem;
+    font-weight: 700;
+  }
+  .decision { margin-top: 1.25rem; }
+  @media (min-width: 960px) {
+    .story { grid-template-columns: 1fr 1fr; }
+    .intro { text-align: left; }
+    .controls { margin-left: 0; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    [aria-hidden='false'].sheet { animation: deal 500ms cubic-bezier(.2,.8,.2,1) both; }
+    [aria-hidden='false'] .chosen { animation: choose 450ms 350ms both; }
+    [aria-hidden='false'] .daily { animation: lift 450ms 650ms both; }
+    [aria-hidden='false'] .decision { animation: lift 500ms 1.2s both; }
+    @keyframes deal { from { opacity: 0; transform: translateX(-12%) rotate(-4deg); } }
+    @keyframes choose { from { transform: scale(.75); background: transparent; } 65% { transform: scale(1.13); } }
+    @keyframes lift { from { opacity: 0; transform: translateY(12px); } }
+  }
+  .story[data-paused] article,
+  .story[data-paused] article * { animation-play-state: paused; }
+</style>
+<script>
+  import { cyclePlayback } from './cycle-playback';
+
+  const root = document.querySelector<HTMLElement>('[data-cycle-story]');
+  if (root) {
+    const deck = root.querySelector<HTMLElement>('.deck')!;
+    const tabs = [...root.querySelectorAll<HTMLButtonElement>('[aria-pressed]')];
+    let current = 0;
+    const select = (index: number) => {
+      current = index;
+      tabs.forEach((tab, i) => {
+        tab.setAttribute('aria-pressed', String(index === i));
+        deck.children[i].setAttribute('aria-hidden', String(index !== i));
+      });
+    };
+    const playback = cyclePlayback(root, deck, 9000, () => select((current + 1) % tabs.length));
+    tabs.forEach((tab, i) => {
+      tab.onclick = () => {
+        select(i);
+        playback.restart();
+      };
+    });
+    document.addEventListener('astro:before-swap', playback.destroy, { once: true });
+  }
+</script>

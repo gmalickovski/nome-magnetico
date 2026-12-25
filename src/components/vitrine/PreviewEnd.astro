@@ -1,0 +1,120 @@
+---
+import SamplePages from './SamplePages.astro';
+import { days, readings } from './cycle-example';
+import Triangle from './Triangle.astro';
+import Block from './Block.astro';
+import Links from './Links.astro';
+import Orbit from './Orbit.astro';
+interface Props {
+  cycle: boolean;
+}
+const { cycle } = Astro.props;
+const steps = cycle
+  ? [
+      'Abra o calendário para ver o tema do ano e do mês.',
+      'Toque em uma data para ler a mensagem daquele dia.',
+      'Volte na virada do mês e compare a nova leitura com o que você viveu.',
+    ]
+  : [
+      'Informe seu nome completo de nascimento e sua data de nascimento.',
+      'A leitura cabalística combina o valor das letras com os números da sua data.',
+      'O PDF segue um modelo único. Seus resultados determinam quais textos você vai ler em cada capítulo.',
+    ];
+---
+
+<Block
+  title={cycle ? 'Do ano ao dia de hoje.' : 'Do seu nome ao seu retrato, em poucos passos.'}
+  id="passos"
+  label={cycle ? 'Como funciona · Piloto fechado' : 'Como vai funcionar · Em breve'}
+  reverse
+>
+  <ol class="steps">{steps.map((step) => <li>{step}</li>)}</ol>
+  {
+    cycle ? (
+      <Orbit
+        slot="art"
+        values={['5', '11', '3']}
+        center="19/12"
+        caption="Ano 5 · Mês 11 · Dia 3 · Exemplo fictício"
+      />
+    ) : (
+      <SamplePages slot="art" cover="mapa" name="Mapa Magnético" />
+    )
+  }
+</Block>
+<Block
+  title={cycle ? 'Para quem já começou a se ouvir.' : 'Para quem quer se conhecer de verdade.'}
+  text={cycle
+    ? 'Já leu seu mapa ou harmonizou seu nome? Ao escolher uma data para apresentar um projeto, por exemplo, você pode consultar o tema do dia e pensar no que quer comunicar.'
+    : 'Uma mudança de carreira pode trazer uma pergunta antiga. Quais talentos você deixou de lado? O mapa reúne seus padrões e ciclos de vida para você voltar a essa pergunta em fases diferentes.'}
+>
+  <div class="actions">
+    <a class="more" href={cycle ? '/mapa-magnetico' : '/meu-ciclo'}>
+      {cycle ? 'Quero conhecer meu mapa' : 'Quero acompanhar meu mês'}
+    </a>
+    <a class="more" href="/harmonizacao#meu-nome-atual">Quero rever minha assinatura</a>
+  </div>
+</Block>
+{
+  cycle && (
+    <Block
+      id="nome-no-ciclo" label="Seu nome neste ciclo"
+      title="E o seu nome, como conversa com este momento?"
+      text="Marina está preparando sua primeira oficina. Antes de publicar o convite, ela lê em voz alta o nome com que vai se apresentar. Qual assinatura você usaria no lugar dela?"
+    >
+      <a class="more" href="/harmonizacao#meu-nome-atual">
+        Conhecer a Harmonização
+      </a>
+    </Block>
+  )
+}
+<Block
+  id="metodo" label="Numerologia cabalística"
+  title={cycle ? 'Orientação, não garantia.' : 'Profundidade com responsabilidade.'}
+  text={cycle
+    ? 'Marina marcou uma conversa para um dia favorável. Se a equipe precisar mudar a data, o que ela quer dizer continua valendo. Escolha um dia para acompanhar os preparativos da oficina.'
+    : 'O Triângulo da Vida começa pelas letras do seu nome. Acompanhe as somas no exemplo de Ana. No mapa, essa leitura simbólica se junta aos ciclos da data de nascimento para ajudar você a reconhecer padrões.'}
+>
+  {
+    cycle ? (
+      <fieldset slot="art" class="sheet samples flex flex-wrap justify-center">
+        <legend class="sr-only">Dias favoráveis de Marina em dezembro de 2026</legend>
+        <p class="nm-eyebrow w-full text-center mb-3">Dezembro · 2026</p>
+        {days.filter(d => [12, 23, 28].includes(d.day)).map(({day, value, agenda}) => (
+          <>
+            <label>
+              <input class="sr-only" type="radio" name="oficina" checked={day === 23} aria-label={day + ' de dezembro'} />
+              {day}/12
+            </label>
+            <div class="order-last w-full">
+              <p class="ink mt-6">Dia Pessoal {value}</p>
+              <p class="nm-h4 mt-3">{agenda}</p>
+              <p class="nm-body mt-4">{readings[value]}</p>
+              <p class="nm-caption mt-6">Agenda fictícia de Marina</p>
+            </div>
+          </>
+        ))}
+      </fieldset>
+    ) : (
+      <Triangle slot="art" />
+    )
+  }
+  {cycle ? <a class="more" href="#painel">Voltar ao calendário</a> : <a class="more" href="/como-funciona-o-score">Entender a leitura do nome</a>}
+</Block>
+<Block
+  title={cycle ? 'Conhecer sua história ou mudar sua assinatura?' : 'Mapa é conhecer. Harmonizar é agir.'}
+  text={cycle ? undefined : 'Se você quer experimentar outra assinatura, compare as opções na Harmonização. Para acompanhar as mudanças de um mês para o outro, conheça o Meu Ciclo.'}
+  ><Links describe /></Block
+>
+<Block
+  label={cycle ? 'Piloto fechado' : 'Em breve'}
+  title={cycle ? 'Começa pequeno, para nascer certo.' : 'O Mapa Magnético está em preparação.'}
+  text={cycle
+    ? 'O primeiro grupo vai testar o painel ao longo dos meses. As inscrições ainda não estão abertas.'
+    : 'A amostra é ilustrativa. A versão personalizada ainda não está disponível para compra.'}
+/>
+
+<style>
+  .samples label:not(:has(:checked)) + div { display: none; }
+  .samples label { min-width: 30%; }
+</style>

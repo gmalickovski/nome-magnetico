@@ -82,7 +82,7 @@ export function AnalysisPanelContent({
           />
         </>
       ) : (
-        <ReadingTopicCard eyebrow="Nome escolhido" title={active.nome}
+        <ReadingTopicCard eyebrow={theme === 'artistico' && !dual ? 'Nome de nascimento' : 'Nome escolhido'} title={active.nome}
           subtitle={theme === 'bebe' ? `Nota ${active.score} · data prevista` :
             `Nota ${active.score} · ${dual ? 'sem bloqueios' : 'bloqueio ' + RESULT_SCRIPTS[theme].birth.bloqueiosCodigos.join(', ')}`}>
           {theme === 'bebe' && <p className="text-sm">Janela de datas · Sem dia escolhido</p>}

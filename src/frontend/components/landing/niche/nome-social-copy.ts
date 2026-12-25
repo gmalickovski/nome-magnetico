@@ -9,17 +9,17 @@ export const NOME_SOCIAL_COPY: NichePageCopy = {
   route: '/nome-social',
   ctaHref: '/app/analise/nome-social?caminho=dia_a_dia',
   seo: {
-    title: 'Nome Social e Assinatura pela Numerologia',
+    title: 'Meu nome atual e Assinatura pela Numerologia',
     description:
       'Harmonize a assinatura do seu nome pela Numerologia Cabalística: até 3 sugestões sem bloqueios por rodada, nota de 0 a 100, teste seus próprios nomes e baixe o PDF na hora.',
     keywords:
       'nome social numerologia, harmonização de assinatura, assinatura numerológica, mudar assinatura numerologia, nome sem bloqueios, numerologia cabalística nome, triângulo da vida, nota do nome',
-    productName: 'Nome Social: Harmonização de Assinatura',
+    productName: 'Meu nome atual: Harmonização de Assinatura',
     productDescription:
       'Análise de Numerologia Cabalística com Triângulo da Vida, arquétipo, 5 números principais, diagnóstico de bloqueios e versões do nome sem bloqueios para assinatura, redes e trabalho, com PDF completo.',
   },
   hero: {
-    eyebrow: 'Nome Social · Assinatura do Dia a Dia', // [TEXTO]
+    eyebrow: 'Meu nome atual · Assinatura do Dia a Dia', // [TEXTO]
     titleLead: 'Harmonize o nome que você já usa', // [TEXTO]
     titleHighlight: 'e assine com uma versão sem bloqueios', // [TEXTO]
     description:
@@ -90,7 +90,7 @@ export const NOME_SOCIAL_COPY: NichePageCopy = {
       'Antes e depois dos 5 números e da nota de 0 a 100', // [TEXTO]
       'Critérios objetivos para treinar e aplicar a nova assinatura', // [TEXTO]
     ],
-    srSummary: 'Folheto animado das páginas do relatório em PDF no tema dourado de Nome Social.', // [TEXTO]
+    srSummary: 'Folheto animado das páginas do relatório em PDF no tema dourado de Meu nome atual.', // [TEXTO]
   },
   notice: null,
   faq: [
@@ -119,7 +119,7 @@ export const NOME_SOCIAL_COPY: NichePageCopy = {
     eyebrow: 'Comece Agora', // [TEXTO]
     title: 'Sua nova assinatura começa com uma conversa', // [TEXTO]
     description:
-      'Abra o chat já no caminho do Nome Social, confirme seus dados de nascimento e compare na hora as versões do seu nome, cada uma com nota de 0 a 100.', // [TEXTO]
+      'Abra o chat já no caminho Meu nome atual, confirme seus dados de nascimento e compare na hora as versões do seu nome, cada uma com nota de 0 a 100.', // [TEXTO]
     ctaLabel: 'Harmonizar Meu Nome Agora', // [TEXTO]
     ctaId: 'nome_social_final_chat',
     footnote: 'Acesso imediato · Pagamento único (30 dias) · Garantia de 7 dias', // [TEXTO]

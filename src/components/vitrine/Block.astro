@@ -1,0 +1,26 @@
+---
+interface Props {
+  id?: string;
+  title: string;
+  label?: string;
+  text?: string;
+  reverse?: boolean;
+}
+const { id, title, label, text, reverse } = Astro.props;
+---
+
+<section id={id} class:list={['story-block', { split: Astro.slots.has('art'), reverse }]}>
+  <div class="animate-on-scroll">
+    {label && <p class="nm-eyebrow mb-4">{label}</p>}
+    <h2 class="nm-h2">{title}</h2>
+    {text && <p class="nm-body-lg mt-5">{text}</p>}
+    <slot />
+  </div>
+  {
+    Astro.slots.has('art') && (
+      <div class="illustration animate-on-scroll">
+        <slot name="art" />
+      </div>
+    )
+  }
+</section>
