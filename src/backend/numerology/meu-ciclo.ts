@@ -1,3 +1,5 @@
+import { reduzirNumero } from './core';
+
 export const VERSAO_METODO_MEU_CICLO = 'meu-ciclo-v1';
 
 type DataCivil = { ano: number; mes: number; dia: number };
@@ -20,13 +22,6 @@ function somarAlgarismos(numero: number): number {
   return String(numero).split('').reduce((soma, digito) => soma + Number(digito), 0);
 }
 
-function reduzir(numero: number, preservarMestres: boolean): number {
-  while (numero > 9 && !(preservarMestres && (numero === 11 || numero === 22))) {
-    numero = somarAlgarismos(numero);
-  }
-  return numero;
-}
-
 /** Datas civis ISO, já resolvidas no dia de referência do produto; não lê relógio nem fuso do servidor. */
 export function calcularMeuCiclo(nascimentoIso: string, referenciaIso: string) {
   const nascimento = lerDataCivil(nascimentoIso);
@@ -47,10 +42,10 @@ export function calcularMeuCiclo(nascimentoIso: string, referenciaIso: string) {
     return { status: 'aniversario_bissexto_a_validar', versaoMetodo } as const;
   }
 
-  const anoPessoal = reduzir(somarAlgarismos(nascimento.dia) + somarAlgarismos(nascimento.mes)
+  const anoPessoal = reduzirNumero(somarAlgarismos(nascimento.dia) + somarAlgarismos(nascimento.mes)
     + somarAlgarismos(anoUltimoAniversario), false);
-  const mesPessoal = reduzir(anoPessoal + referencia.mes, true);
-  const diaPessoal = reduzir(somarAlgarismos(mesPessoal) + somarAlgarismos(referencia.dia), true);
+  const mesPessoal = reduzirNumero(anoPessoal + referencia.mes, true);
+  const diaPessoal = reduzirNumero(somarAlgarismos(mesPessoal) + somarAlgarismos(referencia.dia), true);
   return { status: 'calculado', versaoMetodo, anoPessoal, mesPessoal, diaPessoal } as const;
 }
 

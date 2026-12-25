@@ -17,7 +17,7 @@ it('isola o candidato da compra DEV-260, inclusive na mesma execução', () => {
   const novo = mapa('Cauê Lima');
   assert.equal(novo.metodo, 'curso-letra-v1-candidato');
   assert.deepEqual(novo.expressao, { soma: 22, numero: 22 });
-  assert.equal(novo.motivacao.numero, 3);
+  assert.equal(novo.motivacao?.numero, 3);
   assert.deepEqual(antigo(), antes);
   assert.equal(calcularValor('Ô'), 14);
   assert.deepEqual(mapa('Antônio Araújo').expressao, { soma: 48, numero: 3 });
@@ -28,12 +28,14 @@ it('prancha, Tabela e Gráfico p. 1, Expressão pp. 1–2 e Motivação p. 1', (
     assert.equal(mapa(nome).expressao.soma, soma);
     assert.deepEqual(mapa(nome.normalize('NFD')), mapa(nome));
   }
+  assert.equal(mapa('Yara').motivacao, null);
+  assert.equal(mapa('X').motivacao, null);
   assert.deepEqual(mapa("D'Angelo"), mapa('D’Angelo'));
   assert.deepEqual(mapa('  Cauê  de Lima Silva '.normalize('NFD')), mapa('Cauê de Lima Silva'));
   assert.equal(mapa('Maria Araújo').expressao.numero, 11);
   assert.equal(mapa('Júlia Serafim').expressao.numero, 11);
-  assert.equal(mapa('Maria Bonifacio').motivacao.numero, 11);
-  assert.equal(mapa('Maria Rocha').motivacao.numero, 11);
+  assert.equal(mapa('Maria Bonifacio').motivacao?.numero, 11);
+  assert.equal(mapa('Maria Rocha').motivacao?.numero, 11);
   for (const nome of ['', 'A1', 'A★', 'A’', 'A\u0301\u0301']) assert.throws(() => mapa(nome), RangeError);
 });
 

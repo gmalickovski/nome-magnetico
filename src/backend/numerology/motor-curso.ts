@@ -46,11 +46,14 @@ export function calcularCurso(entrada: Entrada) {
     || /(^|[ '’])['’]|['’]( |$)/u.test(nome)) throw new RangeError('Grafia a validar');
   const palavras = nome.split(' ').map(extrairLetras);
   if (palavras.flat().some(letra => !calcularValor(letra))) throw new RangeError('Sinal a validar');
+  const motivacao = eixo(palavras, true);
   const data = nascimento.split('-').reverse().join('/');
   const t = calcularTodosTriangulos(nome, data);
   return {
     ...base, contexto: 'mapa', modelo: entrada.modelo,
-    expressao: eixo(palavras, false), motivacao: eixo(palavras, true),
+    expressao: eixo(palavras, false),
+    // Y é vogal no VibraWeb, mas não no NM. Sem confirmação, não publicar esse eixo.
+    motivacao: /y/i.test(nome) || !motivacao.soma ? null : motivacao,
     destino: calcularDestino(data),
     triangulos: {
       vida: estrutura(t.vida), pessoal: estrutura(t.pessoal),
