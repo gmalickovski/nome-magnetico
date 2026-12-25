@@ -28,6 +28,7 @@ export type PreflightSuccess = {
   utm_source: string | null;
   utm_medium: string | null;
   utm_campaign: string | null;
+  ads_consent?: boolean;
   posthog_distinct_id?: string;
 };
 
@@ -135,6 +136,7 @@ export async function runFreeAnalysisPreflight(
     utm_source,
     utm_medium,
     utm_campaign,
+    ads_consent: parsed.data.analytics_consent === true && parsed.data.ads_consent === true,
     posthog_distinct_id: parsed.data.analytics_consent === true ? posthog_distinct_id : undefined,
   };
 }

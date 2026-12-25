@@ -1,4 +1,4 @@
-import { readLocalStorage, writeLocalStorage } from '../../utils/browser-storage';
+import { readLocalStorage, removeLocalStorage, writeLocalStorage } from '../../utils/browser-storage';
 import { gaClientIdPattern, PAID_ADS_PREFERENCE, paidTouchFromSearch } from '../../shared/paid-attribution';
 
 const ENDPOINT = '/api/analytics/paid-preferences';
@@ -15,13 +15,41 @@ async function save(body: object): Promise<Response> {
   });
 }
 
+const CONSENT = 'nm-cookie-consent';
+const REVISION = 'nm-cookie-choice-revision';
+const RETRY = 'nm-cookie-retry';
+
+export function needsPreferenceRetry(): boolean {
+  return readLocalStorage(RETRY) === '1';
+}
+
+export function hasAdsConsent(): boolean {
+  return readLocalStorage(CONSENT) === 'all' && readLocalStorage(PAID_ADS_PREFERENCE) === 'granted';
+}
+
 export async function saveCookiePreferences(analytics: boolean, ads: boolean): Promise<void> {
-  const touch = analytics && ads ? paidTouchFromSearch(window.location.search) : undefined;
+  ads = analytics && ads;
+  // A resposta de uma aba antiga não pode desfazer uma recusa posterior.
+  const revision = crypto.getRandomValues(new Uint32Array(4)).join('-');
+  writeLocalStorage(REVISION, revision);
+  const revoke = !analytics || (!ads && hasAdsConsent());
+  if (revoke) {
+    if (!analytics) writeLocalStorage(CONSENT, 'essential');
+    writeLocalStorage(PAID_ADS_PREFERENCE, 'denied');
+    writeLocalStorage(RETRY, '1');
+    window.dispatchEvent(new Event('nm-cookie-preferences-changed'));
+  }
+
+  const touch = ads ? paidTouchFromSearch(window.location.search) : undefined;
   const response = await save({ type: 'preferences', analytics, ads, touch });
-  if (!response.ok) throw new Error('Preferência indisponível');
-  writeLocalStorage('nm-cookie-consent', analytics ? 'all' : 'essential');
-  writeLocalStorage(PAID_ADS_PREFERENCE, analytics && ads ? 'granted' : 'denied');
-  if (analytics) window.dispatchEvent(new Event('consentGranted'));
+  if (response.status !== 204 || readLocalStorage(REVISION) !== revision) {
+    throw new Error('Preferência indisponível');
+  }
+  removeLocalStorage(RETRY);
+  if (!analytics) return;
+  writeLocalStorage(PAID_ADS_PREFERENCE, ads ? 'granted' : 'denied');
+  writeLocalStorage(CONSENT, 'all');
+  window.dispatchEvent(new Event('consentGranted'));
   window.dispatchEvent(new Event('nm-cookie-preferences-changed'));
 }
 
@@ -38,13 +66,16 @@ function readGaField(field: 'client_id' | 'session_id'): Promise<unknown> {
 }
 
 async function observe() {
-  if (readLocalStorage('nm-cookie-consent') !== 'all') return;
-  const ads = readLocalStorage(PAID_ADS_PREFERENCE) === 'granted';
+  const revision = readLocalStorage(REVISION);
+  const current = () => readLocalStorage(CONSENT) === 'all' && !needsPreferenceRetry()
+    && readLocalStorage(REVISION) === revision;
+  if (!current()) return;
+  const ads = hasAdsConsent();
   const touch = ads ? paidTouchFromSearch(window.location.search) : undefined;
   // Guardar o clique assim que a página carrega, antes de esperar o SDK do GA.
-  const response = await save({ type: 'observe', touch });
-  if (response.status === 428 && readLocalStorage('nm-cookie-consent') === 'all') {
-    await save({
+  let response = await save({ type: 'observe', touch });
+  if (response.status === 428 && current()) {
+    response = await save({
       type: 'preferences',
       analytics: true,
       ads: readLocalStorage(PAID_ADS_PREFERENCE) === 'granted',
@@ -52,8 +83,9 @@ async function observe() {
     });
   }
 
+  if (response.status !== 204 || !current()) return;
   const [clientId, sessionId] = await Promise.all([readGaField('client_id'), readGaField('session_id')]);
-  if (readLocalStorage('nm-cookie-consent') !== 'all') return;
+  if (!current()) return;
   if (typeof clientId !== 'string' || !gaClientIdPattern.test(clientId)) return;
   const numericSessionId = Number(sessionId);
   await save({ type: 'observe', ga: {

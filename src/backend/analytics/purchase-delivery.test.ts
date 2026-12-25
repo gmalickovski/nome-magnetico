@@ -139,6 +139,13 @@ describe('purchase-delivery · DEV-356', () => {
     assert.equal(gaCalls[0].adsConsent, true);
   });
 
+  it('sem identidade do SDK mantém apenas o destino GA4 elegível', async () => {
+    await enqueuePurchase('cs_test_no_sdk', 'fixture-checkout', new Date(), { ...purchase, distinctId: undefined });
+    assert.deepEqual(await drainPurchaseDeliveries('cs_test_no_sdk'), { sent: 1, skipped: 1, retry: 0, failed: 0 });
+    assert.equal(posthogCalls.length, 0);
+    assert.equal(gaCalls.length, 1);
+  });
+
   it('PostHog sem chave no ambiente fica skipped, sem tentativas nem falha', async () => {
     posthogConfigured = false;
     await enqueuePurchase('cs_test_sem_chave', 'fixture-checkout', new Date(), purchase);

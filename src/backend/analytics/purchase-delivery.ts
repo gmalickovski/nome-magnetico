@@ -7,7 +7,7 @@ import { sendGa4Purchase } from './ga4-mp';
 import { deliverServerEvent, posthogEventUuid, posthogServerConfigured } from './posthog-server';
 
 const purchaseSchema = z.object({
-  distinctId: z.string().regex(/^[a-zA-Z0-9_-]{1,200}$/),
+  distinctId: z.string().regex(/^[a-zA-Z0-9_-]{1,200}$/).optional(),
   amountCents: z.number().int().positive(),
   currency: z.string().regex(/^[A-Z]{3}$/),
   product: z.enum(PRODUCT_TYPES),
@@ -62,7 +62,7 @@ async function deliver(row: QueuedPurchase): Promise<Outcome> {
   const plan = PRODUCT_LABELS[purchase.product];
   if (row.destination === 'posthog') {
     // Sem chave no ambiente (ex.: TESTE) o destino fica desligado, como no GA4: não é falha.
-    if (!posthogServerConfigured()) return 'skipped';
+    if (!purchase.distinctId || !posthogServerConfigured()) return 'skipped';
     // Sem contexto o consentimento do checkout foi revogado ou trocado, ou o snapshot expirou.
     if (!context) return 'skipped';
     const sent = await deliverServerEvent({

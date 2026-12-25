@@ -1,0 +1,26 @@
+# DEV-383 · Revogação e medição do funil atual
+
+Candidato isolado sobre v1.58.21. O 503 em fixture reproduz a manutenção indevida de uma permissão local. A causa da redução de eventos desde 11/12 continua em investigação. Pedir à Infra somente contagens de status e latência de POST /api/analytics/paid-preferences por release, sem IP nem corpo.
+
+## Contrato
+
+- O navegador restringe permissões antes do POST. Só amplia com 204 para a escolha mais recente. Se a revogação falhar, o aviso permite nova tentativa manual, inclusive após recarga. Não há polling. Um 503 não comprova remoção no servidor. Um pedido já em voo ou uma compra anterior pode ter sido processado. O dispositivo precisa de armazenamento local funcional para persistir a decisão.
+- O cookie HttpOnly pode continuar presente. A leitura de campanha exige analytics e anúncios no pedido atual e identidade PostHog elegível. O checkout só tenta criar snapshot pago com ambas as permissões e fora da renovação. Sem snapshot, o caminho direto do GA4 exige opt-in e cookie válido, com anúncios negados. Sessões antigas sem confirmação explícita ficam sem esse envio. O caminho direto reflete o aceite do checkout e não consulta revogações posteriores.
+- A oferta é deduplicada por provedor na página. O submit PostHog usa o UUID derivado do lead no servidor e o ID consentido do SDK. A ausência desse ID suprime apenas o destino PostHog. O PDF e a notificação transacional continuam independentes.
+- Em stripe-webhook.ts preservar a metadata ga_analytics_consent, a exclusão mútua com paid_attribution_ref e a leitura de ph_distinct_id apenas com ph_analytics_consent. Na fila, distinctId é opcional para permitir GA4 sem usar a conta como identidade PostHog. A fila existente só entrega PostHog e GA4. Meta CAPI e importação Google Ads precisam de evidência separada.
+- Para futura composição com #309 e #382, reaplicar apenas essas decisões no bloco de medição após pagamento confirmado e na montagem da fila. Conservar no teste compartilhado os cenários de cartão, Pix pendente, Pix tardio, reentrega e ausência de opt-in ou SDK. Não alterar idempotência da liberação, reembolsos ou emissão Brevo. Reconciliar a guarda de campanha de teste-bloqueio.ts com o insert do #382, que já incorpora #248. Sem novos campos persistidos, DDL ou reenvio de eventos.
+
+## Pix confirmado depois da revogação
+
+Quando existe `paid_attribution_ref`, a função existente `nm_paid_delivery_context` cruza o checkout e o visitante, exige analytics ativo e a mesma versão de consentimento. O webhook consulta esse contexto antes dos eventos legados, inclusive `payment_confirmed`. Contexto ausente, erro ou flag desativada bloqueiam esse envio. Com referência nunca há desvio para a compra direta. A fila verifica novamente no momento de entregar a PostHog e GA4. Acesso e notificação transacional continuam independentes. A fixture de Pix pendente, confirmação tardia e reentrega valida permissões ativas, revogadas e atribuição desligada.
+
+Sem referência, inclusive na renovação nativa, a metadata atesta apenas a escolha original. Não existe vínculo comprovado para consultar uma revogação posterior usando só o ID analítico. Uma recusa que ficou local após 503 também não pode ser observada pelo webhook. Proposta para revisão separada: reutilizar o vínculo de checkout e a versão de consentimento já existentes também em renovações e analytics sem anúncios, mantendo a exclusão de campanha nesses fluxos. Não criar vínculos por e-mail, conta ou identificação presumida. Não reivindicar revogação retroativa enquanto essa cobertura faltar.
+
+## Homologação e aceite
+
+1. Em ambiente isolado, interceptar todos os destinos e substituir banco e notificações por fixtures. Abrir /analise-gratuita com 390 e 1440 px, tentar aceite com 429 e 503, confirmar com 204. Revogar por /privacidade com falha, voltar ao formulário, repetir a escolha com 204. Conferir opt-out imediato, ausência de identificadores após recusa, um submit por lead consentido e um PDF transacional para cada pedido válido.
+2. Para DEV-479 usar dias fechados e host de entrada. Comparar a mesma página, canal, filtros e fuso. Registrar a data de eventual mudança de America/Rio_Branco para America/Sao_Paulo no GA4. Search Console permanece em Pacific Time. Cliques e sessões não são denominadores intercambiáveis.
+3. Para DEV-360 validar futuramente em destinos de TESTE autorizados a mesma referência de compra, um begin_checkout e um purchase por destino elegível. Não reproduzir compras reais.
+4. Após eventual publicação, medir 2–3 dias fechados em America/Sao_Paulo no mesmo host, excluindo testes e contas internas. Deduplicar por lead e UUID. Registrar total operacional, consentidos sem identidade, elegíveis com identidade e submits únicos correspondentes. Exigir menos de 10% de divergência por envio elegível consentido, registrando faltantes e duplicatas separadamente. Denominador zero ou consentimento não demonstrável deixa o gate aberto. A conciliação depende do contexto persistido do lead previsto no #382. Não presumir consentimento por ausência de dados.
+
+Rollback por reversão do commit isolado, sem SQL. A reversão integral reintroduz a falha de revogação. Se o problema estiver na atribuição de compra, preservar a correção local e reverter somente o trecho de compra.

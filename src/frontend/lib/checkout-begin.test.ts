@@ -8,6 +8,7 @@ it('emite begin_checkout uma vez após confirmar o preço e criar a sessão Stri
   const fixture = mock.module('./analytics', {
     namedExports: {
       captureBeginCheckout: (...args: unknown[]) => events.push(args),
+      hasAnalyticsConsent: () => true,
       getPostHogDistinctId: () => 'visitor',
       getPostHogSessionId: () => id,
       getFunnelCaminho: () => 'bebe',
@@ -25,6 +26,7 @@ it('emite begin_checkout uma vez após confirmar o preço e criar a sessão Stri
     const { postCreateCheckoutWithPriceConfirm } = await import('./checkout-api');
     assert.equal((await postCreateCheckoutWithPriceConfirm({ product_type: 'nome_social' }, String)).ok, true);
     assert.equal(requests.length, 2);
+    assert.equal(requests[1].analytics_consent, true);
     assert.equal(requests[1].ph_session_id, id);
     assert.equal(requests[1].ph_distinct_id, 'visitor');
     assert.equal(requests[1].ph_analytics_consent, true);

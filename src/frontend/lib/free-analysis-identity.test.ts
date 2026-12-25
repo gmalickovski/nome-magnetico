@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { it } from 'node:test';
+import { it, mock } from 'node:test';
 
 function storage(seed?: Record<string, string>) {
   const entries = new Map(Object.entries(seed ?? {}));
@@ -50,7 +50,36 @@ it('mantém o submit anônimo vinculado ao identificar a conta e evita o envio d
     assert.equal(getPostHogDistinctId(), undefined);
     track('analise_gratis_submit', properties);
     assert.equal(posthogCalls.length, 3);
+    assert.equal(gaCalls.length, 2);
   } finally {
     Reflect.deleteProperty(globalThis, 'window');
+  }
+});
+
+it('checkout JSON não espera SDK; envia identidade real somente quando SDK já responde e há consentimento', async () => {
+  const requests: Array<Record<string, unknown>> = [];
+  let consent = 'all';
+  const storage = { getItem: () => consent };
+  const fakeWindow = { localStorage: storage };
+  const fixture = mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    requests.push(JSON.parse(String(init.body)));
+    return Response.json({ url: 'https://example.test/checkout', final_cents: 9700 });
+  });
+  Reflect.set(globalThis, 'window', fakeWindow);
+  Reflect.set(globalThis, 'localStorage', storage);
+  Reflect.set(globalThis, 'document', { documentElement: { dataset: {} } });
+  try {
+    const { postCreateCheckout } = await import('./checkout-api');
+    const purchase = () => postCreateCheckout({ product_type: 'nome_social' });
+    assert.equal((await purchase()).ok, true);
+    Reflect.set(fakeWindow, 'posthog', { get_distinct_id: () => 'sdk-visitor' });
+    assert.equal((await purchase()).ok, true);
+    consent = 'essential';
+    assert.equal((await purchase()).ok, true);
+    assert.deepEqual(requests.map(({ ph_distinct_id, ph_analytics_consent }) => [ph_distinct_id, ph_analytics_consent]),
+      [[undefined, undefined], ['sdk-visitor', true], [undefined, undefined]]);
+  } finally {
+    fixture.mock.restore();
+    for (const key of ['window', 'localStorage', 'document']) Reflect.deleteProperty(globalThis, key);
   }
 });
