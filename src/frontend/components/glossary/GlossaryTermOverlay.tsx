@@ -181,7 +181,8 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
     document.addEventListener('mouseout', handleMouseOut);
     document.addEventListener('focusin', handleFocusIn);
     document.addEventListener('focusout', handleFocusOut);
-    document.addEventListener('click', handleClick);
+    // Intercept mobile glossary links before Astro ClientRouter handles the bubbling click.
+    document.addEventListener('click', handleClick, true);
     document.addEventListener('keydown', handleKeyDown);
     window.addEventListener('scroll', handleScroll, { passive: true });
 
@@ -192,7 +193,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
       document.removeEventListener('mouseout', handleMouseOut);
       document.removeEventListener('focusin', handleFocusIn);
       document.removeEventListener('focusout', handleFocusOut);
-      document.removeEventListener('click', handleClick);
+      document.removeEventListener('click', handleClick, true);
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('scroll', handleScroll);
     };
