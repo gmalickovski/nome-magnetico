@@ -28,3 +28,13 @@ Confira o histórico das migrations e os pré-requisitos no roteiro de reconcili
 6. Simule falha assíncrona após o integral e confira o estado financeiro corrente. A compra ainda vigente recupera acesso. Expiração, substituição e bloqueio independente continuam valendo. Confira um aviso corretivo no sink e repita a entrega do evento antigo e do atual.
 
 O procedimento local e o rollback estão no [roteiro de reconciliação](../snippets/dev476-reconciliation/README.md). O sink local grava o recibo de entrega na mesma transação. Para validar transporte externo, confira o recibo do destino usando a mesma chave de idempotência.
+
+## DEV-496 · prova isolada de reentrega automática
+
+Esta prova é separada do ensaio de e-mail acima. Manter transporte externo e n8n desligados. Nenhuma etapa de infraestrutura faz parte da execução local.
+
+1. Infra deve confirmar janela contínua de HTTPS exclusivo de Sandbox em `/api/stripe-webhook`, TLS válido, verificação da assinatura sobre corpo bruto, segredo próprio, teste de isolamento e capacidade de remover o destino. Usar conta dedicada, eventos do item 1, apenas `livemode=false`, app no SHA escolhido e TESTE autorizado. Não reutilizar destino live desativado ou rota de diagnóstico.
+2. Confirmar catálogo e ACL no gateway hospedado, fixture exclusiva e registro sem payload, e-mail, credenciais ou dados pessoais. Preparar falha única restrita à fixture, depois da autenticação e antes de persistir o integral. Não introduzir chave de falha acessível em produção.
+3. Com uma compra sintética vinculada, entregar o parcial normalmente. Exigir 2xx, acesso válido e zero avisos. Completar o integral cumulativo. Na primeira tentativa do evento alvo, exigir 503, nenhuma transição e nenhum aviso. Identificar separadamente eventos irmãos do mesmo reembolso para que não sejam confundidos com o retry.
+4. Aguardar nova entrega automática do mesmo ID pelo provedor, sem reenvio manual. Exigir 2xx, uma única transição e um único aviso lógico, sem envio. Guardar SHA, horários, ID sintético e contagens antes e depois. Sem retry observado ou se outro evento liquidar antes, não declarar aceite.
+5. Infra remove o destino temporário e o mecanismo de falha, confere a fila e limpa apenas os registros sintéticos autorizados. Replay manual da DEV-459 e perda da resposta pós-commit em PostgreSQL local são evidências diferentes.
