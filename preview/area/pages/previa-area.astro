@@ -1,0 +1,142 @@
+---
+import AppMobileDock from '../../../src/frontend/components/app/AppMobileDock';
+import AppShellSidebar from '../../../src/frontend/components/app/AppShellSidebar.astro';
+import '../../../src/styles/global.css';
+import brand from '../../../docs/assets/logos-produtos/nome-magnetico-dourado.svg?url';
+import ciclo from '../../../docs/assets/logos-produtos/meu-ciclo.svg?url';
+import harmonizacao from '../../../docs/assets/logos-produtos/harmonizacao.svg?url';
+import mapa from '../../../docs/assets/logos-produtos/mapa.svg?url';
+import essencia from '../../../docs/assets/logos-produtos/analise-da-essencia.svg?url';
+import { preview, type Product } from '../model';
+
+export const prerender = false;
+const state = await preview(Astro.url.searchParams);
+if (!state) return new Response('Página indisponível', { status: 404 });
+const { screen, nav, href, product, personal, cards, featureEssencia, library, scenario, discovery } = state;
+const info = {
+  ciclo: { logo: ciclo, name: 'Meu Ciclo', color: '#CEAAFF',
+    empty: 'Ainda não há uma leitura para hoje.', intro: 'Acompanhe seus ciclos pessoais no dia a dia.' },
+  harmonizacao: { logo: harmonizacao, name: 'Harmonização Magnética', color: '#F2CA50',
+    empty: 'Você ainda não escolheu um nome para usar.', intro: 'Explore seu nome atual, um nome artístico ou o nome do bebê.' },
+  mapa: { logo: mapa, name: 'Mapa Magnético', color: '#F2CA50',
+    empty: 'Sua leitura ainda não tem capítulos publicados.', intro: 'Conheça a leitura do seu nome e da sua data de nascimento.' },
+  essencia: { logo: essencia, name: 'Análise da Essência', color: '#FF907E',
+    empty: 'Ainda não há um resultado salvo.', intro: 'Descubra o que o seu nome de nascimento revela sobre você.' },
+};
+const status = (id: Product) => {
+  if (id === 'essencia') return 'Gratuita';
+  if (personal.includes(id)) return 'Ativo';
+  if (id === 'harmonizacao' && scenario === 'expirado') return 'Expirado';
+  if (id === 'ciclo' && scenario === 'cancelado') return 'Cancelado';
+  return id === 'harmonizacao' ? 'Conhecer' : 'Em breve';
+};
+const documents: Record<string, string> = { capitulo: 'Capítulos do Mapa', historico: 'Histórico da Harmonização' };
+const titles: Record<string, string> = {
+  inicio: 'Minha área', conta: 'Conta', analises: 'Minhas análises', glossario: 'Glossário', suporte: 'Suporte', ...documents,
+};
+const title = product ? info[product].name : titles[screen];
+const isHome = screen === 'inicio';
+const button = 'inline-flex min-h-11 items-center gap-3 rounded-full px-5 text-sm font-bold text-[#F2CA50] bg-[#F2CA50]/10 hover:bg-[#F2CA50]/20';
+---
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="icon" href="/favicon.png" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta http-equiv="Content-Security-Policy" content="style-src 'self' 'unsafe-inline'; font-src 'self' data:" />
+    <title>{title} · Prévia local</title>
+  </head>
+  <body class="nm-app-shell--with-mobile-dock min-h-screen !bg-[#121212] text-[#F4F1EA] lg:pl-20">
+    <AppShellSidebar id="sidebar" ariaLabel="Navegação principal" items={nav} iconSet="app" />
+    <header class="sticky top-0 z-40 grid grid-cols-[1fr_auto_1fr] items-center border-b border-white/10 bg-[#121212]/95 px-4 pt-[env(safe-area-inset-top)] backdrop-blur-md md:px-10">
+      <span class="text-xs font-bold uppercase tracking-widest text-[#BDB9B2]">Prévia</span>
+      <a href={href('inicio')} aria-label="Nome Magnético · Início" class="flex h-16 items-center rounded-2xl md:h-20">
+        <img src={brand} alt="" class="w-36 md:w-44" />
+      </a>
+      <a href={href('conta')} class="flex min-h-11 items-center gap-2 justify-self-end rounded-full px-2 text-sm">
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#f2ca50" stroke-width="1.6">
+          <circle cx="12" cy="7" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>
+        </svg>Conta
+      </a>
+    </header>
+    <main class="mx-auto max-w-6xl px-5 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-7 md:px-10 md:pt-12">
+      {!isHome && <a href={href('inicio')} class="mb-4 inline-flex min-h-11 items-center rounded-full text-sm font-bold text-[#F2CA50]">← Voltar para Minha área</a>}
+      {product && <img src={info[product].logo} class="mb-4 w-20" alt="" />}
+      <h1 class="text-3xl font-bold tracking-tight md:text-4xl">{title}</h1>
+      {isHome ? (
+        <>
+          <p class="mt-2 text-sm leading-6 text-[#C7C4BF] md:text-base">
+            {featureEssencia ? 'Comece pela análise gratuita do seu nome.' : 'Escolha uma leitura para continuar.'}
+          </p>
+          <div class:list={['mt-6 grid gap-4 md:mt-8 md:grid-cols-2', (featureEssencia || personal.length === 3) && 'lg:grid-cols-3']}>
+            {cards.map(id => {
+              const item = info[id];
+              const active = status(id) === 'Ativo';
+              const free = id === 'essencia';
+              const hero = free && featureEssencia;
+              const wide = (free && personal.length !== 2) || (active && personal.length === 1);
+              return (
+                <a href={href(id)} data-product={id} style={'--accent:' + item.color}
+                  class:list={['group relative flex flex-col overflow-hidden rounded-3xl border bg-[#1C1C1C] p-5 hover:border-[var(--accent)] md:p-6',
+                    wide && 'lg:col-span-full lg:flex-row lg:items-center lg:gap-7',
+                    hero || active ? 'border-white/15' : 'border-white/10',
+                    !wide && 'lg:min-h-[290px]']}>
+                  <div aria-hidden="true" class:list={['pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top_left,var(--accent),transparent_67%)]', hero ? 'opacity-[0.20]' : 'opacity-[0.09]']}></div>
+                  <div class:list={['relative -mt-2 flex items-center justify-between', wide && 'lg:shrink-0']}>
+                    <img src={item.logo} alt="" class:list={[hero ? '-ml-6 w-24 lg:w-32' : '-ml-5 w-20 md:w-24']} />
+                    <span class:list={['rounded-full bg-black/25 px-3 py-1 text-xs font-bold text-[var(--accent)]', wide && 'lg:hidden']}>{status(id)}</span>
+                  </div>
+                  <div class:list={['relative mt-1 flex-1', wide && 'lg:mt-0']}>
+                    {wide && <span class="mb-2 hidden text-xs font-bold uppercase tracking-widest text-[var(--accent)] lg:block">{status(id)}</span>}
+                    <h2 class:list={['font-bold leading-snug', hero ? 'text-2xl lg:text-3xl' : 'text-xl']}>{item.name}</h2>
+                    <p class="mt-2 max-w-md text-sm leading-6 text-[#D0CDCA]">{active || (free && !hero) ? item.empty : item.intro}</p>
+                  </div>
+                  <span class:list={['relative flex items-center gap-3 pt-4 text-sm font-bold text-[var(--accent)]', wide && 'lg:pt-0']}>
+                    {hero ? 'Conhecer a análise' : active || free ? 'Abrir' : 'Conhecer'}
+                    <span aria-hidden="true" class="text-xl">→</span>
+                  </span>
+                </a>
+              );
+            })}
+          </div>
+          <a href={href('analises')} class={button + ' mt-6'}>Minhas análises <span aria-hidden="true">→</span></a>
+        </>
+      ) : (
+        <section class="mt-6 max-w-2xl space-y-4 rounded-3xl border border-white/10 bg-[#1C1C1C] p-6">
+          {product ? (
+            <>
+              <strong class="text-sm" style={'color:' + info[product].color}>{status(product)}</strong>
+              <p>{discovery ? info[product].intro : info[product].empty}</p>
+              {discovery && product === 'ciclo' && <p>Novos acessos em breve.</p>}
+              {(!discovery || scenario === 'expirado') && <a class={button} href={href('analises')}>Minhas análises</a>}
+            </>
+          ) : screen === 'analises' ? (
+            <>
+              <h2 class="text-xl font-bold">Biblioteca</h2>
+              {library.length ? library.map(id => <a class={button} href={href(id)}>{documents[id]} →</a>) : <p>Nenhuma leitura salva nesta prévia.</p>}
+            </>
+          ) : documents[screen] ? (
+            <p>Esta prévia não contém leituras ou arquivos para baixar.</p>
+          ) : screen === 'conta' ? (
+            <><p>Configurações da conta indisponíveis nesta prévia.</p>
+              <div class="flex flex-wrap gap-3">{nav.slice(2).map(link => <a class={button} href={link.href}>{link.label}</a>)}</div></>
+          ) : <p>O conteúdo desta seção não faz parte da prévia.</p>}
+        </section>
+      )}
+    </main>
+    <AppMobileDock client:only="react" pathname={Astro.url.pathname} items={nav} showAnalisesNav={true} />
+  </body>
+</html>
+<style is:global>
+  @font-face { font-family: Inter; src: url('/fonts/Inter-Regular.woff'); }
+  @font-face { font-family: Inter; font-weight: 700; src: url('/fonts/Inter-Bold.woff'); }
+  @font-face { font-family: Cinzel; font-weight: 700; src: url('/fonts/Cinzel-Bold.ttf'); }
+  html { scroll-padding-block: 6rem calc(7rem + env(safe-area-inset-bottom)); }
+  :focus-visible { outline: 2px solid #f2ca50; outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+</style>
