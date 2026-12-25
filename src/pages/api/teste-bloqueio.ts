@@ -15,6 +15,7 @@ import { runFreeAnalysisPreflight } from '../../backend/public-free-analysis/pre
 import { signDownloadPdfPath } from '../../backend/security/signedDownloadUrl';
 import {
   buildDefaultFreeAnalysisMarketingUrls,
+  buildPublicFreeAnalysisMarketingRecord,
   fireFreeAnalysisMarketingEvent,
   resolvePublicFreeAnalysisMarketingConsent,
 } from '../../backend/marketing/free-analysis-completed';
@@ -53,6 +54,11 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   } = preflight;
   // Capturar o aceite recebido do formulário antes de qualquer processamento assíncrono.
   const marketingConsent = resolvePublicFreeAnalysisMarketingConsent(opt_in, acceptedAt);
+  const marketingRecord = buildPublicFreeAnalysisMarketingRecord(marketingConsent, {
+    utm_source,
+    utm_medium,
+    utm_campaign,
+  });
 
   try {
     const { data: lead, error: insertError } = await supabase
@@ -62,6 +68,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         nome_completo: nome_completo.trim(),
         data_nascimento: toDbDate(data_nascimento),
         status: 'pending',
+        ...marketingRecord,
       })
       .select()
       .single();

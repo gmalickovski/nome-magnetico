@@ -29,6 +29,7 @@ let chargebackStoreFailure: 'claim' | 'mark' | null = null;
 const couponChanges: string[][] = [];
 const refundLookupCalls: string[] = [];
 const refundWrites: unknown[][] = [];
+let accessDeliveryOk = true;
 const accessEventCalls: string[] = [];
 let reservationDbUnavailable = false;
 let conversionDbUnavailable = false;
@@ -144,7 +145,7 @@ mock.module('../../backend/notifications/notify', {
       notifyCalls.push({ event, payload });
       return notifyOk;
     },
-    publishAccessAttributes: async ({event}: {event: string}) => { accessEventCalls.push(event); return true; },
+    publishAccessAttributes: async ({event}: {event: string}) => { accessEventCalls.push(event); return accessDeliveryOk; },
   },
 });
 
@@ -282,6 +283,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     couponChanges.length = 0;
     refundLookupCalls.length = 0;
     refundWrites.length = 0;
+    accessDeliveryOk = true;
     accessEventCalls.length = 0;
     reservationDbUnavailable = false;
     conversionDbUnavailable = false;
@@ -584,9 +586,24 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     assert.deepEqual(chatChoiceWrites.map((write) => write.stripe_session_id), ['cs_test_dev459']);
     assert.deepEqual(emailConfirmationCalls, [fixtureUserId]);
     assert.equal(notifyCalls.length, 0);
+    assert.deepEqual(accessEventCalls, []);
     assert.equal(couponChanges.length, 0);
     assert.equal(posthogCalls.length, 0);
     assert.equal(createCheckoutCalls.length, 0);
+  });
+
+  it('DEV-388: falha de marketing após liberar acesso não duplica efeitos nem é reparada pelo replay', async () => {
+    constructedEvent = fulfillmentEvent('checkout.session.completed');
+    accessDeliveryOk = false;
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.deepEqual(accessEventCalls, ['marketing.payment_confirmed']);
+
+    accessDeliveryOk = true;
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.deepEqual(accessEventCalls, ['marketing.payment_confirmed']);
+    assert.equal(notifyCalls.filter(call => call.event === 'payment.confirmed').length, 1);
   });
 
   it('DEV-459: Pix pendente não tenta gravar acesso', async () => {

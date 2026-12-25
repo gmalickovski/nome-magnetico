@@ -55,6 +55,8 @@ const { POST } = await import('./teste-bloqueio');
 
 it('aceite público conserva o instante da requisição apesar de PDF demorado; recusa não bloqueia transacional', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: receiptAt });
+  const utms = { utm_source: 'teste', utm_medium: 'email', utm_campaign: 'virada' };
+  const proof = '2026-12-23T02:59:00.000Z';
   for (const opt_in of [true, false, undefined]) {
     inserted = [];
     sent = [];
@@ -63,12 +65,18 @@ it('aceite público conserva o instante da requisição apesar de PDF demorado; 
     const completed = new Promise<void>(resolve => { finishLead = resolve; });
     const request = new Request('https://fixture.test/api/teste-bloqueio', {
       method: 'POST', headers: { origin: 'https://fixture.test', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ nome_completo: 'Pessoa Teste', data_nascimento: '01/01/1990', email: ' Fixture+Lead@Example.TEST ', opt_in }),
+      body: JSON.stringify({ nome_completo: 'Pessoa Teste', data_nascimento: '01/01/1990', email: ' Fixture+Teste@Example.TEST ', opt_in, ...utms }),
     });
     const response = await POST({ request, clientAddress: '127.0.0.1' } as never);
     assert.equal(response.status, 200);
     assert.equal(inserted.length, 1);
     assert.equal(inserted[0].email, 'fixture@example.test');
+    const row = inserted[0];
+    assert.equal(row.opt_in, opt_in === true);
+    assert.equal(row.opt_in_data, opt_in === true ? proof : null);
+    assert.equal(row.opt_in_origem, 'analise_gratuita_publica');
+    assert.equal(row.opt_in_versao, 'analise-gratuita-email-v1');
+    for (const [key, value] of Object.entries(utms)) assert.equal(row[key], value);
     for (let i = 0; i < 10 && !finishPdf; i++) await Promise.resolve();
     const release = finishPdf as (() => void) | undefined;
     assert.ok(release, 'deve chegar ao render do PDF antes da mudança do relógio');
@@ -80,10 +88,14 @@ it('aceite público conserva o instante da requisição apesar de PDF demorado; 
     assert.equal(marketing.length, opt_in === true ? 1 : 0);
     if (opt_in === true) {
       const data = marketing[0].payload;
-      assert.equal(data.email, 'fixture+lead@example.test');
+      assert.equal(data.email, 'fixture+teste@example.test');
+      assert.equal(data.analise_id, 'fixture-lead');
+      assert.notEqual(data.email, row.email);
       assert.equal(data.opt_in, true);
       assert.equal(data.origem, 'analise_gratis');
-      assert.equal(data.opt_in_data, new Date(receiptAt).toISOString());
+      assert.equal(data.opt_in_data, proof);
+      assert.equal(data.opt_in_data, row.opt_in_data);
+      for (const key of Object.keys(utms)) assert.equal(data[key], row[key]);
       assert.notEqual(data.opt_in_data, new Date(afterPdf).toISOString());
       assert.equal(data.analise_data, '2026-12-23');
     }
