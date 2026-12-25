@@ -65,6 +65,7 @@ export const POST: APIRoute = async ({ request }) => {
     const { data: activeSub, error: subErr } = await supabase
       .from('subscriptions')
       .select('id, product_type, ends_at, refunded_at')
+      .not('refund_blocked', 'is', true)
       .eq('user_id', userId)
       .gt('ends_at', nowIso)
       .is('refunded_at', null)

@@ -37,9 +37,9 @@ export async function loadDashboard(period: string | null, now = new Date()) {
       .eq('status', 'complete').gte('completed_at', start).lte('completed_at', end)),
     readCount(supabase.from('profiles').select('id', options).gte('created_at', start).lte('created_at', end)),
     readCount(supabase.from('subscriptions').select('id', options)
-      .is('refunded_at', null).lte('starts_at', end).gt('ends_at', end)),
+      .is('refunded_at', null).not('refund_blocked', 'is', true).lte('starts_at', end).gt('ends_at', end)),
     readCount(supabase.from('subscriptions').select('id', options)
-      .is('refunded_at', null).lte('starts_at', end).gt('ends_at', end).gt('amount_paid', 0)
+      .is('refunded_at', null).not('refund_blocked', 'is', true).lte('starts_at', end).gt('ends_at', end).gt('amount_paid', 0)
       // Provedor e sessão podem faltar nas compras legadas com valor pago registrado.
       .or('payment_provider.is.null,payment_provider.neq.test')
       .or('stripe_session_id.is.null,stripe_session_id.not.like.trial\\_*')),

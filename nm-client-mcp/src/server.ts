@@ -1,3 +1,4 @@
+import { withClientQuota } from './auth/tokens.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { getCurrentClientPrincipal } from './context.js';
 import { ClientRateLimiter } from './auth/rate-limiter.js';
@@ -41,7 +42,9 @@ export function createClientMcpServer({
       }
 
       try {
-        const result = await executeConsultarScore(params, principal.userId, appClient);
+        const result = await withClientQuota(principal, () =>
+          executeConsultarScore(params, principal.userId, appClient),
+        );
         await recordClientAudit({
           tokenHash: principal.tokenHash,
           tool: 'consultar_score_comprador',
@@ -88,7 +91,9 @@ export function createClientMcpServer({
       }
 
       try {
-        const result = await executeGerarAnalise(params, principal.userId, appClient);
+        const result = await withClientQuota(principal, () =>
+          executeGerarAnalise(params, principal.userId, appClient),
+        );
         await recordClientAudit({
           tokenHash: principal.tokenHash,
           tool: 'gerar_analise_social',
@@ -135,7 +140,9 @@ export function createClientMcpServer({
       }
 
       try {
-        const result = await executeExplicarScore(params, principal.userId, appClient);
+        const result = await withClientQuota(principal, () =>
+          executeExplicarScore(params, principal.userId, appClient),
+        );
         await recordClientAudit({
           tokenHash: principal.tokenHash,
           tool: 'explicar_score',

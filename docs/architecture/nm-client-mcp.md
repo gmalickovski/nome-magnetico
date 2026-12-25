@@ -33,8 +33,8 @@ Agente de Suporte / Integração Parceiro
 1. **Porta e Processo Independentes:** O `nm-client-mcp` escuta estritamente em `127.0.0.1:8766` (o MCP administrativo `nm-mcp` opera em `127.0.0.1:8765`).
 2. **Zero Ferramentas Administrativas:** O cliente MCP não possui acesso nem carrega qualquer ferramenta de gestão interna (sem Stripe, sem lista de leads, sem reprocessamento de lote, sem cupons).
 3. **Sem Acesso Direto de Escrita no Banco:** Toda alteração de estado e consulta é intermediada por RPC seguro no Postgres (`client_mcp.verify_client_access`) e endpoints Astro internos autenticados por HMAC-SHA256 (`/api/internal/client-mcp/*`).
-4. **Validação de Assinatura Ativa:** Nenhuma consulta ou geração é realizada para usuários sem compra válida (`ends_at > now()` e `refunded_at IS NULL`).
-5. **Cota Atômica por Compra:** Cada token possui limite de utilizações debitado atomicamente na transação da RPC. Quando a cota se esgota, retorna HTTP 429 (`QuotaExceeded`).
+4. **Validação de Assinatura Ativa:** Nenhuma consulta ou geração é realizada para usuários sem compra válida (`ends_at > now()`, `refunded_at IS NULL` e `refund_blocked IS NOT TRUE`).
+5. **Cota Atômica por Compra:** Cada token possui limite de utilizações debitado atomicamente na transação da RPC. Com saldo esgotado, uma nova conexão SSE recebe HTTP 429. Em sessão aberta, a ferramenta devolve erro de cota pelo canal MCP.
 
 ---
 
@@ -73,9 +73,22 @@ A infraestrutura no Supabase utiliza o schema isolado `client_mcp` com a role re
 ### Função RPC `client_mcp.verify_client_access`
 Executa em nível transacional no banco:
 - Valida o hash do token.
-- Verifica se a assinatura vinculada ainda é válida (`ends_at > now()` e `refunded_at IS NULL`).
+- Verifica se a assinatura vinculada ainda é válida (`ends_at > now()`, `refunded_at IS NULL` e `refund_blocked IS NOT TRUE`).
 - Confirma se a cota não foi excedida (`used_count + p_cost <= quota_limit`).
-- Incrementa atomicamente `used_count` e registra na auditoria.
+- Serializa por token e incrementa atomicamente `used_count`. A auditoria é uma operação separada do servidor MCP.
+
+### DEV-478 · Unidade de consumo e teste HTTP
+
+A conexão SSE, a reconexão e a inicialização do protocolo consultam a autorização sem consumir saldo. Cada uma das três ferramentas exige uma unidade por resultado autorizado. Após validação dos parâmetros e limite de frequência, o servidor consulta o saldo com custo zero, executa a leitura ou cálculo local e exige novo sucesso da RPC com custo um antes de liberar a resposta. Valida identidade e vínculo da sessão nas duas etapas. O saldo do token não é reiniciado por reembolso ou restauração.
+
+Duas leituras simultâneas podem calcular em paralelo. Só uma pode liberar resultado com a última unidade. Este modelo exige operações internas sem efeitos colaterais nem custos externos. Uma futura integração paga ou com escrita exigirá reserva durável antes da execução. O contrato não tem chave idempotente por chamada. Uma nova invocação válida pode consumir outra unidade. Se a conexão cair depois do commit, o débito pode persistir sem entrega ao cliente. Não repetir automaticamente diante de resultado incerto.
+
+Para reproduzir em ambiente descartável, usar PostgreSQL com as tabelas sintéticas, migration 046 e revisões de DEV-476/478 na ordem do [roteiro](../snippets/dev476-reconciliation/README.md). Servir o PostgREST somente em loopback, com papel restrito do bot para o serviço e acesso separado do app à base fictícia. A API hospedada de TESTE retornou PGRST106 para o esquema privado. Não expor o esquema privado na API pública nem conceder a função a anon. Antes de homologar no ambiente hospedado é necessário um caminho privado aprovado para o papel do bot, incluindo auditoria.
+
+1. Abrir duas conexões `GET /sse` e inicializar o MCP em cada endpoint recebido. Com 4 de 5 unidades usadas, confirmar que o contador permanece em 4. Entrada inválida e análise inexistente também devem preservar o saldo.
+2. Disputar a última unidade com dois `tools/call` para `consultar_score_comprador`. Conferir os resultados pelo SSE. HTTP 202 no POST indica apenas o aceite da mensagem. Esperar um score e um erro de cota, contador 5 e HTTP 429 em nova conexão.
+3. Em outra compra, testar bloqueio integral e falha atribuída com uma sessão já aberta. Conferir bloqueio independente, expiração e preservação do consumo. Simular rollback do débito e confirmar que nenhum resultado sai e nenhum consumo persiste.
+4. Rodar `npm run test:client-mcp` e `npm --prefix nm-client-mcp run build` além da suíte do app. A CI padrão do app não cobre o subprojeto isolado.
 
 ### Tabela `client_mcp.mcp_client_audit`
 - Registro append-only com `token_id`, `user_id`, `tool_name`, `cost`, `status` e timestamp.

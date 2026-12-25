@@ -20,8 +20,6 @@ import {
 } from '../../backend/payments/cart-recovery-emit';
 import {
   createSubscription,
-  refundSubscription,
-  getSubscriptionByPaymentIntent,
 } from '../../backend/db/subscriptions';
 import { getProfile } from '../../backend/db/users';
 import { notify, publishAccessAttributes } from '../../backend/notifications/notify';
@@ -39,7 +37,8 @@ import { drainPurchaseDeliveries, enqueuePurchase } from '../../backend/analytic
 import { parsePurchaseKind } from '../../backend/payments/renewal';
 import { captureFluxoException } from '../../sentry/fluxo';
 import { invalidateUserSubscriptionsCache } from '../../backend/cache/memo';
-import { buildDashboardRefundPayload, isAppInitiatedRefund } from '../../backend/payments/refund-notify';
+import { reconcileRefund } from '../../backend/payments/refund-observation';
+import { stripeObjectId } from '../../backend/payments/refund-settlement';
 import { getPublicBaseUrl } from '../../utils/public-url';
 import { productAnalysisAppPath } from '../../backend/payments/checkout-access';
 import { shouldNotifyAdminSlackForProvider } from '../../backend/payments/admin-slack';
@@ -622,71 +621,17 @@ export const POST: APIRoute = async ({ request }) => {
         break;
       }
 
-      // Reembolso manual feito diretamente no Dashboard Stripe.
-      case 'charge.refunded': {
-        const charge = event.data.object as {
-          payment_intent?: string | null;
-          amount_refunded?: number | null;
-          amount_captured?: number | null;
-          captured?: boolean;
-          refunded?: boolean;
-          refunds?: { data?: Array<{ id: string; metadata?: Record<string, string> | null }> };
-        };
-        // Stripe inclui reembolsos parciais neste evento. Compare com o valor capturado,
-        // não com o autorizado: são diferentes quando houve captura parcial.
-        if (charge.captured === true && charge.refunded === false
-          && typeof charge.amount_refunded === 'number' && Number.isSafeInteger(charge.amount_refunded)
-          && typeof charge.amount_captured === 'number' && Number.isSafeInteger(charge.amount_captured)
-          && charge.amount_refunded > 0 && charge.amount_refunded < charge.amount_captured) {
-          break;
-        }
+      case 'charge.refunded':
+      case 'charge.refund.updated':
+      case 'refund.failed':
+      case 'refund.created':
+      case 'refund.updated': {
+        const snapshot = event.data.object;
+        const chargeId = snapshot.object === 'charge' ? snapshot.id : stripeObjectId(snapshot.charge);
+        const paymentIntentId = stripeObjectId(snapshot.payment_intent);
+        if (!chargeId || !paymentIntentId) throw new Error('missing_refund_link');
 
-        const paymentIntentId = typeof charge.payment_intent === 'string'
-          ? charge.payment_intent
-          : null;
-
-        if (paymentIntentId) {
-          const subscription = await getSubscriptionByPaymentIntent(paymentIntentId);
-          if (subscription) {
-            const stripeRefundId = charge.refunds?.data?.[0]?.id ?? null;
-            await refundSubscription(subscription.id, stripeRefundId, 'Reembolso via Stripe Dashboard');
-            invalidateUserSubscriptionsCache(subscription.user_id);
-            console.log('[stripe-webhook] Acesso revogado por reembolso manual:', subscription.id);
-            // DEV-163: avisa o cliente (n8n) só quando o reembolso não veio do próprio app.
-            if (!isAppInitiatedRefund(charge)) {
-              try {
-                const refundProfile = await getProfile(subscription.user_id);
-                if (refundProfile) {
-                  await notify(
-                    'payment.refunded',
-                    buildDashboardRefundPayload({
-                      charge,
-                      profile: refundProfile,
-                      userId: subscription.user_id,
-                      productType: subscription.product_type,
-                      productName: PRODUCT_NAMES[subscription.product_type as ProductType],
-                      amountPaidCents: subscription.amount_paid,
-                      skipAdminSlack: !shouldNotifyAdminSlackForProvider(subscription.payment_provider),
-                    }),
-                  );
-                }
-              } catch (err) {
-                console.error('[stripe-webhook] Falha ao avisar reembolso:', err);
-              }
-            }
-            try {
-              await publishAccessAttributes({
-                event: 'marketing.access_refunded',
-                origem: 'reembolso',
-                userId: subscription.user_id,
-                productType: subscription.product_type,
-                subscription,
-              });
-            } catch (err) {
-              console.error('[stripe-webhook] Falha ao enviar atributos de acesso:', err);
-            }
-          }
-        }
+        await reconcileRefund(stripe, chargeId, paymentIntentId);
         break;
       }
 
@@ -755,6 +700,12 @@ export const POST: APIRoute = async ({ request }) => {
       }
     }
   } catch (err) {
+    if (['charge.refunded', 'charge.refund.updated', 'refund.created', 'refund.updated', 'refund.failed'].includes(event.type)) {
+      captureFluxoException('stripe_webhook', new Error('refund_reconciliation_failed'), {
+        tipo_evento: event.type, etapa: 'reconciliar_reembolso',
+      });
+      return new Response('Falha temporária ao reconciliar o reembolso', { status: 503 });
+    }
     console.error('[stripe-webhook] Erro ao processar evento:', event.type, err);
     // Assinatura inválida já devolveu 400 acima. Aqui é falha de Stripe/Supabase/n8n.
     if (accessPersistenceFailedSessionId !== undefined) {
