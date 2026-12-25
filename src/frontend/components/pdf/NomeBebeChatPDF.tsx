@@ -1,4 +1,5 @@
 import { ressalvaEstiloBebe } from '../../../shared/nome-bebe/estilo-curadoria';
+import { resumoComparacaoJanela } from '../../../shared/nome-bebe/resumo-comparacao-janela';
 import { avisoEstimativaDataPrevista, AVISO_JANELA } from '../../../shared/nome-bebe/calendario';
 import { explicacaoLicao9Bebe, leituraComplementarBebe } from '../../../shared/nome-bebe/leitura-complementar';
 /**
@@ -45,6 +46,7 @@ import {
   textoArcanoBebe,
   numeroNaInfancia,
 } from '../../../backend/numerology/products/nome-bebe-chat/temperamento-pais';
+import { montarSerieRadarPDF, PDFMapaVibracionalProduto } from './shared/PDFMapaVibracional';
 import { buildBebeChatTocEntries } from './shared/pdfTocCatalog';
 import { BODY_FONT, BODY_FONT_BOLD, TITLE_FONT, formatDate } from './shared/PDFFonts';
 import { normalizeBirthDateForNumerology } from './shared/pdfBirthDate';
@@ -468,6 +470,11 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   const nomesVisiveis = new Set(linhasVisiveis.map(linha => chaveNomeNaJanela(linha.nome)));
   const listaParcial = mostrarMetricasComparativas
     && candidatosJanela.some(candidato => !nomesVisiveis.has(chaveNomeNaJanela(candidato.nome)));
+  const resumoFinalistas = mostrarMetricasComparativas && !listaParcial
+    && linhasVisiveis.length === candidatosJanela.length && linhasVisiveis.every(linha => linha.metricas)
+    ? resumoComparacaoJanela(linhasVisiveis.flatMap(({ nome, metricas, ressalvaEstilo }) =>
+      metricas ? [{ nome, ...metricas, explicacao: ressalvaEstilo }] : []))
+    : null;
 
   const pageStyle = {
     backgroundColor: paleta.fundo,
@@ -579,6 +586,11 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   );
 
   const avHarmonizado = harmonizado ? avaliarCandidatoLivre(nomeSelecionado, dataRaw) : null;
+  const radarBebe = montarSerieRadarPDF(nomeSelecionado, dataRaw, (avHarmonizado ?? av).score);
+  const radarRegistrado = radarBebe && harmonizado && !manualRegistrado
+    && chaveNomeNaJanela(nomeSelecionado) !== chaveNomeNaJanela(nomeRegistrado)
+    ? montarSerieRadarPDF(nomeRegistrado, dataRaw, av.score)
+    : null;
   const trianguloHarmonizado = harmonizado ? calcularTrianguloVida(nomeSelecionado) : null;
   const letrasHarmonizado = harmonizado
     ? nomeSelecionado.replace(/\s+/g, '').replace(/[^a-zA-ZÀ-ÖØ-öø-ÿ]/g, '').toUpperCase().split('')
@@ -777,7 +789,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
             Toque em cada item para ir direto à página.
           </Text>
           <View style={{ gap: 4 }}>
-            {buildBebeChatTocEntries({ dataPrevista: isDataPrevista, jaNasceu, harmonizado, manual: manualRegistrado, familia: mostrarFamilia }).map((e) => {
+            {buildBebeChatTocEntries({ dataPrevista: isDataPrevista, jaNasceu, harmonizado, manual: manualRegistrado, familia: mostrarFamilia, radar: Boolean(radarBebe) }).map((e) => {
               const nivel = e.level ?? 0;
               const pagina = pdfRender?.tocPageNumbers?.[e.id];
               const titulo = e.id === 'pdf-bebe-parte3' ? `Parte 3 · Entender ${primeiro}` : e.title;
@@ -1016,6 +1028,15 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         <RodapePastel paleta={paleta} />
       </Page>
 
+      {radarBebe && <Page size="A4" style={pageStyle}>
+        <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Mapa Vibracional`} />
+        <PDFSectionAnchor id="pdf-bebe-radar" bookmark={{ title: 'Mapa Vibracional', fit: true }} />
+        <PDFMapaVibracionalProduto selecionada={radarBebe} referencia={radarRegistrado}
+          produto="bebe" rotuloReferencia="Nome registrado" dataPrevista={isDataPrevista}
+          rotuloSelecionada={radarRegistrado ? 'Nome harmonizado' : manualRegistrado ? 'Nome testado' : registrado ? 'Nome registrado' : 'Nome escolhido'} />
+        <RodapePastel paleta={paleta} />
+      </Page>}
+
       {/* PÁGINA 4 · PARTE 2 · O NOME */}
       <Page size="A4" style={pageStyle}>
         <CabecalhoPastel paleta={paleta} subtitulo={`${primeiro} · Parte 2`} />
@@ -1041,6 +1062,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
         )}
 
         <View style={{ marginBottom: 14, gap: 5 }}>
+          {resumoFinalistas && <Text style={{ fontFamily: BODY_FONT, fontSize: 9, color: CORPO_BEBE, marginBottom: 3 }}>{resumoFinalistas}</Text>}
           {mostrarMetricasComparativas && (
             <Text style={{ fontFamily: BODY_FONT, fontSize: 9, color: CORPO_BEBE, marginBottom: 2 }}>
               A nota da data prevista é a do dia central. A média e a faixa cobrem toda a janela. Um dia sem bloqueio só é favorável quando também atinge a nota mínima e não tem Tensão Vibracional.

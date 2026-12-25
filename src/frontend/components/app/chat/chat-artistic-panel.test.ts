@@ -197,6 +197,14 @@ it('DEV-505: reabre somente nomes da mesma janela persistida, preservando origen
   assert.match(aberto, /Lua Brisa Teste.+Da lista de vocês/);
   assert.match(aberto, /Lia Prado.+Sugestão do sistema/);
   assert.match(aberto, /dias sem bloqueio.+dias favoráveis/);
+  const salvoAberto = renderToStaticMarkup(createElement(LinhasComparacaoBebe, { candidatos: salvos, datas: janela.datas, listaSalva: true }));
+  assert.match(salvoAberto, /(?:Maior média na janela|Empate na média exibida)/);
+  assert.match(salvoAberto, /Dias sem bloqueio não equivalem a dias favoráveis/);
+  assert.equal(salvoAberto.slice(salvoAberto.indexOf('<ol')), aberto.slice(aberto.indexOf('<ol')));
+  const parcial = [...salvos, ...['Dia Um', 'Dia Dois', 'Dia Três', 'Dia Quatro', 'Dia Cinco'].map(nome => ({ nome, fonte: 'sistema' as const }))];
+  const parcialAberto = renderToStaticMarkup(createElement(LinhasComparacaoBebe, { candidatos: parcial, datas: janela.datas, listaSalva: true }));
+  assert.doesNotMatch(parcialAberto, /Dias sem bloqueio não equivalem a dias favoráveis/);
+
   const metricas = metricasComparacaoJanela(salvos[0]!, janela.datas);
   assert.equal(metricas.total, 29);
   assert.equal(metricas.favoraveis, 0);
@@ -278,4 +286,65 @@ it('DEV-505: fases do painel repetem a projeção do Triângulo da Vida usada no
   for (const fase of periodos) assert.match(html, new RegExp(`dos ${fase.idadeInicio} aos ${fase.idadeFim} anos`));
   assert.equal(montarLeituraNomeArtistico('A', data, {})?.fasesCarreira.length, 0);
   assert.equal(montarLeituraNomeArtistico(nome, '31/02/1990', {})?.fasesCarreira.length, 0);
+});
+
+it('DEV-510: radar artístico usa somente nome escolhido e data, com os cinco índices gerais', async () => {
+  const { computeContextualRadarAxes, motorRadarToRecord } = await import('../../../../shared/interactive-engine/motor-radar.js');
+  const nome = 'Tália Luar', data = '14/02/1990';
+  const cantor = montarLeituraNomeArtistico(nome, data, { areaArtistica: 'cantor' })!;
+  const dj = montarLeituraNomeArtistico(nome, data, { areaArtistica: 'dj_produtor' })!;
+  assert.deepEqual(cantor.radar, motorRadarToRecord(computeContextualRadarAxes(nome, data, null)));
+  assert.deepEqual(cantor.radar, dj.radar);
+  assert.notDeepEqual(cantor.radar, motorRadarToRecord(computeContextualRadarAxes('Tália Monteverde', data, null)));
+  assert.equal(montarLeituraNomeArtistico(nome, '31/02/1990', {})?.radar, null);
+  const mapa = montarMapaArtistico({ areaArtistica: 'cantor' });
+  const html = renderToStaticMarkup(createElement(ChatArtisticPanel, { mapa, selecionado: cantor, nascimento }));
+  assert.match(html, /Mapa simbólico do nome artístico/);
+  assert.match(html, /Não medem desempenho artístico/);
+  assert.doesNotMatch(html, /em sintonia direta/);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(ChatArtisticPanel, { mapa })), /Mapa simbólico/);
+});
+
+it('DEV-510: radar do bebê reaproveita os eixos do Social para datas únicas e só os eixos do nome sem simulação', async () => {
+  const { montarMapaBebe, montarLeituraNomeBebe } = await import('../../../../shared/interactive-engine/ramos/bebe-mapa');
+  const { computeContextualRadarAxes } = await import('../../../../shared/interactive-engine/motor-radar');
+  const { ChatBabyMapPanel } = await import('./ChatBabyMapPanel');
+  const nome = 'Laura Prado';
+  const data = '15/03/2027';
+  const render = (situacao: string, tipo: string, origem?: 'salva') => {
+    const perfil = { bebeSituacao: situacao, bebeDataTipo: tipo, bebeData: data };
+    const mapa = { ...montarMapaBebe(perfil), origem };
+    const leitura = montarLeituraNomeBebe(nome, perfil)!;
+    return renderToStaticMarkup(createElement(ChatBabyMapPanel, { mapa, selecionado: {
+      leitura, nota: 83, calendario: [data, '16/03/2027'].map(data => ({ data, status: 'bom' })),
+    } }));
+  };
+  const a = computeContextualRadarAxes(nome, data);
+  const b = computeContextualRadarAxes(nome, '16/03/2027');
+  for (const [situacao, tipo, rotulo] of [
+    ['nasceu_registrado', '', 'Data de nascimento'],
+    ['nasceu_nao_registrado', '', 'Data de nascimento'],
+    ['nao_nasceu', 'marcada', 'Data marcada'],
+  ]) {
+    const html = render(situacao, tipo, 'salva');
+    assert.ok(html.includes(rotulo));
+    assert.match(html, /Radar do nome do bebê/);
+    const svg = html.match(/<svg[^>]+aria-label="Mapa de alinhamento vibracional cabalístico"[\s\S]+?<\/svg>/)?.[0] ?? '';
+    assert.deepEqual([...svg.matchAll(/class="nm-radar-value"[^>]+>(\d+)</g)].map(m => Number(m[1])),
+      ['expressao', 'motivacao', 'destino', 'harmonia_triangulo', 'sequencias'].map(k => a.find(e => e.key === k)?.valuePercent));
+    assert.doesNotMatch(svg, /glossario/);
+    assert.doesNotMatch(html, /Leitura do nome sem fixar um dia/);
+  }
+  for (const origem of [undefined, 'salva'] as const) {
+    const html = render('nao_nasceu', 'prevista', origem);
+    const svg = html.match(/<svg[^>]+aria-label="Mapa de alinhamento vibracional cabalístico"[\s\S]+?<\/svg>/)?.[0] ?? "";
+    assert.equal((svg.match(/class="nm-radar-value"/g) ?? []).length, 3);
+    assert.equal((html.match(/Depende da data/g) ?? []).length, 2);
+    assert.match(html, /Os eixos Nome e Destino e Sintonia de Destino dependem do dia/);
+    for (const k of ['motivacao', 'harmonia_triangulo', 'sequencias']) {
+      const ax = a.find(e => e.key === k);
+      assert.equal(ax?.valuePercent, b.find(e => e.key === k)?.valuePercent);
+      assert.ok(svg.includes(`>${ax?.valuePercent}</text>`));
+    }
+  }
 });

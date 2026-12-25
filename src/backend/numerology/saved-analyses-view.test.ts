@@ -278,3 +278,35 @@ describe('painel salvo por rota', () => {
   });
 
 });
+
+it('DEV-510: painel e PDF Social usam a mesma revisão salva e descartam uma versão incompatível', async () => {
+  const { computeContextualRadarAxes, motorRadarToRecord } = await import('../../shared/interactive-engine/motor-radar');
+  const { CONTEXTUAL_RADAR_VERSION } = await import('../../shared/interactive-engine/radar-context');
+  const birthName = 'Alexandra Mendes Vale';
+  const selectedName = 'Aléxandra M. Vale';
+  const data = '14/02/1990';
+  const birth = computeContextualRadarAxes(birthName, data, null);
+  const selected = computeContextualRadarAxes(selectedName, data, null);
+  // Simula uma revisão histórica válida que difere da leitura corrente.
+  const snapshot = {
+    birthName, selectedName, context: { areaFoco: null, ondeAssinaRaw: [] },
+    birth: birth.map(a => ({ ...a, value: 0.47, valuePercent: 47 })),
+    selected: selected.map(a => ({ ...a, value: 0.82, valuePercent: 82 })),
+  };
+  const open = (radarVersion: string) => {
+    const row = makeBaseAnalysis({
+      nome_completo: birthName, nome_harmonizado: selectedName, data_nascimento: '1990-02-14',
+      frequencias_numeros: {
+        ranking: { nomeNascimento: birthName, dataNascimento: data },
+        selectedNomeSocial: selectedName, radarSnapshot: snapshot, radarVersion,
+      },
+    });
+    return buildSavedAnalysesItems([row], { isAdmin: false }).find(item => item.id === row.id)!.panelData;
+  };
+  const saved = open(CONTEXTUAL_RADAR_VERSION);
+  assert.deepEqual(saved.radarAxes, motorRadarToRecord(snapshot.birth));
+  assert.deepEqual(saved.radarOverlayAxes, motorRadarToRecord(snapshot.selected));
+  const fallback = open('incompativel');
+  assert.deepEqual(fallback.radarAxes, motorRadarToRecord(birth));
+  assert.deepEqual(fallback.radarOverlayAxes, motorRadarToRecord(selected));
+});

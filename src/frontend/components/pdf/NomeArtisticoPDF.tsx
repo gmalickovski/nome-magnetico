@@ -25,6 +25,8 @@ import { PDFComoCalculamosNome } from './shared/PDFComoCalculamosNome';
 import { Document, Page, View, Text, Svg, Circle, Link } from '@react-pdf/renderer';
 import { PDFPageHeader } from './shared/PDFPageHeader';
 import { PDFFooter } from './shared/PDFFooter';
+import { buildArtisticLaunchCopy } from './artistic-launch-copy';
+import { montarSerieRadarPDF, PDFMapaVibracionalProduto } from './shared/PDFMapaVibracional';
 import { PDFSectionAnchor } from './shared/PDFSectionAnchor';
 import { PDFTableOfContents } from './shared/PDFTableOfContents';
 import { buildArtisticoTocEntries } from './shared/pdfTocCatalog';
@@ -152,7 +154,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
   const nomesSalvos = (freqData.nomesArtisticos as NomesArtisticosPersistidos | undefined) ?? null;
 
   const rankingObj = (freqData.ranking as { nomeNascimento?: string; dataNascimento?: string; melhorNome?: { nomeCompleto?: string } } | undefined) ?? {};
-  const nomeCivil = (rankingObj.nomeNascimento?.trim() || analysis.nome_completo).trim();
+  const nomeCivil = rankingObj.nomeNascimento?.trim();
   const dataNascBruta = rankingObj.dataNascimento ?? analysis.data_nascimento ?? '';
   const dataNascRaw = normalizeBirthDateForNumerology(dataNascBruta);
   const dataNascFormatada = formatDate(dataNascBruta) || dataNascRaw;
@@ -169,8 +171,6 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
     areaId === 'outra'
       ? perfilChat.areaArtisticaOutro?.trim() || 'Artista'
       : areaId === 'cantor' ? 'Canto' : labelAreaArtistica(areaId) ?? 'Artista';
-  const bioCompleta = `${nomeArtistico} · ${areaRotulo}. Aqui compartilho meus projetos e trabalhos recentes.`;
-  const bio = bioCompleta.length <= 150 ? bioCompleta : nomeArtistico.slice(0, 150);
   const identificador = nomeArtistico.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '');
   const identificadorConferir = identificador.length >= 2 && identificador.length <= 30 ? `@${identificador}` : null;
   const mapaPerfil = montarMapaArtistico(perfilChat);
@@ -188,6 +188,13 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
     .map((id) => labelImagemArtistica(id))
     .filter((v): v is string => Boolean(v));
   const imagemTexto = imagensLista.length > 0 ? listaPt(imagensLista) : null;
+  const launch = buildArtisticLaunchCopy({
+    name: nomeArtistico,
+    confirmedArea: areaId === 'outra' ? perfilChat.areaArtisticaOutro
+      : perfilChat.areaArtistica ? (areaId === 'cantor' ? 'Canto' : labelAreaArtistica(areaId)) : undefined,
+    confirmedStyles: detalhesLista,
+    confirmedImages: imagensLista,
+  });
   const personaTexto = perfilChat.generoPersona
     ? GENERO_LABEL[perfilChat.generoPersona] ?? perfilChat.generoPersona
     : 'Livre';
@@ -195,6 +202,11 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
   const cincoArt = calcularCincoNumeros(nomeArtistico, dataNascRaw);
   const avaliacaoArt = avaliarNome(nomeArtistico, dataNascRaw, { detalharDescontos: true });
   const scoreArt = avaliacaoArt.score_v3;
+  const radarArt = montarSerieRadarPDF(nomeArtistico, dataNascRaw, scoreArt);
+  // A referência é a da própria análise salva, nunca o perfil atual nem o nome escolhido.
+  const radarNascimentoArt = radarArt && nomeCivil
+    ? montarSerieRadarPDF(nomeCivil, dataNascRaw, avaliarNome(nomeCivil, dataNascRaw).score_v3)
+    : null;
   const faixaArt = faixaNotaPapel(scoreArt);
   const expArtChave = chaveExpressao(cincoArt.expressao);
   const pesoAfinidadeArt = afinidadeExpressaoArea(expArtChave, areaId);
@@ -345,7 +357,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
             {capaSubtitulo}
           </Text>
           <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#9c968b', textAlign: 'center' }}>
-            {escolhidoEhProximo ? `Nasce de ${nomeCivil} · ` : ''}Calculado com a data {dataNascFormatada}
+            {escolhidoEhProximo && nomeCivil ? `Nasce de ${nomeCivil} · ` : ''}Calculado com a data {dataNascFormatada}
           </Text>
         </View>
 
@@ -363,7 +375,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
       {!pdfRender?.omitTableOfContents && (
         <PDFTableOfContents
           layoutTheme={theme}
-          entries={buildArtisticoTocEntries()}
+          entries={buildArtisticoTocEntries({ radar: Boolean(radarArt) })}
           subtitle={`${nomeArtistico} · Sumário`}
           pageNumbers={pdfRender?.tocPageNumbers}
         />
@@ -424,7 +436,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
               2. Para experimentar o nome, diga-o em voz alta e teste a mesma grafia em uma capa ou um perfil. Veja o roteiro prático no Kit de lançamento.
             </P>
             <P theme={theme} size={9.5}>
-              3. Nos contratos e documentos vale o nome civil, {nomeCivil}: o nome artístico convive com ele.
+              3. Nos contratos e documentos vale o nome civil{nomeCivil ? `, ${nomeCivil}` : ''}: o nome artístico convive com ele.
             </P>
             {escolhidoForaDasSugestoes && bloqueiosArt.length > 0 ? (
               <P theme={theme} size={9.5}>
@@ -612,6 +624,15 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <PDFFooter />
       </Page>
 
+      {radarArt && <Page size="A4" style={pagePaperStyle}>
+        <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Mapa Vibracional`} />
+        <PDFSectionAnchor id="pdf-artistico-radar" bookmark={{ title: 'Mapa Vibracional', fit: true }} />
+        <PDFMapaVibracionalProduto selecionada={radarArt} referencia={radarNascimentoArt}
+          produto="artistico" rotuloReferencia="Nome de nascimento" rotuloSelecionada="Nome artístico"
+          aviso={!radarNascimentoArt ? 'A referência de nascimento não está disponível nesta análise.' : undefined} />
+        <PDFFooter />
+      </Page>}
+
       <Page size="A4" style={pagePaperStyle}>
         <PDFPageHeader brand={theme.marca} subtitle={`${nomeArtistico} · Parte 2`} />
         {trianguloVidaArt && (
@@ -704,7 +725,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <Card theme={theme} alt style={{ padding: 14 }}>
           <H3 theme={theme}>De onde vem o nome</H3>
           <P theme={theme} size={10}>
-            {escolhidoEhProximo
+            {escolhidoEhProximo && nomeCivil
               ? `${nomeArtistico} nasce do seu nome civil, ${nomeCivil}: mantém uma raiz conhecida e ganha forma de palco.`
               : escolhidoEhNovo
                 ? `${nomeArtistico} foi criado a partir do seu perfil. Não depende do nome civil, que segue valendo nos documentos.`
@@ -852,7 +873,8 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <H1 theme={theme}>Kit de lançamento</H1>
         <H2 theme={theme}>Bio curta</H2>
         <Card theme={theme} style={{ padding: 16, marginBottom: 18 }}>
-          <P theme={theme}>{bio}</P>
+          {launch.bios.map((copy, i) => <P key={i} theme={theme} size={9}>{i + 1}. {copy}</P>)}
+          <P theme={theme} size={9}>Frase de lançamento: {launch.launchLine}</P>
         </Card>
         <H2 theme={theme}>Assinatura de e-mail</H2>
         <Card theme={theme} style={{ padding: 16, marginBottom: 18 }}>

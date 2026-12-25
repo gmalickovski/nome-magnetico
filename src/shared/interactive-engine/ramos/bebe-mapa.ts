@@ -68,6 +68,8 @@ export interface MapaBebe {
   etapas: number;
   pais: PaiOuMaeMapa[];
   situacaoRotulo: string | null;
+  /** Situação confirmada no fluxo, distinta do rótulo de apresentação. */
+  jaRegistrado: boolean;
   data: string | null;
   dataRotulo: string | null;
   modoJanela: boolean;
@@ -206,6 +208,7 @@ export function montarMapaBebe(e: EntradaMapaBebe): MapaBebe {
     etapas,
     pais,
     situacaoRotulo,
+    jaRegistrado: e.bebeSituacao === 'nasceu_registrado',
     data: dataOk ? data : null,
     dataRotulo: dataOk ? rotuloData(e.bebeSituacao, e.bebeDataTipo) : null,
     modoJanela,

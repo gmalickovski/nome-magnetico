@@ -1,3 +1,4 @@
+import { ReadingRadar } from './ReadingRadar';
 import { AVISO_ARTISTICO_CONTRATOS_TEXT, precisaAvisoArtisticoContratos } from '../../../../shared/interactive-engine/ramos/artistico';
 import { rotuloRelacaoComDestino } from '../../../../shared/interactive-engine/ramos/artistico-rotulos';
 import { ChatPathTriangle } from './ChatPathTriangle';
@@ -77,6 +78,19 @@ function NomeEscolhido({ leitura, personagem, referencia }: {
         <ComoLerEstrela numeros={leitura.numeros} />
         <p className={`text-xs ${COR_SINTONIA[leitura.sintonia]}`}>{rotuloRelacaoComDestino(leitura.sintonia)}</p>
       </ReadingTopicCard>
+
+      {leitura.radar && <ReadingTopicCard eyebrow="Mapa simbólico do nome artístico" subtitle="Índices do nome escolhido e da data desta análise. Não medem desempenho artístico.">
+        <ReadingRadar axes={leitura.radarNascimento?.axes ?? leitura.radar}
+          overlayAxes={leitura.radarNascimento ? leitura.radar : undefined}
+          labels={{ expressao: 'Foco' }}
+          birthScore={leitura.radarNascimento?.score ?? leitura.nota}
+          overlayScore={leitura.radarNascimento ? leitura.nota : undefined}
+          showNumericLabels={Boolean(leitura.radarNascimento)} />
+        {leitura.radarNascimento
+          ? <p className="nm-caption text-gray-300">Nome de nascimento × nome artístico escolhido. Os pontos mostram o que muda entre os dois nomes, na mesma data.</p>
+          : <p className="nm-caption text-gray-300">Sem nome de nascimento confirmado para esta análise. O gráfico mostra apenas o nome escolhido.</p>}
+        <p className="nm-card-text text-gray-300">Para pensar no uso artístico: a Expressão inspira como se apresentar, a Impressão fala da primeira leitura do nome e a Motivação convida a refletir sobre o que move seu trabalho.</p>
+      </ReadingTopicCard>}
 
       <ChatPathTriangle nome={leitura.nome} />
       <ReadingTopicCard eyebrow={`Referência do método para a área · Expressão ${leitura.afinidade.expressao}`} title={leitura.afinidade.nivel}>

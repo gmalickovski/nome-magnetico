@@ -192,7 +192,7 @@ export function PDFComoCalculamosNome({
           <PDFNotaDoNome nota={nota} descontos={descontos} rotulo="Nota do nome" theme={theme} />
         </Card>
         {comparacao && (
-          <Card theme={theme} style={styles.card} wrap>
+          <Card theme={theme} style={styles.card} wrap={false}>
             <H3 theme={theme} color={theme.destaqueTexto}>{comparacao.rotulo} · {comparacao.nome}</H3>
             <PDFNotaDoNome nota={comparacao.nota} descontos={comparacao.descontos} rotulo="Nota de referência" theme={theme} />
           </Card>
