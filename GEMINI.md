@@ -1,19 +1,20 @@
 # Nome Magnético — Contexto do Projeto para Agentes IA (Gemini / Antigravity)
 
-> **Ambiente TESTE obrigatório:** siga [Ambientes no AGENTS.md](./AGENTS.md#ambientes). Somente cofre `Studio MLK - TESTE`, em worktree isolada.
+> **Ambiente TESTE obrigatório:** siga [Ambientes no AGENTS.md](./AGENTS.md#ambientes). Somente cofre `Nome Magnético Teste`, em worktree isolada.
 
 > **Agentes:** leia primeiro [`AGENTS.md`](./AGENTS.md) na raiz.
 
 ## Identidade
 
 **Produto:** Nome Magnético
-**O que é:** SaaS de numerologia cabalística que analisa o nome de nascimento, detecta bloqueios energéticos e sugere variações do nome sem bloqueios, compatíveis com os números de Expressão e Destino do usuário.
+**Promessa:** "Seu nome pode estar travando seu potencial. Harmonize e atraia coisas boas."
+**O que é:** SaaS de numerologia cabalística. Produto público vigente: Harmonização Magnética (Meu nome atual, Nome artístico, Nome do bebê), sobre o tipo interno `nome_social`. Arquitetura aprovada no Notion soma Análise gratuita (diagnóstico), Mapa Magnético, Meu Ciclo e Nome Magnético Pro, ainda não implementados. Leia `AGENTS.md` e a skill de inicialização antes de trabalhar.
 **Stack:** Astro 5 SSR + React islands + Tailwind CSS + Supabase Cloud + Stripe
 **Nota:** "Astro" é APENAS o framework técnico. Nunca aparece na interface, copy ou branding do produto.
 
 ## Segredos e Variáveis de Ambiente (1Password CLI `op`)
 
-Ver [AGENTS.md — Ambientes](./AGENTS.md#ambientes). Sem segredos no Git; `npm run dev:1p` / `npm run env:1p` somente na worktree com referências ao cofre **Studio MLK - TESTE**.
+Ver [AGENTS.md — Ambientes](./AGENTS.md#ambientes). Sem segredos no Git; `npm run dev:1p` / `npm run env:1p` somente na worktree com referências ao cofre **Nome Magnético Teste**.
 
 ---
 
@@ -167,34 +168,11 @@ Compatibilidade Expressão × Destino:
 
 ## Produtos
 
-```typescript
-type ProductType = 'nome_social' | 'nome_bebe' | 'nome_empresa'
-```
+Publicamente: **Harmonização Magnética** — Meu nome atual, Nome artístico e Nome do bebê — sobre o tipo interno `nome_social`, com motor, painel e PDF próprios por caminho. "Nome Social" é só termo interno/legado. Nome da empresa não existe como produto e não se anuncia; `nome_bebe`/`nome_empresa` antigos ficam só para análises legadas.
 
-### `nome_social` — Nome Social (produto principal)
-- Analisa nome de nascimento + data de nascimento
-- Calcula 5 números + Triângulo da Vida (+ leituras complementares no PDF) + bloqueios + lições kármics + tendências ocultas
-- Sugere variações do nome sem bloqueios e compatíveis com Expressão × Destino
-- Gera guia de implementação da nova assinatura
-- Módulo: `src/backend/ai/brain.ts` (funções: `generateAnalysis`, `generateSuggestions`, `generateGuide`)
+Arquitetura aprovada no Notion, ainda não implementada neste código: Análise gratuita (diagnóstico), Mapa Magnético (avulso R$ 147 avulso com acesso permanente ao PDF/biblioteca, sem renovação (combo com Harmonização R$ 197 só proposta), em breve), Meu Ciclo (assinatura em piloto só mensal, R$ 24,90/mês é hipótese; anual só na produção R$ 249/ano (equiv. R$ 20,75/mês), "2 meses grátis" (paga 10, usa 12)) e Nome Magnético Pro (B2B, plano único R$ 119/mês cheio, fundador R$ 97/mês travado enquanto mantiver, clientes ilimitados, white-label completo (logo/capa/cores/textos), harmonização + mapa; créditos 20/mês em proposta (mapa 2, harmonização 1, extra avulso com valor a definir), anual "2 meses grátis" (paga 10, usa 12) R$ 1.190/ano (equiv. R$ 99,17/mês), fundador R$ 970/ano (equiv. R$ 80,83/mês), teste 7 dias com cartão e limite/marca d'água, MCP adicional futuro fora do base). Harmonização registrada: R$ 98. Detalhe e fronteiras: página de arquitetura no Notion, linkada no `AGENTS.md`. Referência técnica dos motores atuais: `CLAUDE.md`, seção Produtos.
 
-### `nome_bebe` — Nome para Bebê
-- Input: sobrenome da família + data de nascimento do bebê + lista de nomes candidatos
-- Para cada candidato: calcula o Triângulo da Vida (+ complementares) + detecta bloqueios + verifica compatibilidade Expressão × Destino do bebê + lições kármics
-- Rankeia por score 0–100 e aponta o melhor nome
-- Módulo: `src/backend/numerology/products/nome-bebe.ts`
-- Prompt IA: `src/backend/ai/prompts/baby-prompt.ts`
-- Brain: `generateBabyAnalysis(params, userId, analysisId)`
-
-### `nome_empresa` — Nome Empresarial
-- Input: nome do sócio principal + data de nascimento do sócio + data de fundação (opcional) + nomes candidatos
-- Analisa compatibilidade com Destino do sócio E Destino da empresa (data de fundação)
-- Penalidade extra por tendência oculta do 8 (excesso de materialismo)
-- Módulo: `src/backend/numerology/products/nome-empresa.ts`
-- Prompt IA: `src/backend/ai/prompts/company-prompt.ts`
-- Brain: `generateCompanyAnalysis(params, userId, analysisId)`
-
-### Modelo de negócio
+### Modelo de negócio atual
 Pagamento único por ciclo de 30 dias (não recorrente)
 
 ---
@@ -258,7 +236,6 @@ O n8n recebe o evento via webhook e processa o envio. Webhooks configurados:
 - `/criar-pagina` — criar nova página seguindo design system
 - `/criar-componente` — criar novo componente React seguindo padrões
 - `/criar-api` — criar novo endpoint Astro API
-- `/revisar-plano` — workflow para verificar progresso do PLANO-REVISAO
 - `/salvar-doc` — documenta feature ou correção no Changelog do Notion
 
 ---
@@ -269,8 +246,7 @@ O n8n recebe o evento via webhook e processa o envio. Webhooks configurados:
 - `KarmicLessons` — exibe lições kármics com cards expansíveis por número
 - `HiddenTendencies` — exibe tendências ocultas + barra de frequências 1–8
 - `SignatureEvaluation` — critérios objetivos da assinatura (sem radiestesia)
-- `BabyNameForm` — formulário completo para produto nome_bebe
-- `CompanyNameForm` — formulário completo para produto nome_empresa
+- `BabyNameForm` / `CompanyNameForm` — legado, só análises antigas
 - `CompatibilityBadge` — badge de compatibilidade Expressão × Destino com tooltip CSS; props: `compatibilidade`, `size`, `showTooltip`
 
 ---
@@ -282,8 +258,7 @@ O n8n recebe o evento via webhook e processa o envio. Webhooks configurados:
 - Detalhe: `docs/architecture/pagamentos-stripe-pix.md`.
 - O MCP Stripe atua diretamente conectando-se ao seu ambiente local
 - **SEMPRE** usar a chave da conta **Nome Magnético** (não Sincro): `STRIPE_SECRET_KEY` do arquivo `.env` do projeto
-- Chave test: `sk_test_51TDUrBL...` (conta `TDUrBL66SzSlet1`)
-- Chave live: `sk_live_51TDUrBL...` (mesma conta, modo produção)
+- Nunca registrar valor ou prefixo de chave neste arquivo; chaves só via 1Password/ambiente.
 - Se visualizar integrações de produtos como "Sincro Sinergia" ou "Sincro Desperta", a chave está errada — trocar pela do `.env`
 
 ---
@@ -302,7 +277,7 @@ O n8n recebe o evento via webhook e processa o envio. Webhooks configurados:
 10. Ao criar componente novo → verificar se existe em `src/frontend/components/ui/` ou `src/frontend/components/app/`
 11. **NUNCA** mencionar radiestesia, pêndulo ou técnicas radiestésicas — o projeto usa APENAS critérios formais objetivos
 12. Copy e marketing falam só do Triângulo da Vida; Pessoal, Social e Destino são leitura complementar no PDF (24/11/2026, `docs/sops/copy-triangulos.md`). O motor ainda usa `calcularTodosTriangulos` de `triangle.ts` (alinhamento na DEV-352)
-13. Para implementar qualquer funcionalidade referente ao projeto, SEMPRE validar os requisitos com o documento `PLANO-REVISAO.md`.
+13. Ideia/plano fica no Notion; Linear só quando dividido em implementação. Antes de implementar, leia a arquitetura vigente no Notion e a issue do Linear.
 14. **DOCUMENTAÇÃO OBRIGATÓRIA**: Todo novo processo, componente reutilizável ou decisão de arquitetura deve ser documentada na pasta `docs/` seguindo a estrutura exata: `architecture/`, `sops/`, `snippets/` ou `devops/`. Nunca crie arquivos `.md` soltos na raiz do `docs/`.
 
 15. **Regras de acesso ao banco no front**: proibido `location.reload()` dentro de `setTimeout`/`setInterval`; proibido `setInterval` chamando API ou Supabase; polling só com endpoint leve (uma query), backoff (5,10,20,40,60 s), limite total de tempo e pausa em `visibilitychange`; preferir Supabase Realtime quando possível.

@@ -10,8 +10,8 @@ import { scoreMinimoSugestao } from './suggestion-birth-invariant.ts';
 
 /**
  * DEV-303 · preferências novas do questionário no motor de sugestões.
- * Sempre moles: valem dentro do conjunto válido (zero bloqueio, nota mínima) e relaxam
- * em cascata quando faltam opções. Fixtures sintéticas.
+ * Preferências de estilo podem relaxar dentro da elegibilidade. A escolha explícita
+ * de grafia sem acento é um filtro da curadoria. Fixtures sintéticas.
  */
 
 const ENVS = ['SCORE_VERSION', 'NOME_SOCIAL_MOTOR_V4', 'NOME_SOCIAL_GANHO_MINIMO_PONTOS'] as const;
@@ -87,18 +87,28 @@ describe('DEV-303 · "Prefiro sem acento"', () => {
     for (const c of lista) assert.notEqual(c.temAcentoAdicionado, true, `${c.nomeCompleto} ganhou acento`);
   });
 
-  it('com poucas opções sem acento, a preferência relaxa mas o Nome de Ouro sem acento vence no mesmo patamar', () => {
-    const nasc = 'Ana Paula Ferreira Lima';
-    const data = '18/03/1992';
-    const r = analisarNomesSocial([], nasc, data, { acentoNaAssinatura: 'prefere_sem' });
-    invariantes(r, nasc, data);
-    const ouro = r.melhorNome!;
-    const mesmoPatamar = (score: number) => score >= 85 === ouro.score >= 85;
-    const semAcentoNoPatamar = r.nomesCandidatos.filter(
-      (c) => !c.temAcentoAdicionado && mesmoPatamar(c.score),
-    );
-    if (semAcentoNoPatamar.length > 0) {
-      assert.notEqual(ouro.temAcentoAdicionado, true, `${ouro.nomeCompleto} ganhou acento`);
+  it('DEV-373: não completa a vitrine com acentos/til ou cedilha, nem na forma decomposta', () => {
+    for (const nasc of ['Lua Brisa', 'Lúa Brisã', 'Lu\u0301a Brisa\u0303', 'Ana Paula Ferreira Lima', 'Conceição Luz']) {
+      const data = '18/03/1992';
+      const opcoes: OpcoesRankingNomeSocial = { manterPrimeiroNome: true, acentoNaAssinatura: 'prefere_sem' };
+      const primeira = analisarNomesSocial([], nasc, data, opcoes);
+      for (const r of [primeira, analisarNomesSocial([], nasc, data, {
+        ...opcoes, nomesExcluidos: primeira.nomesCandidatos.map((c) => c.nomeCompleto),
+      })]) {
+        invariantes(r, nasc, data);
+        assert.equal(r.nomeNascimento, nasc, 'não altera o nome informado');
+        for (const c of visiveis(r)) {
+          assert.doesNotMatch(c.nomeCompleto.normalize('NFD'), /\p{M}/u);
+          assert.ok(c.score >= 70);
+          const primeiroSemAcento = nasc.normalize('NFD').replace(/\p{M}/gu, '').split(' ')[0];
+          assert.equal(c.nomeCompleto.split(' ')[0]?.toLowerCase(), primeiroSemAcento?.toLowerCase());
+        }
+        if (visiveis(r).length === 0) {
+          assert.equal(r.semOpcoesElegiveis, true);
+          assert.equal(r.melhorNome, null);
+          assert.deepEqual(r.top3, []);
+        }
+      }
     }
   });
 
@@ -174,16 +184,15 @@ describe('DEV-303 · relaxamento em cascata', () => {
 });
 
 describe('DEV-303 · rollback e compatibilidade', () => {
-  it('NOME_SOCIAL_MOTOR_V4=false ignora as preferências novas', () => {
+  it('NOME_SOCIAL_MOTOR_V4=false ainda respeita o filtro explícito de acento', () => {
     process.env.NOME_SOCIAL_MOTOR_V4 = 'false';
     try {
-      const base = analisarNomesSocial([], NASC, DATA, {});
       const comPrefs = analisarNomesSocial([], NASC, DATA, {
         manterPrimeiroNome: true,
         acentoNaAssinatura: 'prefere_sem',
         prioridadeConflito: 'nota',
       });
-      assert.equal(comPrefs.melhorNome?.nomeCompleto, base.melhorNome?.nomeCompleto);
+      for (const c of visiveis(comPrefs)) assert.doesNotMatch(c.nomeCompleto.normalize('NFD'), /\p{M}/u);
     } finally {
       delete process.env.NOME_SOCIAL_MOTOR_V4;
     }
