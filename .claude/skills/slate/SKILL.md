@@ -142,7 +142,7 @@ Execute na worktree da issue, **depois** de branch/PR prontos e **antes** do pri
 
 ### Ambiente na worktree
 
-12. Entre na worktree e rode `npm ci` e `npm run env:1p` quando o repositório usar Node e 1Password. Antes de injetar, confirme que todas as referências ativas usam somente `Studio MLK - TESTE`. Item ausente: pare a injeção e registre a pendência, sem fallback de produção. Nunca use o cofre `Studio MLK` nem o ref de produção `bhxneaeuhybtucmbmpvg`. Migrations exigem pedido explícito e só podem ser aplicadas no TESTE.
+12. Entre na worktree e rode `npm ci` e `npm run env:1p` quando o repositório usar Node e 1Password. Antes de injetar, confirme que todas as referências ativas usam somente `Nome Magnético Teste` (cofre de testes deste projeto; referências antigas a `Studio MLK - TESTE` apontam para o mesmo cofre renomeado). Item ausente: pare a injeção e registre a pendência, sem fallback de produção. Nunca use o cofre `Studio MLK` nem o ref de produção `bhxneaeuhybtucmbmpvg`. Migrations exigem pedido explícito e só podem ser aplicadas no TESTE.
 
 13. Resuma: issue, repositório, branch, URL do PR/MR em rascunho, caminho da worktree. O trabalho de código fica **só** nessa worktree.
 

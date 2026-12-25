@@ -3,7 +3,7 @@ import { resolveRadarContext, readContextualRadarSnapshot } from '../../shared/i
 import { getArquetipo } from '../../backend/numerology/archetypes';
 import AppLayout from '../../layouts/AppLayout.astro';
 import { isFluxoMotivoAtivo } from '../../backend/env/chat-flags';
-import { CHAT_PATH_LINKS } from '../../frontend/components/app/chat/initial-chat-path';
+import { CHAT_PATH_LINKS, CHAT_PATHS, type ChatPath } from '../../frontend/components/app/chat/initial-chat-path';
 import { getActiveSubscription, hasActiveSubscription, hasAnySubscription, getRefundableSubscriptions } from '../../backend/db/subscriptions';
 import { createUserClient, supabase } from '../../backend/db/supabase';
 import MotorUpdateModal from '../../frontend/components/app/MotorUpdateModal.astro';
@@ -949,6 +949,12 @@ const dashboardHistory: DashboardHistoryRow[] = historySourceRows.map((row) => {
 
 const onlyFreeAnalysisDashboard = !!freeAnalysis && !bestSocialAnalysis;
 
+
+const dashboardChatPathLabels: Record<ChatPath, string> = {
+  dia_a_dia: 'Meu nome atual',
+  artistico: 'Nome artístico',
+  bebe: 'Nome do bebê',
+};
 ---
 
 <AppLayout nativeNavigation title="Dashboard" showMobileAnalysisCta={hasNomeSocial}>
@@ -1143,9 +1149,11 @@ const onlyFreeAnalysisDashboard = !!freeAnalysis && !bestSocialAnalysis;
 
     {hasNomeSocial && isFluxoMotivoAtivo() && (
       <nav aria-label="Caminhos de análise" class="flex flex-wrap gap-2">
-        <a href={CHAT_PATH_LINKS.bebe} class="inline-flex min-h-11 items-center rounded-full border border-[#D4AF37]/35 px-4 text-sm font-semibold text-[#f2ca50] hover:bg-[#D4AF37]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#bea5ff]">
-          Nome do Bebê
-        </a>
+        {CHAT_PATHS.map((path) => (
+          <a href={CHAT_PATH_LINKS[path]} class="inline-flex min-h-11 items-center rounded-full border border-[#D4AF37]/35 px-4 text-sm font-semibold text-[#f2ca50] hover:bg-[#D4AF37]/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#bea5ff]">
+            {dashboardChatPathLabels[path]}
+          </a>
+        ))}
       </nav>
     )}
 

@@ -10,3 +10,5 @@ Antes de alterar código ou docs neste repositório, leia e siga **[`AGENTS.md`]
 - Arquitetura detalhada: [`docs/ARCHITECTURE.md`](../../docs/ARCHITECTURE.md)
 - Referência extendida: [`CLAUDE.md`](../../CLAUDE.md)
 - Workflow Linear: [`LINEAR.md`](../../LINEAR.md)
+- Inicialização do Nome Magnético: [`.agents/skills/studio-mlk-nome-magnetico-inicializacao/SKILL.md`](../../.agents/skills/studio-mlk-nome-magnetico-inicializacao/SKILL.md)
+- Produto/marca/workflow vigentes: Notion, links no `AGENTS.md`. Ambiente de teste sempre, cofre 1Password **Nome Magnético Teste**.
