@@ -23,7 +23,7 @@ import {
   buildArtisticNamesPrompt,
   type ArtisticNamesPromptParams,
 } from './prompts/artistic-prompt';
-import { getModel, type AITask } from './config/models';
+import { getModel, getOpenAIReserve, type AITask } from './config/models';
 import { getArquetipo } from '../numerology/archetypes';
 import { calcularTodosTriangulos, detectarBloqueios } from '../numerology/triangle';
 import { detectarLicoesCarmicas, detectarTendenciasOcultas, calcularDebitosCarmicos } from '../numerology/karmic';
@@ -94,6 +94,30 @@ function validarCopyDaIA(content: string, attempt: number): string {
 
 type OutputValidator = (content: string, attempt: number) => string;
 
+function canUseReserve(message: string, status?: number): boolean {
+  const lowerMessage = message.toLowerCase();
+
+  // Groq indisponível → fallback imediato para OpenAI (não gastar 3 retries).
+  // Cobre: rate limit (429/TPD), modelo descontinuado (404/model_not_found),
+  // auth inválida e sinais explícitos de providers/groq.ts.
+  return (
+    message === 'GROQ_RATE_LIMITED' ||
+    message === 'GROQ_UNAVAILABLE' ||
+    status === 429 ||
+    status === 404 ||
+    status === 401 ||
+    status === 403 ||
+    lowerMessage.includes('429') ||
+    lowerMessage.includes('rate_limit') ||
+    lowerMessage.includes('rate limit') ||
+    lowerMessage.includes('quota') ||
+    lowerMessage.includes('model_not_found') ||
+    lowerMessage.includes('does not exist') ||
+    lowerMessage.includes('decommissioned') ||
+    lowerMessage.includes('not have access')
+  );
+}
+
 async function runWithGuard(
   buildPrompt: () => string,
   task: AITask,
@@ -138,29 +162,13 @@ async function runWithGuard(
       const message = err instanceof Error ? err.message : String(err);
       const status = (err as { status?: number; response?: { status?: number } } | null)?.status
         ?? (err as { status?: number; response?: { status?: number } } | null)?.response?.status;
-      const lowerMessage = message.toLowerCase();
+      const unavailable = provider === 'groq' && canUseReserve(message, status);
+      const reserve = unavailable ? getOpenAIReserve(task) : null;
+      if (unavailable && !reserve) {
+        throw new Error(message === 'GROQ_RATE_LIMITED' || status === 429 ? 'QUOTA_EXCEEDED' : 'GROQ_UNAVAILABLE');
+      }
 
-      // Groq indisponível → fallback imediato para OpenAI (não gastar 3 retries).
-      // Cobre: rate limit (429/TPD), modelo descontinuado (404/model_not_found),
-      // auth inválida e sinais explícitos de providers/groq.ts.
-      const isGroqFallback = provider === 'groq' && (
-        message === 'GROQ_RATE_LIMITED' ||
-        message === 'GROQ_UNAVAILABLE' ||
-        status === 429 ||
-        status === 404 ||
-        status === 401 ||
-        status === 403 ||
-        lowerMessage.includes('429') ||
-        lowerMessage.includes('rate_limit') ||
-        lowerMessage.includes('rate limit') ||
-        lowerMessage.includes('quota') ||
-        lowerMessage.includes('model_not_found') ||
-        lowerMessage.includes('does not exist') ||
-        lowerMessage.includes('decommissioned') ||
-        lowerMessage.includes('not have access')
-      );
-
-      if (isGroqFallback) {
+      if (reserve) {
         console.warn(`[Brain] Groq indisponível (${message.slice(0, 160)}) — fallback automático para OpenAI`);
         // Aviso no Sentry: só provedor e tarefa, nunca o prompt.
         captureFluxoWarning('ia', 'Groq indisponível, fallback para OpenAI', {
@@ -171,13 +179,13 @@ async function runWithGuard(
         });
         try {
           const userPrompt = buildPrompt();
-          const fallback = await callAI(systemPrompt, userPrompt, task, 'openai');
+          const fallback = await callAI(systemPrompt, userPrompt, task, 'openai', reserve);
           guard.recordResponse(fallback.content, fallback.tokensInput + fallback.tokensOutput);
           await logAIUsage({
             userId,
             analysisId,
             provider: 'openai',
-            model: getModel('openai', task),
+            model: fallback.model || reserve,
             task,
             tokensInput: fallback.tokensInput,
             tokensOutput: fallback.tokensOutput,
@@ -265,28 +273,53 @@ export async function* streamAnalysis(
 ): AsyncGenerator<string, void, unknown> {
   const guard = new LoopGuard();
   const task = 'analysis';
-  const provider = await getActiveProvider(task);
+  await assertUserWithinTokenCap(userId, task, analysisId);
+  let provider = await getActiveProvider(task);
+  let model = getModel(provider, task);
+  let tokensInput = 0;
+  let tokensOutput: number | undefined;
 
   guard.canAttempt(1);
-
   const userPrompt = buildAnalysisPrompt(params);
   let fullContent = '';
 
-  for await (const chunk of streamAI(SYSTEM_KABBALISTIC, userPrompt, task, provider)) {
-    fullContent += chunk;
-    yield chunk;
+  try {
+    for await (const chunk of streamAI(SYSTEM_KABBALISTIC, userPrompt, task, provider)) {
+      fullContent += chunk;
+      yield chunk;
+    }
+  } catch (error) {
+    // Nunca concatenar duas análises se o cliente já recebeu parte da primeira.
+    const reserve = getOpenAIReserve(task, true);
+    const message = error instanceof Error ? error.message : String(error);
+    if (fullContent || provider !== 'groq' || !reserve ||
+        !canUseReserve(message, (error as { status?: number } | null)?.status)) throw error;
+
+    provider = 'openai';
+    model = reserve;
+    const stream = streamAI(SYSTEM_KABBALISTIC, userPrompt, task, provider, reserve, usage => {
+      model = usage.model || reserve;
+      tokensInput = usage.tokensInput;
+      tokensOutput = usage.tokensOutput;
+    });
+    for await (const chunk of stream) {
+      fullContent += chunk;
+      yield chunk;
+    }
+    if (!fullContent) throw new Error('OpenAI retornou resposta vazia');
   }
 
-  guard.recordResponse(fullContent, Math.ceil(fullContent.length / 4));
+  tokensOutput ??= Math.ceil(fullContent.length / 4);
+  guard.recordResponse(fullContent, tokensInput + tokensOutput);
 
   await logAIUsage({
     userId,
     analysisId,
     provider,
-    model: getModel(provider, task),
+    model,
     task,
-    tokensInput: 0,
-    tokensOutput: Math.ceil(fullContent.length / 4),
+    tokensInput,
+    tokensOutput,
     attemptNumber: 1,
     similarToPrevious: false,
   });
