@@ -173,6 +173,18 @@ export const POST: APIRoute = async ({ request }) => {
         return;
       }
 
+      // Com snapshot, a permissão do checkout pode ter sido revogada antes do Pix.
+      // Os eventos legados também precisam respeitar o consent_epoch atual.
+      const checkoutId = session.metadata?.paid_attribution_ref;
+      if (checkoutId) {
+        if (!paidAttributionEnabled()) return;
+        const { data: context, error } = await supabase.rpc('nm_paid_delivery_context', {
+          p_checkout_id: checkoutId,
+          p_paid_at: new Date(event.created * 1000).toISOString(),
+        });
+        if (error || !context) return;
+      }
+
       const product = session.metadata?.product_type?.trim() || undefined;
       const plan =
         product && product in PRODUCT_NAMES ? PRODUCT_NAMES[product as ProductType] : product;
@@ -317,11 +329,11 @@ export const POST: APIRoute = async ({ request }) => {
 
     if (paymentMethod && session.amount_total && session.amount_total > 0) {
       await captureCheckoutPostHog('payment_confirmed', session, paymentMethod);
-      if (!session.metadata?.paid_attribution_ref || !paidAttributionEnabled()) {
+      if (!session.metadata?.paid_attribution_ref) {
         await captureCheckoutPostHog('purchase', session, paymentMethod);
         const legacyGaClientId = session.metadata?.ga_client_id;
         const canSendLegacyGa = session.metadata?.ga_analytics_consent === '1';
-        if (!session.metadata?.paid_attribution_ref && legacyGaClientId && canSendLegacyGa) {
+        if (legacyGaClientId && canSendLegacyGa) {
           const value = session.amount_total / 100;
           await sendGa4Purchase({
             clientId: legacyGaClientId,
