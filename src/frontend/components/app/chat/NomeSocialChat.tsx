@@ -2428,6 +2428,31 @@ function NomeSocialChatInner({
     };
   }, []);
 
+  const previousAnalysisLookupRef = useRef(false);
+  const continueClick = useRef<{ timeStamp: number; clientX: number; clientY: number } | null>(null);
+  const continueNewAnalysisRef = useRef<string | null>(null);
+  const [previousAnalysis, setPreviousAnalysis] = useState<{
+    payload: string; id: string; proceed: () => void;
+  } | null>(null);
+  const buildPaidAnalysisPayload = useCallback(() => {
+    const isBaby = isRamoBebeCollect(collectState);
+    const birthName = isBaby ? (activeSuggestion?.nome?.trim() ?? '') : confirmedName.trim();
+    const birthDate = isBaby ? (collectState.bebeData?.trim() ?? '') : confirmedDate.trim();
+    if (!activeSuggestion?.nome?.trim() || !birthName || !birthDate) return null;
+    return buildChatPdfAnalyzePayload({
+      birthName, birthDate, selectedSocialName: activeSuggestion.nome,
+      collect: collectState, suggestions, babyJanela,
+    });
+  }, [activeSuggestion?.nome, confirmedName, confirmedDate, collectState, suggestions, babyJanela]);
+  const currentPaidPayload = buildPaidAnalysisPayload();
+  const currentPaidPayloadKey = currentPaidPayload ? JSON.stringify(currentPaidPayload) : null;
+  useEffect(() => {
+    continueNewAnalysisRef.current = null;
+    setPreviousAnalysis(null);
+  }, [currentPaidPayloadKey, userId, paidAccessActive]);
+  const currentPayloadRef = useRef(currentPaidPayloadKey);
+  currentPayloadRef.current = currentPaidPayloadKey;
+
   const ensurePaidAnalysisIdForPdf = useCallback(
     async (signal: AbortSignal): Promise<string | undefined> => {
       const suggestionsFingerprint = chatSuggestionsExportFingerprint(
@@ -2470,20 +2495,13 @@ function NomeSocialChatInner({
         key,
         async (innerSignal) => {
           if (innerSignal.aborted) return undefined;
+          const payload = buildPaidAnalysisPayload();
+          const confirmed = payload && continueNewAnalysisRef.current === JSON.stringify(payload);
           const res = await fetchWithAuth('/api/analyze', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: innerSignal,
-            body: JSON.stringify(
-              buildChatPdfAnalyzePayload({
-                birthName: effectiveBirthName,
-                birthDate: effectiveBirthDate,
-                selectedSocialName: activeSuggestion.nome,
-                collect: collectState,
-                suggestions,
-                babyJanela,
-              })
-            ),
+            body: JSON.stringify(confirmed ? { ...payload, prior_chat_intent: 'continue' } : payload),
           });
           const data = (await res.json()) as { analysisId?: string; error?: string };
           if (!res.ok) {
@@ -2507,7 +2525,7 @@ function NomeSocialChatInner({
       confirmedDate,
       collectState,
       suggestions,
-      babyJanela,
+      buildPaidAnalysisPayload,
     ]
   );
 
@@ -2553,6 +2571,43 @@ function NomeSocialChatInner({
     emailConfirmed,
     screen: chatDockScreen ?? 'chat_questionnaire',
   });
+
+  const withPreviousAnalysisNotice = useCallback(async (proceed: () => void) => {
+    if (!paidAccessActive || !emailConfirmed || analysisId || !currentPaidPayloadKey
+      || continueNewAnalysisRef.current === currentPaidPayloadKey) {
+      proceed();
+      return;
+    }
+    if (previousAnalysisLookupRef.current) return;
+    previousAnalysisLookupRef.current = true;
+    let priorId: string | null = null;
+    try {
+      const res = await fetchWithAuth('/api/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...JSON.parse(currentPaidPayloadKey), prior_chat_intent: 'check' }),
+        signal: AbortSignal.timeout(2500),
+      });
+      const result = res.ok ? await res.json() : null;
+      if (typeof result?.analysisId === 'string' && /^[a-f0-9-]{36}$/i.test(result.analysisId)) {
+        priorId = result.analysisId;
+      }
+    } catch {
+      // A consulta é auxiliar; indisponibilidade não impede a análise.
+    } finally {
+      previousAnalysisLookupRef.current = false;
+    }
+    if (currentPayloadRef.current !== currentPaidPayloadKey) return;
+    if (!priorId) {
+      // A decisão final do modal é criar uma análise, mesmo se a consulta falhar.
+      continueNewAnalysisRef.current = currentPaidPayloadKey;
+      proceed();
+    } else setPreviousAnalysis({ payload: currentPaidPayloadKey, id: priorId, proceed });
+  }, [paidAccessActive, emailConfirmed, analysisId, currentPaidPayloadKey]);
+  const onStickyWithNotice = useCallback(() =>
+    void withPreviousAnalysisNotice(onPdfStickyClick), [withPreviousAnalysisNotice, onPdfStickyClick]);
+  const onDockWithNotice = useCallback(() =>
+    void withPreviousAnalysisNotice(onPdfDockClick), [withPreviousAnalysisNotice, onPdfDockClick]);
 
   useEffect(() => {
     if (!paidAccessActive || !resumeChoice) return;
@@ -2790,7 +2845,7 @@ function NomeSocialChatInner({
           ) : (
             <ChatPdfStickyDesktop
               model={pdfCtaModel}
-              onClick={onPdfStickyClick}
+              onClick={onStickyWithNotice}
               onResendEmail={onPdfResendEmail}
               resending={pdfResending}
             />
@@ -2813,7 +2868,7 @@ function NomeSocialChatInner({
     paywallStickyVisible,
     pdfCtaModel,
     pdfResending,
-    onPdfStickyClick,
+    onStickyWithNotice,
     onPdfResendEmail,
     handleRequestReset,
   ]);
@@ -2842,7 +2897,7 @@ function NomeSocialChatInner({
               ) : (
                 <ChatPdfStickyDesktop
                   model={pdfCtaModel}
-                  onClick={onPdfStickyClick}
+                  onClick={onStickyWithNotice}
                   onResendEmail={onPdfResendEmail}
                   resending={pdfResending}
                 />
@@ -3222,8 +3277,38 @@ function NomeSocialChatInner({
         onPrimary={handleDockPrimary}
       />
 
+      {previousAnalysis && previousAnalysis.payload === currentPaidPayloadKey && (
+        <aside aria-label="Análise anterior" className="fixed inset-x-4 top-24 z-[80] mx-auto max-h-[65dvh] max-w-md overflow-auto rounded-2xl border border-white/20 bg-[#1C1C1C] p-4 text-white shadow-lg">
+          <p role="status">Você já concluiu uma análise com estes dados.</p>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <a autoFocus className="inline-flex min-h-11 items-center text-[#D4AF37] underline" href={`/app/resultado/${previousAnalysis.id}`}
+              target="_blank" rel="noopener noreferrer">
+              Abrir análise anterior<span className="sr-only"> (nova aba)</span>
+            </a>
+            <button type="button" className="min-h-11 rounded-xl border border-white/40 px-3" onClick={({ timeStamp, clientX, clientY, detail }) => {
+              if (continueNewAnalysisRef.current === previousAnalysis.payload) return;
+              continueClick.current = detail ? { timeStamp, clientX, clientY } : null;
+              continueNewAnalysisRef.current = previousAnalysis.payload;
+              setPreviousAnalysis(null);
+              previousAnalysis.proceed();
+            }}>Continuar nova análise</button>
+            <button type="button" className="min-h-11 underline" onClick={() => setPreviousAnalysis(null)}>Fechar aviso</button>
+          </div>
+        </aside>
+      )}
       {pdfToastUi}
-      {pdfOverlayUi}
+      <div className="contents" onClickCapture={(event) => {
+        // O segundo toque em Continuar pode atingir o modal recém-aberto no mesmo ponto.
+        const first = continueClick.current;
+        continueClick.current = null;
+        if (first && event.detail && event.timeStamp - first.timeStamp < 400
+          && Math.hypot(event.clientX - first.clientX, event.clientY - first.clientY) < 8) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}>
+        {pdfOverlayUi}
+      </div>
       <ChatPdfPreparingOverlay
         phase={freePdfOverlayPhase}
         onRetry={() => {
@@ -3271,7 +3356,7 @@ function NomeSocialChatInner({
                     location: 'panel',
                     surface: 'app',
                   });
-                  onPdfDockClick();
+                  onDockWithNotice();
                 },
                 pdfModel: pdfCtaModel,
                 pdfExiting: pdfCircleExiting,
