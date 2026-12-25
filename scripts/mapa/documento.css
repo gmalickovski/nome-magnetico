@@ -1,0 +1,67 @@
+* { box-sizing: border-box }
+body { margin: 0; background: #111; color: #e5e2e1; font: 16px/1.6 Inter, sans-serif }
+main { max-width: 1060px; padding: 5vh 5vw; margin: auto }
+small { color: #c7c3bc; display: block }
+h1, h2 { font-family: Cinzel, serif; line-height: 1.25; color: #e8c84a }
+main h1 { display: flex; align-items: center; font-size: clamp(22px,4vw,40px) }
+main h1 img { width: 2.5em; margin-left: -.55em }
+main p { margin: 8px 0 }
+nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 22px 0 }
+button, nav a { background: #262626; color: inherit; border: none; border-radius: 40px;
+  font: inherit; font-size: 14px; padding: 12px 15px; cursor: pointer; text-decoration: none }
+button:hover, button:focus-visible, nav a:hover { outline: 2px solid #f2ca50 }
+button:disabled { opacity: .5; cursor: default }
+button[aria-pressed=true], nav a { background: #e8c84a; color: #111 }
+.cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); gap: 16px; margin-top: 24px }
+.cards button, main article { padding: 24px; text-align: left; background: #1a1a1a; border-radius: 16px }
+.cards button { display: grid; color: #e8c84a; font-size: 16px }
+.cards strong { font: bold 46px Cinzel; color: #fb923c }
+.cards button:nth-child(2) strong { color: #e879c6 }
+.cards button:nth-child(3) strong { color: #bea5ff }
+.cards button:nth-child(4) strong { color: #2dd4bf }
+.cards span { color: #e5e2e1; margin: 10px 0 24px; min-height: 3.2em }
+main article { max-width: 65ch; overflow-wrap: anywhere }
+#folhas { margin: auto; width: 210mm }
+.folha { width: 210mm; height: 297mm; position: relative; margin: 0 auto 8mm;
+  background: white; color: #292722; padding: 22mm 15mm 20mm; overflow-wrap: anywhere }
+header, footer, .linha { display: flex; align-items: center; justify-content: space-between }
+header, footer { position: absolute; left: 12mm; right: 12mm; font-size: 9pt }
+header { top: 8mm }
+footer { bottom: 8mm }
+.capa { background: #111; text-align: center; color: #e5e2e1 }
+.capa header img { width: 37mm }
+.capa a { color: inherit; text-decoration: none }
+.onda, .titulo, .nome { position: absolute; left: 50%; transform: translate(-50%,-50%) }
+.onda { width: 138mm; top: 43.5% }
+.titulo { top: 62%; width: 100%; font-size: 16pt; letter-spacing: .04em }
+.titulo h1 { color: #d4af37; font-size: 34pt; margin: 0 0 2mm }
+.titulo::after { content: ''; display: block; width: 45mm; height: .8mm; margin: 6mm auto 0;
+  background: linear-gradient(90deg,#d4af37,#fb923c,#e879c6,#a78bfa,#2dd4bf) }
+.nome { top: 84%; width: 85%; font-size: 10pt }
+.nome b { display: block; font-size: 18pt }
+.fluxo { height: 100%; display: flow-root }
+.miolo article { display: flow-root; padding: 6mm 0; break-inside: avoid }
+.miolo h2 { color: #654717; margin: 0 0 4mm; font-size: 21pt }
+.miolo p { margin: 2mm 0 0 }
+.linha, li { padding: 2mm 0 }
+.linha span { min-width: 3ch; text-align: right }
+li::marker { color: #654717; font-weight: bold }
+@page { size: A4; margin: 0 }
+@media print {
+  main { display: none }
+  body { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact }
+  #folhas { display: block; zoom: 1 !important }
+  .folha { margin: 0; break-after: page }
+  .folha:last-child { break-after: auto }
+}
+main [tabindex="-1"]:focus { outline: none }
+@media screen and (min-width: 520px) and (max-width: 920px) {
+  .cards { grid-template-columns: repeat(2, 1fr) }
+}
+@media screen and (max-width: 519px) {
+  main { padding-top: 24px }
+  .cards button { display: block; padding: 16px }
+  .cards span { margin: 4px 0 10px; min-height: 0; font-size: 14px }
+  .cards strong { float: left; margin-right: 20px; width: 36px }
+  .cards span { display: block; padding-left: 56px }
+}
