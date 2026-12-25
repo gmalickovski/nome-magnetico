@@ -14,6 +14,7 @@ type StripeEvent = {
 };
 
 let constructedEvent: StripeEvent;
+const gaPurchases: Record<string, unknown>[] = [];
 const notifyCalls: { event: string; payload: Record<string, unknown> }[] = [];
 const createCheckoutCalls: Record<string, unknown>[] = [];
 const posthogCalls: Array<{ event: string; distinctId: string; sessionId?: string; properties: Record<string, unknown> }> = [];
@@ -40,6 +41,8 @@ const chatChoiceWrites: Record<string, unknown>[] = [];
 const chatChoices = new Map<unknown, Record<string, unknown>>();
 const emailConfirmationCalls: string[] = [];
 const paidOrders = new Set<string>();
+let deliveryContext: { ads: boolean } | null = null;
+const contextReads: unknown[] = [];
 const recordedOrders = new Map<string, Record<string, unknown>>();
 
 const profile = {
@@ -160,7 +163,7 @@ mock.module('../../backend/analytics/posthog-server', {
 
 mock.module('../../backend/analytics/ga4-mp', {
   namedExports: {
-    sendGa4Purchase: async () => {},
+    sendGa4Purchase: async (payload: Record<string, unknown>) => { gaPurchases.push(payload); },
   },
 });
 
@@ -190,6 +193,10 @@ mock.module('../../backend/db/supabase', {
         return { error: null };
       } }),
       async rpc(name: string, args: Record<string, unknown>) {
+        if (name === 'nm_paid_delivery_context') {
+          contextReads.push(args.p_checkout_id);
+          return { data: deliveryContext, error: null };
+        }
         if (name === 'nm_enqueue_purchase') {
           if (conversionDbUnavailable) return { error: true };
           const id = String(args.p_order_id);
@@ -274,6 +281,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     notifyCalls.length = 0;
     createCheckoutCalls.length = 0;
     posthogCalls.length = 0;
+    gaPurchases.length = 0;
     releaseCalls.length = 0;
     notifyOk = true;
     disputeSubscription = null;
@@ -294,6 +302,8 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     emailConfirmationCalls.length = 0;
     paidOrders.clear();
     recordedOrders.clear();
+    deliveryContext = null;
+    contextReads.length = 0;
     checkoutSessionUrl = 'https://checkout.stripe.com/pay/cs_recovery_new';
     hasActiveSubscription = false;
     claimResult = 'claimed';
@@ -479,6 +489,38 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     assert.equal(Object.hasOwn(confirmation.payload, 'payment_method'), false);
   });
 
+  it('fallback GA4 com flag ligada: cartão e Pix tardio sem snapshot, uma compra por sessão, nunca sem consentimento/ID', async () => {
+    const previous = process.env.PAID_ATTRIBUTION_ENABLED;
+    process.env.PAID_ATTRIBUTION_ENABLED = '1';
+    const created = 1797073200;
+    const send = async (id: string, type: string, paymentStatus: string, extras: Record<string, string>, at = created) => {
+      constructedEvent = { id: 'evt_' + id + type, type, created: at,
+        data: { object: { id, customer_email: 'fixture@example.test', payment_status: paymentStatus,
+          amount_total: 9700, currency: 'brl', payment_method_types: ['card'],
+          metadata: { user_id: 'fixture-user', product_type: 'nome_social', ...extras } } } };
+      assert.equal((await dispatchWebhook()).status, 200);
+    };
+    const optedIn = { ga_client_id: '12.34', ga_analytics_consent: '1' };
+    try {
+      await send('cs_test_card_local', 'checkout.session.completed', 'paid', optedIn);
+      await send('cs_test_card_local', 'checkout.session.completed', 'paid', optedIn);
+      await send('cs_test_pix_local', 'checkout.session.completed', 'unpaid', optedIn);
+      assert.equal(gaPurchases.length, 1);
+      await send('cs_test_pix_local', 'checkout.session.async_payment_succeeded', 'paid', optedIn, created + 3600);
+      await send('cs_test_pix_local', 'checkout.session.async_payment_succeeded', 'paid', optedIn, created + 3600);
+      await send('cs_test_denied_local', 'checkout.session.completed', 'paid', { ga_client_id: '12.34' });
+      process.env.PAID_ATTRIBUTION_ENABLED = '0';
+      await send('cs_test_old_cookie', 'checkout.session.completed', 'paid', { ga_client_id: '12.34' });
+      await send('cs_test_no_id_local', 'checkout.session.completed', 'paid', { ga_analytics_consent: '1' });
+      assert.deepEqual(gaPurchases.map((p) => [p.transactionId, p.clientId, (p.paidAt as Date).getTime()]),
+        [['cs_test_card_local', '12.34', created * 1000], ['cs_test_pix_local', '12.34', (created + 3600) * 1000]]);
+      assert.deepEqual(posthogCalls, []);
+    } finally {
+      if (previous === undefined) delete process.env.PAID_ATTRIBUTION_ENABLED;
+      else process.env.PAID_ATTRIBUTION_ENABLED = previous;
+    }
+  });
+
   it('DEV-353 registra cartão e Pix confirmado e recupera fila perdida na reentrega sem repetir acesso', async () => {
     const previous = process.env.PAID_ATTRIBUTION_ENABLED;
     process.env.PAID_ATTRIBUTION_ENABLED = '1';
@@ -496,6 +538,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       assert.equal((await dispatchWebhook()).status, 200);
       assert.equal(recordedOrders.size, 1);
       assert.equal(recordedOrders.get(card.id)?.paymentMethod, 'card');
+      assert.equal(recordedOrders.get(card.id)?.distinctId, undefined);
 
       constructedEvent = {
         id: 'evt_pix_paid', type: 'checkout.session.async_payment_succeeded', created: created + 3600,
@@ -527,6 +570,38 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
         metadata: { user_id: fixtureUserId, product_type: 'nome_social', ...metadata },
       } },
     };
+  }
+
+  for (const state of ['revoked', 'disabled', 'active'] as const) {
+    it(`DEV-383: Pix tardio com snapshot ${state} preserva acesso e não ignora revogação`, async (t) => {
+      const previous = process.env.PAID_ATTRIBUTION_ENABLED;
+      process.env.PAID_ATTRIBUTION_ENABLED = '1';
+      t.after(() => {
+        if (previous === undefined) delete process.env.PAID_ATTRIBUTION_ENABLED;
+        else process.env.PAID_ATTRIBUTION_ENABLED = previous;
+      });
+      const metadata = {
+        paid_attribution_ref: 'fixture', ph_analytics_consent: '1', ph_distinct_id: 'sdk-visitor',
+        ga_analytics_consent: '1', ga_client_id: '12.34',
+      };
+      deliveryContext = { ads: true };
+      constructedEvent = fulfillmentEvent('checkout.session.completed', metadata, 'unpaid');
+      assert.equal((await dispatchWebhook()).status, 200);
+      assert.equal(paidOrders.size, 0);
+      assert.equal(contextReads.length, 0);
+      if (state === 'revoked') deliveryContext = null;
+      if (state === 'disabled') process.env.PAID_ATTRIBUTION_ENABLED = '0';
+      constructedEvent = fulfillmentEvent('checkout.session.async_payment_succeeded', metadata);
+      constructedEvent.created = 1797073200 + 3600;
+      assert.equal((await dispatchWebhook()).status, 200);
+      assert.equal((await dispatchWebhook()).status, 200);
+      assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+      assert.equal(notifyCalls.filter((call) => call.event === 'payment.confirmed').length, 1);
+      assert.deepEqual(gaPurchases, []);
+      assert.deepEqual(posthogCalls.map((call) => call.event), state === 'active' ? ['payment_confirmed'] : []);
+      assert.deepEqual(contextReads, state === 'disabled' ? [] : ['fixture']);
+      assert.equal(recordedOrders.size, state === 'disabled' ? 0 : 1);
+    });
   }
 
   for (const type of ['checkout.session.completed', 'checkout.session.async_payment_succeeded']) {

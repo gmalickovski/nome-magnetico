@@ -176,8 +176,19 @@ export function captureBeginCheckout(
 
 /** Oferta/preço exibido. Uma vez por pageview. */
 export function captureViewOffer(): void {
-  if (typeof window === 'undefined' || !hasAnalyticsConsent() || window.__nm_view_offer_fired || isAdminBrowser()) return;
+  if (typeof window === 'undefined' || !hasAnalyticsConsent() || isAdminBrowser()) return;
 
+  // The providers load independently. A missing PostHog SDK must not suppress GA4.
+  if (!window.__nm_ga4_view_offer_fired && typeof window.gtag === 'function') {
+    window.__nm_ga4_view_offer_fired = true;
+    try {
+      window.gtag('event', 'view_offer');
+    } catch {
+      window.__nm_ga4_view_offer_fired = false;
+    }
+  }
+
+  if (window.__nm_view_offer_fired) return;
   const send = () => {
     if (window.__nm_view_offer_fired || isAdminBrowser() || !hasAnalyticsConsent()) return;
     if (typeof window.posthog?.capture !== 'function') return;
@@ -223,7 +234,7 @@ export function track(event: AnalyticsEvent, data?: EventData, options?: { postH
 
   try {
     // O begin_checkout de e-commerce sai só por trackBeginCheckout, no POST /api/create-checkout.
-    if (event !== 'begin_checkout' && typeof window.gtag === 'function') {
+    if (event !== 'begin_checkout' && hasAnalyticsConsent() && typeof window.gtag === 'function') {
       window.gtag('event', event, data);
     }
   } catch {}
@@ -285,6 +296,7 @@ declare global {
     __nm_posthog_ready?: boolean;
     __nm_posthog_events?: boolean;
     __nm_view_offer_fired?: boolean;
+    __nm_ga4_view_offer_fired?: boolean;
     __nm_pending_identify?: { userId: string };
     nmIdentifyPostHog?: (userId: string) => void;
     posthog?: {

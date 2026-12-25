@@ -45,7 +45,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
       for (var i = 0; i < NM_UTM_KEYS.length; i++) {
         var key = NM_UTM_KEYS[i];
         var value = (params.get(key) || '').trim().slice(0, 200);
-        if (!value) continue;
+        if (!/^[a-zA-Z0-9_-]{1,100}$/.test(value)) continue;
         stored[key] = value;
         found = true;
       }
@@ -60,7 +60,7 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
     var found = false;
     for (var i = 0; i < NM_UTM_KEYS.length; i++) {
       var key = NM_UTM_KEYS[i];
-      if (typeof stored[key] !== 'string' || !stored[key]) continue;
+      if (typeof stored[key] !== 'string' || !/^[a-zA-Z0-9_-]{1,100}$/.test(stored[key])) continue;
       once['initial_' + key] = stored[key];
       found = true;
     }
@@ -116,7 +116,10 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
       if (typeof props[key] !== 'string' || !props[key].startsWith('http')) continue;
       try { props[key] = new URL(props[key]).origin; } catch (e) { delete props[key]; }
     }
-    for (var key of ['gclid', 'fbclid', 'gbraid', 'wbraid', 'msclkid', '$gclid', '$fbclid']) delete props[key];
+    for (var key of Object.keys(props)) {
+      if (/^\$?(initial_)?utm_/.test(key) && !/^[a-zA-Z0-9_-]{1,100}$/.test(props[key])) delete props[key];
+    }
+    for (var key of ['score', 'score_v3', 'potencial_max', 'email', 'gclid', 'fbclid', 'gbraid', 'wbraid', 'msclkid', '$gclid', '$fbclid']) delete props[key];
     return event;
   }
 
@@ -125,15 +128,14 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
     if (!pending || !pending.userId) return;
     if (!window.__nm_posthog_ready || typeof window.posthog?.identify !== 'function') return;
     var setProps = {};
-    if (pending.email) setProps.email = pending.email;
     var once = nmUtmSetOnce();
     if (once) window.posthog.identify(pending.userId, setProps, once);
     else window.posthog.identify(pending.userId, setProps);
   }
 
-  window.nmIdentifyPostHog = function (userId, email) {
+  window.nmIdentifyPostHog = function (userId) {
     if (!hasConsent() || !userId) return;
-    window.__nm_pending_identify = { userId: String(userId), email: email ? String(email) : '' };
+    window.__nm_pending_identify = { userId: String(userId) };
     nmFlushIdentify();
   };
 

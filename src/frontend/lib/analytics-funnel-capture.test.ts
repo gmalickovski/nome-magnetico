@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { capturePostHogEvent, captureCheckoutViewed, capturePurchaseReturn, getFunnelCaminho, setFunnelCaminho } from './analytics.js';
+import { capturePostHogEvent, captureViewOffer, captureCheckoutViewed, capturePurchaseReturn, getFunnelCaminho, setFunnelCaminho } from './analytics.js';
 
 type Call = [string, Record<string, unknown> | undefined];
 
@@ -66,4 +66,30 @@ test('sem consentimento total nada é enviado nem guardado', () => {
   capturePostHogEvent('checkout_viewed', {});
   assert.equal(getFunnelCaminho(), undefined);
   assert.equal(calls.length, 0);
+});
+
+
+test('view_offer é emitido uma vez por provedor consentido, mesmo se o outro carregar depois', () => {
+  const ga4: unknown[][] = [];
+  const posthog = window.posthog;
+  Reflect.deleteProperty(window, 'posthog');
+  Reflect.set(window, 'gtag', (...args: unknown[]) => ga4.push(args));
+  captureViewOffer();
+  captureViewOffer();
+  assert.deepEqual(ga4, [['event', 'view_offer']]);
+  assert.deepEqual(calls, []);
+  Reflect.set(window, 'posthog', posthog);
+  captureViewOffer();
+  captureViewOffer();
+  assert.deepEqual(ga4, [['event', 'view_offer']]);
+  assert.deepEqual(calls, [['view_offer', undefined]]);
+});
+
+test('view_offer não sai para nenhum provedor sem consentimento', () => {
+  fakeWindow('essential');
+  const ga4: unknown[][] = [];
+  Reflect.set(window, 'gtag', (...args: unknown[]) => ga4.push(args));
+  captureViewOffer();
+  assert.deepEqual(ga4, []);
+  assert.deepEqual(calls, []);
 });

@@ -1,3 +1,4 @@
+import { gaClientIdPattern } from '../../shared/paid-attribution';
 import type { ProductType } from '../payments/stripe';
 
 export function getGaClientIdFromRequest(request: Request): string | undefined {
@@ -5,13 +6,14 @@ export function getGaClientIdFromRequest(request: Request): string | undefined {
   const match = cookie.match(/(?:^|;\s*)_ga=([^;]+)/);
   if (!match) return undefined;
 
-  const decoded = decodeURIComponent(match[1]);
-  const parts = decoded.split('.');
-  if (parts.length >= 4 && parts[0] === 'GA1') {
-    return `${parts[2]}.${parts[3]}`;
+  try {
+    const decoded = decodeURIComponent(match[1]);
+    const parts = decoded.split('.');
+    const id = parts.length === 4 && parts[0] === 'GA1' ? parts.slice(2).join('.') : decoded;
+    return gaClientIdPattern.test(id) ? id : undefined;
+  } catch {
+    return undefined;
   }
-
-  return decoded || undefined;
 }
 
 /**

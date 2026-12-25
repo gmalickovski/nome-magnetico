@@ -130,6 +130,7 @@ export const POST: APIRoute = async ({ request }) => {
       final_cents?: string;
       promo_id?: string;
       ga_client_id?: string;
+      ga_analytics_consent?: string;
       paid_attribution_ref?: string;
       ph_distinct_id?: string;
       ph_session_id?: string;
@@ -170,6 +171,18 @@ export const POST: APIRoute = async ({ request }) => {
 
       if (!distinctId) {
         return;
+      }
+
+      // Com snapshot, a permissão do checkout pode ter sido revogada antes do Pix.
+      // Os eventos legados também precisam respeitar o consent_epoch atual.
+      const checkoutId = session.metadata?.paid_attribution_ref;
+      if (checkoutId) {
+        if (!paidAttributionEnabled()) return;
+        const { data: context, error } = await supabase.rpc('nm_paid_delivery_context', {
+          p_checkout_id: checkoutId,
+          p_paid_at: new Date(event.created * 1000).toISOString(),
+        });
+        if (error || !context) return;
       }
 
       const product = session.metadata?.product_type?.trim() || undefined;
@@ -316,10 +329,11 @@ export const POST: APIRoute = async ({ request }) => {
 
     if (paymentMethod && session.amount_total && session.amount_total > 0) {
       await captureCheckoutPostHog('payment_confirmed', session, paymentMethod);
-      if (!session.metadata?.paid_attribution_ref || !paidAttributionEnabled()) {
+      if (!session.metadata?.paid_attribution_ref) {
         await captureCheckoutPostHog('purchase', session, paymentMethod);
         const legacyGaClientId = session.metadata?.ga_client_id;
-        if (legacyGaClientId && !paidAttributionEnabled()) {
+        const canSendLegacyGa = session.metadata?.ga_analytics_consent === '1';
+        if (legacyGaClientId && canSendLegacyGa) {
           const value = session.amount_total / 100;
           await sendGa4Purchase({
             clientId: legacyGaClientId,
@@ -411,8 +425,12 @@ export const POST: APIRoute = async ({ request }) => {
     if (!paidAttributionEnabled() || !checkoutId || !product || !userId ||
         session.payment_status !== 'paid' || !amountCents || amountCents <= 0) return;
 
-    const anonymousId = session.metadata?.ph_distinct_id;
-    const distinctId = anonymousId && /^[a-zA-Z0-9_-]{1,200}$/.test(anonymousId) ? anonymousId : userId;
+    // O snapshot pode conter só GA4. Não substitua um SDK ausente pela conta do comprador.
+    const anonymousId = resolveCheckoutDistinctId({
+      phDistinctId: session.metadata?.ph_distinct_id,
+      analyticsConsent: session.metadata?.ph_analytics_consent === '1',
+    });
+    const distinctId = anonymousId && /^[a-zA-Z0-9_-]{1,200}$/.test(anonymousId) ? anonymousId : undefined;
     const source = parseChatCheckoutMetadata(session.metadata)?.source ?? undefined;
     // Roda também na reentrega se a primeira gravação falhou após criar o acesso.
     await enqueuePurchase(session.id, checkoutId, new Date(event.created * 1000), {

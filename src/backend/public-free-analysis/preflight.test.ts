@@ -116,13 +116,15 @@ describe('runFreeAnalysisPreflight', () => {
     );
     assert.ok('ok' in result);
     assert.equal(result.posthog_distinct_id, id);
+    assert.equal(result.ads_consent, false);
 
     for (const analytics_consent of [false, undefined]) {
       const declined = await runFreeAnalysisPreflight(
-        buildRequest({ ...validBody, analytics_consent, posthog_distinct_id: id }), mockSupabase(),
+        buildRequest({ ...validBody, analytics_consent, ads_consent: true, posthog_distinct_id: id }), mockSupabase(),
       );
       assert.ok('ok' in declined);
       assert.equal(declined.posthog_distinct_id, undefined);
+      assert.equal(declined.ads_consent, false);
     }
 
     const invalid = await runFreeAnalysisPreflight(

@@ -50,3 +50,11 @@ test('sem aceite o SDK descarta inclusive eventos de navegação e CTA', () => {
     assert.equal(sanitize({ event, properties: {} }), null);
   }
 });
+
+test('atribuição mantém origem válida sem expor nota, contato ou identificador de anúncio', () => {
+  const event = carregar('')({ event: 'analise_gratis_preview_view', properties: {
+    score: 82, potencial_max: 92, email: 'fixture@example.test', gclid: 'fixture',
+    utm_source: 'google', utm_campaign: 'fixture@example.test', $initial_utm_term: 'a@b.test',
+  } });
+  assert.deepEqual(event?.properties, { utm_source: 'google' });
+});

@@ -51,6 +51,7 @@ export interface CreateCheckoutParams {
   singleUseCheckout?: boolean;
   /** Client ID do GA4 capturado do cookie _ga para atribuição server-side. */
   gaClientId?: string;
+  gaAnalyticsConsent?: boolean;
   paidAttributionRef?: string;
   /** distinct_id do PostHog no browser, para o purchase server-side. */
   phDistinctId?: string;
@@ -101,6 +102,7 @@ export async function createCheckoutSession(
     ph_distinct_id: params.phDistinctId ?? '',
     purchase_kind: params.purchaseKind === 'renewal' ? 'renewal' : 'new',
   };
+  if (params.gaClientId && params.gaAnalyticsConsent) metadata.ga_analytics_consent = '1';
   if (params.phDistinctId) {
     metadata.ph_analytics_consent = '1';
     if (params.phSessionId) metadata.ph_session_id = params.phSessionId;
