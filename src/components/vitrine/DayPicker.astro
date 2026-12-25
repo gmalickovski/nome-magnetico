@@ -28,6 +28,9 @@ const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.
         </div>
       ))}
     </div>
+    <label class="static-choice">
+      <input type="checkbox" data-static /> Ver sem movimento
+    </label>
     <button type="button" class="reading" data-shuffle aria-label="Sortear outro dia de dezembro" aria-describedby={calendar ? 'calendar-reading' : 'day-reading'}>
       <span id={calendar ? 'calendar-reading' : 'day-reading'} data-reading aria-live="off" aria-atomic="true">
         <span class="flex items-center justify-between gap-1">

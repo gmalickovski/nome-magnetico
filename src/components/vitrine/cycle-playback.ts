@@ -3,6 +3,7 @@ export function cyclePlayback(root: HTMLElement, viewport: Element, duration: nu
   const controller = new AbortController();
   const { signal } = controller;
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  const choice = root.querySelector<HTMLInputElement>('[data-static]')!;
   let clock: Animation | undefined;
   let visible = false;
   let touching = false;
@@ -19,8 +20,10 @@ export function cyclePlayback(root: HTMLElement, viewport: Element, duration: nu
   function restart() {
     clock?.cancel();
     clock = undefined;
-    root.querySelector('[aria-live]')?.setAttribute('aria-live', motion.matches ? 'polite' : 'off');
-    if (motion.matches) return;
+    const manual = motion.matches || choice.checked;
+    root.toggleAttribute('data-static-view', manual);
+    root.querySelector('[aria-live]')?.setAttribute('aria-live', manual ? 'polite' : 'off');
+    if (manual) return;
     const bar = root.querySelector<HTMLElement>('[aria-pressed="true"] [data-progress]');
     clock = (bar ?? root).animate(bar ? { transform: ['scaleX(0)', 'scaleX(1)'] } : [], duration);
     clock.onfinish = () => {
@@ -58,6 +61,7 @@ export function cyclePlayback(root: HTMLElement, viewport: Element, duration: nu
     }
   }, { capture: true, signal });
   document.addEventListener('visibilitychange', sync, { signal });
+  choice.addEventListener('change', restart, { signal });
   motion.addEventListener('change', restart, { signal });
   restart();
 

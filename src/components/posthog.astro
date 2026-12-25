@@ -116,7 +116,12 @@ const posthogHost = (process.env.PUBLIC_POSTHOG_HOST ?? '').trim() || 'https://u
       if (typeof props[key] !== 'string' || !props[key].startsWith('http')) continue;
       try { props[key] = new URL(props[key]).origin; } catch (e) { delete props[key]; }
     }
-    for (var key of ['gclid', 'fbclid', 'gbraid', 'wbraid', 'msclkid', '$gclid', '$fbclid']) delete props[key];
+    for (var fields of [props, props.$set, props.$set_once, event.$set, event.$set_once]) {
+      if (!fields || typeof fields !== 'object') continue;
+      for (var key of Object.keys(fields)) {
+        if (/^\$?(?:initial_)?(?:gclid|fbclid|gbraid|wbraid|msclkid|utm_id|ad_id)$/.test(key)) delete fields[key];
+      }
+    }
     return event;
   }
 

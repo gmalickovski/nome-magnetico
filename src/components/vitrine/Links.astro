@@ -17,11 +17,9 @@ const { home, describe } = Astro.props;
   {
     (home || Astro.url.pathname.startsWith('/harmonizacao')) && (
       <a href="/analise-gratuita">
-        <>
-          <i aria-hidden="true" />
-          <span>Descobrir</span>
-        </>
-        <strong class="font-normal">Análise gratuita</strong>
+        <Symbol product="analise-da-essencia" variant={home ? 'dourado' : undefined} size={46} />
+        <span>Descobrir</span>
+        <strong class="font-normal">Análise da Essência</strong>
       </a>
     )
   }
@@ -66,11 +64,6 @@ const { home, describe } = Astro.props;
     color: theme('colors.gold.light');
     font-weight: 600;
     margin: 0.7rem 0 0.25rem;
-  }
-  i {
-    width: 46px;
-    height: 46px;
-    background: radial-gradient(circle, theme('colors.gold.light') 0 5px, transparent 6px);
   }
   @media (max-width: 600px) {
     a {

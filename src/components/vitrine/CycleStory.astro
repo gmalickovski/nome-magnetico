@@ -16,6 +16,9 @@ const scenes = [
     <p class="nm-body-lg mt-5">
       Marina quer dar sua primeira oficina. Acompanhe três dias em que ela consulta o Meu Ciclo para pensar no próximo passo.
     </p>
+    <label class="static-choice">
+      <input type="checkbox" data-static /> Ver sem movimento
+    </label>
     <div class="controls" role="group" aria-label="Escolha uma data da história">
       {scenes.map(({ day, title }, i) => (
         <button type="button" aria-pressed={i === 0 ? 'true' : 'false'} aria-label={day + ' de dezembro · ' + title}>

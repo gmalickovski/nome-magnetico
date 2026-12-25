@@ -6,6 +6,7 @@ import { PublicAnalysisForm } from '../frontend/components/landing/PublicAnalysi
 import { FreePdfPreviewScene } from '../frontend/components/landing/mockups/FreePdfPreviewScene';
 
 import Questions from '../components/vitrine/Questions.astro';
+import Symbol from '../components/vitrine/Symbol.astro';
 import Block from '../components/vitrine/Block.astro';
 import Links from '../components/vitrine/Links.astro';
 import '../styles/vitrine.css';
@@ -22,13 +23,13 @@ if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
 >
   <LandingHeader isLoggedIn={!!user} client:load />
 
-  <main class="vitrine">
+  <main class="vitrine essence">
     {/* ── HERO + FORMULÁRIO ── */}
     <section class="relative isolate overflow-hidden bg-[#111111] pt-[88px] sm:pt-28 lg:pt-32 pb-12 sm:pb-16">
       <div class="absolute inset-0 pointer-events-none z-0" aria-hidden="true">
         <div class="absolute inset-0 bg-gradient-to-br from-[#1a1400] via-[#111111] to-[#0d0d1a]"></div>
         <div
-          class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] h-[340px] sm:w-[560px] sm:h-[560px] lg:w-[760px] lg:h-[760px] bg-[#D4AF37]/15 rounded-full blur-[110px] sm:blur-[140px]"
+          class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] h-[340px] sm:w-[560px] sm:h-[560px] lg:w-[760px] lg:h-[760px] bg-[#FF7A66]/10 rounded-full blur-[110px] sm:blur-[140px]"
         >
         </div>
         <div
@@ -41,7 +42,11 @@ if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
         class="relative z-10 max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 w-full min-w-0"
       >
         <div class="max-w-2xl mx-auto text-center">
-          <p class="nm-eyebrow mb-3">Análise gratuita</p>
+          <p class="mb-5 flex flex-wrap items-center justify-center gap-2 font-semibold">
+            <Symbol product="analise-da-essencia" size={48} />
+            <span class="ink">Análise da Essência</span>
+            <span class="rounded-full bg-gold px-3 py-1 text-sm text-dark-deeper">gratuita</span>
+          </p>
           <h1 class="nm-h1">E o seu nome, <span class="ink">ajuda ou trava?</span></h1>
           <p class="nm-body-lg mt-5 mx-auto max-w-[56ch]">
             Digite o seu nome completo de nascimento e a sua data. Na hora, você vê a nota do seu nome de 0 a

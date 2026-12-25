@@ -1,4 +1,4 @@
 ---
-import { legacyProductUrl } from '../frontend/lib/legacy-product-url';
-return Astro.redirect(legacyProductUrl(Astro.url, 'nome-artistico'), 301);
+import { legacyProductRedirect } from '../frontend/lib/legacy-product-url';
+return legacyProductRedirect(Astro.url, 'nome-artistico');
 ---

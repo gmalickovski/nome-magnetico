@@ -35,6 +35,9 @@
   color: theme('colors.chat.ink');
   overflow-x: clip;
 }
+.vitrine.essence {
+  --accent: #FF7A66;
+}
 .vitrine.cycle {
   --accent: theme('colors.violet.400');
 }
@@ -203,4 +206,43 @@
 }
 .vitrine .samples label:hover {
   color: var(--accent);
+}
+
+.vitrine .static-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  color: theme('colors.neutral.300');
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.vitrine .static-choice input {
+  accent-color: var(--accent);
+}
+.vitrine .static-choice input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.vitrine [data-static-view] * {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vitrine .static-choice { display: none; }
+}
+
+.vitrine :is(.nm-caption, .text-gray-500),
+.vitrine.essence input::placeholder {
+  color: theme('colors.gray.400');
+}
+.vitrine.essence input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vitrine [data-mockup-scene] * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

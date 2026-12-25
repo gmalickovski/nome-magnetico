@@ -176,7 +176,7 @@ export function DeviceFrame({
     <div data-frame-mode={variant} className={`nm-device-frame w-full min-w-0 ${className}`}>
       {srSummary ? <p className="sr-only">{srSummary}</p> : null}
 
-      <div aria-hidden="true" className="select-none pointer-events-none w-full min-w-0">
+      <div {...{ inert: '' }} aria-hidden="true" className="select-none pointer-events-none w-full min-w-0">
         {variant === 'phone' ? (
           <div className="w-full max-w-[290px] sm:max-w-[308px] mx-auto">
             <PhoneChassis theme={theme}>{resolvedPhone}</PhoneChassis>
