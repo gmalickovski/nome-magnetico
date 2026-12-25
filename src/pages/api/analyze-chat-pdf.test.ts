@@ -134,6 +134,13 @@ describe('analyze chat PDF (sem LLM)', () => {
     assert.notEqual((await (await post('Ana Vale Silva', '15/02/1990')).json()).analysisId, 'historico-recente');
     assert.notEqual((await (await post('Ana Prado Silva', '14/02/1990')).json()).analysisId, 'historico-recente');
     assert.equal(createAnalysisCalls, 2);
+    const freq = mockRecentSocial.frequencias_numeros as Record<string, unknown>;
+    freq.metodoNumerologico = 'nm-dev260';
+    assert.equal((await (await post('Ana Vale Silva', '14/02/1990')).json()).analysisId, 'historico-recente');
+    freq.metodoNumerologico = 'curso-letra-v1-candidato';
+    const nova = await post('Ana Vale Silva', '14/02/1990');
+    assert.equal((await nova.json()).analysisId, mockCreatedAnalysisId);
+    assert.equal(createAnalysisCalls, 3);
     mockRecentSocial = null;
   });
 
@@ -344,6 +351,7 @@ it('DEV-328 persiste perfil_chat, nomes_artisticos e nomes_bebe sem alterar perf
   }
   const savedBebe = updates.find((u) => u.frequencias_numeros?.nomesBebe);
   assert.ok(savedBebe, 'persistiu nomesBebe');
+  assert.equal(savedBebe.frequencias_numeros.metodoNumerologico, 'nm-dev260');
   assert.equal(savedBebe.frequencias_numeros.perfilChat.motivo, 'bebe');
   assert.equal(savedBebe.frequencias_numeros.nomesBebe.escolhido, 'Alice Silva');
   assert.equal(profileUpdates.length, 0, 'não sobrescreve birth_name/birth_date em profiles no caminho do bebê');

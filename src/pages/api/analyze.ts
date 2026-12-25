@@ -61,6 +61,10 @@ function chaveDataDeNascimento(value: unknown): string | null {
   return dataPtValida(date) ? date : null;
 }
 
+// A revisão é determinada pelo servidor. Compras sem marcador usam o método DEV-260.
+const METODO_SOCIAL_LEGADO = 'nm-dev260';
+const METODO_SOCIAL_ATUAL = METODO_SOCIAL_LEGADO;
+
 const MAX_NOMES_MANUAIS_BEBE = BEBE_MAX_NOMES_PAIS + NOME_SOCIAL_MAX_MANUAIS;
 
 const utmSchema = z
@@ -326,6 +330,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       dataSolicitada !== null &&
       chaveDataDeNascimento(existingFreq?.ranking?.dataNascimento ?? existing?.data_nascimento) === dataSolicitada;
     const exportMatches =
+      (existingFreq?.metodoNumerologico ?? METODO_SOCIAL_LEGADO) === METODO_SOCIAL_ATUAL &&
       (requestedMotivo === 'artistico' || requestedMotivo === 'bebe' || mesmoNascimento) &&
       existingMotivo === requestedMotivo &&
       (!parsed.data.nomes_artisticos ||
@@ -484,6 +489,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
         await updateAnalysis(analysis.id, {
           frequencias_numeros: {
+            metodoNumerologico: METODO_SOCIAL_ATUAL,
             ranking: {
               ...resultado,
               areaFoco: area_foco ?? null,
