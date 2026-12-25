@@ -16,6 +16,12 @@ export interface GlossaryTermOverlayProps {
 
 const DESKTOP_BREAKPOINT = 1024;
 
+function findGlossaryTrigger(target: EventTarget | null): HTMLElement | null {
+  // Document listeners can receive non-Element targets (for example Document or Text).
+  if (!target || !('closest' in target) || typeof target.closest !== 'function') return null;
+  return (target as Element).closest<HTMLElement>('[data-glossary-slug]');
+}
+
 function readPreviewFromElement(
   el: HTMLElement,
   defaultBaseHref: '/app/glossario' | '/glossario',
@@ -67,6 +73,14 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
     }
   };
 
+  const closeAndRestoreFocus = () => {
+    cancelCloseTimer();
+    skipFocusRef.current = true;
+    triggerRef.current?.focus({ preventScroll: true });
+    skipFocusRef.current = false;
+    setPreview(null);
+  };
+
   const scheduleDesktopClose = () => {
     cancelCloseTimer();
     closeTimerRef.current = window.setTimeout(() => {
@@ -80,8 +94,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
     const handleMouseOver = (event: MouseEvent) => {
       if (document.activeElement?.closest('[data-glossary-preview]') || document.activeElement?.matches('[aria-expanded="true"][aria-controls^="glossary-"]')) return;
       if (window.innerWidth < DESKTOP_BREAKPOINT) return;
-      const target = event.target as HTMLElement | null;
-      const anchor = target?.closest<HTMLElement>('[data-glossary-slug]');
+      const anchor = findGlossaryTrigger(event.target);
       if (!anchor) return;
       triggerRef.current = anchor;
       const data = readPreviewFromElement(anchor, baseHref);
@@ -93,19 +106,17 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
 
     const handleMouseOut = (event: MouseEvent) => {
       if (window.innerWidth < DESKTOP_BREAKPOINT) return;
-      const target = event.target as HTMLElement | null;
-      const anchor = target?.closest<HTMLElement>('[data-glossary-slug]');
+      const anchor = findGlossaryTrigger(event.target);
       if (!anchor) return;
-      const related = event.relatedTarget as Node | null;
-      if (related && cardRef.current?.contains(related)) return;
+      const related = event.relatedTarget;
+      if (related instanceof Node && cardRef.current?.contains(related)) return;
       scheduleDesktopClose();
     };
 
     const handleFocusIn = (event: FocusEvent) => {
       if (skipFocusRef.current) { skipFocusRef.current = false; return; }
       if (window.innerWidth < DESKTOP_BREAKPOINT) return;
-      const target = event.target as HTMLElement | null;
-      const anchor = target?.closest<HTMLElement>('[data-glossary-slug]');
+      const anchor = findGlossaryTrigger(event.target);
       if (!anchor) return;
       triggerRef.current = anchor;
       const data = readPreviewFromElement(anchor, baseHref);
@@ -117,29 +128,29 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
 
     const handleFocusOut = (event: FocusEvent) => {
       if (window.innerWidth < DESKTOP_BREAKPOINT) return;
-      const related = event.relatedTarget as Node | null;
-      if (related && cardRef.current?.contains(related)) return;
-      const target = event.target as HTMLElement | null;
-      if (target?.closest('[data-glossary-slug]')) {
+      const related = event.relatedTarget;
+      if (related instanceof Node && cardRef.current?.contains(related)) return;
+      if (findGlossaryTrigger(event.target)) {
         scheduleDesktopClose();
       }
     };
 
     const handleClick = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null;
-      const anchor = target?.closest<HTMLElement>('[data-glossary-slug]');
+      const anchor = findGlossaryTrigger(event.target);
       if (anchor && window.innerWidth < DESKTOP_BREAKPOINT) {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const data = readPreviewFromElement(anchor, baseHref);
+        if (!data) return;
         event.preventDefault();
         triggerRef.current = anchor;
-      const data = readPreviewFromElement(anchor, baseHref);
-        if (!data) return;
         cancelCloseTimer();
         setMode('mobile');
         setPreview(data);
         return;
       }
 
-      if (!anchor && cardRef.current && !cardRef.current.contains(target)) {
+      const target = event.target;
+      if (mode === 'desktop' && !anchor && cardRef.current && !(target instanceof Node && cardRef.current.contains(target))) {
         setPreview(null);
       }
     };
@@ -147,7 +158,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         cancelCloseTimer();
-        if (cardRef.current?.contains(document.activeElement)) { skipFocusRef.current = true; triggerRef.current?.focus(); }
+        if (cardRef.current?.contains(document.activeElement)) return closeAndRestoreFocus();
         setPreview(null);
       }
       if (event.key === 'Tab' && preview) {
@@ -179,7 +190,8 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
     document.addEventListener('mouseout', handleMouseOut);
     document.addEventListener('focusin', handleFocusIn);
     document.addEventListener('focusout', handleFocusOut);
-    document.addEventListener('click', handleClick);
+    // Intercept mobile glossary links before Astro ClientRouter handles the bubbling click.
+    document.addEventListener('click', handleClick, true);
     document.addEventListener('keydown', handleKeyDown);
     window.addEventListener('scroll', handleScroll, { passive: true });
 
@@ -190,7 +202,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
       document.removeEventListener('mouseout', handleMouseOut);
       document.removeEventListener('focusin', handleFocusIn);
       document.removeEventListener('focusout', handleFocusOut);
-      document.removeEventListener('click', handleClick);
+      document.removeEventListener('click', handleClick, true);
       document.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('scroll', handleScroll);
     };
@@ -215,7 +227,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
         role="dialog"
         aria-modal="true"
         aria-label={`Significado de ${preview.term}`}
-        onClick={() => setPreview(null)}
+        onClick={closeAndRestoreFocus}
       >
         <div
           ref={cardRef}
@@ -234,7 +246,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
             </div>
             <button
               type="button"
-              onClick={() => setPreview(null)}
+              onClick={closeAndRestoreFocus}
               aria-label="Fechar resumo do glossário"
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[#e5e2e1] hover:text-[#f2ca50]"
             >
@@ -249,7 +261,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
           <div className="mt-5 flex items-center justify-end gap-3">
             <button
               type="button"
-              onClick={() => setPreview(null)}
+              onClick={closeAndRestoreFocus}
               className="rounded-full px-4 py-2 text-xs font-medium text-[#A0A0A0] hover:text-[#e5e2e1]"
             >
               Fechar
@@ -294,7 +306,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
         </span>
         <button
           type="button"
-          onClick={() => setPreview(null)}
+          onClick={closeAndRestoreFocus}
           aria-label="Fechar prévia"
           className="text-xs text-[#A0A0A0] hover:text-[#e5e2e1]"
         >
