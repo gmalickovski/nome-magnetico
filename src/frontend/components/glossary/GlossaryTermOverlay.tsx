@@ -73,6 +73,14 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
     }
   };
 
+  const closeAndRestoreFocus = () => {
+    cancelCloseTimer();
+    skipFocusRef.current = true;
+    triggerRef.current?.focus({ preventScroll: true });
+    skipFocusRef.current = false;
+    setPreview(null);
+  };
+
   const scheduleDesktopClose = () => {
     cancelCloseTimer();
     closeTimerRef.current = window.setTimeout(() => {
@@ -130,10 +138,11 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
     const handleClick = (event: MouseEvent) => {
       const anchor = findGlossaryTrigger(event.target);
       if (anchor && window.innerWidth < DESKTOP_BREAKPOINT) {
+        if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        const data = readPreviewFromElement(anchor, baseHref);
+        if (!data) return;
         event.preventDefault();
         triggerRef.current = anchor;
-      const data = readPreviewFromElement(anchor, baseHref);
-        if (!data) return;
         cancelCloseTimer();
         setMode('mobile');
         setPreview(data);
@@ -149,7 +158,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         cancelCloseTimer();
-        if (cardRef.current?.contains(document.activeElement)) { skipFocusRef.current = true; triggerRef.current?.focus(); }
+        if (cardRef.current?.contains(document.activeElement)) return closeAndRestoreFocus();
         setPreview(null);
       }
       if (event.key === 'Tab' && preview) {
@@ -218,7 +227,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
         role="dialog"
         aria-modal="true"
         aria-label={`Significado de ${preview.term}`}
-        onClick={() => setPreview(null)}
+        onClick={closeAndRestoreFocus}
       >
         <div
           ref={cardRef}
@@ -237,7 +246,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
             </div>
             <button
               type="button"
-              onClick={() => setPreview(null)}
+              onClick={closeAndRestoreFocus}
               aria-label="Fechar resumo do glossário"
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.06] text-[#e5e2e1] hover:text-[#f2ca50]"
             >
@@ -252,7 +261,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
           <div className="mt-5 flex items-center justify-end gap-3">
             <button
               type="button"
-              onClick={() => setPreview(null)}
+              onClick={closeAndRestoreFocus}
               className="rounded-full px-4 py-2 text-xs font-medium text-[#A0A0A0] hover:text-[#e5e2e1]"
             >
               Fechar
@@ -297,7 +306,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
         </span>
         <button
           type="button"
-          onClick={() => setPreview(null)}
+          onClick={closeAndRestoreFocus}
           aria-label="Fechar prévia"
           className="text-xs text-[#A0A0A0] hover:text-[#e5e2e1]"
         >
