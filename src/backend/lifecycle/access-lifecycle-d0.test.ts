@@ -33,6 +33,10 @@ mock.module('../db/supabase', { namedExports: { supabase: {
     const instant = (r: Row, key: string) => Date.parse(String(r[key]));
     const chain = {
       select: () => chain,
+      not(key: string, operator: string, value: unknown) {
+        assert.equal(operator, 'is');
+        filters.push((r) => r[key] !== value); return chain;
+      },
       is(key: string, value: unknown) {
         filters.push((r) => r[key] === value); return chain;
       },

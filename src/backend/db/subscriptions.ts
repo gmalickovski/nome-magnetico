@@ -20,6 +20,7 @@ export interface Subscription {
   purchase_kind: 'new' | 'renewal';
   renewed_from: string | null;
   refunded_at?: string | null;
+  refund_blocked?: boolean | null;
   refund_stripe_refund_id?: string | null;
   refund_reason?: string | null;
 }
@@ -49,7 +50,9 @@ export async function hasActiveSubscription(
     .select('id, ends_at')
     .eq('user_id', userId)
     .eq('product_type', productType)
+    .not('refund_blocked', 'is', true)
     .gt('ends_at', now)
+    .is('refunded_at', null)
     .limit(1);
 
   if (!error && (data?.length ?? 0) > 0) return true;
@@ -70,6 +73,7 @@ export async function hasActiveSubscription(
     .from('subscriptions')
     .select('id')
     .eq('user_id', userId)
+    .not('refund_blocked', 'is', true)
     .gt('ends_at', now)
     .like('stripe_session_id', 'trial_%')
     .limit(1);
@@ -92,6 +96,7 @@ export async function hasActiveProductSubscription(
     .select('id')
     .eq('user_id', userId)
     .eq('product_type', productType)
+    .not('refund_blocked', 'is', true)
     .gt('ends_at', now)
     .is('refunded_at', null)
     .limit(1);
@@ -108,12 +113,13 @@ export async function getActiveSubscription(
   productType: ProductType = 'nome_social'
 ): Promise<Subscription | null> {
   const { data, error } = await supabase
-    
     .from('subscriptions')
     .select('*')
     .eq('user_id', userId)
     .eq('product_type', productType)
+    .not('refund_blocked', 'is', true)
     .gt('ends_at', new Date().toISOString())
+    .is('refunded_at', null)
     .order('created_at', { ascending: false })
     .limit(1)
     .single();
@@ -128,6 +134,7 @@ export async function getOwnedRenewalAnchor(userId: string, id: string): Promise
     .select('id, product_type, ends_at, refunded_at')
     .eq('user_id', userId)
     .eq('id', id)
+    .not('refund_blocked', 'is', true)
     .maybeSingle();
 
   if (error) throw error;
@@ -141,6 +148,7 @@ export async function getLegacyRenewalAnchors(userId: string): Promise<RenewalAn
       .select('id, product_type, ends_at, refunded_at')
       .eq('user_id', userId)
       .eq('product_type', productType)
+      .not('refund_blocked', 'is', true)
       .is('refunded_at', null)
       .order('ends_at', { ascending: false })
       .order('created_at', { ascending: false })
@@ -159,6 +167,7 @@ export async function hasRenewalReplacement(userId: string, anchor: RenewalAncho
     .eq('user_id', userId)
     .eq('product_type', anchor.product_type)
     .is('refunded_at', null)
+    .not('refund_blocked', 'is', true)
     .neq('id', anchor.id)
     .or(`ends_at.gt.${new Date(anchor.ends_at).toISOString()},renewed_from.eq.${anchor.id}`)
     .limit(1);
@@ -217,7 +226,8 @@ export async function createSubscription(params: {
     .from('subscriptions')
     .select('id, ends_at, refunded_at, created_at')
     .eq('user_id', params.userId)
-    .eq('product_type', params.productType);
+    .eq('product_type', params.productType)
+    .not('refund_blocked', 'is', true);
 
   if (anchorError) throw anchorError;
 
@@ -303,7 +313,6 @@ const USD_TO_BRL = 5.70;
  */
 export async function getRevenueStats(allTimeIaCostUsd: number): Promise<RevenueStats> {
   const { data, error } = await supabase
-    
     .from('subscriptions')
     .select('amount_paid, created_at')
     .not('amount_paid', 'is', null);
@@ -340,10 +349,11 @@ export async function getActiveProductsPerUser(
   if (userIds.length === 0) return result;
 
   const { data, error } = await supabase
-    
     .from('subscriptions')
     .select('user_id, product_type')
     .in('user_id', userIds)
+    .not('refund_blocked', 'is', true)
+    .is('refunded_at', null)
     .gt('ends_at', new Date().toISOString());
 
   if (error || !data) return result;
@@ -368,6 +378,7 @@ export async function getRefundableSubscriptions(userId: string): Promise<Subscr
     .select('*')
     .eq('user_id', userId)
     .gte('starts_at', sevenDaysAgo)
+    .not('refund_blocked', 'is', true)
     .is('refunded_at', null)
     .order('created_at', { ascending: false });
 
@@ -383,9 +394,9 @@ export async function refundSubscription(
   subscriptionId: string,
   stripeRefundId: string | null,
   reason?: string
-): Promise<void> {
+): Promise<boolean> {
   const now = new Date().toISOString();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from('subscriptions')
     .update({
       refunded_at: now,
@@ -393,9 +404,14 @@ export async function refundSubscription(
       refund_stripe_refund_id: stripeRefundId,
       refund_reason: reason ?? null,
     })
-    .eq('id', subscriptionId);
+    .eq('id', subscriptionId)
+    .is('refunded_at', null)
+    .select('id')
+    .maybeSingle();
 
   if (error) throw error;
+  // Only the caller that won the transition may publish its side effects.
+  return data !== null;
 }
 
 /**
@@ -410,10 +426,10 @@ export async function getSubscriptionByPaymentIntent(
     .eq('stripe_payment_intent_id', paymentIntentId)
     .is('refunded_at', null)
     .limit(1)
-    .single();
+    .maybeSingle();
 
-  if (error) return null;
-  return data as Subscription;
+  if (error) throw error;
+  return (data as Subscription | null) ?? null;
 }
 
 /**
@@ -421,7 +437,6 @@ export async function getSubscriptionByPaymentIntent(
  */
 export async function getUserSubscriptions(userId: string): Promise<Subscription[]> {
   const { data, error } = await supabase
-    
     .from('subscriptions')
     .select('*')
     .eq('user_id', userId)

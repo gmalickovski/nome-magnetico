@@ -14,6 +14,7 @@ export interface OpsSubscriptionRow {
   ends_at: string;
   created_at: string;
   refunded_at: string | null;
+  refund_blocked: boolean | null;
   is_active: boolean;
   is_trial: boolean;
   asaas_payment_id: string | null;
@@ -51,6 +52,7 @@ type SubscriptionQueryRow = {
   ends_at: string;
   created_at: string;
   refunded_at: string | null;
+  refund_blocked: boolean | null;
   asaas_payment_id: string | null;
   stripe_session_id: string | null;
 };
@@ -91,7 +93,7 @@ export async function listOpsSubscriptions(
   let query = supabase
     .from('subscriptions')
     .select(
-      'id, user_id, product_type, payment_provider, amount_paid, currency, starts_at, ends_at, created_at, refunded_at, asaas_payment_id, stripe_session_id',
+      'id, user_id, product_type, payment_provider, amount_paid, currency, starts_at, ends_at, created_at, refunded_at, refund_blocked, asaas_payment_id, stripe_session_id',
       { count: 'exact' },
     )
     .order('created_at', { ascending: false })
@@ -102,11 +104,11 @@ export async function listOpsSubscriptions(
   if (params.provider) query = query.eq('payment_provider', params.provider);
 
   if (params.status === 'refunded') {
-    query = query.not('refunded_at', 'is', null);
+    query = query.or('refunded_at.not.is.null,refund_blocked.is.true');
   } else if (params.status === 'active') {
-    query = query.is('refunded_at', null).gt('ends_at', now);
+    query = query.is('refunded_at', null).not('refund_blocked', 'is', true).gt('ends_at', now);
   } else if (params.status === 'expired') {
-    query = query.is('refunded_at', null).lte('ends_at', now);
+    query = query.is('refunded_at', null).not('refund_blocked', 'is', true).lte('ends_at', now);
   }
 
   if (params.kind === 'trial') {
@@ -145,7 +147,7 @@ export async function listOpsSubscriptions(
     subscriptions: rows.map((row) => {
       const owner = row.user_id ? owners.get(row.user_id) : undefined;
       const trial = (row.stripe_session_id ?? '').startsWith('trial_');
-      const active = !row.refunded_at && new Date(row.ends_at).getTime() > Date.now();
+      const active = !row.refund_blocked && !row.refunded_at && new Date(row.ends_at).getTime() > Date.now();
       return {
         id: row.id,
         user_id: row.user_id,
@@ -159,6 +161,7 @@ export async function listOpsSubscriptions(
         ends_at: row.ends_at,
         created_at: row.created_at,
         refunded_at: row.refunded_at,
+        refund_blocked: row.refund_blocked,
         is_active: active,
         is_trial: trial,
         asaas_payment_id: row.asaas_payment_id,

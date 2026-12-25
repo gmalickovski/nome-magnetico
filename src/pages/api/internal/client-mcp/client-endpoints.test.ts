@@ -41,12 +41,16 @@ mock.module('../../../../backend/db/supabase', {
     getSupabaseAdmin: () => ({
       from: (table: string) => ({
         select: () => ({
+          not(key: string, operator: string, value: boolean) {
+            assert.deepEqual([key, operator, value], ['refund_blocked', 'is', true]);
+            return this;
+          },
           eq: (_col: string, val: string) => ({
             gt: () => ({
               is: () => ({
                 order: () => ({
                   limit: () => ({
-                    maybeSingle: async () => ({ data: activeSubRecord, error: null }),
+                    maybeSingle: async () => ({ data: activeSubRecord?.refund_blocked ? null : activeSubRecord, error: null }),
                   }),
                 }),
               }),
@@ -90,27 +94,29 @@ describe('Client MCP Internal Endpoints (DEV-208)', () => {
     assert.equal(res.status, 401);
   });
 
-  it('rejeita chamadas de usuários sem assinatura ativa (403)', async () => {
-    activeSubRecord = null;
-    const now = Date.now();
-    const body = JSON.stringify({ userId: mockUserId });
-    const sig = signInternalPayload({ rawBody: body, timestamp: now, secret });
+  for (const [estado, assinatura] of Object.entries({ ausente: null, reembolsada: { ...mockSub, refund_blocked: true } })) {
+    it(`rejeita chamada quando a assinatura está ${estado} (403)`, async () => {
+      activeSubRecord = assinatura;
+      const now = Date.now();
+      const body = JSON.stringify({ userId: mockUserId });
+      const sig = signInternalPayload({ rawBody: body, timestamp: now, secret });
 
-    const req = new Request('http://localhost:4321/api/internal/client-mcp/score', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Internal-Signature': sig,
-        'X-Internal-Timestamp': String(now),
-      },
-      body,
+      const req = new Request('http://localhost:4321/api/internal/client-mcp/score', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Internal-Signature': sig,
+          'X-Internal-Timestamp': String(now),
+        },
+        body,
+      });
+
+      const res = await postScore({ request: req } as any);
+      assert.equal(res.status, 403);
+      const data = await res.json();
+      assert.match(data.error, /assinatura ativa/i);
     });
-
-    const res = await postScore({ request: req } as any);
-    assert.equal(res.status, 403);
-    const data = await res.json();
-    assert.match(data.error, /assinatura ativa/i);
-  });
+  }
 
   it('POST /score retorna score sanitizado com aviso legal e sem expor fórmulas nem saúde', async () => {
     const now = Date.now();
