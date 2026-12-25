@@ -23,9 +23,10 @@ export interface FreeAnalysisMarketingNotifyInput {
 /** Só libera marketing com aceite booleano explícito. O PDF segue no fluxo transacional. */
 export function resolvePublicFreeAnalysisMarketingConsent(
   optInField: unknown,
+  acceptedAt = new Date(),
 ): { send: true; optIn: true; optInEm: string } | { send: false; optIn: false; optInEm: null } {
   if (optInField === true) {
-    return { send: true, optIn: true, optInEm: new Date().toISOString() };
+    return { send: true, optIn: true, optInEm: acceptedAt.toISOString() };
   }
   return { send: false, optIn: false, optInEm: null };
 }
@@ -72,6 +73,9 @@ export async function sendFreeAnalysisMarketingEvent(
     offerUrl: input.offerUrl,
     checkoutUrl: input.checkoutUrl,
   });
+
+  // Sem prova válida, não emitir campanha nem pedido de permissão. PDF é independente.
+  if (!payload.opt_in || !payload.opt_in_data) return;
 
   await notify('marketing.free_analysis_completed', {
     email: payload.email,

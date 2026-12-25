@@ -33,6 +33,7 @@ function json(body: object, status = 200) {
 }
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
+  const acceptedAt = new Date();
   const preflight = await runFreeAnalysisPreflight(request, supabase, { clientAddress });
   if (!('ok' in preflight)) {
     return json(preflight.body, preflight.status);
@@ -40,6 +41,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 
   const {
     dedupEmail,
+    marketingEmail,
     nome_completo,
     data_nascimento,
     ipHash,
@@ -49,6 +51,8 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     utm_campaign,
     posthog_distinct_id,
   } = preflight;
+  // Capturar o aceite recebido do formulário antes de qualquer processamento assíncrono.
+  const marketingConsent = resolvePublicFreeAnalysisMarketingConsent(opt_in, acceptedAt);
 
   try {
     const { data: lead, error: insertError } = await supabase
@@ -168,7 +172,6 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
           downloadUrl: `${getPublicBaseUrl()}${signedDownloadPath}`,
         });
 
-        const marketingConsent = resolvePublicFreeAnalysisMarketingConsent(opt_in);
         if (marketingConsent.send) {
           const completedAt = new Date().toISOString();
           const appUrl = process.env.APP_URL ?? getPublicBaseUrl();
@@ -176,7 +179,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
             downloadPath: signedDownloadPath,
           });
           fireFreeAnalysisMarketingEvent({
-            email: dedupEmail,
+            email: marketingEmail,
             nomeCompleto: nome_completo,
             concluidaEm: completedAt,
             analiseId: lead.id,

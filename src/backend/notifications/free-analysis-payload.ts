@@ -8,6 +8,8 @@
  * com UTM) e só entram no objeto quando informados.
  */
 
+import { z } from 'zod';
+
 export interface FreeAnalysisMarketingInput {
   email: string;
   nomeCompleto: string;
@@ -40,7 +42,8 @@ export interface FreeAnalysisMarketingPayload {
   potencial: number | null;
   origem: 'analise_gratis';
   opt_in: boolean;
-  opt_in_data: string | null;
+  /** Só existe se houve aceite explícito com instante válido. */
+  opt_in_data?: string;
   utm_source: string | null;
   utm_medium: string | null;
   utm_campaign: string | null;
@@ -94,8 +97,13 @@ function asPotencial(potencial: number | null | undefined): number | null {
   return typeof potencial === 'number' && Number.isFinite(potencial) ? potencial : null;
 }
 
-function optInDataIso(optIn: boolean, optInEm: Date | string | null | undefined): string | null {
-  if (!optIn || optInEm == null || optInEm === '') return null;
+/** A prova é um instante completo com fuso, nunca a hora do envio ou uma data sem hora. */
+export function optInDataIso(optIn: unknown, optInEm: unknown): string | null {
+  if (optIn !== true) return null;
+  if (!(optInEm instanceof Date) &&
+      (typeof optInEm !== 'string' || !z.string().datetime({ offset: true }).safeParse(optInEm).success)) {
+    return null;
+  }
   const date = asDate(optInEm);
   return date ? date.toISOString() : null;
 }
@@ -104,7 +112,7 @@ export function buildFreeAnalysisMarketingPayload(
   input: FreeAnalysisMarketingInput,
 ): FreeAnalysisMarketingPayload {
   const { nome, sobrenome } = splitNome(input.nomeCompleto ?? '');
-  const optIn = input.optIn === true;
+  const optInData = optInDataIso(input.optIn, input.optInEm);
   const analysisUrl = cleanUrl(input.analysisUrl);
   const offerUrl = cleanUrl(input.offerUrl);
   const checkoutUrl = cleanUrl(input.checkoutUrl);
@@ -118,8 +126,8 @@ export function buildFreeAnalysisMarketingPayload(
     score: asScore(input.score),
     potencial: asPotencial(input.potencial),
     origem: 'analise_gratis',
-    opt_in: optIn,
-    opt_in_data: optInDataIso(optIn, input.optInEm),
+    opt_in: optInData !== null,
+    ...(optInData ? { opt_in_data: optInData } : {}),
     utm_source: cleanUtm(input.utmSource),
     utm_medium: cleanUtm(input.utmMedium),
     utm_campaign: cleanUtm(input.utmCampaign),
