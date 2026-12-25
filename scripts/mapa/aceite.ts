@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { exemplo } from './snapshot';
+import { renderizar } from './documento';
 
 const origem = 'http://127.0.0.1:4516';
 const pasta = process.argv[2];
@@ -81,4 +82,21 @@ try {
   }
 } finally {
   await browser.close();
+}
+
+// Força várias quebras sem fixar quantas páginas há no produto.
+const capitulos = Array.from('ABCDEFGHIJKL', letra => ({
+  ...exemplo.capitulos[0],
+  titulo: 'Amostra ' + letra,
+  leitura: 'Texto fictício para conferir uma sequência longa de blocos. '.repeat(5),
+}));
+const longo = await renderizar({ ...exemplo, capitulos });
+const paginas = execFileSync('pdftotext', ['-layout', '-', '-'], { input: longo.pdf, encoding: 'utf8' })
+  .split('\f').filter(p => p.trim());
+assert.ok(paginas.length > 3);
+assert.match(paginas.at(-1)!, /Amostra L · 7[\s\S]+Conclusão/);
+for (const capitulo of capitulos) {
+  const pagina = paginas.findIndex(p => p.includes(capitulo.titulo + ' · 7'));
+  assert.ok(pagina > 1);
+  assert.match(paginas[1], new RegExp(capitulo.titulo + '\\s+' + (pagina + 1) + '\\b'));
 }

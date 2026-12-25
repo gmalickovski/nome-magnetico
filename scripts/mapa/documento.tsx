@@ -95,21 +95,40 @@ async function paginar() {
   const modelo = document.querySelector('template')!.content;
   const blocos = document.querySelector('#blocos')!;
   const linhas = blocos.querySelectorAll('.linha span');
-  let fluxo: HTMLElement;
+  const paginador = {
+    novaFolha() {
+      folhas.append(modelo.cloneNode(true));
+      return folhas.lastElementChild!.querySelector<HTMLElement>(".fluxo")!;
+    },
+  };
+  let fluxo = paginador.novaFolha();
   for (const [i, bloco] of Array.from(blocos.children).entries()) {
-    if (i === 0 || i === 2) {
-      folhas.append(modelo.cloneNode(true));
-      fluxo = folhas.lastElementChild!.querySelector('.fluxo')!;
-    }
-    fluxo!.append(bloco);
-    if (fluxo!.scrollHeight > fluxo!.clientHeight) {
-      folhas.append(modelo.cloneNode(true));
-      fluxo = folhas.lastElementChild!.querySelector('.fluxo')!;
-      fluxo.append(bloco);
-      if (fluxo.scrollHeight > fluxo.clientHeight) throw new Error('Bloco excede A4');
-    }
-    if (i > 0) linhas[i - 1].textContent = String(folhas.childElementCount);
+    if (i === 2) fluxo = paginador.novaFolha(); // Capítulos começam depois da orientação.
+    fluxo.append(bloco);
+    if (fluxo.scrollHeight <= fluxo.clientHeight) continue;
+    if (fluxo.childElementCount === 1) throw new Error('Bloco excede A4');
+    fluxo = paginador.novaFolha();
+    fluxo.append(bloco);
+    if (fluxo.scrollHeight > fluxo.clientHeight) throw new Error('Bloco excede A4');
   }
+
+  // Se só sobrou a conclusão, tente trazer o último capítulo sem isolar o anterior.
+  const paginas = folhas.querySelectorAll<HTMLElement>('.fluxo');
+  const anterior = paginas[paginas.length - 2];
+  if (paginas.length > 2 && fluxo.childElementCount === 1 && anterior.childElementCount > 2) {
+    const ultimo = anterior.lastElementChild!;
+    fluxo.prepend(ultimo);
+    if (fluxo.scrollHeight > fluxo.clientHeight) anterior.append(ultimo);
+  }
+
+  let indice = -1; // O próprio sumário não é uma entrada.
+  paginas.forEach((pagina, i) => {
+    for (let j = 0; j < pagina.childElementCount; j++) {
+      if (indice >= 0) linhas[indice].textContent = String(i + 2);
+      indice++;
+    }
+    if (pagina.scrollHeight > pagina.clientHeight) throw new Error('Folha excede A4');
+  });
   blocos.remove();
   document.querySelectorAll('.miolo footer span').forEach((el,i) => {
     el.textContent = (i + 2) + ' / ' + folhas.childElementCount;
