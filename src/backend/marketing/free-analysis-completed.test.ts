@@ -22,6 +22,12 @@ describe('resolvePublicFreeAnalysisMarketingConsent', () => {
     }
   });
 
+  it('não registra prova com instante inválido', () => {
+    assert.deepEqual(resolvePublicFreeAnalysisMarketingConsent(true, new Date(NaN)), {
+      send: false, optIn: false, optInEm: null,
+    });
+  });
+
   it('recusa não envia marketing nem pedido de permissão', () => {
     assert.deepEqual(resolvePublicFreeAnalysisMarketingConsent(false), {
       send: false,

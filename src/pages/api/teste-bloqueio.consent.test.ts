@@ -19,7 +19,12 @@ mock.module('../../backend/db/supabase', { namedExports: { supabase: {
     };
     assert.equal(table, 'free_analyses_leads');
     return {
-      select: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: [], error: null }) }) }) }),
+      select: () => ({ eq: (column: string, email: string) => ({ order: () => ({ limit: async () => ({
+        data: inserted.filter(row => row[column] === email).map(() => ({
+          id: 'fixture-lead', created_at: new Date(receiptAt).toISOString(),
+        })),
+        error: null,
+      }) }) }) }),
       insert: (record: Record<string, unknown>) => {
         inserted.push(record);
         return { select: () => ({ single: async () => ({ data: { id: 'fixture-lead' }, error: null }) }) };
@@ -69,9 +74,11 @@ it('aceite público conserva o instante da requisição apesar de PDF demorado; 
     });
     const response = await POST({ request, clientAddress: '127.0.0.1' } as never);
     assert.equal(response.status, 200);
+    assert.doesNotMatch(await response.text(), /opt_in_email|fixture\+teste/i);
     assert.equal(inserted.length, 1);
     assert.equal(inserted[0].email, 'fixture@example.test');
     const row = inserted[0];
+    assert.equal(row.opt_in_email, opt_in === true ? 'fixture+teste@example.test' : null);
     assert.equal(row.opt_in, opt_in === true);
     assert.equal(row.opt_in_data, opt_in === true ? proof : null);
     assert.equal(row.opt_in_origem, 'analise_gratuita_publica');
@@ -80,15 +87,27 @@ it('aceite público conserva o instante da requisição apesar de PDF demorado; 
     for (let i = 0; i < 10 && !finishPdf; i++) await Promise.resolve();
     const release = finishPdf as (() => void) | undefined;
     assert.ok(release, 'deve chegar ao render do PDF antes da mudança do relógio');
+    // Uma nova tentativa com outra escolha e a mesma chave não altera a prova em processamento.
+    const retry = (email: string) => POST({ clientAddress: '127.0.0.1', request: new Request(request.url, {
+      method: 'POST', headers: request.headers,
+      body: JSON.stringify({ nome_completo: 'Pessoa Teste', data_nascimento: '01/01/1990', email, opt_in: !opt_in }),
+    }) } as never);
+    const original = { ...row };
+    assert.equal((await retry('fixture@example.test')).status, 429);
     t.mock.timers.setTime(afterPdf);
     release();
     await completed;
     assert.equal(sent[0]?.event, 'free_analysis.requested');
+    assert.equal(sent[0].payload.email, 'fixture@example.test');
+    t.mock.timers.setTime(afterPdf + 3_600_000);
+    assert.equal((await retry('fixture+outro@example.test')).status, 409);
+    assert.deepEqual(inserted, [original]);
+    assert.equal(sent.length, opt_in === true ? 2 : 1);
     const marketing = sent.filter(e => e.event === 'marketing.free_analysis_completed');
     assert.equal(marketing.length, opt_in === true ? 1 : 0);
     if (opt_in === true) {
       const data = marketing[0].payload;
-      assert.equal(data.email, 'fixture+teste@example.test');
+      assert.equal(data.email, row.opt_in_email);
       assert.equal(data.analise_id, 'fixture-lead');
       assert.notEqual(data.email, row.email);
       assert.equal(data.opt_in, true);
@@ -101,4 +120,20 @@ it('aceite público conserva o instante da requisição apesar de PDF demorado; 
     }
   }
   t.mock.timers.reset();
+});
+
+it('o cliente não pode escolher outro endereço para a prova de aceite', async () => {
+  inserted = [];
+  sent = [];
+  const request = new Request('https://fixture.test/api/teste-bloqueio', {
+    method: 'POST', headers: { origin: 'https://fixture.test', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      nome_completo: 'Pessoa Teste', data_nascimento: '01/01/1990',
+      email: 'fixture+teste@example.test', opt_in: true, opt_in_email: 'fixture@example.test',
+    }),
+  });
+  const response = await POST({ request, clientAddress: '127.0.0.1' } as never);
+  assert.equal(response.status, 400);
+  assert.deepEqual(inserted, []);
+  assert.deepEqual(sent, []);
 });

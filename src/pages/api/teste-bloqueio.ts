@@ -54,7 +54,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
   } = preflight;
   // Capturar o aceite recebido do formulário antes de qualquer processamento assíncrono.
   const marketingConsent = resolvePublicFreeAnalysisMarketingConsent(opt_in, acceptedAt);
-  const marketingRecord = buildPublicFreeAnalysisMarketingRecord(marketingConsent, {
+  const marketingRecord = buildPublicFreeAnalysisMarketingRecord(marketingConsent, marketingEmail, {
     utm_source,
     utm_medium,
     utm_campaign,
@@ -70,11 +70,11 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         status: 'pending',
         ...marketingRecord,
       })
-      .select()
+      .select('id')
       .single();
 
     if (insertError || !lead) {
-      throw new Error(`Erro ao salvar lead no Supabase: ${insertError?.message}`);
+      throw new Error('Erro ao salvar lead no Supabase');
     }
 
     await recordPublicFreeAnalysisIpHit(
@@ -179,14 +179,14 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
           downloadUrl: `${getPublicBaseUrl()}${signedDownloadPath}`,
         });
 
-        if (marketingConsent.send) {
+        if (marketingRecord.opt_in_email) {
           const completedAt = new Date().toISOString();
           const appUrl = process.env.APP_URL ?? getPublicBaseUrl();
           const urls = buildDefaultFreeAnalysisMarketingUrls(appUrl, lead.id, {
             downloadPath: signedDownloadPath,
           });
           fireFreeAnalysisMarketingEvent({
-            email: marketingEmail,
+            email: marketingRecord.opt_in_email,
             nomeCompleto: nome_completo,
             concluidaEm: completedAt,
             analiseId: lead.id,

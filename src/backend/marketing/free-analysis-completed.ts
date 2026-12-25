@@ -25,7 +25,7 @@ export function resolvePublicFreeAnalysisMarketingConsent(
   optInField: unknown,
   acceptedAt = new Date(),
 ): { send: true; optIn: true; optInEm: string } | { send: false; optIn: false; optInEm: null } {
-  if (optInField === true) {
+  if (optInField === true && Number.isFinite(acceptedAt.getTime())) {
     return { send: true, optIn: true, optInEm: acceptedAt.toISOString() };
   }
   return { send: false, optIn: false, optInEm: null };
@@ -35,10 +35,12 @@ const PUBLIC_FREE_ANALYSIS_CONSENT_VERSION = 'analise-gratuita-email-v1';
 
 export function buildPublicFreeAnalysisMarketingRecord(
   consent: ReturnType<typeof resolvePublicFreeAnalysisMarketingConsent>,
+  marketingEmail: string,
   attribution: { utm_source: string | null; utm_medium: string | null; utm_campaign: string | null },
 ) {
   return {
     opt_in: consent.optIn,
+    opt_in_email: consent.send ? marketingEmail : null,
     opt_in_data: consent.optInEm,
     opt_in_origem: 'analise_gratuita_publica',
     opt_in_versao: PUBLIC_FREE_ANALYSIS_CONSENT_VERSION,
