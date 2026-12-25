@@ -158,6 +158,7 @@ const schemaPrice = priceAvailable ? (socialPrice.cents / 100).toFixed(2) : unde
                 </>
               ))}
               <div class="flex flex-wrap justify-center gap-x-4 gap-y-2 text-sm text-[#D4AF37]">
+                <button type="button" id="cookie-settings" class="underline">Preferências de cookies</button>
                 <a href="/harmonizacao#meu-nome-atual" class="underline">Meu nome atual</a>
                 <a href="/harmonizacao#nome-artistico" class="underline">Nome Artístico</a>
                 <a href="/harmonizacao#nome-do-bebe" class="underline">Nome do Bebê</a>
@@ -295,3 +296,9 @@ const schemaPrice = priceAvailable ? (socialPrice.cents / 100).toFixed(2) : unde
 
   <LandingFooter client:visible />
 </LandingLayout>
+
+<script>
+  document.getElementById('cookie-settings')?.addEventListener('click', () => {
+    window.dispatchEvent(new Event('nm-open-cookie-settings'));
+  });
+</script>

@@ -15,6 +15,18 @@ export function checkoutAuthHref(action: 'login' | 'cadastro', currentUrl: strin
   return withAuthUtm(`/auth/${action}?${params.toString()}`, currentUrl);
 }
 
+// A intenção de compra não é uma decisão sobre cookies. Sem decisão anterior,
+// deixe a oferta e seu botão manual disponíveis, inclusive se o storage falhar.
+export function checkoutEntry(currentUrl: string, product: string, decision: string | null) {
+  const url = new URL(currentUrl);
+  if (url.searchParams.get('checkout') !== product) return null;
+  url.searchParams.delete('checkout');
+  return {
+    href: url.pathname + url.search + url.hash,
+    autoOpen: decision === 'essential' || decision === 'all',
+  };
+}
+
 export function hasCheckoutPrice(cents: number | null | undefined): boolean {
   return typeof cents === 'number' && Number.isSafeInteger(cents) && cents > 0;
 }

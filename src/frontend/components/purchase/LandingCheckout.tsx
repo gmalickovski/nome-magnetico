@@ -2,6 +2,8 @@ import { useState, useEffect } from 'react';
 import type { PriceInfo, ActivePromotion } from '../../../backend/payments/prices';
 import { CheckoutModal } from './CheckoutModal';
 import { captureBeginCheckout, track, trackBeginCheckout } from '../../lib/analytics';
+import { checkoutEntry } from '../../lib/public-checkout';
+import { readLocalStorage } from '../../../utils/browser-storage';
 import { withAuthUtm } from '../../lib/utm';
 import { checkoutFailureMessage, isCheckoutEmailNotConfirmed, postCreateCheckoutWithPriceConfirm } from '../../lib/checkout-api';
 import { withLinkedCoupon } from '../../../shared/checkout-coupon-link';
@@ -42,25 +44,19 @@ export function LandingCheckout({
   const [modalOpen, setModalOpen] = useState(false);
   const [emailNotConfirmed, setEmailNotConfirmed] = useState(false);
 
-  // Auto-abre o modal se o usuário voltou do cadastro com ?checkout=PRODUCT na URL
   useEffect(() => {
     if (!isLoggedIn) return;
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('checkout') === product) {
-      track('checkout_start', {
-        produto: product,
-        preco: priceInfo.cents / 100,
-        promocao: promotion?.name ?? null,
-        origem: 'landing_auto_open',
-      });
-      setModalOpen(true);
-      params.delete('checkout');
-      window.history.replaceState(
-        {},
-        '',
-        window.location.pathname + (params.toString() ? '?' + params.toString() : ''),
-      );
-    }
+    const entry = checkoutEntry(window.location.href, product, readLocalStorage('nm-cookie-consent'));
+    if (!entry) return;
+    window.history.replaceState(window.history.state, '', entry.href);
+    if (!entry.autoOpen) return;
+    track('checkout_start', {
+      produto: product,
+      preco: priceInfo.cents / 100,
+      promocao: promotion?.name ?? null,
+      origem: 'landing_auto_open',
+    });
+    setModalOpen(true);
   }, []);
 
   function handleClick() {

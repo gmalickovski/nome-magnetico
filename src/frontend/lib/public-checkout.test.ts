@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { checkoutAuthHref, hasCheckoutPrice, publicCheckoutHref, withCurrentOfferFaq } from './public-checkout';
+import { checkoutEntry, checkoutAuthHref, hasCheckoutPrice, publicCheckoutHref, withCurrentOfferFaq } from './public-checkout';
 
 test('oferta pública funciona sem conta e só transporta cupom e UTMs permitidos', () => {
   assert.equal(
@@ -39,4 +39,15 @@ test('FAQ lista os três caminhos do mesmo preço sem repetir o preço estático
 test('FAQ de preço não sobrescreve outro slug com o mesmo título', () => {
   const item = { slug: 'outro-item', question: 'Quais são os preços de cada produto?', answer: 'Não alterar' };
   assert.deepEqual(withCurrentOfferFaq([item], 10425), [item]);
+});
+
+test('a oferta só abre automaticamente após decisão prévia, inclusive recusa', () => {
+  const url = 'https://site.test/precos?checkout=nome_social&cupom=TESTE&utm_source=google&utm_medium=cpc&utm_id=123456&gclid=fixture1234#oferta';
+  for (const decision of [null, '', 'invalid', 'essential', 'all']) {
+    const entry = checkoutEntry(url, 'nome_social', decision);
+    assert.equal(entry?.autoOpen, decision === 'essential' || decision === 'all');
+    assert.equal(entry?.href, '/precos?cupom=TESTE&utm_source=google&utm_medium=cpc&utm_id=123456&gclid=fixture1234#oferta');
+    assert.equal(checkoutEntry(new URL(entry!.href, url).href, 'nome_social', 'all'), null);
+  }
+  assert.equal(checkoutEntry(url, 'outro', 'all'), null);
 });
