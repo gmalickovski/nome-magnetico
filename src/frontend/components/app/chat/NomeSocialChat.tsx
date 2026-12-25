@@ -2429,6 +2429,7 @@ function NomeSocialChatInner({
   }, []);
 
   const previousAnalysisLookupRef = useRef(false);
+  const continueClick = useRef<{ timeStamp: number; clientX: number; clientY: number } | null>(null);
   const continueNewAnalysisRef = useRef<string | null>(null);
   const [previousAnalysis, setPreviousAnalysis] = useState<{
     payload: string; id: string; proceed: () => void;
@@ -3284,8 +3285,9 @@ function NomeSocialChatInner({
               target="_blank" rel="noopener noreferrer">
               Abrir análise anterior<span className="sr-only"> (nova aba)</span>
             </a>
-            <button type="button" className="min-h-11 rounded-xl border border-white/40 px-3" onClick={() => {
+            <button type="button" className="min-h-11 rounded-xl border border-white/40 px-3" onClick={({ timeStamp, clientX, clientY, detail }) => {
               if (continueNewAnalysisRef.current === previousAnalysis.payload) return;
+              continueClick.current = detail ? { timeStamp, clientX, clientY } : null;
               continueNewAnalysisRef.current = previousAnalysis.payload;
               setPreviousAnalysis(null);
               previousAnalysis.proceed();
@@ -3295,7 +3297,18 @@ function NomeSocialChatInner({
         </aside>
       )}
       {pdfToastUi}
-      {pdfOverlayUi}
+      <div className="contents" onClickCapture={(event) => {
+        // O segundo toque em Continuar pode atingir o modal recém-aberto no mesmo ponto.
+        const first = continueClick.current;
+        continueClick.current = null;
+        if (first && event.detail && event.timeStamp - first.timeStamp < 400
+          && Math.hypot(event.clientX - first.clientX, event.clientY - first.clientY) < 8) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}>
+        {pdfOverlayUi}
+      </div>
       <ChatPdfPreparingOverlay
         phase={freePdfOverlayPhase}
         onRetry={() => {
