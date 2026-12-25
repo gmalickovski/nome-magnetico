@@ -1,5 +1,5 @@
 import { rotuloRelacaoComDestino } from '../../shared/interactive-engine/ramos/artistico-rotulos';
-import { resolveRadarContext as extractSocialContext } from '../../shared/interactive-engine/radar-context';
+import { readContextualRadarSnapshot, resolveRadarContext as extractSocialContext } from '../../shared/interactive-engine/radar-context';
 /**
  * Helper SSR que prepara a lista ordenada (mais recente primeiro) de análises
  * salvas para a tela /app/analises com cards estilo sugestão e dados completos
@@ -647,15 +647,17 @@ export function buildSavedAnalysesItems(
               ? rawBirth.score
               : analisarNomeSocial(birthTarget, dataPt).score;
             birthPanel = toResultPanel(rawBirth, showDual ? birthScore : (score ?? birthScore), false);
+            // A mesma revisão validada pelo PDF pago, sem substituir a leitura gratuita.
+            const snapshot = showDual ? readContextualRadarSnapshot(freqData, birthTarget, nomeExibido) : null;
             radarAxes = toRadarAxesData(
-              motorRadarToRecord(computeContextualRadarAxes(birthTarget, dataPt, radarContext)),
+              motorRadarToRecord(snapshot?.birth ?? computeContextualRadarAxes(birthTarget, dataPt, radarContext)),
             );
 
             if (showDual && nomeExibido) {
               const rawHarm = buildClientBirthNamePanel(nomeExibido, dataPt);
               harmonizedPanel = toResultPanel(rawHarm, score ?? rawHarm.score, true);
               radarOverlayAxes = toRadarAxesData(
-                motorRadarToRecord(computeContextualRadarAxes(nomeExibido, dataPt, radarContext)),
+                motorRadarToRecord(snapshot?.selected ?? computeContextualRadarAxes(nomeExibido, dataPt, radarContext)),
               );
             }
 

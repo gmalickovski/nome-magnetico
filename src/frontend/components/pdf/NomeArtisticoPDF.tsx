@@ -154,7 +154,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
   const nomesSalvos = (freqData.nomesArtisticos as NomesArtisticosPersistidos | undefined) ?? null;
 
   const rankingObj = (freqData.ranking as { nomeNascimento?: string; dataNascimento?: string; melhorNome?: { nomeCompleto?: string } } | undefined) ?? {};
-  const nomeCivil = (rankingObj.nomeNascimento?.trim() || analysis.nome_completo).trim();
+  const nomeCivil = rankingObj.nomeNascimento?.trim();
   const dataNascBruta = rankingObj.dataNascimento ?? analysis.data_nascimento ?? '';
   const dataNascRaw = normalizeBirthDateForNumerology(dataNascBruta);
   const dataNascFormatada = formatDate(dataNascBruta) || dataNascRaw;
@@ -204,9 +204,8 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
   const scoreArt = avaliacaoArt.score_v3;
   const radarArt = montarSerieRadarPDF(nomeArtistico, dataNascRaw, scoreArt);
   // A referência é a da própria análise salva, nunca o perfil atual nem o nome escolhido.
-  const nascimentoRadarArt = rankingObj.nomeNascimento?.trim();
-  const radarNascimentoArt = radarArt && nascimentoRadarArt
-    ? montarSerieRadarPDF(nascimentoRadarArt, dataNascRaw, avaliarNome(nascimentoRadarArt, dataNascRaw).score_v3)
+  const radarNascimentoArt = radarArt && nomeCivil
+    ? montarSerieRadarPDF(nomeCivil, dataNascRaw, avaliarNome(nomeCivil, dataNascRaw).score_v3)
     : null;
   const faixaArt = faixaNotaPapel(scoreArt);
   const expArtChave = chaveExpressao(cincoArt.expressao);
@@ -358,7 +357,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
             {capaSubtitulo}
           </Text>
           <Text style={{ fontFamily: theme.fonteTexto, fontSize: 10, color: '#9c968b', textAlign: 'center' }}>
-            {escolhidoEhProximo ? `Nasce de ${nomeCivil} · ` : ''}Calculado com a data {dataNascFormatada}
+            {escolhidoEhProximo && nomeCivil ? `Nasce de ${nomeCivil} · ` : ''}Calculado com a data {dataNascFormatada}
           </Text>
         </View>
 
@@ -437,7 +436,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
               2. Para experimentar o nome, diga-o em voz alta e teste a mesma grafia em uma capa ou um perfil. Veja o roteiro prático no Kit de lançamento.
             </P>
             <P theme={theme} size={9.5}>
-              3. Nos contratos e documentos vale o nome civil, {nomeCivil}: o nome artístico convive com ele.
+              3. Nos contratos e documentos vale o nome civil{nomeCivil ? `, ${nomeCivil}` : ''}: o nome artístico convive com ele.
             </P>
             {escolhidoForaDasSugestoes && bloqueiosArt.length > 0 ? (
               <P theme={theme} size={9.5}>
@@ -726,7 +725,7 @@ export function NomeArtisticoPDF({ analysis, pdfRender, theme = LAYOUT_THEME_PAD
         <Card theme={theme} alt style={{ padding: 14 }}>
           <H3 theme={theme}>De onde vem o nome</H3>
           <P theme={theme} size={10}>
-            {escolhidoEhProximo
+            {escolhidoEhProximo && nomeCivil
               ? `${nomeArtistico} nasce do seu nome civil, ${nomeCivil}: mantém uma raiz conhecida e ganha forma de palco.`
               : escolhidoEhNovo
                 ? `${nomeArtistico} foi criado a partir do seu perfil. Não depende do nome civil, que segue valendo nos documentos.`

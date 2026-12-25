@@ -211,7 +211,7 @@ export function NomeBebePDF({ analysis, magneticNames }: ProductPDFProps) {
   const dataPrevista = perfil?.bebeSituacao === 'nao_nasceu' && perfil?.bebeDataTipo === 'prevista';
   const nomeRegistrado = perfil?.bebeNomeRegistrado?.trim();
   const comparaRegistro = perfil?.bebeSituacao === 'nasceu_registrado' && nomeRegistrado
-    && nomeRegistrado.toLowerCase().replace(/\s+/g, ' ') !== nomeParaExibir.trim().toLowerCase().replace(/\s+/g, ' ')
+    && nomeRegistrado.normalize('NFC').toLowerCase().replace(/\s+/g, ' ') !== nomeParaExibir.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ')
     && !nomeBebeFoiDigitado(nomeParaExibir, freqData?.nomesBebe);
   const radarRegistrado = radarBebe && comparaRegistro
     ? montarSerieRadarPDF(nomeRegistrado, dataRadar, avaliarCandidatoLivre(nomeRegistrado, dataRadar).score)

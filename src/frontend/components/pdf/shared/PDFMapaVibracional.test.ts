@@ -119,7 +119,7 @@ it('DEV-510: produtos mantêm desenho e cores do Social, só valores e sinais na
   assert.equal(series[0].props.strokeDasharray, '1.5 3');
   assert.deepEqual(items.filter(n => n.type === Text).map((n) => collectStrings(n).join('')), selecionada.eixos.map((x, i) => {
     const delta = x.valuePercent - referencia.eixos[i].valuePercent;
-    return `${x.valuePercent} (${delta > 0 ? '+' : ''}${delta})`;
+    return delta > 0 ? `+${delta}` : String(delta);
   }));
   assert.match(collectStrings(el).join(' '), /Nome de nascimento.*Ana Maria Vale.*Nome artístico.*Lua Aurora/);
 });
@@ -139,4 +139,25 @@ it('DEV-510: previsão não plota eixos dependentes, não fecha a teia nem indic
   const unico = nodes(PDFMapaVibracionalProduto(input));
   assert.equal(unico.filter(n => n.type === Polygon && n.props.fill !== 'none').length, 1);
   assert.equal(montarSerieRadarPDF('Lua Aurora', '31/02/2027', 59), null);
+});
+
+it('DEV-510: Social e Artístico exibem os mesmos deltas da tabela para os mesmos nomes e data', () => {
+  const data = '14/02/1990';
+  const referencia = montarSerieRadarPDF('Alexandra Mendes Vale', data, 73)!;
+  const selecionada = montarSerieRadarPDF('Aléxandra M. Vale', data, 77)!;
+  const social = PDFMapaVibracional({
+    birth: referencia.eixos, selected: selecionada.eixos, birthScore: 73, selectedScore: 77,
+    hasContext: false, usos: [], compactWebOnly: true,
+  });
+  const artistico = PDFMapaVibracionalProduto({
+    selecionada, referencia, produto: 'artistico', rotuloReferencia: 'Nome de nascimento', rotuloSelecionada: 'Nome artístico',
+  });
+  for (const el of [social, artistico]) {
+    const svg = nodes(el).find(n => n.type === Svg);
+    assert.deepEqual(collectStrings(svg), ['+10', '-3', '0', '+11', '+62']);
+    const tabela = collectStrings(el).join(' ').split('Diferença').at(-1)!;
+    for (const valores of ['84 94 +10', '80 77 -3', '95 95 0', '80 91 +11', '38 100 +62']) {
+      assert.ok(tabela.replace(/\+ /g, '+').replace(/ +/g, ' ').includes(valores), valores);
+    }
+  }
 });

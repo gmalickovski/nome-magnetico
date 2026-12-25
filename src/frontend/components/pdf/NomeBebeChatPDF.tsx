@@ -588,6 +588,7 @@ export function NomeBebeChatPDF({ analysis, pdfRender }: ProductPDFProps) {
   const avHarmonizado = harmonizado ? avaliarCandidatoLivre(nomeSelecionado, dataRaw) : null;
   const radarBebe = montarSerieRadarPDF(nomeSelecionado, dataRaw, (avHarmonizado ?? av).score);
   const radarRegistrado = radarBebe && harmonizado && !manualRegistrado
+    && chaveNomeNaJanela(nomeSelecionado) !== chaveNomeNaJanela(nomeRegistrado)
     ? montarSerieRadarPDF(nomeRegistrado, dataRaw, av.score)
     : null;
   const trianguloHarmonizado = harmonizado ? calcularTrianguloVida(nomeSelecionado) : null;

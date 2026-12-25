@@ -105,17 +105,20 @@ function formatUsageChannels(usos: string[]): string {
   return usos.map((u) => ONDE_LABEL[u] ?? u).join(', ');
 }
 
+function variacao(delta: number): string {
+  return delta > 0 ? `+${delta}` : String(delta);
+}
+
 /** Mesmo desenho vetorial do Social, com a base opcional pintada atrás da série escolhida. */
 function renderPDFRadarWeb({
   birth, selected, birthScore = 0, selectedScore, compactWebOnly = false,
-  somenteNumeros = false, ocultos = [],
+  ocultos = [],
 }: {
   birth?: ContextualRadarAxis[];
   selected: ContextualRadarAxis[];
   birthScore?: number;
   selectedScore: number;
   compactWebOnly?: boolean;
-  somenteNumeros?: boolean;
   ocultos?: readonly MotorRadarKey[];
 }) {
   const birthVisual = getScoreTierVisual(birthScore);
@@ -195,7 +198,7 @@ function renderPDFRadarWeb({
         );
       })}
       {(birth ?? selected).map((a, i) => {
-        if (somenteNumeros && ocultos.includes(a.key)) return null;
+        if (ocultos.includes(a.key)) return null;
         const p = point(i, 1.22);
         const valor = selected[i].valuePercent;
         const delta = valor - a.valuePercent;
@@ -208,7 +211,7 @@ function renderPDFRadarWeb({
             textAnchor={i === 0 ? 'middle' : i < 3 ? 'start' : 'end'}
             fill="#2A2620"
           >
-            {somenteNumeros ? (birth ? `${valor} (${delta > 0 ? '+' : ''}${delta})` : valor) : a.label}
+            {birth ? variacao(delta) : valor}
           </Text>
         );
       })}
@@ -259,7 +262,7 @@ export function PDFMapaVibracionalProduto({
       <View style={{ alignItems: 'center' }}>
         {renderPDFRadarWeb({
           birth: base?.eixos, selected: selecionada.eixos, birthScore: base?.score,
-          selectedScore: selecionada.score, somenteNumeros: true, ocultos,
+          selectedScore: selecionada.score, ocultos,
         })}
       </View>
       {base && (
@@ -277,7 +280,7 @@ export function PDFMapaVibracionalProduto({
       <View style={[styles.row, { marginTop: 8, backgroundColor: '#F3F4F6', fontSize: 10, fontFamily: BODY_FONT_BOLD }]}>
         <Text style={{ flex: 1 }}>Eixo</Text>
         {base && <Text style={{ width: 86 }}>Referência</Text>}
-        <Text style={{ width: base ? 72 : 130 }}>Nome analisado</Text>
+        <Text style={{ width: base ? 90 : 130 }}>Nome analisado</Text>
         {base && <Text style={{ width: 65 }}>Diferença</Text>}
       </View>
       {selecionada.eixos.map((eixo, i) => {
@@ -285,9 +288,9 @@ export function PDFMapaVibracionalProduto({
         const delta = anterior == null ? null : eixo.valuePercent - anterior;
         return (
           <View key={eixo.key} style={[styles.row, { backgroundColor: i % 2 ? '#F9FAFB' : '#FFFFFF', fontSize: 10, fontFamily: BODY_FONT }]}>
-            <Text style={{ flex: 1 }}>{produto === 'bebe' ? ROTULOS_BEBE[eixo.key] ?? eixo.label : eixo.label}</Text>
+            <Text style={{ flex: 1 }}>{produto === 'bebe' ? ROTULOS_BEBE[eixo.key] ?? eixo.label : eixo.key === 'expressao' ? 'Foco' : eixo.label}</Text>
             {base && <Text style={{ width: 86 }}>{anterior}</Text>}
-            <Text style={{ width: base ? 72 : 130 }}>{ocultos.includes(eixo.key) ? 'Depende do dia' : eixo.valuePercent}</Text>
+            <Text style={{ width: base ? 90 : 130 }}>{ocultos.includes(eixo.key) ? 'Depende do dia' : eixo.valuePercent}</Text>
             {delta != null && <Text style={{ width: 65, color: getDeltaTheme(delta).color, fontFamily: BODY_FONT_BOLD }}>
               {delta > 0 ? '+' : ''}{delta} pontos
             </Text>}
@@ -333,11 +336,22 @@ export function PDFMapaVibracional({
         <Text style={{ fontFamily: BODY_FONT, fontSize: 10, color: '#6E6658', textAlign: 'center', lineHeight: 1.4, marginTop: 2 }}>
           Linha pontilhada e quadrados: nascimento. Linha contínua e círculos: assinatura. Os índices vão de 0 a 100 e não alteram a nota.
         </Text>
-        {birth.map((eixo, i) => (
-          <Text key={eixo.key} style={{ fontFamily: BODY_FONT, fontSize: 9, color: '#2A2620', marginTop: 4 }}>
-            {eixo.label}: de {eixo.valuePercent} para {selected[i].valuePercent}
-          </Text>
-        ))}
+        <View style={{ width: 460, marginTop: 4, fontFamily: BODY_FONT, fontSize: 9, color: '#2A2620' }}>
+          <View style={{ flexDirection: 'row', fontFamily: BODY_FONT_BOLD }}>
+            <Text style={{ flex: 1 }}>Eixo</Text>
+            <Text style={{ width: 72 }}>Nascimento</Text>
+            <Text style={{ width: 72 }}>Assinatura</Text>
+            <Text style={{ width: 65 }}>Diferença</Text>
+          </View>
+          {birth.map((eixo, i) => (
+            <View key={eixo.key} style={{ flexDirection: 'row', marginTop: 3 }}>
+              <Text style={{ flex: 1 }}>{eixo.label}</Text>
+              <Text style={{ width: 72 }}>{eixo.valuePercent}</Text>
+              <Text style={{ width: 72 }}>{selected[i].valuePercent}</Text>
+              <Text style={{ width: 65 }}>{variacao(selected[i].valuePercent - eixo.valuePercent)}</Text>
+            </View>
+          ))}
+        </View>
       </View>
     );
   }
