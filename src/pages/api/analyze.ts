@@ -226,14 +226,30 @@ export const POST: APIRoute = async ({ request, locals }) => {
     utm_campaign,
   } = parsed.data;
 
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('gender, role, email, nome, birth_name, birth_date')
+    .eq('id', user.id)
+    .single();
+
+  const gender: string = inputGender || profile?.gender || 'Neutro';
+  const isAdmin = profile?.role === 'admin';
+
+  const isGratuita = product_type === 'analise_gratuita' || is_free === true;
+
   if (parsed.data.prior_chat_intent === 'check') {
     const result = (analysisId: string | null) => new Response(JSON.stringify({ analysisId }), {
       headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     });
     if (product_type !== 'nome_social' || is_free || !nome_ja_escolhido || !ranking_somente_chat
       || !nome_social_principal?.trim() || !parsed.data.perfil_chat?.motivo) return result(null);
+    if (!isAdmin && !await hasActiveSubscription(user.id, product_type)) {
+      return new Response(JSON.stringify({ error: 'Subscription inativa para este produto' }), {
+        status: 403, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+      });
+    }
     const { data, error } = await supabase.from('analyses')
-      .select('id,data_nascimento,frequencias_numeros,social_name_inputs(objetivo_apresentacao,vibracoes_desejadas,contexto_uso,assinatura_atual,aceita_encurtar_apelido)')
+      .select('id,data_nascimento,frequencias_numeros,social_name_inputs(nome_nascimento,data_nascimento,nomes_candidatos,onde_vai_usar,objetivo_apresentacao,vibracoes_desejadas,contexto_uso,assinatura_atual,aceita_encurtar_apelido)')
       .eq('social_name_inputs.user_id', user.id)
       .eq('user_id', user.id)
       .eq('product_type', 'nome_social')
@@ -245,18 +261,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
     if (error || !data) return result(null);
     return result(data.find(row => matchesPriorChatAnalysis(row, parsed.data))?.id ?? null);
   }
-
-  const { data: profile } = await supabase
-    
-    .from('profiles')
-    .select('gender, role, email, nome, birth_name, birth_date')
-    .eq('id', user.id)
-    .single();
-
-  const gender: string = inputGender || profile?.gender || 'Neutro';
-  const isAdmin = profile?.role === 'admin';
-
-  const isGratuita = product_type === 'analise_gratuita' || is_free === true;
 
   // Verificar acesso
   if (isGratuita) {
@@ -359,7 +363,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
         JSON.stringify(existingFreq?.ranking?.nomesCandidatos?.filter((c: any) => c.origem === 'manual').map((c: any) => normalizarChaveNome(c.nomeCompleto))) === JSON.stringify(Array.from(manualNames)) &&
         existingFreq?.areaFoco === (area_foco ?? null) && JSON.stringify(existingFreq?.ondeVaiUsar ?? []) === JSON.stringify(onde_vai_usar ?? [])
       ));
-    if (existing && exportMatches && !(parsed.data.prior_chat_intent === 'continue' && existing.status === 'complete')) {
+    const explicitlyNew = parsed.data.prior_chat_intent === 'continue' && ranking_somente_chat && !isGratuita;
+    if (existing && exportMatches && !(explicitlyNew && existing.status === 'complete')) {
       return new Response(JSON.stringify({ analysisId: existing.id, reused: true }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },

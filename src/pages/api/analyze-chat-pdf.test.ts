@@ -26,7 +26,8 @@ const mockUserSupabase = {
         return builder;
       },
       order: () => builder,
-      limit: async () => ({ data: priorRows, error: null }),
+      limit: async () => ({ data: priorRows.filter(row => priorFilters.slice(-6).every(([field, value]) =>
+        row[String(field)] === value)), error: null }),
       single: async () => ({
         data: {
           gender: 'Feminino',
@@ -404,8 +405,10 @@ it('DEV-505: exporta cinco ideias da coleta e até cinco testes adicionais só n
   }
 });
 
-it('DEV-508: advisory history check uses the authenticated account, complete status and exact inputs without writes', async () => {
+it('DEV-508: consulta somente a conta autenticada, com acesso ativo e dados completos, sem gravar', async () => {
+  paidAccess = true;
   const input = { nome_completo: 'Maria Silva', data_nascimento: '01/01/1990', nome_social_principal: 'Maria L Silva',
+    nomes_candidatos: ['Maria L Silva'], nomes_manuais: ['Maria L Silva'],
     nome_ja_escolhido: true, ranking_somente_chat: true, perfil_chat: { motivo: 'dia_a_dia' },
     prior_chat_intent: 'check', objetivo_apresentacao: 'Projetos pessoais' };
   const request = (data: Record<string, unknown>, user = true) => POST({
@@ -413,11 +416,14 @@ it('DEV-508: advisory history check uses the authenticated account, complete sta
     locals: user ? { user: { id: 'fixture-owner' }, accessToken: 'token-fixture' } : {},
   } as any);
   priorRows = [{
-    id: 'synthetic-prior',
+    id: 'synthetic-prior', user_id: 'fixture-owner', 'social_name_inputs.user_id': 'fixture-owner',
+    product_type: 'nome_social', is_free: false, status: 'complete', nome_completo: 'Maria L Silva',
     data_nascimento: '1990-01-01',
     frequencias_numeros: { rankingSomenteChat: true, perfilChat: { motivo: 'dia_a_dia' },
-      ranking: { nomeNascimento: 'Maria Silva', dataNascimento: '01/01/1990', nomesCandidatos: [] } },
-    social_name_inputs: [{ objetivo_apresentacao: 'Projetos pessoais', vibracoes_desejadas: null, contexto_uso: null,
+      ranking: { nomeNascimento: 'Maria Silva', dataNascimento: '01/01/1990', areaFoco: null, ondeVaiUsar: [],
+        nomesCandidatos: [{ nomeCompleto: 'Maria L Silva', origem: 'manual' }] } },
+    social_name_inputs: [{ nome_nascimento: 'Maria Silva', data_nascimento: '1990-01-01',
+      nomes_candidatos: ['Maria L Silva'], onde_vai_usar: [], objetivo_apresentacao: 'Projetos pessoais', vibracoes_desejadas: null, contexto_uso: null,
       assinatura_atual: null, aceita_encurtar_apelido: false }],
   }];
   priorFilters.length = 0;
@@ -431,6 +437,39 @@ it('DEV-508: advisory history check uses the authenticated account, complete sta
     { perfil_chat: { motivo: 'artistico' } }, { objetivo_apresentacao: 'Outro contexto' }]) {
     assert.deepEqual(await (await request({ ...input, ...changed })).json(), { analysisId: null });
   }
+  const original = priorRows[0];
+  const freq = original.frequencias_numeros as Record<string, any>;
+  for (const change of [{ user_id: 'other' }, { 'social_name_inputs.user_id': 'other' },
+    { status: 'processing' }, { status: 'pending' }, { is_free: true }, { social_name_inputs: [] },
+    { frequencias_numeros: { ...freq, perfilChat: undefined } },
+    { frequencias_numeros: { ...freq, ranking: { ...freq.ranking, dataNascimento: undefined } } },
+    { frequencias_numeros: { ...freq, ranking: { ...freq.ranking, ondeVaiUsar: undefined } } },
+    { frequencias_numeros: { ...freq, ranking: { ...freq.ranking, nomesCandidatos: [null] } } },
+    { data_nascimento: '1991-01-01' }]) {
+    priorRows = [{ ...original, ...change }];
+    assert.deepEqual(await (await request(input)).json(), { analysisId: null }, JSON.stringify(change));
+  }
+  const artistic = { motivo: 'artistico', areaArtistica: 'musica' };
+  const names = { proximos: [{ nome: 'Maria L Silva', nota: 80, expressao: 3, secao: 'proximo' }],
+    novos: [], escolhido: 'Maria L Silva' };
+  priorRows = [{ ...original, frequencias_numeros: { ...freq, perfilChat: artistic, nomesArtisticos: names } }];
+  assert.deepEqual(await (await request(input)).json(), { analysisId: null });
+  assert.deepEqual(await (await request({ ...input, perfil_chat: artistic, nomes_artisticos: names })).json(),
+    { analysisId: 'synthetic-prior' });
+  const baby = { motivo: 'bebe', bebeSituacao: 'nasceu_sem_registro', bebeData: input.data_nascimento, bebeDataTipo: 'exata' };
+  const babyNames = { seusNomes: [{ nome: 'Maria L Silva', nota: 80, expressao: 3, grupo: 'seu', bloqueios: [] }],
+    sugestoes: [], janela: null, escolhido: 'Maria L Silva' };
+  priorRows = [{ ...original, social_name_inputs: [], frequencias_numeros: { ...freq, perfilChat: baby,
+    nomesBebe: babyNames, ranking: { ...freq.ranking, nomeNascimento: babyNames.escolhido } } }];
+  const babyInput = { ...input, nome_completo: babyNames.escolhido, perfil_chat: baby, nomes_bebe: babyNames,
+    objetivo_apresentacao: undefined };
+  assert.deepEqual(await (await request(babyInput)).json(), { analysisId: 'synthetic-prior' });
+  assert.deepEqual(await (await request({ ...babyInput, perfil_chat: { ...baby, bebeData: '02/01/1990' } })).json(),
+    { analysisId: null });
+  priorRows = [original];
+  assert.deepEqual(await (await request({ ...input, is_free: true })).json(), { analysisId: null });
+  paidAccess = false;
+  assert.equal((await request(input)).status, 403);
   assert.equal((await request(input, false)).status, 401);
   assert.deepEqual([createAnalysisCalls, profileUpdates.length, socialInputsInserts.length], before);
   priorRows = [];

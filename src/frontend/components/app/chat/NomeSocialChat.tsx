@@ -2445,6 +2445,10 @@ function NomeSocialChatInner({
   }, [activeSuggestion?.nome, confirmedName, confirmedDate, collectState, suggestions, babyJanela]);
   const currentPaidPayload = buildPaidAnalysisPayload();
   const currentPaidPayloadKey = currentPaidPayload ? JSON.stringify(currentPaidPayload) : null;
+  useEffect(() => {
+    continueNewAnalysisRef.current = null;
+    setPreviousAnalysis(null);
+  }, [currentPaidPayloadKey, userId, paidAccessActive]);
   const currentPayloadRef = useRef(currentPaidPayloadKey);
   currentPayloadRef.current = currentPaidPayloadKey;
 
@@ -2490,19 +2494,13 @@ function NomeSocialChatInner({
         key,
         async (innerSignal) => {
           if (innerSignal.aborted) return undefined;
+          const payload = buildPaidAnalysisPayload();
+          const confirmed = payload && continueNewAnalysisRef.current === JSON.stringify(payload);
           const res = await fetchWithAuth('/api/analyze', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             signal: innerSignal,
-            body: JSON.stringify(
-              (() => {
-                const payload = buildPaidAnalysisPayload();
-                return continueNewAnalysisRef.current !== null
-                  && continueNewAnalysisRef.current === JSON.stringify(payload)
-                  ? { ...payload, prior_chat_intent: 'continue' }
-                  : payload;
-              })()
-            ),
+            body: JSON.stringify(confirmed ? { ...payload, prior_chat_intent: 'continue' } : payload),
           });
           const data = (await res.json()) as { analysisId?: string; error?: string };
           if (!res.ok) {
@@ -2599,8 +2597,11 @@ function NomeSocialChatInner({
       previousAnalysisLookupRef.current = false;
     }
     if (currentPayloadRef.current !== currentPaidPayloadKey) return;
-    if (!priorId) proceed();
-    else setPreviousAnalysis({ payload: currentPaidPayloadKey, id: priorId, proceed });
+    if (!priorId) {
+      // A decisão final do modal é criar uma análise, mesmo se a consulta falhar.
+      continueNewAnalysisRef.current = currentPaidPayloadKey;
+      proceed();
+    } else setPreviousAnalysis({ payload: currentPaidPayloadKey, id: priorId, proceed });
   }, [paidAccessActive, emailConfirmed, analysisId, currentPaidPayloadKey]);
   const onStickyWithNotice = useCallback(() =>
     void withPreviousAnalysisNotice(onPdfStickyClick), [withPreviousAnalysisNotice, onPdfStickyClick]);
@@ -3276,14 +3277,15 @@ function NomeSocialChatInner({
       />
 
       {previousAnalysis && previousAnalysis.payload === currentPaidPayloadKey && (
-        <aside aria-label="Análise anterior" className="fixed inset-x-4 bottom-24 z-[80] mx-auto max-w-md rounded-2xl border border-white/20 bg-black p-4 text-white shadow-lg">
+        <aside aria-label="Análise anterior" className="fixed inset-x-4 top-24 z-[80] mx-auto max-h-[65dvh] max-w-md overflow-auto rounded-2xl border border-white/20 bg-[#1C1C1C] p-4 text-white shadow-lg">
           <p role="status">Você já concluiu uma análise com estes dados.</p>
           <div className="mt-3 flex flex-wrap gap-3">
-            <a className="inline-flex min-h-11 items-center underline" href={`/app/resultado/${previousAnalysis.id}`}
+            <a autoFocus className="inline-flex min-h-11 items-center text-[#D4AF37] underline" href={`/app/resultado/${previousAnalysis.id}`}
               target="_blank" rel="noopener noreferrer">
               Abrir análise anterior<span className="sr-only"> (nova aba)</span>
             </a>
             <button type="button" className="min-h-11 rounded-xl border border-white/40 px-3" onClick={() => {
+              if (continueNewAnalysisRef.current === previousAnalysis.payload) return;
               continueNewAnalysisRef.current = previousAnalysis.payload;
               setPreviousAnalysis(null);
               previousAnalysis.proceed();
