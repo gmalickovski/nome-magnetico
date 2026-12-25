@@ -58,7 +58,7 @@ export async function listOpsUsers(params: ListOpsUsersParams): Promise<ListOpsU
       .from('subscriptions')
       .select('user_id, product_type')
       .in('user_id', ids)
-      .is('refunded_at', null)
+      .is('refunded_at', null).not('refund_blocked', 'is', true)
       .gt('ends_at', new Date().toISOString());
 
     if (subsError) throw subsError;

@@ -47,7 +47,7 @@ export class ClientInternalAppClient {
       throw new Error(`Resposta inválida do app (${response.status}): ${text.slice(0, 100)}`);
     }
 
-    if (!response.ok || json.ok === false) {
+    if (!response.ok || json?.ok !== true) {
       throw new Error(json.error ?? `Erro HTTP ${response.status} ao chamar ${endpoint}`);
     }
 

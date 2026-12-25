@@ -16,7 +16,7 @@ export const GET: APIRoute = async ({ locals }) => {
   const now = new Date();
   const { data, error } = await supabase
     .from('subscriptions')
-    .select('id, product_type, starts_at, ends_at, amount_paid, stripe_session_id, payment_provider')
+    .select('id, product_type, starts_at, ends_at, amount_paid, stripe_session_id, payment_provider, refunded_at, refund_blocked')
     .eq('user_id', user.id)
     .order('ends_at', { ascending: false });
 
@@ -24,24 +24,28 @@ export const GET: APIRoute = async ({ locals }) => {
     return new Response(JSON.stringify({ error: error.message }), { status: 500 });
   }
 
+  const isActive = (subscription: NonNullable<typeof data>[number]) =>
+    !subscription.refunded_at && !subscription.refund_blocked && new Date(subscription.ends_at) > now;
+
   const deduped = new Map<string, NonNullable<typeof data>[number]>();
 
   for (const subscription of data ?? []) {
     const current = deduped.get(subscription.product_type);
-    if (!current || new Date(subscription.ends_at) > new Date(current.ends_at)) {
+    if (!current || (!isActive(current) && isActive(subscription))) {
       deduped.set(subscription.product_type, subscription);
     }
   }
 
   const subscriptions = Array.from(deduped.values()).map((subscription) => {
     const endsAt = new Date(subscription.ends_at);
-    const daysLeft = Math.max(0, Math.ceil((endsAt.getTime() - now.getTime()) / 86400000));
+    const active = isActive(subscription);
+    const daysLeft = active ? Math.ceil((endsAt.getTime() - now.getTime()) / 86400000) : 0;
     const isTrial = String(subscription.stripe_session_id || '').startsWith('trial_');
 
     return {
       ...subscription,
       product_label: PRODUCT_LABELS[subscription.product_type] ?? subscription.product_type,
-      is_active: endsAt > now,
+      is_active: active,
       is_trial: isTrial,
       access_label: isTrial ? 'Acesso presente/trial' : 'Acesso comprado',
       days_left: daysLeft,

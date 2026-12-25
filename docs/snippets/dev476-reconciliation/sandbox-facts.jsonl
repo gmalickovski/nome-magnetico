@@ -1,0 +1,6 @@
+{"method": "card", "step": "paid", "captured": 9800, "returned": 0, "refunds": []}
+{"method": "card", "step": "initial", "captured": 9800, "returned": 9800, "refunds": [["succeeded", 9800]]}
+{"method": "pix", "step": "paid", "captured": 9800, "returned": 0, "refunds": []}
+{"method": "pix", "step": "partial", "captured": 9800, "returned": 4900, "refunds": [["succeeded", 4900]]}
+{"method": "pix", "step": "full", "captured": 9800, "returned": 9800, "refunds": [["succeeded", 4900], ["succeeded", 4900]]}
+{"method": "card", "step": "late", "captured": 9800, "returned": 0, "refunds": [["failed", 9800]]}

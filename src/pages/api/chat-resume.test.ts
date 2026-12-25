@@ -102,6 +102,8 @@ function subscriptionLookup() {
     select: () => builder,
     eq: () => builder,
     gt: () => builder,
+    not: () => builder,
+    is: () => builder,
     limit: async () => subscriptionReadError
       ? { data: null, error: { message: 'fixture hidden DB details' } }
       : { data: hasActive ? [{ id: 'subscription-fixture' }] : [], error: null },

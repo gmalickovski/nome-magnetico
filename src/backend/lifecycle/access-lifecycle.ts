@@ -516,6 +516,7 @@ async function fetchSubscriptionWindow(window: LifecycleQueryWindow): Promise<Su
     const query = supabase
       .from('subscriptions')
       .select('id, user_id, product_type, stripe_session_id, amount_paid, starts_at, ends_at')
+      .not('refund_blocked', 'is', true)
       .is('refunded_at', null)
       .gte(window.column, window.start.toISOString());
     const end = window.end.toISOString();
@@ -532,6 +533,7 @@ async function fetchLaterSubscriptions(userIds: string[], minEndsIso: string): P
       supabase
         .from('subscriptions')
         .select('id, user_id, product_type, ends_at, refunded_at')
+        .not('refund_blocked', 'is', true)
         .in('user_id', chunk)
         .is('refunded_at', null)
         .gt('ends_at', minEndsIso)
@@ -556,6 +558,7 @@ async function expiryStillDue(candidate: Candidate, now: Date): Promise<boolean>
   const rows = await fetchPages<LaterSubscriptionRow>((from, to) =>
     supabase.from('subscriptions')
       .select('id, user_id, product_type, ends_at, refunded_at')
+      .not('refund_blocked', 'is', true)
       .eq('user_id', candidate.userId)
       .is('refunded_at', null)
       .gte('ends_at', candidate.endsAt)

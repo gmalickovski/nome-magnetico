@@ -947,6 +947,8 @@ async function classifyIntakeAccount(
     .select('id')
     .eq('user_id', profile.id)
     .eq('product_type', 'nome_social')
+    .is('refunded_at', null)
+    .not('refund_blocked', 'is', true)
     .gt('ends_at', now)
     .limit(1);
   if (error) return 'desconhecido';

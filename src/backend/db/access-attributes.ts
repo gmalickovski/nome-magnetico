@@ -55,6 +55,7 @@ export async function getAccessAttributesSnapshot(
     supabase
       .from('subscriptions')
       .select('id, product_type, starts_at, ends_at, refunded_at, purchase_kind, renewed_from')
+      .not('refund_blocked', 'is', true)
       .eq('user_id', id),
     supabase.from('analyses').select('id').eq('user_id', id).eq('opt_in', true).limit(1),
   ]);

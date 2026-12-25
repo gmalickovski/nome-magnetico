@@ -48,7 +48,7 @@ async function activeProducts(userId: string): Promise<string[]> {
     .from('subscriptions')
     .select('product_type')
     .eq('user_id', userId)
-    .is('refunded_at', null)
+    .is('refunded_at', null).not('refund_blocked', 'is', true)
     .gt('ends_at', new Date().toISOString());
 
   if (error) throw error;

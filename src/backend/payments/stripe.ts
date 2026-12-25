@@ -188,13 +188,12 @@ export function constructWebhookEvent(
 /**
  * Cria um reembolso total no Stripe para o payment_intent informado.
  */
-export async function createRefund(paymentIntentId: string): Promise<Stripe.Refund> {
+export async function createRefund(paymentIntentId: string, subscriptionId: string): Promise<Stripe.Refund> {
   return stripe.refunds.create({
     payment_intent: paymentIntentId,
     reason: 'requested_by_customer',
-    // DEV-163: o webhook charge.refunded não reenvia o e-mail de reembolsos iniciados aqui.
     metadata: { source: APP_REFUND_SOURCE },
-  });
+  }, { idempotencyKey: `subscription-refund/${subscriptionId}` });
 }
 
 export { PRODUCT_NAMES };

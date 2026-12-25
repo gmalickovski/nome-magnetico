@@ -16,6 +16,7 @@ type SubscriptionRow = {
   ends_at: string;
   created_at: string;
   refunded_at: string | null;
+  refund_blocked: boolean | null;
   is_active: boolean;
   is_trial: boolean;
   asaas_payment_id: string | null;
@@ -55,7 +56,7 @@ function formatMoney(cents: number | null, currency: string | null): string {
 }
 
 function statusLabel(row: SubscriptionRow): { label: string; className: string } {
-  if (row.refunded_at) return { label: 'Reembolsada', className: 'bg-red-500/10 text-red-300' };
+  if (row.refunded_at || row.refund_blocked) return { label: 'Reembolsada', className: 'bg-red-500/10 text-red-300' };
   if (row.is_active) return { label: 'Ativa', className: 'bg-emerald-500/10 text-emerald-300' };
   return { label: 'Expirada', className: 'bg-white/5 text-[#c5c1b6]' };
 }

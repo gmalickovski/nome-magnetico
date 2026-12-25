@@ -186,6 +186,15 @@ function createFrom() {
         filters.push((row) => row[col] === val);
         return builder;
       },
+      is(col: string, value: null) {
+        filters.push((row) => (row[col] ?? null) === value);
+        return builder;
+      },
+      not(col: string, op: string, value: boolean) {
+        assert.equal(op, 'is');
+        filters.push((row) => row[col] !== value);
+        return builder;
+      },
       ilike(col: string, value: string) {
         filters.push((row) => String(row[col]).toLowerCase() === value.toLowerCase());
         return builder;
@@ -703,6 +712,29 @@ describe('resolve_intake — eventos de formulário (DEV-367)', () => {
     }
     assert.equal(tickets.length, 1);
     assert.equal(outbox.length, 1);
+  });
+
+  it('DEV-476: informa a situação do produto sem reativar um bloqueio independente', async () => {
+    const event = seedForm(ownerId);
+    profiles.push({ id: ownerId, email, role: 'customer', is_test: false });
+    const social = { id: 'social', user_id: ownerId, product_type: 'nome_social', ends_at: '2099-01-01',
+      refund_blocked: false, refunded_at: null as string | null };
+    subscriptions.push(social, { ...social, id: 'baby', product_type: 'nome_bebe' });
+    async function check(expected: string) {
+      const response = await callIngest({ action: 'resolve_intake', event });
+      assert.equal(response.status, 200);
+      assert.equal((await response.json()).context.situacao_cadastro, expected);
+    }
+    await check('ativo');
+    social.refund_blocked = true;
+    await check('inativo');
+    await check('inativo'); // Reentrega do mesmo evento de suporte.
+    social.refund_blocked = false;
+    await check('ativo');
+    social.refunded_at = '2026-12-10';
+    await check('inativo');
+    subscriptions.push({ ...social, id: 'legacy', refunded_at: null, refund_blocked: null });
+    await check('ativo');
   });
 
   it('distingue conta inativa de ausência de cadastro sem vincular o chamado público', async () => {

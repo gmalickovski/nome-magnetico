@@ -35,6 +35,7 @@ mock.module('../../../backend/db/supabase', {
         const chain = {
           select: () => chain,
           is: () => chain,
+          not: () => chain,
           gte: () => chain,
           lt: () => chain,
           lte: () => chain,

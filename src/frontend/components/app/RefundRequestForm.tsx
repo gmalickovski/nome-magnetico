@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { PRODUCT_LABELS } from '../../../shared/product-labels';
+import { refundResult, requiresRefundSupport } from '../../../shared/refund-response';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
 
@@ -13,11 +15,51 @@ interface Props {
   subscriptions: RefundableSubscription[];
 }
 
-const PRODUCT_LABELS: Record<string, string> = {
-  nome_social: 'Nome Social',
-  nome_bebe: 'Nome de Bebê',
-  nome_empresa: 'Nome Empresarial',
+const descriptionClass = 'text-gray-400 text-sm leading-relaxed';
+const labelClass = 'block text-xs font-medium text-gray-400 uppercase tracking-widest';
+
+const statusMessages = {
+  expired: {
+    icon: '⏰',
+    action: 'Abrir chamado de suporte',
+    title: 'Janela de Reembolso Encerrada',
+    description: 'O prazo de 7 dias para solicitação de reembolso já passou para todos os seus produtos. Se acredita que houve um erro, entre em contato com nosso suporte.',
+  },
+  support: {
+    icon: '💬',
+    action: 'Acessar suporte',
+    title: 'Solicite uma análise ao suporte',
+    description: 'Não foi possível enviar o pedido de reembolso por aqui. Acesse o suporte e informe qual compra deseja revisar.',
+  },
+  pending: {
+    title: 'Pedido de reembolso recebido',
+    description: 'Recebemos seu pedido. Acompanhe o acesso na sua conta e o crédito pelo meio de pagamento usado na compra.',
+  },
+  confirmed: {
+    title: 'Reembolso informado pelo provedor',
+    description: 'O provedor informou que processou a devolução. Acompanhe o crédito pelo meio de pagamento usado na compra.',
+  },
 };
+
+function RefundStatus({ status }: { status: keyof typeof statusMessages }) {
+  const { title, description } = statusMessages[status];
+  const needsSupport = status === 'expired' || status === 'support';
+  const linkColor = needsSupport ? 'text-[#D4AF37] hover:text-[#f2ca50]' : 'text-gray-500 hover:text-gray-300';
+  return (
+    <div className="bg-white/3 rounded-2xl p-8 text-center">
+      <div className="text-4xl mb-4">{needsSupport ? statusMessages[status].icon : '✅'}</div>
+      <h2 className="font-cinzel text-xl font-bold text-white mb-3">{title}</h2>
+      <p className={`${descriptionClass} max-w-md mx-auto`}>{description}</p>
+      <a href={needsSupport ? '/app/suporte' : '/comprar'} className={`inline-block mt-6 text-sm transition-colors ${linkColor}`}>
+        {needsSupport ? statusMessages[status].action : 'Voltar para produtos'}
+      </a>
+    </div>
+  );
+}
+
+function ProductName({ type }: { type: string }) {
+  return <span className="text-white font-medium">{PRODUCT_LABELS[type] ?? type}</span>;
+}
 
 function daysRemaining(startsAt: string): number {
   const deadline = new Date(startsAt).getTime() + 7 * 24 * 60 * 60 * 1000;
@@ -34,47 +76,11 @@ export function RefundRequestForm({ subscriptions }: Props) {
   const [reason, setReason] = useState('');
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<'pending' | 'confirmed' | 'support' | null>(null);
   const [error, setError] = useState('');
 
-  if (subscriptions.length === 0) {
-    return (
-      <div className="bg-white/3 rounded-2xl p-8 text-center">
-        <div className="text-4xl mb-4">⏰</div>
-        <h2 className="font-cinzel text-xl font-bold text-white mb-3">Janela de Reembolso Encerrada</h2>
-        <p className="text-gray-400 text-sm leading-relaxed max-w-md mx-auto">
-          O prazo de 7 dias para solicitação de reembolso já passou para todos os seus produtos.
-          Se acredita que houve um erro, entre em contato com nosso suporte.
-        </p>
-        <a
-          href="/app/suporte"
-          className="inline-block mt-6 text-[#D4AF37] hover:text-[#f2ca50] text-sm transition-colors"
-        >
-          Abrir chamado de suporte
-        </a>
-      </div>
-    );
-  }
-
-  if (done) {
-    return (
-      <div className="bg-white/3 rounded-2xl p-8 text-center">
-        <div className="text-4xl mb-4">✅</div>
-        <h2 className="font-cinzel text-xl font-bold text-white mb-3">Reembolso Solicitado</h2>
-        <p className="text-gray-400 text-sm leading-relaxed max-w-md mx-auto">
-          Seu reembolso foi processado. O valor será estornado em até 10 dias úteis,
-          podendo levar até 2 faturas para aparecer no cartão de crédito.
-          Você receberá uma confirmação por e-mail.
-        </p>
-        <a
-          href="/comprar"
-          className="inline-block mt-6 text-sm text-gray-500 hover:text-gray-300 transition-colors"
-        >
-          Voltar para produtos
-        </a>
-      </div>
-    );
-  }
+  if (subscriptions.length === 0) return <RefundStatus status="expired" />;
+  if (done) return <RefundStatus status={done} />;
 
   const selectedSub = subscriptions.find(s => s.id === selected);
   const days = selectedSub ? daysRemaining(selectedSub.starts_at) : 0;
@@ -89,10 +95,14 @@ export function RefundRequestForm({ subscriptions }: Props) {
         body: JSON.stringify({ subscriptionId: selected, reason: reason.trim() || undefined }),
       });
       const data = await res.json();
-      if (!res.ok) {
+      if (requiresRefundSupport(res.status, data)) {
+        setDone('support');
+      } else if (!res.ok) {
         setError(data.error ?? 'Erro inesperado. Tente novamente.');
       } else {
-        setDone(true);
+        const result = refundResult(res.status, data);
+        if (result) setDone(result);
+        else setError('Não foi possível verificar o estado do reembolso. Consulte o suporte antes de repetir o pedido.');
       }
     } catch {
       setError('Falha de conexão. Tente novamente.');
@@ -107,7 +117,7 @@ export function RefundRequestForm({ subscriptions }: Props) {
       {/* Seleção do produto */}
       {subscriptions.length > 1 && (
         <div>
-          <label className="block text-xs font-medium text-gray-400 uppercase tracking-widest mb-3">
+          <label className={`${labelClass} mb-3`}>
             Selecione o produto
           </label>
           <div className="space-y-2">
@@ -122,9 +132,7 @@ export function RefundRequestForm({ subscriptions }: Props) {
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="text-white font-medium">
-                    {PRODUCT_LABELS[sub.product_type] ?? sub.product_type}
-                  </span>
+                  <ProductName type={sub.product_type} />
                   <div className="flex items-center gap-3">
                     {sub.amount_paid && (
                       <span className="text-[#D4AF37] text-sm font-medium">
@@ -145,9 +153,7 @@ export function RefundRequestForm({ subscriptions }: Props) {
       {subscriptions.length === 1 && selectedSub && (
         <div className="bg-white/3 rounded-xl p-4 flex items-center justify-between">
           <div>
-            <p className="text-white font-medium">
-              {PRODUCT_LABELS[selectedSub.product_type] ?? selectedSub.product_type}
-            </p>
+            <ProductName type={selectedSub.product_type} />
             {selectedSub.amount_paid && (
               <p className="text-[#D4AF37] text-sm mt-0.5">{formatCurrency(selectedSub.amount_paid)}</p>
             )}
@@ -160,7 +166,7 @@ export function RefundRequestForm({ subscriptions }: Props) {
 
       {/* Motivo (opcional) */}
       <div>
-        <label className="block text-xs font-medium text-gray-400 uppercase tracking-widest mb-2">
+        <label className={`${labelClass} mb-2`}>
           Motivo (opcional)
         </label>
         <textarea
@@ -189,7 +195,7 @@ export function RefundRequestForm({ subscriptions }: Props) {
       </Button>
 
       <p className="text-xs text-gray-600 text-center">
-        Ao confirmar, seu acesso será revogado imediatamente e o estorno iniciado no Stripe.
+        Seu pedido será enviado ao provedor. Enquanto o reembolso estiver pendente, o acesso continua sujeito à vigência do produto.
       </p>
 
       {/* Modal de confirmação */}
@@ -199,15 +205,13 @@ export function RefundRequestForm({ subscriptions }: Props) {
         title="Confirmar reembolso"
       >
         <div className="space-y-4">
-          <p className="text-gray-400 text-sm leading-relaxed">
+          <p className={descriptionClass}>
             Você está prestes a solicitar o reembolso de{' '}
-            <span className="text-white font-medium">
-              {PRODUCT_LABELS[selectedSub?.product_type ?? ''] ?? ''}
-            </span>
+            <ProductName type={selectedSub?.product_type ?? ''} />
             {selectedSub?.amount_paid ? ` (${formatCurrency(selectedSub.amount_paid)})` : ''}.
           </p>
-          <p className="text-gray-400 text-sm leading-relaxed">
-            Seu acesso será revogado imediatamente. O estorno aparece em até 10 dias úteis no seu cartão.
+          <p className={descriptionClass}>
+            Acompanhe o resultado do pedido e o crédito pelo meio de pagamento usado na compra.
           </p>
           <div className="flex gap-3 pt-2">
             <Button

@@ -31,6 +31,7 @@ type SubscriptionRow = {
   starts_at: string;
   ends_at: string;
   refunded_at: string | null;
+  refund_blocked: boolean | null;
   is_active: boolean;
   is_trial: boolean;
 };
@@ -78,7 +79,7 @@ function localInputToIso(value: string): string | null {
 }
 
 function statusLabel(row: SubscriptionRow): string {
-  if (row.refunded_at) return 'Reembolsada';
+  if (row.refunded_at || row.refund_blocked) return 'Reembolsada';
   if (row.is_active) return 'Ativa';
   return 'Expirada';
 }
