@@ -1,0 +1,22 @@
+---
+interface Props {
+  product: 'analise-da-essencia' | 'mapa' | 'meu-ciclo' | 'harmonizacao' | 'pro';
+  variant?: 'dourado';
+  size?: number;
+}
+const { product, variant, size = 48 } = Astro.props;
+const logos = import.meta.glob<string>('../../../docs/assets/logos-produtos/{analise-da-essencia,harmonizacao,mapa,meu-ciclo,pro}{,-dourado}.svg', {
+  eager: true,
+  query: '?url',
+  import: 'default',
+});
+const file = variant ? product + '-' + variant : product;
+---
+
+<img
+  src={logos['../../../docs/assets/logos-produtos/' + file + '.svg']}
+  width={size}
+  height={size}
+  alt=""
+  aria-hidden="true"
+/>

@@ -1,0 +1,45 @@
+---
+interface Props { count: number }
+const { count } = Astro.props;
+---
+<div class="orbit animate-on-scroll" aria-hidden="true">
+  <svg viewBox="-200 -200 400 400" fill="none" stroke="currentColor">
+    <circle r="167" opacity=".35"/>
+    <circle r="155" stroke-dasharray="1 7.116" stroke-width="5" opacity=".65"/>
+    <circle r="125" opacity=".2"/>
+    {Array.from({length: 8}, (_, i) => (
+      <ellipse rx="103" ry="142" transform={`rotate(${i*22.5})`} opacity=".2"/>
+    ))}
+    <g class="stars">
+      {['#2DD4BF', '#C084FC', '#FB923C', '#60A5FA'].map((color, i) => (
+        <g transform={`rotate(${i*90+25}) translate(0 -167)`}>
+          <circle r="10" stroke={color} opacity=".5"/>
+          <circle r="5" fill={color} stroke="none"/>
+        </g>
+      ))}
+    </g>
+    {[0,90,180,270].map(angle => (
+      <path transform={`rotate(${angle})`} fill="currentColor" d="M0 -187 Q1 -168 10 -167 Q1 -166 0 -147 Q-1 -166 -10 -167 Q-1 -168 0 -187"/>
+    ))}
+  </svg>
+  <span class="font-inter font-extrabold">{count}</span>
+</div>
+<style>
+  .orbit {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: min(100%, 27rem);
+    margin: auto;
+    color: var(--accent);
+    container-type: inline-size;
+  }
+  svg, span { grid-area: 1/1; }
+  svg { width: 100%; }
+  span { font-size: 43cqw; line-height: 1; color: theme('colors.dark.deeper'); -webkit-text-stroke: 3px var(--accent); paint-order: stroke fill; }
+  @media (prefers-reduced-motion: no-preference) {
+    .stars { animation: orbit 64s linear infinite; }
+    @keyframes orbit { to { transform: rotate(360deg); } }
+  }
+  @media (max-width: 1023px) { .orbit { max-width: 14rem; } }
+</style>

@@ -28,7 +28,7 @@ export interface MockupThemeTokens {
 export const MOCKUP_THEMES: Record<MockupTheme, MockupThemeTokens> = {
   social: {
     theme: 'social',
-    badgeLabel: 'Nome Social',
+    badgeLabel: 'Meu nome atual',
     headerSubtitle: 'vamos achar a sua melhor assinatura',
     accentHex: '#D4AF37',
     accentSoftHex: '#F2CA50',

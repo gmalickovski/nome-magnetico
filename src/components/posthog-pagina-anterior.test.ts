@@ -50,3 +50,14 @@ test('sem aceite o SDK descarta inclusive eventos de navegação e CTA', () => {
     assert.equal(sanitize({ event, properties: {} }), null);
   }
 });
+
+test('a navegação não envia identificadores de anúncio nem de clique ao PostHog', () => {
+  const result = carregar('')({ event: 'cta_click', properties: {
+    $current_url: 'https://site.test/precos?utm_id=123456&gclid=fixture1234#oferta',
+    utm_source: 'google', ad_id: '987654', $gclid: 'fixture1234',
+    $set: { utm_id: '123456' }, $set_once: { $initial_fbclid: 'fixture1234' },
+  } });
+  assert.deepEqual(result?.properties, {
+    $current_url: 'https://site.test/precos', utm_source: 'google', $set: {}, $set_once: {},
+  });
+});

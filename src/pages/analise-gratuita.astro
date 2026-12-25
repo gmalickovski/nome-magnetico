@@ -5,122 +5,133 @@ import { LandingFooter } from '../frontend/components/landing/LandingFooter';
 import { PublicAnalysisForm } from '../frontend/components/landing/PublicAnalysisForm';
 import { FreePdfPreviewScene } from '../frontend/components/landing/mockups/FreePdfPreviewScene';
 
+import Questions from '../components/vitrine/Questions.astro';
+import Symbol from '../components/vitrine/Symbol.astro';
+import Block from '../components/vitrine/Block.astro';
+import Links from '../components/vitrine/Links.astro';
+import '../styles/vitrine.css';
+
 const user = Astro.locals.user;
 if (user) Astro.response.headers.set('Cache-Control', 'private, no-store');
-
-const REDIRECT_URL = '/app/analise-gratuita';
-const LOGIN_URL = `/auth/login?redirect=${encodeURIComponent(REDIRECT_URL)}`;
 ---
 
 <LandingLayout
+  basicSchema
   title="Análise Gratuita do Nome: Veja a Sua Nota"
   description="Descubra grátis a nota do seu nome pela Numerologia Cabalística, de 0 a 100, e receba um PDF com Triângulo da Vida, bloqueios e lições kármicas. Sem cartão."
   keywords="análise gratuita do nome, nota do nome, numerologia grátis, numerologia cabalística grátis, triângulo da vida, bloqueios no nome, lições kármicas"
 >
-  <LandingHeader client:load />
+  <LandingHeader isLoggedIn={!!user} client:load />
 
-  <main class="bg-[#111111]">
-
+  <main class="vitrine essence">
     {/* ── HERO + FORMULÁRIO ── */}
     <section class="relative isolate overflow-hidden bg-[#111111] pt-[88px] sm:pt-28 lg:pt-32 pb-12 sm:pb-16">
       <div class="absolute inset-0 pointer-events-none z-0" aria-hidden="true">
         <div class="absolute inset-0 bg-gradient-to-br from-[#1a1400] via-[#111111] to-[#0d0d1a]"></div>
-        <div class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] h-[340px] sm:w-[560px] sm:h-[560px] lg:w-[760px] lg:h-[760px] bg-[#D4AF37]/15 rounded-full blur-[110px] sm:blur-[140px]"></div>
-        <div class="absolute bottom-0 right-0 w-[300px] h-[300px] md:w-[500px] md:h-[500px] bg-purple-500/10 rounded-full blur-[100px]"></div>
+        <div
+          class="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[340px] h-[340px] sm:w-[560px] sm:h-[560px] lg:w-[760px] lg:h-[760px] bg-[#FF7A66]/10 rounded-full blur-[110px] sm:blur-[140px]"
+        >
+        </div>
+        <div
+          class="absolute bottom-0 right-0 w-[300px] h-[300px] md:w-[500px] md:h-[500px] bg-purple-500/10 rounded-full blur-[100px]"
+        >
+        </div>
       </div>
 
-      <div class="relative z-10 max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 w-full min-w-0">
+      <div
+        class="relative z-10 max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 w-full min-w-0"
+      >
         <div class="max-w-2xl mx-auto text-center">
-          <p class="nm-eyebrow mb-3">Análise gratuita</p>
-          <h1 class="nm-h1">Descubra grátis a nota do seu nome</h1>
-          <p class="nm-body-lg mt-5 mx-auto max-w-[56ch]">
-            Digite o seu nome completo de nascimento e a sua data. Na hora, você vê a nota do seu nome de 0 a 100 e até onde ela pode chegar. Depois, recebe por e-mail um PDF gratuito com o Triângulo da Vida, os bloqueios encontrados, as suas lições kármicas e um arquétipo simbólico.
+          <p class="mb-5 flex flex-wrap items-center justify-center gap-2 font-semibold">
+            <Symbol product="analise-da-essencia" size={48} />
+            <span class="ink">Análise da Essência</span>
+            <span class="rounded-full bg-gold px-3 py-1 text-sm text-dark-deeper">gratuita</span>
           </p>
-          <ul class="mt-6 flex flex-col sm:flex-row sm:flex-wrap items-center sm:justify-center gap-x-6 gap-y-2">
-            {[
-              'Resultado na hora, sem cartão',
-              'PDF gratuito no seu e-mail',
-              'Uma análise gratuita por pessoa',
-            ].map(item => (
-              <li class="flex items-center gap-2 nm-caption">
-                <span class="text-[#D4AF37] text-xs" aria-hidden="true">✦</span>
-                {item}
-              </li>
-            ))}
+          <h1 class="nm-h1">E o seu nome, <span class="ink">ajuda ou trava?</span></h1>
+          <p class="nm-body-lg mt-5 mx-auto max-w-[56ch]">
+            Digite o seu nome completo de nascimento e a sua data. Na hora, você vê a nota do seu nome de 0 a
+            100 e até onde ela pode chegar. Depois, recebe por e-mail um PDF gratuito com o Triângulo da Vida,
+            os bloqueios encontrados, as suas lições kármicas e um arquétipo simbólico.
+          </p>
+          <ul
+            class="mt-6 flex flex-col sm:flex-row sm:flex-wrap items-center sm:justify-center gap-x-6 gap-y-2"
+          >
+            {
+              [
+                'Resultado na hora, sem cartão',
+                'PDF gratuito no seu e-mail',
+                'Uma análise gratuita por pessoa',
+              ].map((item) => (
+                <li class="flex items-center gap-2 nm-caption">
+                  <span class="text-[#D4AF37] text-xs" aria-hidden="true">
+                    ✦
+                  </span>
+                  {item}
+                </li>
+              ))
+            }
           </ul>
         </div>
 
-        <div class="max-w-4xl mx-auto mt-10">
-          <PublicAnalysisForm client:load analyticsUserId={user?.id} />
-        </div>
+        <div class="text-center"><a class="pill" href="#formulario">Fazer minha análise gratuita</a></div>
       </div>
     </section>
-
-    {/* ── PRÉVIA DO PDF (páginas reais, exemplo fictício) ── */}
-    <section class="py-12 sm:py-16 md:py-20">
-      <div class="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 w-full min-w-0">
-        <div class="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-14 items-center">
-          <div class="min-w-0 text-center lg:text-left">
-            <p class="nm-eyebrow mb-3">O que chega no seu e-mail</p>
-            <h2 class="nm-h2">Seu PDF gratuito, página por página</h2>
-            <p class="nm-body-lg mt-4 max-w-[48ch] mx-auto lg:mx-0">
-              A capa, um resumo com a nota e os 5 números do seu nome e a leitura de como você está hoje. O layout é o mesmo do relatório completo.
-            </p>
-          </div>
-          <div class="min-w-0 w-full max-w-[360px] mx-auto">
-            <FreePdfPreviewScene client:visible />
-          </div>
-        </div>
-      </div>
+    <Block title="O que você descobre com seu nome de nascimento?" label="No seu PDF">
+      <ul class="steps">
+        <li>A nota do seu nome de nascimento, de 0 a 100, e o potencial de uma assinatura harmonizada.</li>
+        <li>O Triângulo da Vida e a explicação dos bloqueios encontrados.</li>
+        <li>Seus números principais, lições kármicas e um arquétipo simbólico.</li>
+      </ul>
+      <div slot="art" class="mx-auto max-w-[360px]"><FreePdfPreviewScene client:visible /></div>
+    </Block>
+    <Block
+      title="A análise gratuita sugere outro nome?"
+      text="Você recebe a leitura do nome de nascimento e vê a pontuação que pode alcançar. As sugestões de assinatura fazem parte da Harmonização. O Mapa aprofunda a leitura dos ciclos e o Meu Ciclo acompanha cada mês."
+    />
+    <section id="formulario" tabindex="-1" class="mx-auto max-w-4xl px-5 py-14">
+      <h2 class="nm-h2 text-center mb-4">Como funciona a análise gratuita?</h2>
+      <p class="nm-body-lg text-center mb-8">
+        Digite seu nome como aparece na certidão de nascimento. Preencha a data de nascimento e informe o
+        e-mail em que quer receber o PDF.
+      </p>
+      <PublicAnalysisForm client:load analyticsUserId={user?.id} />
     </section>
-
-    {/* ── O QUE O PDF TRAZ ── */}
-    <section class="py-12 sm:py-16 md:py-20 animate-on-scroll">
-      <div class="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 w-full min-w-0">
-        <div class="text-center mx-auto max-w-3xl">
-          <p class="nm-eyebrow mb-3">No seu PDF</p>
-          <h2 class="nm-h2">O que a sua análise gratuita mostra</h2>
-        </div>
-        <div class="mt-10 grid sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-5 max-w-5xl mx-auto">
-          {[
-            { icon: '◇', title: 'Nota de 0 a 100', desc: 'A nota do seu nome de nascimento hoje, a faixa em que ela está e até onde ela pode chegar com uma assinatura harmonizada.' },
-            { icon: '△', title: 'Triângulo da Vida', desc: 'A leitura principal da Numerologia Cabalística: cada letra vira um número e mostra onde o seu nome flui e onde aparecem sequências repetidas.' },
-            { icon: '⚠', title: 'Bloqueios', desc: 'Sequências de três ou mais números iguais, lidas pelo método como padrões simbólicos, com o tema de cada código explicado em linguagem simples.' },
-            { icon: '☯', title: 'Lições kármicas', desc: 'Números ausentes no nome, lidos como qualidades a desenvolver, e tendências ocultas, quando um número se repete em excesso.' },
-            { icon: '⬠', title: '5 números principais', desc: 'Expressão, Destino, Motivação, Impressão e Missão: o retrato numerológico do seu nome e da sua data.' },
-            { icon: '✦', title: 'Arquétipo simbólico', desc: 'Uma leitura para explorar qualidades e pontos de atenção associados à sua análise.' },
-          ].map(item => (
-            <div class="nm-floating-card-interactive p-6 text-left">
-              <p class="text-[#D4AF37] text-2xl mb-3" aria-hidden="true">{item.icon}</p>
-              <h3 class="nm-h4 mb-2">{item.title}</h3>
-              <p class="nm-body">{item.desc}</p>
-            </div>
-          ))}
-        </div>
+    <Block title="Depois dela, você escolhe." text="O que você quer descobrir depois de conhecer sua nota?">
+      <Links describe />
+    </Block>
+    <Block
+      id="privacidade"
+      title="Gratuita, de verdade."
+      text="Você vê a nota na tela e recebe o PDF por e-mail. Não precisa informar cartão nem comprar a Harmonização. Receber dicas e novidades é opcional."
+    >
+      <a class="more" href="/privacidade">Como cuidamos dos seus dados</a>
+    </Block>
+    <Questions
+      title="Dúvidas sobre a análise gratuita"
+      items={[
+        [
+          'Que nome devo informar?',
+          'Use seu nome completo de nascimento, como consta no registro. Mesmo que hoje você assine de outra forma, a análise gratuita considera apenas o nome de nascimento.',
+        ],
+        [
+          'O que vou encontrar no PDF?',
+          'Você vai ver como a nota foi calculada, o desenho do seu Triângulo da Vida e a leitura dos possíveis bloqueios do nome.',
+        ],
+        [
+          'Vou receber sugestões de outros nomes?',
+          'O PDF gratuito traz a leitura do nome informado. Para testar grafias e comparar sugestões de assinatura, conheça a Harmonização Magnética.',
+        ],
+        [
+          'E se o PDF não chegar?',
+          'Confira a pasta de spam e a aba de promoções do e-mail que você informou no formulário.',
+        ],
+      ]}
+    >
+      <div class="mt-12">
+        <h3 class="nm-h3">Descubra o que o seu nome está dizendo.</h3>
+        <a class="pill" href="#formulario">Fazer minha análise gratuita</a>
       </div>
-    </section>
-
-    {/* ── PRÓXIMO PASSO ── */}
-    <section class="pb-16 sm:pb-24 animate-on-scroll">
-      <div class="max-w-[1440px] 2xl:max-w-[1600px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 w-full min-w-0">
-        <div class="nm-floating-card max-w-3xl mx-auto px-6 py-10 sm:px-10 text-center">
-          <p class="nm-eyebrow mb-3">E depois da nota?</p>
-          <h2 class="nm-h3 mb-3">Veja o seu nome sem bloqueios, com a nota lá em cima</h2>
-          <p class="nm-body mb-6 mx-auto max-w-[58ch]">
-            A análise completa abre um chat que conduz você até as versões do seu nome sem bloqueios: as 3 mais bem pontuadas para o seu perfil, mais 6 quando quiser e espaço para testar até 5 ideias suas. Inclui os triângulos Pessoal, Social e Destino e o PDF completo. Acesso imediato, pagamento único por 30 dias e garantia de 7 dias.
-          </p>
-          <a
-            href="/nome-social"
-            data-cta-id="nome_social"
-            data-cta-position="analise_gratuita_final"
-            class="inline-flex min-h-12 items-center justify-center rounded-full bg-[#D4AF37] hover:bg-[#f2ca50] px-8 py-3.5 text-base font-semibold text-[#1A1A1A] shadow-lg shadow-[#D4AF37]/20 transition-colors duration-500"
-          >
-            Ver como funciona e quanto custa
-          </a>
-        </div>
-      </div>
-    </section>
-
+    </Questions>
   </main>
 
   <LandingFooter client:load />

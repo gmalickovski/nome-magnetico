@@ -1,0 +1,94 @@
+---
+const pages = [
+  [
+    '01',
+    'Motivação',
+    'O que te motiva a ensinar?',
+    'Quando alguém aprende com você, o que traz mais satisfação? Encontrar uma explicação simples ou ver a pessoa ganhar autonomia?',
+    'Experimente perguntar o que ela gostaria de conseguir fazer sozinha.',
+  ],
+  [
+    '02',
+    'Ciclos de vida',
+    'O que mudou na sua forma de aprender?',
+    'No início da carreira, você observava como os outros trabalhavam. Hoje, colegas chegam até você com as mesmas dúvidas que um dia foram suas.',
+    'Que experiência vale transformar em um guia para a equipe?',
+  ],
+  [
+    '03',
+    'Desafios',
+    'Até onde vai a sua ajuda?',
+    'Assumir a tarefa pode resolver o problema de hoje. Deixar a outra pessoa praticar abre espaço para ela encontrar o próprio caminho.',
+    'Mostre o primeiro passo. Depois, dê tempo para a pessoa tentar.',
+  ],
+];
+---
+
+<button class="pill" type="button" aria-haspopup="dialog" data-read-map>Abrir exemplo</button>
+<dialog aria-label="Exemplo fictício de leitura" class="sample">
+  <div class="text-right"><button aria-label="Fechar exemplo" autofocus data-close>Fechar ×</button></div>
+  <p class="text-sm text-neutral-400">Amostra fictícia · Mapa Magnético</p>
+  {
+    pages.map(([number, topic, title, body, prompt], i) => (
+      <article hidden={i !== 0}>
+        <p class="mt-8 font-cinzel text-gold-light">
+          {number} · {topic}
+        </p>
+        <h3 class="nm-h3 mt-5">{title}</h3>
+        <p class="nm-body-lg mt-5">{body}</p>
+        <p class="mt-6 text-teal-300">{prompt}</p>
+      </article>
+    ))
+  }
+  <div class="mt-8 flex justify-between items-center">
+    <button disabled>Anterior</button><output>1 / 3</output><button>Próxima</button>
+  </div>
+</dialog>
+<script>
+  const dialog = document.querySelector<HTMLDialogElement>('.sample');
+  if (dialog) {
+    const pages = dialog.querySelectorAll('article');
+    const [back, next] = dialog.querySelectorAll<HTMLButtonElement>('button:not([data-close])');
+    let current = 0;
+    const show = (index: number) => {
+      pages[current].hidden = true;
+      pages[index].hidden = false;
+      current = index;
+      if (index === 0 && document.activeElement === back) next.focus();
+      if (index === pages.length - 1 && document.activeElement === next) back.focus();
+      back.disabled = index === 0;
+      next.disabled = index === pages.length - 1;
+      dialog.querySelector('output')!.value = index + 1 + ' / ' + pages.length;
+      dialog.scrollTop = 0;
+    };
+    document.querySelector('[data-read-map]')?.addEventListener('click', () => {
+      show(0);
+      dialog.showModal();
+    });
+    dialog.querySelector('[data-close]')?.addEventListener('click', () => dialog.close());
+    back.onclick = () => show(current - 1);
+    next.onclick = () => show(current + 1);
+  }
+</script>
+<style>
+  .sample {
+    margin: auto;
+    width: min(92vw, 30rem);
+    background: theme('colors.dark.DEFAULT');
+    color: theme('colors.chat.ink');
+    padding: clamp(1rem, 5vw, 2.2rem);
+    border-radius: 1.5rem;
+    text-align: left;
+    max-height: 85dvh;
+  }
+  .sample::backdrop {
+    background: theme('colors.black / 80%');
+  }
+  .sample button {
+    color: theme('colors.gold.light');
+    min-height: 44px;
+  }
+  .sample button:disabled {
+    color: theme('colors.neutral.400');
+  }
+</style>

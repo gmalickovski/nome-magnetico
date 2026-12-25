@@ -11,6 +11,8 @@ export default {
           light: '#E8C84A',
           dark: '#B8960E',
         },
+        pro: { DEFAULT: '#2A9D8F', light: '#5AD5C2', deep: '#174E49', shade: '#072321' },
+        'cycle-deep': '#2A1B4A',
         dark: {
           DEFAULT: '#1a1a1a',
           deeper: '#111111',

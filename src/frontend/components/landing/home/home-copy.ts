@@ -5,20 +5,20 @@
  */
 
 export const HOME_PATH_URLS = {
-  social: '/nome-social',
-  artistico: '/nome-artistico',
-  bebe: '/nome-bebe',
-  analiseGratuita: '#analise-gratuita',
+  social: '/harmonizacao#meu-nome-atual',
+  artistico: '/harmonizacao#nome-artistico',
+  bebe: '/harmonizacao#nome-do-bebe',
+  analiseGratuita: '/analise-gratuita',
 } as const;
 
 export const HOME_COPY = {
   // [TEXTO] Seção 1 — Hero
   hero: {
-    eyebrow: 'Numerologia Cabalística · Um chat, três caminhos', // [TEXTO]
-    titleLead: 'Descubra a nota do seu nome', // [TEXTO]
-    titleHighlight: 'e receba versões sem bloqueios', // [TEXTO]
+    eyebrow: 'Numerologia Cabalística', // [TEXTO]
+    titleLead: 'Seu nome pode estar', // [TEXTO]
+    titleHighlight: 'travando', // [TEXTO]
     subtitle:
-      'Um único chat pergunta o que você quer hoje e conduz o resto: harmonizar o nome que você já usa, criar um nome artístico ou escolher o nome do bebê. O sistema calcula o Triângulo da Vida pela Numerologia Cabalística e só sugere nomes sem bloqueios, cada um com nota de 0 a 100.', // [TEXTO]
+      'Você assina, se apresenta e ouve o seu nome todos os dias. Descubra se ele trabalha a seu favor e o que você pode harmonizar.', // [TEXTO]
     buttons: [
       {
         id: 'hero-social',
@@ -45,28 +45,28 @@ export const HOME_COPY = {
         variant: 'secondary' as const,
       },
     ],
-    freeLinkLabel: 'Ou veja grátis a nota do seu nome agora →', // [TEXTO]
+    freeLinkLabel: 'Fazer a análise gratuita', // [TEXTO]
     freeLinkHref: HOME_PATH_URLS.analiseGratuita,
     trustLine:
-      'Acesso imediato · Pagamento único por 30 dias · Garantia de 7 dias · Sem mudar o nome em cartório', // [TEXTO]
+      'Gratuita · Sem cartão · Você recebe a leitura em PDF', // [TEXTO]
     heroSceneSummary:
       'Exemplo de atendimento: após escolher a harmonização e responder a duas perguntas, o painel compara a nota de nascimento, 58, com a da sugestão, 93.', // [TEXTO]
   },
 
   // [TEXTO] Seção 2 — Para quem é
   audiences: {
-    eyebrow: 'Um Chat, Três Caminhos', // [TEXTO]
-    title: 'Qual é o momento do seu nome hoje?', // [TEXTO]
+    eyebrow: 'Harmonização Magnética', // [TEXTO]
+    title: 'Qual nome você quer harmonizar ou criar?', // [TEXTO]
     description:
       'Você não precisa entender de numerologia nem preencher formulário longo. Escolha o seu objetivo e o chat faz as perguntas certas para o seu caso, até chegar aos nomes já calculados.', // [TEXTO]
     cards: [
       {
         id: 'social' as const,
         badge: 'Assinatura, Redes & Trabalho', // [TEXTO]
-        title: 'Nome Social', // [TEXTO]
+        title: 'Meu nome atual', // [TEXTO]
         description:
-          'Harmonize o nome que você já usa para assinar e se apresentar nas redes, em e-mails, propostas e projetos. Você recebe 3 sugestões, pode gerar mais 6 e ainda testar até 5 ideias suas, calculadas na hora.', // [TEXTO]
-        highlights: ['3 sugestões + 6 extras quando quiser', 'Teste até 5 nomes seus', 'Guia para adotar a nova assinatura'], // [TEXTO]
+          'Harmonize o nome que você já usa para assinar e se apresentar nas redes, em e-mails, propostas e projetos. Compare as opções que passam pelos filtros e teste até 5 ideias suas.', // [TEXTO]
+        highlights: ['Até 3 sugestões por rodada', 'Teste até 5 nomes seus', 'Guia para adotar a nova assinatura'], // [TEXTO]
         ctaLabel: 'Harmonizar Meu Nome', // [TEXTO]
         href: HOME_PATH_URLS.social,
         ctaId: 'home_audience_social',
@@ -77,7 +77,7 @@ export const HOME_COPY = {
         title: 'Nome Artístico', // [TEXTO]
         description:
           'Para quem canta, atua, cria conteúdo, escreve, faz drag, humor ou produção musical. Receba até 3 nomes próximos do seu nome de nascimento e até 3 totalmente novos, ordenados pela afinidade do número com a sua área.', // [TEXTO]
-        highlights: ['3 próximos + 3 totalmente novos', 'Afinidade número × área', 'Nomes novos só com nota 80+'], // [TEXTO]
+        highlights: ['Até 3 próximos e até 3 novos', 'Afinidade número × área', 'Nomes novos só com nota 80+'], // [TEXTO]
         ctaLabel: 'Criar Meu Nome Artístico', // [TEXTO]
         href: HOME_PATH_URLS.artistico,
         ctaId: 'home_audience_artistico',
@@ -184,9 +184,9 @@ export const HOME_COPY = {
     eyebrow: 'O Que Você Leva', // [TEXTO]
     title: 'Um relatório em PDF feito para o seu caminho', // [TEXTO]
     description:
-      'O Nome Social traz o antes e depois da sua assinatura, o Artístico traz a leitura para o palco e o do Bebê é um manual afetivo para os pais. Veja as páginas mudando ao vivo.', // [TEXTO]
+      'O caminho Meu nome atual traz o antes e depois da sua assinatura, o Artístico traz a leitura para o palco e o do Bebê é um manual afetivo para os pais. Veja as páginas mudando ao vivo.', // [TEXTO]
     tabs: [
-      { id: 'social' as const, label: 'Nome Social' }, // [TEXTO]
+      { id: 'social' as const, label: 'Meu nome atual' }, // [TEXTO]
       { id: 'artistico' as const, label: 'Nome Artístico' }, // [TEXTO]
       { id: 'bebe' as const, label: 'Nome do Bebê' }, // [TEXTO]
     ],

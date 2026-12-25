@@ -1,0 +1,104 @@
+---
+interface Props {
+  values: string[];
+  center: string;
+  caption: string;
+}
+const { values, center, caption } = Astro.props;
+---
+
+<figure class="dial" aria-label={caption}>
+  <svg viewBox="0 0 320 320" aria-hidden="true">
+    <circle cx="160" cy="160" r="138" fill="none" stroke="currentColor" stroke-width="6" stroke-dasharray="1 6.225"
+    ></circle>
+    {
+      [0, 45, 90, 135].map((a) => (
+        <ellipse
+          transform={'rotate(' + a + ' 160 160)'}
+          cx="160"
+          cy="160"
+          rx="115"
+          ry="46"
+          fill="none"
+          stroke="currentColor"
+          opacity=".42"
+        />
+      ))
+    }
+  </svg>
+  <strong>{center}</strong>
+  {
+    values.map((v, i) => (
+      <span style={{ '--angle': (i * 360) / values.length + 'deg' }}>
+        <b style="transform:rotate(calc(-1 * var(--angle)))">{v}</b>
+      </span>
+    ))
+  }
+  <figcaption>{caption}</figcaption>
+</figure>
+<style>
+  .dial {
+    position: relative;
+    aspect-ratio: 1;
+    max-width: 330px;
+    margin: 1rem auto 4rem;
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+  }
+  svg {
+    position: absolute;
+    width: 100%;
+  }
+  strong {
+    font:
+      600 clamp(1.6rem, 5vw, 3rem) Cinzel,
+      serif;
+    background: theme('colors.dark.deeper');
+    padding: 0.6rem;
+    z-index: 1;
+    border-radius: 1rem;
+  }
+  span {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    display: grid;
+    justify-items: center;
+    transform: rotate(var(--angle));
+    pointer-events: none;
+  }
+  span:before {
+    content: '';
+    position: absolute;
+    background: theme('colors.dark.deeper');
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    width: 2.4rem;
+    height: 2.4rem;
+    z-index: -1;
+  }
+  b {
+    height: 2.4rem;
+  }
+  span {
+    line-height: 2.4rem;
+  }
+  figcaption {
+    position: absolute;
+    top: 106%;
+    font-size: 0.875rem;
+    color: theme('colors.neutral.300');
+    text-align: center;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    svg {
+      animation: turn 48s linear infinite;
+    }
+    @keyframes turn {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+  }
+</style>

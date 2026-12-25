@@ -1,0 +1,302 @@
+---
+import { days, favorable, readings } from './cycle-example';
+import Symbol from './Symbol.astro';
+
+interface Props { calendar?: boolean }
+const { calendar = false } = Astro.props;
+
+const today = days[18];
+const dates = calendar ? days : days.filter(d => [5, 12, 19, 23, 28].includes(d.day));
+---
+
+<cycle-example class:list={['block text-left', { full: calendar }]}>
+  <div class="panel">
+    <div class="flex items-center gap-2">
+      <Symbol product="meu-ciclo" size={40} />
+      <div class="flex-1">
+        <h3 class="nm-h3">Meu Ciclo</h3>
+        <p class="text-sm text-neutral-400">Olá, Marina · <span class="long-month">Dezembro de 2026</span><span class="short-month">dez/2026</span></p>
+      </div>
+    </div>
+    <div class="totals my-5 grid grid-cols-3 divide-x divide-white/10 text-center">
+      {['Ano', 'Mês', 'Dia'].map((label, i) => (
+        <div>
+          <p class="text-sm text-neutral-300">{label} pessoal</p>
+          <span class="font-cinzel text-3xl text-violet-400" data-number={i === 2 || undefined}>
+            {[5, 11, today.value][i]}
+          </span>
+        </div>
+      ))}
+    </div>
+    <label class="static-choice">
+      <input type="checkbox" data-static /> Ver sem movimento
+    </label>
+    <button type="button" class="reading" data-shuffle aria-label="Sortear outro dia de dezembro" aria-describedby={calendar ? 'calendar-reading' : 'day-reading'}>
+      <span id={calendar ? 'calendar-reading' : 'day-reading'} data-reading aria-live="off" aria-atomic="true">
+        <span class="flex items-center justify-between gap-1">
+          <span class="kicker" data-selected>{today.date}</span>
+          <span class="text-lg text-violet-300 leading-none" aria-hidden="true">↻</span>
+        </span>
+        <strong class="block mt-1 mb-2 text-2xl">Dia pessoal <span data-number>{today.value}</span></strong>
+        <span class="grid">
+          {Object.entries(readings).map(([number, message]) => (
+            <span class="col-start-1 row-start-1" data-message={number} aria-hidden={Number(number) !== today.value ? 'true' : 'false'}>
+              {message}
+            </span>
+          ))}
+        </span>
+        <span class="next"><span aria-hidden="true">★</span> <span data-next>{today.next}</span></span>
+      </span>
+    </button>
+    <strong class="block my-5">{calendar ? 'Agenda de dezembro' : 'Agenda · Dias favoráveis'}</strong>
+    <div class:list={[calendar ? 'grid grid-cols-7 gap-y-1' : 'flex justify-between']} role="group" aria-label="Dezembro de 2026">
+      {calendar && Array.from('DSTQQSS', letter => <b aria-hidden="true" class="text-center text-sm text-neutral-400 mb-2">{letter}</b>)}
+      {dates.map(({ day, date, weekday, next, value, agenda }) => (
+        <button
+          type="button"
+          class:list={['date', { favorable: favorable.includes(day) }]}
+          style={calendar && day === 1 ? { gridColumnStart: weekday + 1 } : undefined}
+          aria-pressed={day === today.day ? 'true' : 'false'}
+          aria-label={date + (favorable.includes(day) ? ', dia favorável' : '')}
+          data-day={day}
+          data-date={date}
+          data-value={value}
+          data-upcoming={next}
+          data-agenda={agenda}
+        >{day}</button>
+      ))}
+    </div>
+    <p class="mt-4 text-center text-xs text-neutral-300">
+      <span class="text-gold-light">◯ Favorável</span> · <span class="text-violet-300">● Selecionado</span>
+    </p>
+    <div class="agenda">
+      <p class="kicker" data-status>19/12 · Dia regular</p>
+      <p class="mt-1 text-sm text-neutral-300" data-reason>{today.agenda}</p>
+    </div>
+  </div>
+  {calendar && (
+    <div class="context">
+      <div>
+        <p class="kicker">Mês pessoal</p>
+        <strong>11</strong>
+        <p>Intuição e ideias em alta. Anote o que surgir e teste uma ideia por vez.</p>
+      </div>
+      <div>
+        <p class="kicker">Ano pessoal</p>
+        <strong>5</strong>
+        <p>Movimento e mudança. Seu ano vira no seu aniversário, em 14/01.</p>
+      </div>
+      <div class="wide arc">
+        <p class="kicker">Arcano vigente · Sua fase de vida</p>
+        <strong>14 · A Temperança</strong>
+        <p>Equilibre o que você sente com o que consegue colocar em prática. Fase até setembro de 2029.</p>
+        <div aria-hidden="true" class="mt-4 h-1.5 rounded-full bg-white/15"><div class="h-full w-[47%] rounded-full bg-gold"></div></div>
+      </div>
+      <div>
+        <p class="kicker">Nome acompanhado</p>
+        <div aria-live="polite">
+          <div data-name><strong>Marina</strong><p>Nome que Marina usa no trabalho.</p></div>
+          <div data-name hidden><strong>Mari</strong><p>Como os amigos chamam Marina.</p></div>
+        </div>
+        <button type="button" class="min-h-11 mt-1 text-gold-light text-left text-sm hover:underline" data-change-name>Trocar nome ↻</button>
+      </div>
+      <div>
+        <p class="kicker">Momento decisivo</p>
+        <strong>9 · até 2031</strong>
+        <p>Fase de concluir projetos e colher os resultados do seu trabalho.</p>
+      </div>
+      <div class="wide question">
+        <p class="kicker mb-2">Pergunta do mês</p>
+        <p>Neste mês 11, qual ideia você quer testar antes de o ano virar?</p>
+      </div>
+    </div>
+  )}
+</cycle-example>
+<style>
+  cycle-example {
+    container-type: inline-size;
+    --space: clamp(0.875rem, 4vw, 1.5rem);
+    max-width: 31rem;
+    margin-inline: auto;
+    font-size: 0.9375rem;
+    line-height: 1.5;
+  }
+  .short-month { display: none; }
+  .totals > div { display: grid; grid-template-rows: subgrid; grid-row: span 2; }
+  .full, .context {
+    display: grid;
+    gap: 0.875rem;
+  }
+  .panel, .context > div {
+    background: theme('colors.dark.DEFAULT');
+    border: 1px solid theme('colors.white / 7%');
+    border-radius: 1.25rem;
+    box-shadow: var(--nm-card-shadow);
+    padding: var(--space);
+    min-width: 0;
+  }
+  .panel {
+    border-color: theme('colors.violet.400 / 30%');
+    border-radius: 1.5rem;
+  }
+  .agenda {
+    border-top: 1px solid theme('colors.white / 10%');
+    margin-top: 1rem;
+    padding-top: 1rem;
+    min-height: 7.75rem;
+  }
+  .agenda .kicker { color: theme('colors.gold.light'); }
+  .kicker {
+    @apply font-bold uppercase text-violet-300;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+  }
+  .next {
+    display: inline-block;
+    padding: 0.3rem 0.7rem;
+    border-radius: 1.25rem;
+    font-weight: 700;
+  }
+  .reading, .context .question {
+    background: theme('colors.cycle-deep');
+  }
+  .reading {
+    width: 100%;
+    text-align: left;
+    padding: clamp(0.875rem, 3vw, 1.25rem);
+    border-radius: 1rem;
+  }
+  .reading:hover { background: theme('colors.violet.900'); }
+  [data-message][aria-hidden='true'] { visibility: hidden; }
+  .next {
+    margin-top: 0.875rem;
+    font-size: 0.8125rem;
+    text-align: center;
+    background: theme('colors.gold.DEFAULT');
+    color: theme('colors.dark.deeper');
+  }
+  .date {
+    width: min(100%, 2.75rem);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    justify-self: center;
+    border: 1px solid transparent;
+  }
+  .date.favorable {
+    border-color: theme('colors.gold.DEFAULT');
+    color: theme('colors.gold.light');
+  }
+  .date:hover { background: theme('colors.violet.400 / 20%'); }
+  .date[aria-pressed='true'] {
+    background: theme('colors.violet.700');
+    color: white;
+    font-weight: bold;
+  }
+  .context {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    color: theme('colors.neutral.300');
+  }
+  .wide { grid-column: 1 / -1; }
+  .context strong {
+    display: block;
+    margin: 0.375rem 0;
+    color: theme('colors.chat.ink');
+    font-size: 1.2rem;
+  }
+  .context > div:nth-child(-n+2) strong {
+    @apply font-cinzel text-3xl;
+  }
+  .arc .kicker { color: theme('colors.gold.light'); }
+  @container (max-width: 365px) {
+    .full .long-month { display: none; }
+    .full .short-month { display: inline; }
+  }
+  @container (max-width: 315px) {
+    .long-month { display: none; }
+    .short-month { display: inline; }
+    .totals p { font-size: 0.75rem; }
+    .next { padding-inline: 0.5rem; font-size: 0.75rem; }
+  }
+  @media (max-width: 374px) {
+    .context { grid-template-columns: 1fr; }
+  }
+  @media (min-width: 960px) {
+    .full .panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .full {
+      max-width: none;
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 1.5rem;
+      align-items: stretch;
+    }
+  }
+  cycle-example[data-paused] [data-message][aria-hidden='false'] { animation-play-state: paused; }
+  @media (prefers-reduced-motion: no-preference) {
+    [data-message][aria-hidden='false'] { animation: reveal-day 360ms ease-out; }
+    .date { transition: background-color 300ms, border-color 300ms; }
+    @keyframes reveal-day {
+      from { opacity: 0; transform: translateY(6px); }
+    }
+  }
+</style>
+<script>
+  import { cyclePlayback } from './cycle-playback';
+
+  class CycleExample extends HTMLElement {
+    connectedCallback() {
+      const buttons = [...this.querySelectorAll<HTMLButtonElement>('[data-day]')];
+      const reading = this.querySelector('[data-reading]')!;
+      let current = buttons.findIndex(button => button.getAttribute('aria-pressed') === 'true');
+
+      const show = (index: number) => {
+        current = index;
+        buttons.forEach((button, i) => {
+          button.setAttribute('aria-pressed', String(i === index));
+        });
+        const { date, value, upcoming, agenda, day } = buttons[index].dataset;
+        this.querySelector('[data-selected]')!.textContent = date!;
+        this.querySelectorAll('[data-number]').forEach(node => node.textContent = value!);
+        this.querySelector('[data-next]')!.textContent = upcoming!;
+        const status = buttons[index].classList.contains('favorable') ? 'Dia favorável' : 'Dia regular';
+        this.querySelector('[data-status]')!.textContent = day + '/12 · ' + status;
+        this.querySelector('[data-reason]')!.textContent = agenda!;
+        for (const message of reading.querySelectorAll<HTMLElement>('[data-message]')) {
+          message.setAttribute('aria-hidden', String(message.dataset.message !== value));
+        }
+      };
+      const shuffle = () => {
+        const options = buttons.filter(button => button.dataset.value !== buttons[current].dataset.value);
+        show(buttons.indexOf(options[Math.floor(Math.random() * options.length)]));
+      };
+      const shuffleButton = this.querySelector<HTMLButtonElement>('[data-shuffle]')!;
+      const playback = cyclePlayback(this, this.querySelector('.panel')!, 7000, shuffle);
+      buttons.forEach((button, i) => {
+        button.onclick = () => {
+          show(i);
+          playback.restart();
+        };
+      });
+      shuffleButton.onclick = () => {
+        shuffle();
+        playback.restart();
+      };
+      const switchName = this.querySelector<HTMLButtonElement>('[data-change-name]');
+      if (switchName) {
+        const names = [...this.querySelectorAll<HTMLElement>('[data-name]')];
+        switchName.onclick = () => {
+          for (const name of names) name.hidden = !name.hidden;
+        };
+      }
+      this.cleanup = playback.destroy;
+    }
+
+    private cleanup?: () => void;
+    disconnectedCallback() {
+      this.cleanup?.();
+    }
+  }
+  customElements.define('cycle-example', CycleExample);
+</script>

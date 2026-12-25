@@ -1,9 +1,4 @@
 ---
-import NicheLandingPage from '../components/NicheLandingPage.astro';
-import { loadNichePageSsrData } from '../backend/landing/niche-page-data';
-import { NOME_ARTISTICO_COPY } from '../frontend/components/landing/niche';
-
-const ssr = await loadNichePageSsrData(Astro, NOME_ARTISTICO_COPY);
+import { legacyProductRedirect } from '../frontend/lib/legacy-product-url';
+return legacyProductRedirect(Astro.url, 'nome-artistico');
 ---
-
-<NicheLandingPage copy={NOME_ARTISTICO_COPY} ssr={ssr} />
