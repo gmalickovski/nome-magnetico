@@ -15,7 +15,7 @@ Os **valores da tabela conferem** com `src/backend/numerology/core.ts`: letras d
 | Ò (7 × 2) | 14 → 5 | 14 |
 | Antônio Araújo (aula de cores) | soma 48, com Ô = 5 | soma 57, com Ô = 14 |
 
-O motor segue a decisão anterior da DEV-260 ("mantém", com teste `soma 57`). No Antônio Araújo a Expressão dá 3 nos dois jeitos. Nem sempre: como a diferença é de 9 por letra, ela pode mudar quando uma soma intermediária cai em 11 ou 22. Numa amostra de 200 nomes montados com prenomes e sobrenomes acentuados, 6 mudaram algum número (por exemplo, a Motivação de "Cauê Lima": 4 no motor, 22 com a letra reduzida). A amostra não representa a frequência real. No Triângulo da Vida não há diferença, porque a linha base já reduz cada letra.
+O motor segue a decisão anterior da DEV-260 ("mantém", com teste `soma 57`). No Antônio Araújo a Expressão dá 3 nos dois jeitos. Nem sempre: como a diferença é de 9 por letra, ela pode mudar quando uma soma intermediária cai em 11 ou 22. Numa amostra de 200 nomes montados com prenomes e sobrenomes acentuados, 6 mudaram algum número (por exemplo, a Expressão de "Cauê Lima": 4 no motor, 22 com a letra reduzida, com Motivação 3 nos dois métodos). A amostra não representa a frequência real. No Triângulo da Vida não há diferença, porque a linha base já reduz cada letra.
 
 **Decisão do dono do método (30/11/2026): fica como está por enquanto** (o motor mantém a letra acima de 9). Mudar afeta todos os produtos e análises já salvas.
 
