@@ -25,6 +25,10 @@ import {
 } from '../../backend/analytics/posthog-server';
 import { captureFreeAnalysisSubmit } from '../../backend/analytics/free-analysis-submit';
 
+function analyticsCampaignValue(value: string | null | undefined) {
+  return value && /^[a-zA-Z0-9_-]{1,100}$/.test(value) ? value : null;
+}
+
 function json(body: object, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -98,21 +102,16 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         properties: {
           product_type: 'analise_gratuita',
           analise_id: lead.id,
-          score: preview.score,
-          score_v3: avaliacaoV3.score_v3,
-          nivel: avaliacaoV3.nivel.codigo,
-          potencial_max: preview.potencialMax,
-          marca_da_data_count: avaliacaoV3.marcaDaData.length,
           opt_in: Boolean(opt_in),
-          utm_source: utm_source ?? null,
-          utm_medium: utm_medium ?? null,
-          utm_campaign: utm_campaign ?? null,
+          utm_source: analyticsCampaignValue(utm_source),
+          utm_medium: analyticsCampaignValue(utm_medium),
+          utm_campaign: analyticsCampaignValue(utm_campaign),
           source: 'server_teste_bloqueio',
         },
       });
     }
 
-    const paidCampaign = posthog_distinct_id ? await readPaidCampaignProperties(request) : {};
+    const paidCampaign = preflight.ads_consent && posthog_distinct_id ? await readPaidCampaignProperties(request) : {};
     if (paidCampaign.paid_campaign_id && posthog_distinct_id) {
       void captureServerEvent({
         distinctId: posthog_distinct_id,

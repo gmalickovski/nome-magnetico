@@ -1,5 +1,5 @@
-import { captureBeginCheckout, getFunnelCaminho, getPostHogDistinctId, getPostHogSessionId } from './analytics';
-import { observePaidAttribution } from './paid-attribution';
+import { captureBeginCheckout, getFunnelCaminho, getPostHogDistinctId, getPostHogSessionId, hasAnalyticsConsent } from './analytics';
+import { hasAdsConsent, observePaidAttribution } from './paid-attribution';
 
 export interface CreateCheckoutBody {
   product_type: string;
@@ -35,6 +35,8 @@ export async function postCreateCheckout(body: CreateCheckoutBody): Promise<Crea
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
       ...body,
+      analytics_consent: hasAnalyticsConsent() ? true : undefined,
+      ads_consent: hasAdsConsent() ? true : undefined,
       ...(distinctId ? { ph_distinct_id: distinctId, ph_session_id: sessionId, ph_analytics_consent: true, caminho: getFunnelCaminho() } : {}),
     }),
   });

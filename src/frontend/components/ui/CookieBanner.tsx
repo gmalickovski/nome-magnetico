@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { readLocalStorage } from '../../../utils/browser-storage';
 import { PAID_ADS_PREFERENCE } from '../../../shared/paid-attribution';
-import { saveCookiePreferences } from '../../lib/paid-attribution';
+import { needsPreferenceRetry, saveCookiePreferences } from '../../lib/paid-attribution';
 import { beginAdSensePreference, finishAdSensePreference, hasUnconfirmedAdSenseRevocation, takeAdSenseSaveNotice } from '../../lib/adsense-preference';
 import { Button } from './Button';
 
@@ -22,7 +22,7 @@ export function CookieBanner({ adSensePilotEnabled = false }: { adSensePilotEnab
       setAds(readLocalStorage(PAID_ADS_PREFERENCE) === 'granted' && (!adSensePilotEnabled || !hasUnconfirmedAdSenseRevocation()));
       setVisible(true);
     }
-    if (adSensePilotEnabled && takeAdSenseSaveNotice()) {
+    if ((adSensePilotEnabled && takeAdSenseSaveNotice()) || needsPreferenceRetry()) {
       open();
       setAds(false);
       setError(true);
@@ -105,7 +105,7 @@ export function CookieBanner({ adSensePilotEnabled = false }: { adSensePilotEnab
                 Medição de anúncios
               </label>
             </div>
-            {error && <p className="mt-2 text-sm text-red-300" role="alert">Sua preferência ainda não foi salva. Tente novamente.</p>}
+            {error && <p className="mt-2 text-sm text-red-300" role="alert">O servidor não confirmou sua preferência. Tente novamente.</p>}
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
             <Button

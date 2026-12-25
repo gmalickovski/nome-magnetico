@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { hasAdsConsent } from '../../lib/paid-attribution';
 import { getPostHogDistinctId, hasAnalyticsConsent, identifyUser, track } from '../../lib/analytics';
 import { marketingBodyFields } from '../../lib/utm';
 import { TurnstileWidget } from './TurnstileWidget';
@@ -98,6 +99,7 @@ export function PublicAnalysisForm({ analyticsUserId }: { analyticsUserId?: stri
         email: email.trim().toLowerCase(),
         ...marketingBodyFields(optIn),
         analytics_consent: hasAnalyticsConsent(),
+        ads_consent: hasAdsConsent(),
         [HONEYPOT_FIELD]: honeypot,
       };
       if (TURNSTILE_SITE_KEY && turnstileToken) {

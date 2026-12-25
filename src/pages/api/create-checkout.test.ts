@@ -74,6 +74,10 @@ function chatChoicesFrom() {
 mock.module('../../backend/db/supabase', {
   namedExports: {
     supabase: {
+      async rpc(name: string) {
+        assert.equal(name, 'nm_paid_checkout_snapshot');
+        return { data: 'snapshot', error: null };
+      },
       from(table: string) {
         if (table === 'promotions') {
           const query = {
@@ -160,11 +164,6 @@ mock.module('../../backend/payments/prices', {
   },
 });
 
-mock.module('../../backend/analytics/ga4', {
-  namedExports: {
-    getGaClientIdFromRequest: () => undefined,
-  },
-});
 
 mock.module('../../backend/analytics/posthog-server', {
   namedExports: {
@@ -197,11 +196,11 @@ mock.module('../../utils/public-url', {
 
 const { createCheckoutResponse } = await import('./create-checkout');
 
-function post(body: object, userOverrides: { email_confirmed_at?: string | null } = {}) {
+function post(body: object, userOverrides: { email_confirmed_at?: string | null } = {}, cookie = '') {
   return createCheckoutResponse({
     request: new Request('http://localhost/api/create-checkout', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', cookie },
       body: JSON.stringify(body),
     }),
     user: {
@@ -320,6 +319,32 @@ describe('create-checkout · DEV-239', () => {
     assert.equal(testCheckoutCalls.length, 0);
     assert.deepEqual(routeReports, []);
     assert.deepEqual(generalCaptures, []);
+  });
+
+  it('cookie antigo não recupera anúncios revogados nem duplica GA4 quando há snapshot', async (t) => {
+    const old = process.env.PAID_ATTRIBUTION_ENABLED;
+    process.env.PAID_ATTRIBUTION_ENABLED = '1';
+    t.after(() => {
+      if (old === undefined) delete process.env.PAID_ATTRIBUTION_ENABLED;
+      else process.env.PAID_ATTRIBUTION_ENABLED = old;
+    });
+    allowStripeSession = true;
+    const cookie = 'nm-paid-visitor=72a13dcc-8aa2-4217-a345-06bb269c4c82; _ga=GA1.1.12.34';
+    for (const [analytics_consent, ads_consent] of [[false, true], [true, false], [true, true]]) {
+      assert.equal((await post({ product_type: 'nome_social', analytics_consent, ads_consent }, {}, cookie)).status, 200);
+    }
+    assert.deepEqual(stripeSessionCalls.map((call) => call.paidAttributionRef), [undefined, undefined, 'snapshot']);
+    assert.deepEqual(stripeSessionCalls.map((call) => call.gaClientId), [undefined, '12.34', undefined]);
+  });
+
+  it('checkout sem snapshot preserva identidade GA4 apenas com consentimento explícito e cookie válido', async () => {
+    allowStripeSession = true;
+    const body = { product_type: 'nome_social' };
+    for (const [consent, cookie] of [[true, '_ga=GA1.1.12.34'], [undefined, '_ga=GA1.1.12.34'], [true, '_ga=%ZZ'], [true, '']] as const) {
+      assert.equal((await post({ ...body, analytics_consent: consent }, {}, cookie)).status, 200);
+    }
+    assert.deepEqual(stripeSessionCalls.map((call) => call.gaClientId), ['12.34', undefined, undefined, undefined]);
+    assert.deepEqual(stripeSessionCalls.map((call) => call.gaAnalyticsConsent), [true, false, false, false]);
   });
 
   it('DEV-276: só encaminha distinct_id e sessão ao Stripe com consentimento', async () => {
@@ -524,4 +549,54 @@ describe('create-checkout · DEV-239', () => {
     });
     assert.equal(res.status, 400);
   });
+  it('POST nativo de renovação aceita SDK pronto consentido sem confiar em produto ou bloquear quando o SDK falta', async () => {
+    allowStripeSession = true;
+    const id = '019af9f2-48f0-7a88-9a68-3c0202feb366';
+    const request = (fields: Record<string, string>) => createCheckoutResponse({
+      request: new Request('http://localhost/app/renovar', { method: 'POST', body: new URLSearchParams(fields) }),
+      user: { id: 'user-1', email: 'buyer@example.test', email_confirmed_at: '2026-10-01T00:00:00.000Z' },
+      url: new URL('http://localhost/app/renovar'),
+      renewal: true,
+      productType: 'nome_social',
+    });
+    for (const fields of [
+      { ph_analytics_consent: '1', ph_distinct_id: 'visitor', ph_session_id: id, product_type: 'nome_bebe' },
+      {},
+      { ph_distinct_id: 'visitor', ph_session_id: id },
+      { ph_analytics_consent: '1', ph_distinct_id: 'fixture@example.test', ph_session_id: id },
+    ]) assert.equal((await request(fields as Record<string, string>)).status, 200);
+    assert.deepEqual(stripeSessionCalls.map((c) => c.phDistinctId), ['visitor', undefined, undefined, undefined]);
+    assert.deepEqual(stripeSessionCalls.map((c) => c.phSessionId), [id, undefined, undefined, undefined]);
+    assert.ok(stripeSessionCalls.every((c) => c.productType === 'nome_social' && c.purchaseKind === 'renewal'));
+  });
+  it('renovação nativa preserva GA4 quando consentido mesmo sem SDK PostHog, com a flag ligada ou desligada', async () => {
+    allowStripeSession = true;
+    const previous = process.env.PAID_ATTRIBUTION_ENABLED;
+    try {
+      for (const flag of ['0', '1']) {
+        process.env.PAID_ATTRIBUTION_ENABLED = flag;
+        const base = stripeSessionCalls.length;
+        for (const [consent, cookie] of [['1', '_ga=GA1.1.12.34'], ['0', '_ga=GA1.1.12.34'], ['1', '_ga=%ZZ'], [null, '_ga=GA1.1.12.34']] as const) {
+          const body = new URLSearchParams();
+          if (consent !== null) body.set('analytics_consent', consent);
+          const response = await createCheckoutResponse({
+            request: new Request('http://localhost/app/renovar', { method: 'POST', headers: { cookie }, body }),
+            user: { id: 'user-1', email: 'buyer@example.test', email_confirmed_at: '2026-10-01T00:00:00.000Z' },
+            url: new URL('http://localhost/app/renovar'),
+            renewal: true,
+            productType: 'nome_social',
+          });
+          assert.equal(response.status, 200);
+        }
+        const writes = stripeSessionCalls.slice(base);
+        assert.deepEqual(writes.map((v) => v.gaClientId), ['12.34', undefined, undefined, undefined]);
+        assert.deepEqual(writes.map((v) => v.gaAnalyticsConsent), [true, false, false, false]);
+        assert.ok(writes.every((v) => !v.phDistinctId && !v.paidAttributionRef && v.purchaseKind === 'renewal'));
+      }
+    } finally {
+      if (previous === undefined) delete process.env.PAID_ATTRIBUTION_ENABLED;
+      else process.env.PAID_ATTRIBUTION_ENABLED = previous;
+    }
+  });
+
 });
