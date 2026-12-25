@@ -186,3 +186,21 @@ Cobrir no mínimo, só em sandbox/teste com dados fictícios:
 - **Dado** um snapshot existente, **quando** o mapa/PDF é reaberto, **então** nenhuma chamada à OpenAI ocorre e o texto é o da versão entregue.
 - **Dado** o fluxo Pro, **quando** o mapa white-label é entregue, **então** a conclusão é idêntica à do fluxo padrão, mudando só a marca.
 - **Dado** qualquer geração, **quando** os logs são inspecionados, **então** há custo/tokens/latência/erro registrados e nenhum dado sensível nem texto integral desnecessário.
+
+## DEV-516 · Laboratório local de leitura
+
+Após `npm ci`, use Chromium local (variável de processo opcional `CHROMIUM`, padrão Linux `/usr/bin/chromium`). Comandos a partir da raiz em dois terminais, sem carregar credenciais:
+
+```sh
+NODE_ENV=development npx tsx scripts/mapa/local.ts --amostra-local
+# Em outro terminal, com Poppler e diretório de evidências já existente:
+npx tsx scripts/mapa/aceite.ts /caminho/fora-do-repositorio
+```
+
+Abra http://127.0.0.1:4516/ e passe por Números, capítulo, Prévia A4 e Baixar PDF. O botão Imprimir A4 chama a impressão do navegador. Encerrar com Ctrl+C. Sem a flag ou fora de development o processo deve falhar fechado. Nenhuma rota Astro, formulário, gravação, analytics ou chamada ao motor. O script aceita somente GET local em caminhos fixos. Não expor em rede ou usar com dados de pessoas.
+
+A fachada `renderizar` valida e congela uma cópia em memória. A versão da conclusão deve coincidir com a da edição. Os parágrafos simulados representam só a projeção de leitura da DEV-528. Não há texto aprovado, interpretação do Destino, cálculo temporal ou comparação com outro nome. O limite de blocos curtos é do laboratório e não define o tamanho do produto.
+
+Adaptação dos blocos, medição no DOM e folhas de impressão do [VibraWeb](https://github.com/gmalickovski/vibraweb/tree/3875b206b3dadbcc0e185179334c2bc642c2a371/frontend/src/lib) (document-builder, measure-document e print-document). Cada título fica com seu texto. Os números de página são preenchidos após a medição. Se um bloco ultrapassar uma folha, a geração falha em vez de cortar texto. O HTML paginado e o PDF saem da mesma instância Chromium com fontes locais. A capa usa a marca e o símbolo oficial do repositório.
+
+Antes de entrega real, DEV-515 deve verificar sessão, titular e direito permanente a cada acesso e download, vinculando o documento e suas revisões à geração autorizada. Uma nova edição não substitui a anterior. A integração com o motor e os textos depende de validação metodológica e curadoria.
