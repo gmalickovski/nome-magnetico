@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { abrirMes, obterDataCivilMeuCiclo, type Coorte } from '../../../shared/ciclo-fixture';
+import { obterDataCivilMeuCiclo, type Coorte } from '../../../shared/ciclo-fixture';
 
 type Leitura = {
   dataCivil: string; chaveMes: string; tituloMes: string;
@@ -14,7 +14,7 @@ const card = 'min-w-0 space-y-3 rounded-3xl bg-zinc-900 p-5 sm:p-6';
 const titulo = 'text-xl font-bold';
 const destaque = 'text-4xl font-semibold text-violet-300';
 
-export default function Painel({ leituras, modo }: { leituras: Leitura[]; modo: string | null }) {
+export default function Painel({ leituras, modo, sessao }: { leituras: Leitura[]; modo: string | null; sessao: string }) {
   const [data, setData] = useState(modo === 'relogio' ? '' : leituras[modo === 'antes' ? 0 : 1].dataCivil);
   const [id, escolher] = useState(leituras[0].idInicial);
   const [historico, guardar] = useState<string[]>([]);
@@ -72,7 +72,7 @@ export default function Painel({ leituras, modo }: { leituras: Leitura[]; modo: 
           aria-label="Progresso do mês" aria-valuenow={dia} aria-valuemin={0} aria-valuemax={total}>
           <div className="h-full rounded-full bg-violet-400" style={{ width: (100 * dia / total) + '%' }} />
         </div>
-        {ciclo ? <Abertura key={data} mes={p.chaveMes} numero={ciclo.mesPessoal} /> : <p>Leitura indisponível.</p>}
+        {ciclo ? <Abertura key={data} sessao={sessao} mes={p.chaveMes} numero={ciclo.mesPessoal} /> : <p>Leitura indisponível.</p>}
       </section>
       <section className={card + ' md:row-span-2'}>
         <h2 className={titulo}>Calendário</h2>
@@ -123,47 +123,98 @@ function Calendario({ dias, hoje, total, offset }: { dias: number[]; hoje: numbe
   </>;
 }
 
-// Uma pessoa fictícia por sessão da aba. Nunca enviar dados ou instrumentar a conta.
-function Abertura({ mes, numero }: { mes: string; numero: number }) {
-  const [consentido, consentir] = useState(false);
+async function simular(dados: Record<string, string | boolean>, signal?: AbortSignal) {
+  const resposta = await fetch('/dev/meu-ciclo-retorno', {
+    method: 'POST', credentials: 'omit', referrerPolicy: 'same-origin',
+    headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(dados), signal,
+  });
+  if (!resposta.ok) throw Error('Operação indisponível');
+  return resposta.json();
+}
+
+function Abertura({ mes, numero, sessao }: { mes: string; numero: number; sessao: string }) {
+  const [aceite, definirAceite] = useState('');
+  const [ocupado, aguardar] = useState(true);
+  useEffect(() => aguardar(false), []);
   const [aberta, abrir] = useState(false);
   const [registro, mostrar] = useState<Coorte>({});
+  const [aviso, avisar] = useState('');
   const trecho = useRef<HTMLParagraphElement>(null);
-  const chave = 'dev-468:fixture:v1';
+  const periodo = ['2026-12', '2027-01', '2027-02', '2027-03'].includes(mes);
+
+  async function alterar(acao: string) {
+    abrir(false);
+    definirAceite('');
+    mostrar({});
+    avisar('');
+    aguardar(true);
+    try {
+      const resultado = await simular({ acao, sessao });
+      if (acao === 'consentir') definirAceite(resultado.aceite);
+      else avisar('Simulação atualizada. Contagem desativada nesta aba.');
+    } catch {
+      avisar('Não foi possível confirmar a alteração local.');
+    } finally {
+      aguardar(false);
+    }
+  }
+
   useEffect(() => {
-    if (!aberta || !consentido || !trecho.current) return;
+    if (!aberta || !aceite || !trecho.current) return;
+    const envio = new AbortController();
     const observador = new IntersectionObserver(([entrada]) => {
-      if (document.visibilityState !== 'visible' || entrada.intersectionRatio < 1) return;
-      const anterior: Coorte = JSON.parse(sessionStorage.getItem(chave) ?? '{}');
-      const atual = abrirMes(anterior, mes, { autorizado: true, consentido, visivel: true, abertura: aberta });
-      if (atual !== anterior) sessionStorage.setItem(chave, JSON.stringify(atual));
-      mostrar(atual);
+      if (envio.signal.aborted || document.visibilityState !== 'visible' || entrada.intersectionRatio < 1) return;
       observador.disconnect();
+      simular({ acao: 'abrir', sessao, mes, aceite, visivel: true, consentido: true }, envio.signal)
+        .then(resultado => {
+          if (envio.signal.aborted) return;
+          mostrar(resultado.registro);
+          avisar(resultado.novo ? 'Leitura contabilizada.' : 'Sem nova contagem.');
+        })
+        .catch(() => {
+          if (envio.signal.aborted) return;
+          definirAceite('');
+          mostrar({});
+          avisar('Contagem não confirmada. Confira a sessão, o acesso e o consentimento.');
+        });
     }, { threshold: 1 });
     observador.observe(trecho.current);
     function ocultar() {
       if (document.hidden) {
+        envio.abort();
         observador.disconnect();
         abrir(false);
       }
     }
     document.addEventListener('visibilitychange', ocultar);
     return () => {
+      envio.abort();
       observador.disconnect();
       document.removeEventListener('visibilitychange', ocultar);
     };
-  }, [mes, aberta, consentido]);
+  }, [mes, aberta, aceite, sessao]);
+
   return <>
-    <label className="flex min-h-11 items-center gap-3 text-sm">
-      <input type="checkbox" className="h-5 w-5 accent-violet-600" checked={consentido}
-        onChange={e => { consentir(e.target.checked); abrir(false); }} />
+    {periodo && <label className="flex min-h-11 items-center gap-3 text-sm">
+      <input type="checkbox" className="h-5 w-5 accent-violet-600" checked={!!aceite} disabled={ocupado}
+        onChange={e => void alterar(e.target.checked ? 'consentir' : 'recusar')} />
       Simular consentimento para contagem local
-    </label>
+    </label>}
     <button type="button" className="min-h-11 rounded-full bg-violet-700 px-5 font-semibold hover:bg-violet-600"
-      aria-expanded={aberta} onClick={() => abrir(!aberta)}>{aberta ? 'Fechar leitura' : 'Abrir leitura do mês'}</button>
+      disabled={ocupado} aria-expanded={aberta} onClick={() => { avisar(''); abrir(!aberta); }}>
+      {aberta ? 'Fechar leitura' : 'Abrir leitura do mês'}
+    </button>
     {aberta && <p ref={trecho}>Exemplo de leitura · Mês pessoal {numero}. Tema e prioridades aguardam validação.</p>}
-    {consentido && registro.primeira && <p className="text-sm" data-retorno={registro.segunda ?? ''}>
+    {aceite && registro.primeira && <p className="text-sm" data-retorno={registro.segunda ?? ''}>
       Primeira leitura {registro.primeira} · Retornos simulados {Number(!!registro.segunda)}
     </p>}
+    {aviso && <p role="status" className="text-sm text-violet-200">{aviso}</p>}
+    {periodo && <details className="text-sm text-zinc-300">
+      <summary className="cursor-pointer py-3">Cenário fictício · Conta {sessao[0].toUpperCase()} · Sessão {sessao[1]}</summary>
+      {([['expirar', 'Encerrar sessão'], ['revogar', 'Revogar acesso'], ['recusar', 'Retirar consentimento'],
+        ['restaurar', 'Restaurar acesso sem consentimento']] as const).map(([acao, rotulo]) =>
+        <button key={acao} type="button" disabled={ocupado} className="block min-h-11 text-left underline"
+          onClick={() => void alterar(acao)}>{rotulo}</button>)}
+    </details>}
   </>;
 }

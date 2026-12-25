@@ -18,6 +18,7 @@ for (const [nome, valor] of Object.entries(headers)) Astro.response.headers.set(
 
 const params = Astro.url.searchParams;
 const caso = params.get('perfil');
+const sessao = params.get('sessao') === 'a2' ? 'a2' : params.get('sessao') === 'b1' ? 'b1' : 'a1';
 const estado = caso === 'descoberta' || caso === 'expirado' || caso === 'sem-analise' ? caso : 'ativo';
 const fonteFicticia = {
   versao: 'fixture-previa-v1',
@@ -27,6 +28,8 @@ const fonteFicticia = {
 const datas = caso === 'janeiro' ? ['2023-01-04', '2023-01-05']
   : caso === 'outubro' ? ['2026-10-14', '2026-10-15']
   : caso === 'verao' ? ['2018-11-03', '2018-11-04']
+  : caso === 'fevereiro' ? ['2027-01-31', '2027-02-01']
+  : caso === 'marco' ? ['2027-02-28', '2027-03-01']
   : ['2026-12-31', '2027-01-01'];
 const retratos = estado === 'ativo' ? await Promise.all(datas.map(data =>
   montarPreviaMeuCiclo(caso, new Date(data + 'T12:00:00Z'), fonteFicticia))) : [];
@@ -60,7 +63,7 @@ const modo = params.get('virada');
       {estado === 'descoberta' && <p>Acompanhe o dia, o mês e o ano em um só lugar. Piloto fechado.</p>}
       {estado === 'sem-analise' && <p>Falta sua data de nascimento para calcular os períodos. A Minha área continua disponível.</p>}
       {estado === 'expirado' && <p>O acesso de exemplo terminou. Nenhuma leitura foi aberta.</p>}
-      {estado === 'ativo' && <Painel client:load leituras={leituras} modo={modo} />}
+      {estado === 'ativo' && <Painel client:load leituras={leituras} modo={modo} sessao={sessao} />}
     </main>
   </body>
 </html>
