@@ -150,7 +150,7 @@ export function GlossaryTermOverlay({ baseHref = '/glossario' }: GlossaryTermOve
       }
 
       const target = event.target;
-      if (!anchor && cardRef.current && !(target instanceof Node && cardRef.current.contains(target))) {
+      if (mode === 'desktop' && !anchor && cardRef.current && !(target instanceof Node && cardRef.current.contains(target))) {
         setPreview(null);
       }
     };
