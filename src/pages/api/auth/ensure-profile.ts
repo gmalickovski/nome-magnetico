@@ -1,6 +1,7 @@
 import { reportRouteError } from '../../../sentry/fluxo';
 import type { APIRoute } from 'astro';
 import { supabase, createUserClient } from '../../../backend/db/supabase';
+import { publishAccountCreated } from '../../../backend/notifications/notify';
 import { syncVerifiedEmailMarker } from '../../../backend/auth/confirmEmail';
 import type { User } from '@supabase/supabase-js';
 
@@ -65,7 +66,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   try {
     // Verificar se perfil já existe antes do upsert (para log)
-    const { data: existing } = await supabase
+    const { data: existing, error: existingError } = await supabase
       
       .from('profiles')
       .select('id')
@@ -73,6 +74,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
       .maybeSingle();
 
     console.log(`${TAG} perfil existente: ${!!existing}`);
+
+    if (existingError) throw existingError;
 
     // Chamar função ensure_profile via service role (bypassa RLS)
     const { error: rpcError } = await supabase
@@ -110,6 +113,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
       if (!sync.ok && sync.status !== 409) {
         console.warn(`${TAG} sync email marker:`, sync.error);
       }
+    }
+
+    // Caminho de criação do perfil a partir de conta autenticada de outro app.
+    // Login de perfil existente não é cadastro e não pode regredir o estágio.
+    if (!existing) {
+      await publishAccountCreated(profile.email ?? userEmail, profile.nome ?? userNome ?? '').catch(() => {
+        console.warn(`${TAG} falha ao sincronizar estágio do lead`);
+      });
     }
 
     return new Response(JSON.stringify({ profile, created: !existing }), {

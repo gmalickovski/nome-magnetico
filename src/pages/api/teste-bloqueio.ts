@@ -15,6 +15,7 @@ import { runFreeAnalysisPreflight } from '../../backend/public-free-analysis/pre
 import { signDownloadPdfPath } from '../../backend/security/signedDownloadUrl';
 import {
   buildDefaultFreeAnalysisMarketingUrls,
+  buildPublicFreeAnalysisMarketingRecord,
   fireFreeAnalysisMarketingEvent,
   resolvePublicFreeAnalysisMarketingConsent,
 } from '../../backend/marketing/free-analysis-completed';
@@ -33,6 +34,7 @@ function json(body: object, status = 200) {
 }
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
+  const acceptedAt = new Date();
   const preflight = await runFreeAnalysisPreflight(request, supabase, { clientAddress });
   if (!('ok' in preflight)) {
     return json(preflight.body, preflight.status);
@@ -40,6 +42,7 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
 
   const {
     dedupEmail,
+    marketingEmail,
     nome_completo,
     data_nascimento,
     ipHash,
@@ -49,6 +52,13 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     utm_campaign,
     posthog_distinct_id,
   } = preflight;
+  // Capturar o aceite recebido do formulário antes de qualquer processamento assíncrono.
+  const marketingConsent = resolvePublicFreeAnalysisMarketingConsent(opt_in, acceptedAt);
+  const marketingRecord = buildPublicFreeAnalysisMarketingRecord(marketingConsent, marketingEmail, {
+    utm_source,
+    utm_medium,
+    utm_campaign,
+  });
 
   try {
     const { data: lead, error: insertError } = await supabase
@@ -58,12 +68,13 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
         nome_completo: nome_completo.trim(),
         data_nascimento: toDbDate(data_nascimento),
         status: 'pending',
+        ...marketingRecord,
       })
-      .select()
+      .select('id')
       .single();
 
     if (insertError || !lead) {
-      throw new Error(`Erro ao salvar lead no Supabase: ${insertError?.message}`);
+      throw new Error('Erro ao salvar lead no Supabase');
     }
 
     await recordPublicFreeAnalysisIpHit(
@@ -168,15 +179,14 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
           downloadUrl: `${getPublicBaseUrl()}${signedDownloadPath}`,
         });
 
-        const marketingConsent = resolvePublicFreeAnalysisMarketingConsent(opt_in);
-        if (marketingConsent.send) {
+        if (marketingRecord.opt_in_email) {
           const completedAt = new Date().toISOString();
           const appUrl = process.env.APP_URL ?? getPublicBaseUrl();
           const urls = buildDefaultFreeAnalysisMarketingUrls(appUrl, lead.id, {
             downloadPath: signedDownloadPath,
           });
           fireFreeAnalysisMarketingEvent({
-            email: dedupEmail,
+            email: marketingRecord.opt_in_email,
             nomeCompleto: nome_completo,
             concluidaEm: completedAt,
             analiseId: lead.id,

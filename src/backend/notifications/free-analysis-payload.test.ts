@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   buildFreeAnalysisMarketingPayload,
+  optInDataIso,
   type FreeAnalysisMarketingPayload,
 } from './free-analysis-payload';
 
@@ -73,7 +74,7 @@ describe('buildFreeAnalysisMarketingPayload', () => {
     assert.equal(payload.sobrenome, '');
     assert.equal(payload.analise_data, '2026-10-14');
     assert.equal(payload.opt_in, false);
-    assert.equal(payload.opt_in_data, null);
+    assert.equal(Object.hasOwn(payload, 'opt_in_data'), false);
     assert.equal(payload.utm_source, null);
     assert.equal(payload.utm_medium, null);
     assert.equal(payload.utm_campaign, null);
@@ -98,8 +99,8 @@ describe('buildFreeAnalysisMarketingPayload', () => {
     assert.equal(payload.nome, '');
     assert.equal(payload.sobrenome, '');
     assert.match(payload.analise_data, /^\d{4}-\d{2}-\d{2}$/);
-    assert.equal(payload.opt_in, true);
-    assert.equal(payload.opt_in_data, null);
+    assert.equal(payload.opt_in, false);
+    assert.equal(Object.hasOwn(payload, 'opt_in_data'), false);
   });
 
   it('retorna null para potencial quando não for informado ou for inválido', () => {
@@ -148,4 +149,14 @@ describe('buildFreeAnalysisMarketingPayload', () => {
     assert.equal(gotCheckout, checkoutUrl);
     assert.deepEqual(Object.keys(comLinks), [...PAYLOAD_KEYS, 'analysisUrl', 'offerUrl', 'checkoutUrl']);
   });
+});
+
+it('prova ISO 8601 representa o instante do aceite e exige fuso e booleano', () => {
+  assert.equal(optInDataIso(true, '2026-12-22T18:45:00-03:00'), '2026-12-22T21:45:00.000Z');
+  for (const invalid of [undefined, null, '', '2026-12-22', '2026-12-22T18:45:00', '2026-02-30T18:45:00Z', new Date(NaN)]) {
+    assert.equal(optInDataIso(true, invalid), null);
+  }
+  for (const flag of [false, undefined, 'true', 1]) {
+    assert.equal(optInDataIso(flag, '2026-12-22T18:45:00-03:00'), null);
+  }
 });

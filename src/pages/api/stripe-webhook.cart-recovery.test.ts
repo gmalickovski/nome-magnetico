@@ -35,6 +35,7 @@ let refundWrites = 0;
 const chargebackDeliveries = new Map<string, { token: string; sent: boolean }>();
 let chargebackStoreFailure: 'claim' | 'mark' | null = null;
 const couponChanges: string[][] = [];
+let accessDeliveryOk = true;
 const accessEventCalls: string[] = [];
 let reservationDbUnavailable = false;
 let conversionDbUnavailable = false;
@@ -152,7 +153,7 @@ mock.module('../../backend/notifications/notify', {
       notifyCalls.push({ event, payload });
       return notifyOk;
     },
-    publishAccessAttributes: async ({event}: {event: string}) => { accessEventCalls.push(event); return true; },
+    publishAccessAttributes: async ({event}: {event: string}) => { accessEventCalls.push(event); return accessDeliveryOk; },
   },
 });
 
@@ -299,6 +300,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     chargebackDeliveries.clear();
     chargebackStoreFailure = null;
     couponChanges.length = 0;
+    accessDeliveryOk = true;
     accessEventCalls.length = 0;
     reservationDbUnavailable = false;
     conversionDbUnavailable = false;
@@ -463,6 +465,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       constructedEvent = { id: 'evt_pix_pending', type: 'checkout.session.completed', created, data: { object: pix } };
       assert.equal((await dispatchWebhook()).status, 200);
       assert.equal(recordedOrders.size, 1);
+      assert.deepEqual(accessEventCalls, ['marketing.payment_confirmed']);
       assert.equal(recordedOrders.get(card.id)?.paymentMethod, 'card');
 
       constructedEvent = {
@@ -477,6 +480,7 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
       assert.equal((await dispatchWebhook()).status, 200);
       assert.equal(recordedOrders.size, 2);
       assert.equal(recordedOrders.get(pix.id)?.paymentMethod, 'pix');
+      assert.deepEqual(accessEventCalls, ['marketing.payment_confirmed', 'marketing.payment_confirmed']);
       assert.deepEqual(notifyCalls.filter((call) => call.event === 'payment.confirmed')
         .map((call) => call.payload.payment_method), ['card', 'pix']);
     } finally {
@@ -550,9 +554,24 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     assert.deepEqual(chatChoiceWrites.map((write) => write.stripe_session_id), ['cs_test_dev459']);
     assert.deepEqual(emailConfirmationCalls, [fixtureUserId]);
     assert.equal(notifyCalls.length, 0);
+    assert.deepEqual(accessEventCalls, []);
     assert.equal(couponChanges.length, 0);
     assert.equal(posthogCalls.length, 0);
     assert.equal(createCheckoutCalls.length, 0);
+  });
+
+  it('DEV-388: falha de marketing após liberar acesso não duplica efeitos nem é reparada pelo replay', async () => {
+    constructedEvent = fulfillmentEvent('checkout.session.completed');
+    accessDeliveryOk = false;
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.deepEqual(accessEventCalls, ['marketing.payment_confirmed']);
+
+    accessDeliveryOk = true;
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.deepEqual(accessEventCalls, ['marketing.payment_confirmed']);
+    assert.equal(notifyCalls.filter(call => call.event === 'payment.confirmed').length, 1);
   });
 
   it('DEV-459: Pix pendente não tenta gravar acesso', async () => {

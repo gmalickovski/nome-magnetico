@@ -3,6 +3,7 @@ import type { APIRoute } from 'astro';
 import { createClient } from '@supabase/supabase-js';
 import { supabase } from '../../../backend/db/supabase';
 import { z } from 'zod';
+import { publishAccountCreated } from '../../../backend/notifications/notify';
 import { isDisposableEmail } from '../../../backend/security/disposableEmail';
 
 const schema = z.object({
@@ -50,11 +51,16 @@ export const POST: APIRoute = async ({ request }) => {
   }
 
   // Pré-check: email já existe? (service role bypassa RLS — pega confirmados, pendentes e admins)
-  const { data: existingProfile } = await supabase
+  const { data: existingProfile, error: existingProfileError } = await supabase
     .from('profiles')
     .select('id')
     .eq('email', normalizedEmail)
     .maybeSingle();
+
+  if (existingProfileError) {
+    reportRouteError('conta', existingProfileError, { rota: 'auth/register' });
+    return json({ error: 'Não foi possível verificar a conta. Tente novamente.' }, 503);
+  }
 
   if (existingProfile) {
     return json({ error: 'already_registered' }, 400);
@@ -62,7 +68,7 @@ export const POST: APIRoute = async ({ request }) => {
 
   // Cliente anon — necessário para signUp() que aciona o email de confirmação.
   const supabaseUrl = process.env.SUPABASE_URL as string;
-  const supabaseAnonKey = import.meta.env.PUBLIC_SUPABASE_ANON_KEY;
+  const supabaseAnonKey = import.meta.env?.PUBLIC_SUPABASE_ANON_KEY ?? process.env.PUBLIC_SUPABASE_ANON_KEY;
 
   if (!supabaseUrl || !supabaseAnonKey) {
     console.error('[register] env vars ausentes:', { supabaseUrl: !!supabaseUrl, supabaseAnonKey: !!supabaseAnonKey });
@@ -149,6 +155,13 @@ export const POST: APIRoute = async ({ request }) => {
     if (birthProfileError) {
       console.error('[register] falha ao salvar dados de nascimento:', birthProfileError.message);
     }
+  }
+
+  // Só emitir para conta realmente criada e perfil garantido; sem novo aceite de marketing.
+  if (!profileError) {
+    await publishAccountCreated(normalizedEmail, nome).catch(() => {
+      console.warn('[register] falha ao sincronizar estágio do lead');
+    });
   }
 
   // Retornar session como null. O SignupForm no frontend lidará com isso

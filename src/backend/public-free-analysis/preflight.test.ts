@@ -104,8 +104,19 @@ describe('runFreeAnalysisPreflight', () => {
     assert.equal('ok' in result && result.ok, true);
     if ('ok' in result && result.ok) {
       assert.equal(result.dedupEmail, 'maria@email.com');
+      assert.equal(result.marketingEmail, 'maria@email.com');
       assert.equal(result.posthog_distinct_id, undefined);
     }
+  });
+
+  it('separa chave antispam da identidade lower(trim(email)) do contato', async () => {
+    const result = await runFreeAnalysisPreflight(
+      buildRequest({ ...validBody, email: '  MARIA+Teste@Email.COM  ', opt_in: true }),
+      mockSupabase(),
+    );
+    assert.ok('ok' in result && result.ok);
+    assert.equal(result.dedupEmail, 'maria@email.com');
+    assert.equal(result.marketingEmail, 'maria+teste@email.com');
   });
 
   it('carrega apenas o identificador opaco para o funil do PostHog', async () => {
