@@ -2,18 +2,16 @@ import type { AccessAttributesSubscription } from '../notifications/access-attri
 import { supabase } from './supabase';
 
 /**
- * Dados para o payload de atributos de acesso (Brevo via n8n).
- * Lê o perfil, todas as subscriptions do usuário e se existe analyses.opt_in.
- * RENOVACOES conta renewal não reembolsado de qualquer produto; as datas
- * usam só o product_type pedido. Não grava nada.
+ * Estado de acesso para sincronizar estágio de contato (Brevo via n8n).
+ * Lê o perfil e todas as subscriptions do usuário. Não reaproveita aceite histórico.
+ * Não grava nada.
  */
 export interface AccessAttributesSnapshot {
   email: string;
   nomeCompleto: string;
   userId: string;
   productType: string;
-  optIn: boolean;
-  subscriptions: AccessAttributesSubscription[];
+  subscriptions: (AccessAttributesSubscription & { paymentProvider: string | null })[];
 }
 
 interface ProfileQueryRow {
@@ -29,9 +27,10 @@ interface SubscriptionQueryRow {
   refunded_at: string | null;
   purchase_kind: string | null;
   renewed_from: string | null;
+  payment_provider: string | null;
 }
 
-function mapSubscription(row: SubscriptionQueryRow): AccessAttributesSubscription {
+function mapSubscription(row: SubscriptionQueryRow): AccessAttributesSubscription & { paymentProvider: string | null } {
   return {
     id: row.id,
     productType: (row.product_type ?? '').trim(),
@@ -40,6 +39,7 @@ function mapSubscription(row: SubscriptionQueryRow): AccessAttributesSubscriptio
     refundedAt: row.refunded_at,
     purchaseKind: row.purchase_kind,
     renewedFrom: row.renewed_from,
+    paymentProvider: row.payment_provider,
   };
 }
 
@@ -50,18 +50,16 @@ export async function getAccessAttributesSnapshot(
   const id = userId.trim();
   if (!id) return null;
 
-  const [profileResult, subscriptionResult, optInResult] = await Promise.all([
+  const [profileResult, subscriptionResult] = await Promise.all([
     supabase.from('profiles').select('email, nome').eq('id', id).maybeSingle(),
     supabase
       .from('subscriptions')
-      .select('id, product_type, starts_at, ends_at, refunded_at, purchase_kind, renewed_from')
+      .select('id, product_type, starts_at, ends_at, refunded_at, purchase_kind, renewed_from, payment_provider')
       .eq('user_id', id),
-    supabase.from('analyses').select('id').eq('user_id', id).eq('opt_in', true).limit(1),
   ]);
 
   if (profileResult.error) throw profileResult.error;
   if (subscriptionResult.error) throw subscriptionResult.error;
-  if (optInResult.error) throw optInResult.error;
 
   const profile = profileResult.data as ProfileQueryRow | null;
   const email = profile?.email?.trim() ?? '';
@@ -74,7 +72,6 @@ export async function getAccessAttributesSnapshot(
     nomeCompleto: profile?.nome?.trim() ?? '',
     userId: id,
     productType: productType.trim(),
-    optIn: (optInResult.data?.length ?? 0) > 0,
     subscriptions: rows.filter((row) => row.id).map(mapSubscription),
   };
 }
