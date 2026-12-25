@@ -171,6 +171,8 @@ describe('DEV-330 · NomeBebeChatPDF', () => {
     const paginas = text.split('\f').map((p) => p.replace(/\s+/g, ' '));
     const comparativo = paginas.find((p) => p.includes('Bloqueio é uma sequência no Triângulo da Vida'));
     assert.ok(comparativo?.includes('Laura Silva'), 'o aviso fica na página dos nomes comparados');
+    assert.match(comparativo!, /(?:Maior média na janela|Empate na média exibida)/i);
+    assert.match(comparativo!, /Dias sem bloqueio não equivalem a dias favoráveis/i);
     assert.match(comparativo!, /Nota prevista/i);
     assert.match(comparativo!, /A nota da data prevista é a do dia central/i);
     assert.match(comparativo!, /Dias favoráveis/i);

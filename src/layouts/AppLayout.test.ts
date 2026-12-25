@@ -288,8 +288,14 @@ describe('AppLayout.astro e unificação DEV-263 / DEV-282', () => {
 
     const radarSrc = readFileSync(path.join(srcRoot, 'frontend', 'components', 'app', 'chat', 'ReadingRadar.tsx'), 'utf8');
     assert.match(radarSrc, /const RADIUS = 168/);
-    assert.match(radarSrc, /const LINE_GAP = 42/);
-    assert.match(radarSrc, /function splitRadarLabelLines/);
+    // DEV-510: as pontas usam o token numérico legível; os nomes agora ficam
+    // na tabela semântica junto dos valores e da variação, não em rótulos do SVG.
+    assert.match(radarSrc, /className="nm-radar-value"/);
+    assert.match(radarSrc, /<table className="[^"]*\btext-xs\b/);
+    assert.match(radarSrc, /scope="col"[^>]*>Eixo<\/th>/);
+    assert.match(radarSrc, /scope="row"[\s\S]*?\{label\}/);
+    assert.match(radarSrc, /scope="col"[^>]*>Variação<\/th>/);
+    assert.doesNotMatch(radarSrc, /function splitRadarLabelLines/);
 
     const starPanelSrc = readFileSync(path.join(srcRoot, 'frontend', 'components', 'app', 'chat', 'ChatHarmonyStarPanel.tsx'), 'utf8');
     assert.match(starPanelSrc, /leitura\.significadoEstrela\[item\.key\]/);

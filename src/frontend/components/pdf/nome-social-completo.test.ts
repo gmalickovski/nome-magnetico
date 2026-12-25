@@ -168,6 +168,7 @@ it('preserva o Social completo, pagina a conclusão e renderiza ambos os nomes e
   assert.ok(compact(trecho('pdf-essencia', 'pdf-essencia-triangulo-vida')).includes(compact(arquétipoNasc.nome)));
   assert.ok(compact(trecho('pdf-nome-harmonizado', 'pdf-conclusao')).includes(compact(arquétipoSocial.nome)));
   assert.equal(trecho('pdf-nome-harmonizado', 'pdf-conclusao').includes('Arquétipo mantido'), arquétipoSocial.numero === arquétipoNasc.numero);
+  assert.match(pages.at(-1) ?? '', /Nota de referência/, 'o link fixo não pode ficar sozinho na última página');
   assert.match(pages.at(-1) ?? '', /Consulte o Triângulo da Vida do nome em análise/);
   assert.ok(pages.length >= anchors['pdf-calculo-nome']);
   let paragrafoAnterior = 0;

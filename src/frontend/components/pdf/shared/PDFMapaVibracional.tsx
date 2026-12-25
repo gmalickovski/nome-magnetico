@@ -1,9 +1,10 @@
 import { View, Text, Svg, Polygon, Line, Circle, Rect, StyleSheet } from '@react-pdf/renderer';
-import type { ContextualRadarAxis, MotorRadarKey } from '../../../../shared/interactive-engine/motor-radar';
+import { computeContextualRadarAxes, type ContextualRadarAxis, type MotorRadarKey } from '../../../../shared/interactive-engine/motor-radar';
 import { BODY_FONT, BODY_FONT_BOLD, TITLE_FONT } from './PDFFonts';
 import { PDF_COLORS, PDF_TYPOGRAPHY } from './PDFTheme';
 import { getScoreTierVisual } from '../../landing/score-tier-visual';
 import { RADAR_SERIES_FILL_OPACITY } from '../../../../shared/interactive-engine/radar-visual';
+import { dataPtValida } from '../../../../shared/interactive-engine/ramos/bebe';
 import { ONDE_LABEL } from '../../../../shared/interactive-engine/chat-profile-copy';
 
 const styles = StyleSheet.create({
@@ -104,6 +105,205 @@ function formatUsageChannels(usos: string[]): string {
   return usos.map((u) => ONDE_LABEL[u] ?? u).join(', ');
 }
 
+function variacao(delta: number): string {
+  return delta > 0 ? `+${delta}` : String(delta);
+}
+
+/** Mesmo desenho vetorial do Social, com a base opcional pintada atrás da série escolhida. */
+function renderPDFRadarWeb({
+  birth, selected, birthScore = 0, selectedScore, compactWebOnly = false,
+  ocultos = [],
+}: {
+  birth?: ContextualRadarAxis[];
+  selected: ContextualRadarAxis[];
+  birthScore?: number;
+  selectedScore: number;
+  compactWebOnly?: boolean;
+  ocultos?: readonly MotorRadarKey[];
+}) {
+  const birthVisual = getScoreTierVisual(birthScore);
+  const selectedVisual = getScoreTierVisual(selectedScore);
+  return (
+    <Svg
+      viewBox="0 -4 470 263"
+      width={470}
+      height={263}
+      style={{ marginTop: compactWebOnly ? 2 : 6, marginBottom: 4 }}
+    >
+      {[0.25, 0.5, 0.75, 1].map((v) => (
+        <Polygon
+          key={v}
+          points={points(selected.map(() => v))}
+          fill="none"
+          stroke={compactWebOnly ? '#E2DCCD' : '#CBD5E1'}
+          strokeWidth={0.7}
+        />
+      ))}
+      {selected.map((_, i) => {
+        const p = point(i, 1);
+        return (
+          <Line
+            key={i}
+            x1={235}
+            y1={123}
+            x2={p.x}
+            y2={p.y}
+            stroke={compactWebOnly ? '#E2DCCD' : '#CBD5E1'}
+            strokeWidth={0.5}
+          />
+        );
+      })}
+      {birth && <Polygon
+        points={points(birth.map((a) => a.value))}
+        fill={birthVisual.stroke}
+        fillOpacity={RADAR_SERIES_FILL_OPACITY}
+        stroke={birthVisual.stroke}
+        strokeOpacity={1}
+        strokeWidth={1.2}
+        strokeDasharray="1.5 3"
+      />}
+      {birth?.map((a, i) => {
+        const p = point(i, a.value);
+        return (
+          <Rect
+            key={a.key}
+            x={p.x - 2.5}
+            y={p.y - 2.5}
+            width={5}
+            height={5}
+            fill={birthVisual.stroke}
+            opacity={1}
+          />
+        );
+      })}
+      {/* A assinatura é pintada por último, inclusive sobre os marcadores de nascimento. */}
+      {ocultos.length === 0 && <Polygon
+        points={points(selected.map((a) => a.value))}
+        fill={selectedVisual.stroke}
+        fillOpacity={RADAR_SERIES_FILL_OPACITY}
+        stroke={selectedVisual.stroke}
+        strokeWidth={2.4}
+      />}
+      {selected.map((a, i) => {
+        if (ocultos.includes(a.key)) return null;
+        const p = point(i, a.value);
+        return (
+          <Circle
+            key={a.key}
+            cx={p.x}
+            cy={p.y}
+            r={3.5}
+            fill={selectedVisual.stroke}
+          />
+        );
+      })}
+      {(birth ?? selected).map((a, i) => {
+        if (ocultos.includes(a.key)) return null;
+        const p = point(i, 1.22);
+        const valor = selected[i].valuePercent;
+        const delta = valor - a.valuePercent;
+        return (
+          <Text
+            key={a.key}
+            x={p.x}
+            y={i === 0 ? 12 : p.y}
+            style={{ fontFamily: BODY_FONT_BOLD, fontSize: 11 }}
+            textAnchor={i === 0 ? 'middle' : i < 3 ? 'start' : 'end'}
+            fill="#2A2620"
+          >
+            {birth ? variacao(delta) : valor}
+          </Text>
+        );
+      })}
+    </Svg>
+  );
+
+}
+
+export interface SerieRadarPDF {
+  nome: string;
+  score: number;
+  eixos: ContextualRadarAxis[];
+}
+
+export function montarSerieRadarPDF(nome: string, data: string, score: number): SerieRadarPDF | null {
+  if (!nome.trim() || !dataPtValida(data) || !Number.isFinite(score)) return null;
+  return { nome: nome.trim(), score, eixos: computeContextualRadarAxes(nome.trim(), data, null) };
+}
+
+const EIXOS_DEPENDENTES_DA_DATA = ['expressao', 'destino'] as const;
+const ROTULOS_BEBE: Partial<Record<MotorRadarKey, string>> = {
+  expressao: 'Nome e Destino',
+  harmonia_triangulo: 'Impressão do nome',
+};
+
+/** Teia de uma leitura de produto. Previsão sem data confirmada exibe apenas marcadores independentes da data. */
+export function PDFMapaVibracionalProduto({
+  selecionada, referencia, rotuloReferencia, rotuloSelecionada, produto, dataPrevista = false, aviso,
+}: {
+  selecionada: SerieRadarPDF;
+  referencia?: SerieRadarPDF | null;
+  rotuloReferencia: 'Nome de nascimento' | 'Nome registrado';
+  rotuloSelecionada: string;
+  produto: 'artistico' | 'bebe';
+  dataPrevista?: boolean;
+  aviso?: string;
+}) {
+  const base = dataPrevista ? null : referencia;
+  const ocultos: readonly MotorRadarKey[] = dataPrevista ? EIXOS_DEPENDENTES_DA_DATA : [];
+  return (
+    <View wrap={false}>
+      <Text style={styles.title}>Mapa Vibracional</Text>
+      <Text style={styles.text}>
+        {produto === 'artistico'
+          ? 'Os eixos mostram as relações simbólicas do nome com a data desta análise. Não representam desempenho artístico.'
+          : 'O mapa ajuda a ler simbolicamente o nome, sem prever características da criança.'}
+      </Text>
+      <View style={{ alignItems: 'center' }}>
+        {renderPDFRadarWeb({
+          birth: base?.eixos, selected: selecionada.eixos, birthScore: base?.score,
+          selectedScore: selecionada.score, ocultos,
+        })}
+      </View>
+      {base && (
+        <Text style={styles.commentNote}>
+          {rotuloReferencia}: {base.nome} · linha pontilhada e quadrados · nota {base.score}/100
+        </Text>
+      )}
+      <Text style={styles.commentNote}>
+        {rotuloSelecionada}: {selecionada.nome} · {dataPrevista ? 'círculos' : 'linha contínua e círculos'}{!dataPrevista ? ` · nota ${selecionada.score}/100` : ''}
+      </Text>
+      {dataPrevista && (
+        <Text style={styles.commentNote}>Data prevista: o dia ainda não está confirmado. Os dois eixos que dependem do nascimento não são plotados; a teia não se fecha.</Text>
+      )}
+      {aviso && <Text style={styles.commentNote}>{aviso}</Text>}
+      <View style={[styles.row, { marginTop: 8, backgroundColor: '#F3F4F6', fontSize: 10, fontFamily: BODY_FONT_BOLD }]}>
+        <Text style={{ flex: 1 }}>Eixo</Text>
+        {base && <Text style={{ width: 86 }}>Referência</Text>}
+        <Text style={{ width: base ? 90 : 130 }}>Nome analisado</Text>
+        {base && <Text style={{ width: 65 }}>Diferença</Text>}
+      </View>
+      {selecionada.eixos.map((eixo, i) => {
+        const anterior = base?.eixos.find((a) => a.key === eixo.key)?.valuePercent;
+        const delta = anterior == null ? null : eixo.valuePercent - anterior;
+        return (
+          <View key={eixo.key} style={[styles.row, { backgroundColor: i % 2 ? '#F9FAFB' : '#FFFFFF', fontSize: 10, fontFamily: BODY_FONT }]}>
+            <Text style={{ flex: 1 }}>{produto === 'bebe' ? ROTULOS_BEBE[eixo.key] ?? eixo.label : eixo.key === 'expressao' ? 'Foco' : eixo.label}</Text>
+            {base && <Text style={{ width: 86 }}>{anterior}</Text>}
+            <Text style={{ width: base ? 90 : 130 }}>{ocultos.includes(eixo.key) ? 'Depende do dia' : eixo.valuePercent}</Text>
+            {delta != null && <Text style={{ width: 65, color: getDeltaTheme(delta).color, fontFamily: BODY_FONT_BOLD }}>
+              {delta > 0 ? '+' : ''}{delta} pontos
+            </Text>}
+          </View>
+        );
+      })}
+      <Text style={[styles.commentNote, { marginTop: 6 }]}>
+        Os índices vão de 0 a 100 e não alteram a nota. A Estrela usa os números cabalísticos; a teia mostra os índices do mapa.
+      </Text>
+    </View>
+  );
+}
+
 /** Séries calculadas no servidor, pelo mesmo motor e contexto usado no app. */
 export function PDFMapaVibracional({
   birth,
@@ -127,96 +327,7 @@ export function PDFMapaVibracional({
   const birthVisual = getScoreTierVisual(birthScore);
   const selectedVisual = getScoreTierVisual(selectedScore);
 
-  const webSvg = (
-    <Svg
-      viewBox="0 -4 470 263"
-      width={470}
-      height={263}
-      style={{ marginTop: compactWebOnly ? 2 : 6, marginBottom: 4 }}
-    >
-      {[0.25, 0.5, 0.75, 1].map((v) => (
-        <Polygon
-          key={v}
-          points={points(birth.map(() => v))}
-          fill="none"
-          stroke={compactWebOnly ? '#E2DCCD' : '#CBD5E1'}
-          strokeWidth={0.7}
-        />
-      ))}
-      {birth.map((_, i) => {
-        const p = point(i, 1);
-        return (
-          <Line
-            key={i}
-            x1={235}
-            y1={123}
-            x2={p.x}
-            y2={p.y}
-            stroke={compactWebOnly ? '#E2DCCD' : '#CBD5E1'}
-            strokeWidth={0.5}
-          />
-        );
-      })}
-      <Polygon
-        points={points(birth.map((a) => a.value))}
-        fill={birthVisual.stroke}
-        fillOpacity={RADAR_SERIES_FILL_OPACITY}
-        stroke={birthVisual.stroke}
-        strokeOpacity={1}
-        strokeWidth={1.2}
-        strokeDasharray="1.5 3"
-      />
-      {birth.map((a, i) => {
-        const p = point(i, a.value);
-        return (
-          <Rect
-            key={a.key}
-            x={p.x - 2.5}
-            y={p.y - 2.5}
-            width={5}
-            height={5}
-            fill={birthVisual.stroke}
-            opacity={1}
-          />
-        );
-      })}
-      {/* A assinatura é pintada por último, inclusive sobre os marcadores de nascimento. */}
-      <Polygon
-        points={points(selected.map((a) => a.value))}
-        fill={selectedVisual.stroke}
-        fillOpacity={RADAR_SERIES_FILL_OPACITY}
-        stroke={selectedVisual.stroke}
-        strokeWidth={2.4}
-      />
-      {selected.map((a, i) => {
-        const p = point(i, a.value);
-        return (
-          <Circle
-            key={a.key}
-            cx={p.x}
-            cy={p.y}
-            r={3.5}
-            fill={selectedVisual.stroke}
-          />
-        );
-      })}
-      {birth.map((a, i) => {
-        const p = point(i, 1.22);
-        return (
-          <Text
-            key={a.key}
-            x={p.x}
-            y={i === 0 ? 12 : p.y}
-            style={{ fontFamily: BODY_FONT_BOLD, fontSize: 11 }}
-            textAnchor={i === 0 ? 'middle' : i < 3 ? 'start' : 'end'}
-            fill="#2A2620"
-          >
-            {a.label}
-          </Text>
-        );
-      })}
-    </Svg>
-  );
+  const webSvg = renderPDFRadarWeb({ birth, selected, birthScore, selectedScore, compactWebOnly });
 
   if (compactWebOnly) {
     return (
@@ -225,11 +336,22 @@ export function PDFMapaVibracional({
         <Text style={{ fontFamily: BODY_FONT, fontSize: 10, color: '#6E6658', textAlign: 'center', lineHeight: 1.4, marginTop: 2 }}>
           Linha pontilhada e quadrados: nascimento. Linha contínua e círculos: assinatura. Os índices vão de 0 a 100 e não alteram a nota.
         </Text>
-        {birth.map((eixo, i) => (
-          <Text key={eixo.key} style={{ fontFamily: BODY_FONT, fontSize: 9, color: '#2A2620', marginTop: 4 }}>
-            {eixo.label}: de {eixo.valuePercent} para {selected[i].valuePercent}
-          </Text>
-        ))}
+        <View style={{ width: 460, marginTop: 4, fontFamily: BODY_FONT, fontSize: 9, color: '#2A2620' }}>
+          <View style={{ flexDirection: 'row', fontFamily: BODY_FONT_BOLD }}>
+            <Text style={{ flex: 1 }}>Eixo</Text>
+            <Text style={{ width: 72 }}>Nascimento</Text>
+            <Text style={{ width: 72 }}>Assinatura</Text>
+            <Text style={{ width: 65 }}>Diferença</Text>
+          </View>
+          {birth.map((eixo, i) => (
+            <View key={eixo.key} style={{ flexDirection: 'row', marginTop: 3 }}>
+              <Text style={{ flex: 1 }}>{eixo.label}</Text>
+              <Text style={{ width: 72 }}>{eixo.valuePercent}</Text>
+              <Text style={{ width: 72 }}>{selected[i].valuePercent}</Text>
+              <Text style={{ width: 65 }}>{variacao(selected[i].valuePercent - eixo.valuePercent)}</Text>
+            </View>
+          ))}
+        </View>
       </View>
     );
   }

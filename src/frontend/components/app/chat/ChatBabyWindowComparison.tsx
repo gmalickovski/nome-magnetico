@@ -2,6 +2,7 @@ import React from 'react';
 import { chaveNomeNaJanela, formatoNotaJanela as formato, metricasComparacaoJanela, type NomeComparadoNaJanela } from '../../../../backend/numerology/products/nome-bebe-chat/comparacao-janela.js';
 import { gerarJanelaDatas } from '../../../../backend/numerology/products/nome-bebe-chat/janela.js';
 import { AVISO_JANELA } from '../../../../shared/nome-bebe/calendario.js';
+import { resumoComparacaoJanela } from '../../../../shared/nome-bebe/resumo-comparacao-janela.js';
 import type { MapaBebe } from '../../../../shared/interactive-engine/ramos/bebe-mapa.js';
 import ReadingTopicCard from './ReadingTopicCard.js';
 import type { CandidateSuggestion } from './chat-types.js';
@@ -22,7 +23,7 @@ export function nomesNaMesmaJanela(candidatos: readonly Candidato[], datas: read
 
 type Linha = NomeComparadoNaJanela & { explicacao?: string };
 
-export function LinhasComparacaoBebe({ candidatos, datas }: { candidatos: readonly (Candidato | Linha)[]; datas: readonly string[] }) {
+export function LinhasComparacaoBebe({ candidatos, datas, listaSalva = false }: { candidatos: readonly (Candidato | Linha)[]; datas: readonly string[]; listaSalva?: boolean }) {
   const linhas = candidatos.map((candidato) => {
     const linha: Linha = 'fonte' in candidato ? candidato : {
       nome: candidato.nome,
@@ -36,12 +37,13 @@ export function LinhasComparacaoBebe({ candidatos, datas }: { candidatos: readon
   const mediaMaiorVisivel = formato.format(primeiro.media) !== formato.format(segundo.media);
   const mediaLider = formato.format(primeiro.media);
   const maiorMedia = linhas.filter(linha => formato.format(linha.media) === mediaLider).map(linha => linha.nome);
+  const resumo = listaSalva && linhas.length <= 6 ? resumoComparacaoJanela(linhas) : null;
   return <>
-    <p className="nm-card-text text-gray-300">
+    {resumo ? <p className="nm-card-text text-gray-300">{resumo}</p> : <p className="nm-card-text text-gray-300">
       {mediaMaiorVisivel ? <><strong>{primeiro.nome}</strong> teve a maior nota média nesta janela.</>
         : <>Empate na média exibida: <strong>{maiorMedia.join(' · ')}</strong>.</>}{' '}
       Se a prioridade é evitar bloqueios, olhem também quantos dias ficaram livres. Se é manter o estilo escolhido, confiram as observações antes de escolher.
-    </p>
+    </p>}
     <ol className="space-y-2">
       {linhas.map(linha => <li key={linha.nome} className="rounded-2xl bg-[#141414] px-3 py-2">
         <p className="break-words font-semibold">{linha.nome}</p>
@@ -76,7 +78,7 @@ export function ChatBabyWindowComparison({
         <summary className="min-h-11 cursor-pointer py-2 font-semibold text-[#f2ca50]">{candidatosSalvos ? 'Comparar os nomes salvos' : 'Comparar os nomes da lista atual'}</summary>
         <div className="space-y-2">
           <p className="nm-caption text-gray-300">A média e a faixa usam a nota de cada dia. Um dia favorável exige também nota mínima e ausência de tensão vibracional, além de não ter bloqueio. A comparação não muda a curadoria.</p>
-          {aberto && <LinhasComparacaoBebe candidatos={linhas} datas={janela.datas} />}
+          {aberto && <LinhasComparacaoBebe candidatos={linhas} datas={janela.datas} listaSalva={Boolean(candidatosSalvos)} />}
         </div>
       </details>
       <p className="nm-caption text-gray-300">{AVISO_JANELA}</p>

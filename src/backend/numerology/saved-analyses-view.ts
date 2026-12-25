@@ -1,5 +1,5 @@
 import { rotuloRelacaoComDestino } from '../../shared/interactive-engine/ramos/artistico-rotulos';
-import { resolveRadarContext as extractSocialContext } from '../../shared/interactive-engine/radar-context';
+import { readContextualRadarSnapshot, resolveRadarContext as extractSocialContext } from '../../shared/interactive-engine/radar-context';
 /**
  * Helper SSR que prepara a lista ordenada (mais recente primeiro) de análises
  * salvas para a tela /app/analises com cards estilo sugestão e dados completos
@@ -350,8 +350,9 @@ function buildArtisticPanel(
   score: number | null,
   nomeCivil: string | null,
   nomesSalvos: unknown,
+  nomeCivilPersistido: string | null,
 ): { cardData: HarmonySuggestionCardData; panelData: SavedAnalysisPanelData } | null {
-  const leitura = montarLeituraNomeArtistico(nome, dataPt, perfil);
+  const leitura = montarLeituraNomeArtistico(nome, dataPt, perfil, nomeCivilPersistido);
   if (!leitura) return null;
   const numero = (rotulo: string) => leitura.numeros.find((n) => n.rotulo === rotulo)!.numero;
   const nota = score ?? leitura.nota;
@@ -612,7 +613,11 @@ export function buildSavedAnalysesItems(
       }
     } else if (a.status === 'complete' && perfilArtistico && dataPt) {
       try {
-        const painel = buildArtisticPanel(perfilArtistico, nomeExibido, dataPt, score, birthName, freqData?.nomesArtisticos);
+        // A linha pode gravar o nome escolhido em nome_completo; só o ranking
+        // identifica com segurança o civil que entrou nesta análise.
+        const nomeCivilPersistido = typeof rankingSocial?.nomeNascimento === 'string'
+          ? rankingSocial.nomeNascimento.trim() || null : null;
+        const painel = buildArtisticPanel(perfilArtistico, nomeExibido, dataPt, score, birthName, freqData?.nomesArtisticos, nomeCivilPersistido);
         if (painel) ({ cardData, panelData } = painel);
       } catch (err) {
         console.warn('[saved-analyses-view] Erro ao montar o painel artístico:', a.id, err);
@@ -642,15 +647,17 @@ export function buildSavedAnalysesItems(
               ? rawBirth.score
               : analisarNomeSocial(birthTarget, dataPt).score;
             birthPanel = toResultPanel(rawBirth, showDual ? birthScore : (score ?? birthScore), false);
+            // A mesma revisão validada pelo PDF pago, sem substituir a leitura gratuita.
+            const snapshot = showDual ? readContextualRadarSnapshot(freqData, birthTarget, nomeExibido) : null;
             radarAxes = toRadarAxesData(
-              motorRadarToRecord(computeContextualRadarAxes(birthTarget, dataPt, radarContext)),
+              motorRadarToRecord(snapshot?.birth ?? computeContextualRadarAxes(birthTarget, dataPt, radarContext)),
             );
 
             if (showDual && nomeExibido) {
               const rawHarm = buildClientBirthNamePanel(nomeExibido, dataPt);
               harmonizedPanel = toResultPanel(rawHarm, score ?? rawHarm.score, true);
               radarOverlayAxes = toRadarAxesData(
-                motorRadarToRecord(computeContextualRadarAxes(nomeExibido, dataPt, radarContext)),
+                motorRadarToRecord(snapshot?.selected ?? computeContextualRadarAxes(nomeExibido, dataPt, radarContext)),
               );
             }
 

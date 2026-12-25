@@ -4,6 +4,7 @@
  */
 
 import { montarFasesDoTrianguloVida, selecionarFasesDaCarreira } from '../../fases-triangulo-vida';
+import { computeContextualRadarAxes, motorRadarToRecord, type MotorRadarKey } from '../motor-radar';
 import { dataPtValida } from './bebe';
 import { rotuloAfinidadeArtistica } from './artistico-rotulos';
 import { avaliarCandidatoLivre, type AvaliacaoCandidato } from '../../../backend/numerology/products/shared/avaliar-candidato';
@@ -132,9 +133,22 @@ export function leiturasComplementaresArtisticas(
   ];
 }
 
+export function calcularRadarNomeArtistico(nome: string, data: string): {
+  axes: Record<MotorRadarKey, number>; score: number;
+} | null {
+  const limpo = nome.trim().replace(/\s+/g, ' ');
+  if (!limpo || !dataPtValida(data)) return null;
+  return {
+    axes: motorRadarToRecord(computeContextualRadarAxes(limpo, data, null)),
+    score: avaliarNome(limpo, data).score_v3,
+  };
+}
+
 export interface LeituraNomeArtistico {
   nome: string;
   nota: number;
+  radar: Record<MotorRadarKey, number> | null;
+  radarNascimento?: NonNullable<ReturnType<typeof calcularRadarNomeArtistico>>;
   bloqueios: string[];
   numeros: Array<{ rotulo: string; numero: number }>;
   afinidade: { expressao: number; qualidade: string; nivel: string; texto: string };
@@ -149,6 +163,7 @@ export function montarLeituraNomeArtistico(
   nome: string,
   dataNascimento: string,
   e: EntradaMapaArtistico,
+  nomeCivilDaAnalise?: string | null,
 ): LeituraNomeArtistico | null {
   const limpo = nome.trim().replace(/\s+/g, ' ');
   if (!limpo || !/^\d{2}\/\d{2}\/\d{4}$/.test(dataNascimento.trim())) return null;
@@ -167,9 +182,12 @@ export function montarLeituraNomeArtistico(
     const arc = regente ? getArcano(regente) : null;
     const arq = getArquetipo(a.expressao);
     const area = rotuloArea(e) ?? 'artista';
+    const radarNascimento = nomeCivilDaAnalise ? calcularRadarNomeArtistico(nomeCivilDaAnalise, data) : null;
     return {
       nome: limpo,
       nota: avaliarNome(limpo, dataNascimento.trim()).score_v3,
+      ...(radarNascimento ? { radarNascimento } : {}),
+      radar: dataPtValida(data) ? motorRadarToRecord(computeContextualRadarAxes(limpo, data, null)) : null,
       bloqueios: a.bloqueios.map((b) => b.codigo),
       numeros: [
         { rotulo: 'Destino', numero: a.destino },
