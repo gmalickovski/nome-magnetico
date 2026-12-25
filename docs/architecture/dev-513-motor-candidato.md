@@ -28,6 +28,8 @@ As linhas de cálculo abaixo usam `curso-letra-v1-candidato` para o Mapa pessoal
 
 O GET de /api/generate-pdf usa análise e titular fictícios, cache vazio, render real e pdftotext. Com a mesma fixture na tag e na branch, comparar Expressão 4 → 8 e Motivação 3 → 1. A análise antiga não tem versão de método. O Social ainda recalcula via numbers e textos atuais via DEV-362. Preservar esses caminhos é essencial. O teste cobre números dessa fixture, sem garantir bytes, todos os produtos ou texto histórico idêntico.
 
+No POST de /api/analyze, a geração Social continua em nm-dev260. O servidor grava metodoNumerologico no JSON existente e só reaproveita a análise Social se o marcador for compatível. Ausência indica DEV-260. O teste usa o mesmo perfil com revisão ausente, idêntica e diferente, sem aceitar versão enviada pelo navegador. A reutilização da análise gratuita continua separada, pois está vinculada à cota. Verificar essa transição antes de qualquer ativação global.
+
 O ensaio novo recebe somente entrada civil, contexto e perfil, sem ler cache ou aceitar resultados de outra versão. Ao integrar, distinguir método, revisão temporal, entrada, titular, produto/modelo, referência e revisões editoriais do score_version. Antes da troca, verificar o armazenamento e a deduplicação reais, inclusive cache frio, e exigir snapshot imutável da entrega ou caminho legado fixado. Não migrar nem recalcular compras.
 
 DEV-463 usa projeção sintética por revisão sobre campos do catálogo DEV-362. Em main, tipos.ts não lista as quatro categorias temporais. A migração DEV-362 possui histórico e versão, mas o leitor textos-service.ts seleciona conteúdo sem versão por linha. Chaves do ensaio (inclusive geral para dias favoráveis) são locais. Confirmar no TESTE, coordenado com Farofa, chaves, direitos, página, aprovação e revisão individual antes de adaptar o leitor. Não houve alteração no banco. Um catálogo com mais de uma linha publicada para a mesma chave é ambíguo e fica indisponível.
@@ -39,7 +41,7 @@ DEV-528 limita o simulador a quatro fatos sintéticos aprovados e dois fechament
 Com dependências do CI e Poppler, a partir da raiz do checkout isolado, sem credenciais:
 
 ```sh
-npx tsx --experimental-test-module-mocks --test src/pages/api/generate-pdf-legado.test.ts src/backend/numerology/{motor-curso,meu-ciclo,curso-dev260,numerology-accent-invariance}.test.ts src/backend/textos/recorte-ciclo.test.ts src/backend/mapa/conclusao.test.ts
+npx tsx --experimental-test-module-mocks --test src/pages/api/{generate-pdf-legado,analyze-chat-pdf}.test.ts src/backend/numerology/{motor-curso,meu-ciclo,curso-dev260,numerology-accent-invariance}.test.ts src/backend/textos/recorte-ciclo.test.ts src/backend/mapa/conclusao.test.ts
 npm run lint:polling
 npm run test:guard
 npm test
