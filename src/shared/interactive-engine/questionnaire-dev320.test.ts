@@ -27,7 +27,7 @@ import { getPreviousFlowStep } from '../../frontend/components/app/chat/chat-doc
 
 const base: RouterState = { nomeCompleto: 'Larissa de Macedo Machado', dataNascimento: '30/03/1993' };
 
-function percorrer(r: { motivo: string; area?: string; fluxo?: boolean }): QuestionnaireStepId[] {
+function percorrer(r: { motivo: string; area?: string; fluxo?: boolean; tipo?: string }): QuestionnaireStepId[] {
   const s: RouterState = { ...base, fluxoMotivoAtivo: r.fluxo ?? true };
   const feitas: QuestionnaireStepId[] = [];
   for (let guarda = 0; guarda < 30; guarda++) {
@@ -43,7 +43,7 @@ function percorrer(r: { motivo: string; area?: string; fluxo?: boolean }): Quest
       case 'detalhe_artistico': s.detalheArtisticoDecidido = true; break;
       case 'genero_persona': s.generoPersona = 'feminino'; break;
       case 'imagem_artistica': s.imagemArtisticaDecidida = true; break;
-      case 'tipo_nome_artistico': s.tipoNomeArtistico = 'proximo'; break;
+      case 'tipo_nome_artistico': s.tipoNomeArtistico = r.tipo ?? 'proximo'; break;
       case 'onde_assina': s.ondeAssinaDecidido = true; break;
       case 'estilo_presenca': s.estiloPresencaDecidido = true; break;
       case 'area_foco': s.areaFoco = 'carreira_negocios'; break;
@@ -90,15 +90,39 @@ describe('DEV-320 · roteiro com motivo', () => {
       'genero_persona',
       'imagem_artistica',
       'tipo_nome_artistico',
-      'preferencias_assinatura',
+      'preferencias_manter_social',
+      'preferencias_evitar_social',
       'outros_usos',
     ]);
+  });
+
+  it('DEV-373: ambos mantém duas preferências; totalmente diferente só pergunta o que evitar', () => {
+    for (const tipo of ['ambos', 'diferente']) {
+      const feitas = percorrer({ motivo: 'artistico', tipo });
+      assert.ok(feitas.includes('genero_persona') && feitas.includes('imagem_artistica'));
+      assert.deepEqual(feitas.slice(feitas.indexOf('tipo_nome_artistico') + 1), [
+        ...(tipo === 'ambos' ? ['preferencias_manter_social'] : []),
+        'preferencias_evitar_social',
+        'outros_usos',
+      ]);
+    }
+  });
+
+  it('DEV-373: reabre preferências legadas já respondidas e não abre os passos novos novamente', () => {
+    const s: RouterState = { ...base, fluxoMotivoAtivo: true, motivoHarmonizacao: 'artistico',
+      nomeUsoDefinido: true, sobrenomesDecididos: true, areaArtistica: 'escritor',
+      generoPersona: 'feminino', imagemArtisticaDecidida: true, tipoNomeArtistico: 'ambos',
+      preferenciasDecididas: true };
+    assert.equal(determineNextStep(s).nextStep, 'outros_usos');
+    const semPreferencias = { ...s, preferenciasDecididas: false };
+    assert.equal(determineNextStep(semPreferencias).promptSugestao, 'O que do seu nome você quer levar para o nome artístico?');
+    assert.equal(determineNextStep({ ...semPreferencias, tipoNomeArtistico: 'diferente' }).promptSugestao, 'O que você não quer no seu nome artístico?');
   });
 
   it('áreas sem detalhe (escrita) pulam a pergunta de detalhe', () => {
     const feitas = percorrer({ motivo: 'artistico', area: 'escritor' });
     assert.ok(!feitas.includes('detalhe_artistico'));
-    assert.equal(feitas.length, 9);
+    assert.equal(feitas.length, 10);
   });
 
   it('a pergunta de detalhe muda conforme a área', () => {
@@ -248,7 +272,10 @@ describe('DEV-320 · ponte do chat e voltar', () => {
     };
     assert.equal(getPreviousFlowStep('area_artistica', state), 'sobrenomes_uso');
     assert.equal(getPreviousFlowStep('genero_persona', state), 'area_artistica');
-    assert.equal(getPreviousFlowStep('outros_usos', state), 'preferencias_assinatura');
+    assert.equal(getPreviousFlowStep('outros_usos', state), 'preferencias_evitar_social');
+    assert.equal(getPreviousFlowStep('preferencias_evitar_social', state), 'preferencias_manter_social');
+    assert.equal(getPreviousFlowStep('preferencias_evitar_social', { ...state, tipoNomeArtistico: 'diferente' }), 'tipo_nome_artistico');
+    assert.equal(getPreviousFlowStep('outros_usos', state, true), 'preferencias_assinatura');
     assert.equal(getPreviousFlowStep('nome_uso', state), 'motivo_harmonizacao');
     assert.equal(getPreviousFlowStep('nome_uso', { relacaoNome: null, aberturaMudanca: null, ondeAssinaRaw: [] }), null);
   });

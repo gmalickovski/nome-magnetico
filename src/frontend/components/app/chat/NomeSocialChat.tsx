@@ -124,6 +124,7 @@ import {
 } from './chat-dock-step-back.js';
 import {
   MOTIVO_HARMONIZACAO_OPTIONS,
+  PREFERENCIAS_ARTISTICAS_LEGADO_PROMPT,
   QUESTIONNAIRE_STEP_ORDER,
   detectShownBlockTransitions,
   resolveBlockTransition,
@@ -542,9 +543,13 @@ function NomeSocialChatInner({
       ? saved.messages
       : saved.messages.filter((m) => m.type !== 'suggestions');
 
-    setMessages(messages);
-    setAnswers(saved.answers);
     const c = saved.collectState;
+    setMessages(c.motivoHarmonizacao === 'artistico'
+      ? messages.map((m) => m.sender === 'assistant' && m.type === 'questionnaire' && m.stepId === 'preferencias_assinatura'
+        ? { ...m, content: PREFERENCIAS_ARTISTICAS_LEGADO_PROMPT }
+        : m)
+      : messages);
+    setAnswers(saved.answers);
     setInputDrafts(saved.inputDrafts ?? {
       choices: {},
       babyParents: c.bebeMae || c.bebePai ? { mae: c.bebeMae ?? null, pai: c.bebePai ?? null } : undefined,
@@ -1838,7 +1843,8 @@ function NomeSocialChatInner({
       if (existe('preferencias_evitar_social')) return 'preferencias_evitar_social';
       if (existe('preferencias_assinatura')) return 'preferencias_assinatura';
     }
-    const prev = getPreviousFlowStep(stepId, collectState);
+    const preferenciasArtisticasLegadas = collectState.motivoHarmonizacao === 'artistico' && existe('preferencias_assinatura');
+    const prev = getPreviousFlowStep(stepId, collectState, preferenciasArtisticasLegadas);
     return prev && prev !== 'suggestions' && existe(prev) ? prev : null;
   };
 
