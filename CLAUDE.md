@@ -1,8 +1,8 @@
 # CLAUDE.md
 
-> **Ambiente TESTE obrigatório:** siga [Ambientes no AGENTS.md](./AGENTS.md#ambientes). Somente cofre `Studio MLK - TESTE`, em worktree isolada.
+> **Ambiente TESTE obrigatório:** siga [Ambientes no AGENTS.md](./AGENTS.md#ambientes). Somente cofre `Nome Magnético Teste`, em worktree isolada.
 
-> **Agentes:** leia primeiro [`AGENTS.md`](./AGENTS.md) na raiz. Este arquivo continua sendo a referência canônica completa do projeto.
+> **Agentes:** leia primeiro [`AGENTS.md`](./AGENTS.md) na raiz e a skill `.agents/skills/studio-mlk-nome-magnetico-inicializacao/SKILL.md`. Produto, marca e workflow vigentes vivem no Notion (links no `AGENTS.md`); este arquivo é a referência técnica do código atual.
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -38,12 +38,13 @@ Regras completas em [`AGENTS.md`](./AGENTS.md#segredos-e-variáveis-de-ambiente-
 
 - Nunca commitar segredos reais em `.env` ou no código.
 - Dev local: `npm run dev:1p` ou `npm run env:1p` (gera `.env` com `op inject ... --force`).
-- Nova chave: cadastrar no cofre **Studio MLK - TESTE** (`NM-TESTE-*`), seguindo [AGENTS.md#ambientes](./AGENTS.md#ambientes). Produção é responsabilidade do Infra.
+- Nova chave: cadastrar no cofre **Nome Magnético Teste** (`NM-TESTE-*`), seguindo [AGENTS.md#ambientes](./AGENTS.md#ambientes). Produção é responsabilidade do Infra.
 
 ## Identidade
 
 **Produto:** Nome Magnético
-**O que é:** SaaS de numerologia cabalística que analisa o nome de nascimento, detecta bloqueios energéticos e sugere variações do nome sem bloqueios, compatíveis com os números de Expressão e Destino do usuário.
+**Promessa:** "Seu nome pode estar travando seu potencial. Harmonize e atraia coisas boas."
+**O que é:** SaaS de numerologia cabalística. Hoje o código vende a Harmonização Magnética (Meu nome atual, Nome artístico, Nome do bebê) sobre o tipo interno `nome_social`; a arquitetura aprovada soma Análise gratuita como diagnóstico, Mapa Magnético, Meu Ciclo e Nome Magnético Pro, ainda não implementados. Detalhe no Notion, linkado no `AGENTS.md`.
 **Stack:** Astro 5 SSR + React islands + Tailwind CSS + Supabase Cloud + Stripe
 **Nota:** "Astro" é APENAS o framework técnico. Nunca aparece na interface, copy ou branding do produto.
 
@@ -75,6 +76,10 @@ Sempre preferir estes antes de criar novos:
 - `Badge/Chip` — rounded-full. Seleção é sinalizada com gradient do roxo místico.
 - `Modal` — floating sheet com glassmorphism (opacidade base) e deep shadow.
 - `Toast` — notificações temporárias.
+
+### Extensão de cores por produto (18/12/2026, proposta)
+
+O design system original acima continua a base. Sobre ele, cor de produto é **destaque, nunca fundo inteiro**: Harmonização Magnética dourado `#D4AF37`; Meu Ciclo roxo `#A78BFA`/`#7C3AED` (família do roxo místico existente); Mapa Magnético multicolorido controlado por área; Nome Magnético Pro petróleo `#2A9D8F` (alternativa grafite em decisão); análise gratuita dourado claro `#E8C84A`. Fonte visual única e tokens: design system mesclado no Notion (link no `AGENTS.md`) e `DESIGN.md`.
 
 ---
 
@@ -232,7 +237,7 @@ Esses critérios são compartilhados pelos três caminhos do chat (dia a dia, ar
 
 ## Produtos
 
-**Um único produto vendido: `nome_social`** (`SELLABLE_PRODUCT_TYPES` em `src/shared/product-labels.ts`). Dentro dele, o chat do Jev tem **três caminhos**, escolhidos na primeira pergunta (`onboarding_caminho`). Cada caminho tem **motor, painel e PDF próprios**; mudar um não altera os outros.
+**Produto implementado e vendido hoje: `nome_social`** (publicamente, Harmonização Magnética) (`SELLABLE_PRODUCT_TYPES` em `src/shared/product-labels.ts`). Dentro dele, o chat do Jev tem **três caminhos**, escolhidos na primeira pergunta (`onboarding_caminho`). Cada caminho tem **motor, painel e PDF próprios**; mudar um não altera os outros.
 
 | Caminho (`caminho`) | Motor | Painel e PDF | Doc |
 |---|---|---|---|
@@ -249,7 +254,11 @@ Regras comuns: sugestão sem bloqueio; nomes novos com nota 80+ e variações co
 - **`nome_bebe` antigo** (formulário com lista de candidatos) foi substituído pelo caminho `bebe` do chat. `/app/analise/nome-bebe` redireciona.
 - Os tipos `nome_bebe` e `nome_empresa` continuam em `PRODUCT_TYPES`, no banco (`baby_name_inputs`, `company_name_inputs`) e nos templates `NomeBebePDF` / `NomeEmpresaPDF` **só para abrir análises antigas**. Os módulos `products/nome-bebe.ts`, `products/nome-empresa.ts`, `BabyNameForm`, `CompanyNameForm` e os prompts `baby-prompt.ts` / `company-prompt.ts` são legado.
 
-### Modelo de negócio
+### Arquitetura aprovada, ainda não implementada
+
+Análise gratuita (diagnóstico), Mapa Magnético (avulso, em breve), Meu Ciclo (assinatura em piloto) e Nome Magnético Pro (B2B, reaproveita estrutura do VibraWeb) estão estruturados no Notion e **não existem neste código**. Não anunciar como disponíveis. Preços só os registrados: Harmonização R$ 98; Meu Ciclo R$ 24,90/mês é hipótese do piloto (piloto só mensal; anual só na produção R$ 249/ano, equiv. R$ 20,75/mês, "2 meses grátis": paga 10, usa 12); Mapa R$ 147 avulso com acesso permanente ao PDF/biblioteca, sem renovação (combo com Harmonização R$ 197 só proposta); Pro plano único R$ 119/mês cheio, fundador R$ 97/mês travado enquanto mantiver, clientes ilimitados, white-label completo (logo/capa/cores/textos), harmonização + mapa; créditos 20/mês em proposta (mapa 2, harmonização 1, extra avulso com valor a definir), anual "2 meses grátis" (paga 10, usa 12) R$ 1.190/ano (equiv. R$ 99,17/mês), fundador R$ 970/ano (equiv. R$ 80,83/mês), teste 7 dias com cartão e limite/marca d'água, MCP adicional futuro fora do base.
+
+### Modelo de negócio atual
 Pagamento único por ciclo de 30 dias (não recorrente)
 
 ### Modelo de entrega — IMPORTANTE para copy e comunicação
@@ -298,7 +307,7 @@ O HQ (`hq.studiomlk.com.br`) **não existe mais**. Usuários, trials, assinatura
 - Acesso: Cloudflare Access na frente + login de staff (`profiles.role = 'admin'`), conferido no middleware e em cada API (`opsGate`).
 - `service_role` só no servidor (`src/backend/**`, `src/pages/api/ops/**`).
 - Telas: `/users`, `/subscriptions`, `/promocoes`, `/glossario` e outras (ver `src/shared/ops-routes.ts`).
-- Detalhe completo: `docs/architecture/admin-ops.md`. Credenciais (Cloudflare, Supabase) no 1Password: cofre `Studio MLK` (produção) e `Studio MLK - TESTE`.
+- Detalhe completo: `docs/architecture/admin-ops.md`. Credenciais (Cloudflare, Supabase) no 1Password: cofre `Studio MLK` (produção) e `Nome Magnético Teste`.
 
 ### Usuários Teste (Trial)
 Dois campos foram adicionados à tabela `profiles`:
@@ -408,8 +417,7 @@ Guia: `docs/devops/sentry.md`.
 - Detalhe: `docs/architecture/pagamentos-stripe-pix.md`.
 - O MCP Stripe está configurado em `C:\Users\gmali\.claude\settings.local.json`
 - **SEMPRE** usar a chave da conta **Nome Magnético** (não Sincro): `STRIPE_SECRET_KEY` do arquivo `.env` do projeto
-- Chave test: `sk_test_51TDUrBL...` (conta `TDUrBL66SzSlet1`)
-- Chave live: `sk_live_51TDUrBL...` (mesma conta, modo produção)
+- Nunca registrar valor ou prefixo de chave neste arquivo; chaves só via 1Password/ambiente.
 - Se o MCP Stripe mostrar produtos "Sincro Sinergia" ou "Sincro Desperta", a chave está errada — trocar pela do `.env`
 
 ---
