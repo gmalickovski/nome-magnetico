@@ -16,7 +16,7 @@ const pacoteSchema = z.object({
   && (t.tema === 'arcano' || t.valor <= 9 || t.valor === 11 || t.valor === 22)));
 type Pacote = z.infer<typeof pacoteSchema>;
 type Fato = Pick<z.infer<typeof trecho>, 'tema' | 'valor' | 'texto'>;
-type Pedido = { titular: string; mapa: string; versao: number };
+export type Pedido = { tenant: string; titular: string; mapa: string; versao: number };
 
 export type Retrato = {
   pacote: Pacote;
@@ -55,7 +55,7 @@ const resposta = z.object({
 
 export function concluirEnsaio(pedido: Pedido, repositorio: RepositorioConclusao,
   simular: (fatos: Fato[]) => Promise<unknown>, limiteMs: number) {
-  if (!pedido.titular || !pedido.mapa || !Number.isSafeInteger(pedido.versao) || pedido.versao < 1
+  if (!pedido.tenant || !pedido.titular || !pedido.mapa || !Number.isSafeInteger(pedido.versao) || pedido.versao < 1
     || !Number.isSafeInteger(limiteMs) || limiteMs < 1 || limiteMs > 60000) throw new RangeError('Pedido inválido');
   const { versao } = pedido;
   return repositorio.obterOuCriar({ ...pedido }, async entrada => {

@@ -34,7 +34,28 @@ O ensaio novo recebe somente entrada civil, contexto e perfil, sem ler cache ou 
 
 DEV-463 usa projeção sintética por revisão sobre campos do catálogo DEV-362. Em main, tipos.ts não lista as quatro categorias temporais. A migração DEV-362 possui histórico e versão, mas o leitor textos-service.ts seleciona conteúdo sem versão por linha. Chaves do ensaio (inclusive geral para dias favoráveis) são locais. Confirmar no TESTE, coordenado com Farofa, chaves, direitos, página, aprovação e revisão individual antes de adaptar o leitor. Não houve alteração no banco. Um catálogo com mais de uma linha publicada para a mesma chave é ambíguo e fica indisponível.
 
-DEV-528 limita o simulador a quatro fatos sintéticos aprovados e dois fechamentos permitidos. Projeta tema, valor e texto, sem identificação. O contrato exige autorização e reserva atômica do repositório. Só o dublê de teste usa memória. Timeout, erro ou resposta fora da lista permitida preservam o fallback. Faltam integração autenticada, fatos homologados, persistência durável, concorrência entre processos, falha de gravação e validação editorial. Não existe provedor real, custo, decisão de modelo ou aprovação de copy.
+DEV-528 limita o simulador a quatro fatos sintéticos aprovados e dois fechamentos permitidos. Projeta tema, valor e texto, sem identificação. O contrato exige autorização e reserva atômica do repositório. Só o dublê de teste usa memória. Timeout, erro ou resposta fora da lista permitida preservam o fallback. O repositório PostgreSQL abaixo exercita a persistência em ambiente descartável. Faltam integração autenticada no produto, fatos homologados e validação editorial. Não existe provedor real, custo, decisão de modelo ou aprovação de copy.
+
+## Conclusão persistente · DEV-528
+
+O adaptador de servidor em `src/backend/mapa/conclusao-postgres.ts` usa um cliente PostgreSQL restrito, em autocommit, sem importar driver na aplicação. O SQL em `scripts/dev528-postgres/ensaio.sql` existe apenas para o cluster local. O preparador vincula cada login a tenant e titular. A RLS usa session_user e a chave de mapa e versão inclui as duas dimensões. Não usar conexão administrativa, sessão compartilhada ou identidade vinda do navegador. O login por principal é uma representação de teste. A ligação com a sessão autenticada do produto ainda precisa de desenho e validação.
+
+A reserva é um INSERT único confirmado antes do simulador. Em disputa, o segundo processo recebe a entrega existente ou ReservaPendente. A leitura para reabertura e PDF usa somente SELECT. O papel de leitura não cria reservas nem lê pacotes. Não há UPDATE ou DELETE para os papéis de execução. A versão identifica o pacote previamente cadastrado, incluindo a revisão de seus trechos. Uma geração explícita nova exige outra versão. Se houver queda ou falha de gravação após reserva, a versão fica pendente para reconciliação manual. Não há retry automático, cobrança ou garantia de recuperação automática. O teste não renderiza um PDF do Mapa.
+
+Reproduzir em Linux x64 como usuário comum, sem URL ou credenciais. A pasta usa dependências próprias. O teste inicia PostgreSQL 17.10 em socket Unix privado sem TCP, reinicia o servidor e descarta o diretório temporário ao fim. Executar separadamente da suíte padrão do aplicativo.
+
+```sh
+npm ci --prefix scripts/dev528-postgres
+npm test --prefix scripts/dev528-postgres
+```
+
+## Checklist para Cláudia antes de ativar
+
+- [ ] Validar redução por letra em Expressão e Motivação, sobretudo Cauê Lima, sobrenomes, apóstrofos e anel.
+- [ ] Definir Y na Motivação e conciliar Impressão 11/22 com as referências divergentes.
+- [ ] Definir aniversário de 29/02 em ano comum, transição do arcano e limites dos ciclos.
+- [ ] Homologar exemplos, páginas e lacunas de débitos, conjugais, Talento Oculto, Resposta Subconsciente e demais módulos pendentes do inventário.
+- [ ] Confirmar par natalício e direitos de uso, Expressão × mês e amostras dos trechos, síntese, tensão e fallback com a curadoria.
 
 ## Reprodução e reversão
 

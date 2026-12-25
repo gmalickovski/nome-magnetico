@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { concluirEnsaio, type RepositorioConclusao, type Retrato } from './conclusao';
 
-const pedido = { titular: 'eu', mapa: 'exemplo', versao: 1 };
+const pedido = { tenant: 'estudio', titular: 'eu', mapa: 'exemplo', versao: 1 };
 const pacote = {
   nome: 'Dado excluído', nascimento: '1990-01-01', marca: 'teste',
   metodo: 'fixture', referencia: '2026-12-20',
@@ -20,12 +20,12 @@ const valido = {
   ],
 };
 
-// Dublê somente do ensaio. A implementação persistente deverá reservar entre processos.
+// Dublê somente do ensaio. A reserva entre processos é exercitada no teste PostgreSQL.
 function armazenamento(entrada: unknown = pacote): RepositorioConclusao {
   const reservas = new Map<string, Promise<Retrato>>();
   return {
     async obterOuCriar(p, criar) {
-      if (p.titular !== pedido.titular || p.mapa !== pedido.mapa) throw new Error('Sem acesso');
+      if (p.tenant !== pedido.tenant || p.titular !== pedido.titular || p.mapa !== pedido.mapa) throw new Error('Sem acesso');
       const chave = JSON.stringify([p.mapa, p.versao]);
       if (!reservas.has(chave)) reservas.set(chave, Promise.resolve().then(() => criar(entrada)));
       return structuredClone(await reservas.get(chave)!);
