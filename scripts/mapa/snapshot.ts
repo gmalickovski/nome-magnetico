@@ -12,8 +12,8 @@ const capitulo = z.object({
 // Projeção de leitura de Retrato (DEV-528). Sem pacote, prompts ou dados do titular.
 const conclusao = z.object({
   versao: revisao,
-  origem: z.literal('simulado'),
-  paragrafos: z.array(texto).min(4).max(5).readonly(),
+  origem: z.enum(['simulado', 'fallback']),
+  paragrafos: z.array(z.string().max(800).refine(p => p.trim().length > 0)).min(4).max(5).readonly(),
 }).strict().readonly();
 
 const schema = z.object({

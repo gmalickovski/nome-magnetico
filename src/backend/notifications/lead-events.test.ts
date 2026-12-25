@@ -102,6 +102,22 @@ describe('DEV-388 · app → receptor TESTE v2, sem rede externa', () => {
     subscriptionRows = [{ ...row('paid'), payment_provider: 'test' }]; await publishAccessAttributes(input);
     assert.equal(received.length, 0);
   });
+  it('bloqueio integral mantém a âncora, preserva outro direito e nunca reutiliza opt-in', async () => {
+    existing = true;
+    const blocked = { ...row('paid'), refund_blocked: true };
+    const refund = { ...input, event: 'marketing.access_refunded' as const, origem: 'reembolso' as const };
+    subscriptionRows = [blocked];
+    await publishAccessAttributes(input);
+    assert.equal(received.length, 0);
+    for (const payment_provider of ['stripe', 'asaas', 'trial']) {
+      subscriptionRows = [blocked, { ...row('another'), payment_provider, product_type: 'nome_bebe' }];
+      await publishAccessAttributes(refund);
+      assert.equal(received.length, 0);
+    }
+    subscriptionRows = [blocked, { ...row('old'), refund_blocked: true }, { ...row('later'), starts_at: future }];
+    await publishAccessAttributes(refund);
+    assert.deepEqual(received.map(r => r.data), [{ event: 'marketing.access_refunded', data: { email: 'client@example.test' } }]);
+  });
   it('mantém envelope legado de análise grátis e isola a credencial de teste', async () => {
     await sendFreeAnalysisMarketingEvent({
       email: ' Fixture+Lead@Example.TEST ', nomeCompleto: 'Pessoa Teste', analiseId: 'fixture-lead',

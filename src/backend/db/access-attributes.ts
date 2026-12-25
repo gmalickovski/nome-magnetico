@@ -4,14 +4,14 @@ import { supabase } from './supabase';
 /**
  * Estado de acesso para sincronizar estágio de contato (Brevo via n8n).
  * Lê o perfil e todas as subscriptions do usuário. Não reaproveita aceite histórico.
- * Não grava nada.
+ * Histórico para estágio, nunca autorização. O integral precisa ver a própria linha bloqueada.
  */
 export interface AccessAttributesSnapshot {
   email: string;
   nomeCompleto: string;
   userId: string;
   productType: string;
-  subscriptions: (AccessAttributesSubscription & { paymentProvider: string | null })[];
+  subscriptions: (AccessAttributesSubscription & { paymentProvider: string | null; refundBlocked: boolean })[];
 }
 
 interface ProfileQueryRow {
@@ -28,9 +28,10 @@ interface SubscriptionQueryRow {
   purchase_kind: string | null;
   renewed_from: string | null;
   payment_provider: string | null;
+  refund_blocked: boolean | null;
 }
 
-function mapSubscription(row: SubscriptionQueryRow): AccessAttributesSubscription & { paymentProvider: string | null } {
+function mapSubscription(row: SubscriptionQueryRow): AccessAttributesSubscription & { paymentProvider: string | null; refundBlocked: boolean } {
   return {
     id: row.id,
     productType: (row.product_type ?? '').trim(),
@@ -40,6 +41,7 @@ function mapSubscription(row: SubscriptionQueryRow): AccessAttributesSubscriptio
     purchaseKind: row.purchase_kind,
     renewedFrom: row.renewed_from,
     paymentProvider: row.payment_provider,
+    refundBlocked: row.refund_blocked === true,
   };
 }
 

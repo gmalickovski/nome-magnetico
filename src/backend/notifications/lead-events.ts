@@ -33,7 +33,9 @@ export function accessLead(event: 'marketing.payment_confirmed' | 'marketing.acc
 export interface LeadPurchaseState {
   id: string;
   refundedAt?: string | Date | null;
-  endsAt: string | Date;
+  refundBlocked?: boolean;
+  startsAt?: string | Date;
+  endsAt: string | Date | null;
   paymentProvider?: string | null;
 }
 
@@ -41,8 +43,11 @@ export interface LeadPurchaseState {
 export function shouldPublishAccessLead(event: 'marketing.payment_confirmed' | 'marketing.access_refunded', anchorId: string, subscriptions: LeadPurchaseState[], now: Date): boolean {
   const anchor = subscriptions.find(row => row.id === anchorId);
   if (!anchor || (anchor.paymentProvider !== 'stripe' && anchor.paymentProvider !== 'asaas')) return false;
-  if (event === 'marketing.payment_confirmed') return !anchor.refundedAt;
-  if (!anchor.refundedAt) return false;
-  return !subscriptions.some(row => row.id !== anchorId && !row.refundedAt &&
-    (row.paymentProvider === 'stripe' || row.paymentProvider === 'asaas') && (row.endsAt instanceof Date ? row.endsAt.getTime() : Date.parse(row.endsAt)) > now.getTime());
+  const revoked = (row: LeadPurchaseState) => Boolean(row.refundedAt || row.refundBlocked);
+  if (event === 'marketing.payment_confirmed') return !revoked(anchor);
+  if (!revoked(anchor)) return false;
+  // Uma segunda vigência (inclusive de outro produto) impede o rebaixamento.
+  return !subscriptions.some(row => row.id !== anchorId && !revoked(row) &&
+    (!row.startsAt || new Date(row.startsAt).getTime() <= now.getTime()) &&
+    (row.endsAt == null || new Date(row.endsAt).getTime() > now.getTime()));
 }

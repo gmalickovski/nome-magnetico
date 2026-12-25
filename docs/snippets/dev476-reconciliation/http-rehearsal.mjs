@@ -15,6 +15,7 @@ await owner.connect();
 await owner.query('CREATE DATABASE ' + database);
 const user = randomUUID();
 const contract = randomUUID();
+let observedFull;
 let loseRpcResponse = false;
 const supabase = {
   from(table) {
@@ -98,6 +99,8 @@ const supabase = {
       loseRpcResponse = false;
       throw new Error('simulated response loss after commit');
     }
+    // Ponte exclusiva desta fixture sequencial. Nenhum emissor novo no webhook do app.
+    if (result.rows[0].result === 'changed' && p.observed === 'full') observedFull = p.target;
     return { data: result.rows[0].result, error: null };
   },
 };
@@ -112,7 +115,24 @@ try {
     'local-notice-sink.sql',
   ])
     await db.query(await readFile(new URL(file, import.meta.url), 'utf8'));
-  await db.query("INSERT INTO profiles VALUES($1,'user',false,null)", [user]);
+  // Schema do ensaio local, sem acrescentar campos às migrations dos candidatos.
+  await db.query(`ALTER TABLE profiles ADD COLUMN nome text, ADD COLUMN email text;
+    ALTER TABLE subscriptions ADD COLUMN purchase_kind text;`);
+  await db.query("INSERT INTO profiles VALUES($1,'user',false,null,'Pessoa Teste','contact@example.test')", [user]);
+  for (const file of [
+    '../../../supabase/migrations/031_free_analyses_leads.sql',
+    '../../../supabase/migrations/20261206110000_dev389_free_analysis_marketing_consent.sql',
+    '../../../supabase/migrations/20261225004500_dev389_free_analysis_opt_in_email.sql',
+    '../../../scripts/sql/verify-dev389-opt-in-email-test.sql',
+  ]) {
+    if (file.includes('20261225004500')) {
+      await db.query(`INSERT INTO free_analyses_leads
+        (email,nome_completo,data_nascimento,opt_in,opt_in_data,opt_in_origem,opt_in_versao)
+        VALUES ('contact@example.test','Pessoa Teste','1990-01-01',true,now(),'legado','v0')`);
+    }
+    await db.query(await readFile(new URL(file, import.meta.url), 'utf8'));
+  }
+  assert.equal((await db.query('SELECT opt_in_email FROM free_analyses_leads')).rows[0].opt_in_email, null);
   await db.query(
     "INSERT INTO subscriptions(id,user_id,product_type,payment_provider,stripe_payment_intent_id,ends_at) VALUES($1,$2,'nome_social','stripe','pi_local',now()+interval '1 day')",
     [contract, user],
@@ -163,8 +183,36 @@ try {
   };
   const { POST } = await import('../../../src/pages/api/stripe-webhook');
   const { GET } = await import('../../../src/pages/api/access/product');
+  const { publishAccountCreated, publishAccessAttributes } = await import('../../../src/backend/notifications/notify');
+  // Modelo de receptor para o ensaio. Não se conecta ao workflow nem ao Brevo.
+  let rejectStage = false;
+  let operationalList = null;
+  // O receptor local não usa listas 9/21 como chave de envio. Prova antiga sem alias não serve.
+  const campaignEligible = async (unsubscribed, blocked) => {
+    const proof = await db.query(`SELECT EXISTS(SELECT FROM free_analyses_leads
+      WHERE opt_in IS TRUE AND opt_in_email='contact@example.test'
+        AND opt_in_origem='analise_gratuita_publica' AND opt_in_data IS NOT NULL) AS valid`);
+    return proof.rows[0].valid && !unsubscribed && !blocked;
+  };
+  const attempts = [];
   server = createServer(async (req, res) => {
     try {
+      if (req.url === '/stage') {
+        assert.equal(req.headers.authorization, 'local-fixture');
+        const chunks = [];
+        for await (const chunk of req) chunks.push(chunk);
+        const { event, data } = JSON.parse(Buffer.concat(chunks).toString());
+        assert.equal(data.email, 'contact@example.test');
+        assert.equal(data.opt_in, event === 'marketing.account_created' ? false : undefined);
+        assert.equal(data.opt_in_data, undefined);
+        if (event === 'marketing.access_refunded') assert.deepEqual(Object.keys(data), ['email']);
+        attempts.push(event);
+        if (rejectStage) return res.writeHead(503).end();
+        const list = { 'marketing.payment_confirmed': 9, 'marketing.account_created': 21, 'marketing.access_refunded': 21 }[event];
+        assert.ok(list);
+        operationalList = list;
+        return res.writeHead(200).end();
+      }
       if (
         req.method === 'GET' &&
         req.url === '/api/access/product?product=nome_social'
@@ -180,6 +228,7 @@ try {
       assert.equal(req.url, '/api/stripe-webhook');
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
+      observedFull = null;
       const response = await POST({
         request: new Request('http://127.0.0.1/api/stripe-webhook', {
           method: 'POST',
@@ -187,6 +236,13 @@ try {
           body: Buffer.concat(chunks),
         }),
       });
+      if (observedFull && response.ok) {
+        const { rows: [anchor] } = await db.query(
+          "SELECT * FROM subscriptions WHERE id=$1 AND refund_blocked IS TRUE AND payment_provider='stripe'", [observedFull]);
+        assert.ok(anchor);
+        await publishAccessAttributes({ event: 'marketing.access_refunded', origem: 'reembolso',
+          userId: anchor.user_id, productType: anchor.product_type, subscription: anchor });
+      }
       res.writeHead(response.status).end(await response.text());
     } catch (err) {
       console.error(err);
@@ -196,6 +252,8 @@ try {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
+  process.env.N8N_WEBHOOK_MARKETING = origin + '/stage';
+  process.env.N8N_EVENTS_WEBHOOK_SECRET = 'local-fixture';
   const access = async () => {
     const response = await fetch(
       origin + '/api/access/product?product=nome_social',
@@ -233,12 +291,41 @@ try {
       expected,
     );
   }
+  const payment = async () => publishAccessAttributes({
+    event: 'marketing.payment_confirmed', origem: 'compra', userId: user,
+    productType: 'nome_social', subscription: { id: contract },
+  });
+  // Reconciliação somente leitura. Divergência não autoriza nova entrega.
+  const mismatch = async () => {
+    const { rows } = await db.query(`SELECT EXISTS(SELECT FROM subscriptions WHERE user_id=$1
+      AND starts_at<=now() AND (ends_at IS NULL OR ends_at>now())
+      AND refund_blocked IS NOT TRUE AND refunded_at IS NULL) AS active`, [user]);
+    return operationalList !== (rows[0].active ? 9 : 21);
+  };
+  await publishAccountCreated('contact@example.test', 'Pessoa Teste');
+  assert.equal(operationalList, 21);
+  assert.equal(await campaignEligible(false, false), false);
+  rejectStage = true;
+  await payment();
   assert.equal(await access(), true);
+  assert.equal(await mismatch(), true);
+  assert.equal(attempts.length, 2);
+  // Cenário seguinte independente, com confirmação no receptor.
+  rejectStage = false;
+  attempts.length = 0;
+  await payment();
+  assert.equal(operationalList, 9);
+  assert.equal(await campaignEligible(false, false), false);
+  assert.equal(await mismatch(), false);
   await send('refund.updated');
   assert.equal(await access(), false);
   assert.equal(await drain(), 1);
   await send('refund.updated');
   assert.equal(await drain(), 0);
+  await payment(); // compra atrasada não deve anular o estorno
+  assert.deepEqual(attempts, ['marketing.payment_confirmed', 'marketing.access_refunded']);
+  assert.equal(operationalList, 21);
+  assert.equal(await mismatch(), false);
   step = 'late';
   await send('refund.failed');
   assert.equal(await access(), true);
@@ -246,6 +333,10 @@ try {
   await send('refund.updated');
   assert.equal(await drain(), 0);
   assert.equal(await access(), true);
+  assert.equal(await mismatch(), true); // falha tardia restaurou acesso, sem inventar nova compra
+  assert.equal(attempts.length, 2);
+  assert.equal((await db.query('SELECT opt_in_email FROM free_analyses_leads')).rows[0].opt_in_email, null);
+  console.log('PASS lead proof, alias, lists 21/9, one full, late reversal drift, no blind retry');
   method = 'pix';
   step = 'partial';
   intent = 'pi_pix';
@@ -266,11 +357,22 @@ try {
   assert.equal(await drain(), 1);
   await send('refund.updated');
   assert.equal(await drain(), 0);
+  assert.equal(attempts.length, 2);
   // The independent card contract still grants this product.
   assert.equal(await access(), true);
   console.log(
     'HTTP handler + PostgreSQL: access true/false/true; sink 1/0/1/0',
   );
+  // Novo integral efetivo em outra compra, com titular ainda coberto pelo cartão.
+  method = 'another';
+  intent = 'pi_another';
+  records.push({ method, step: 'full', captured: 9800, returned: 9800, refunds: [['succeeded',9800]] });
+  await db.query("INSERT INTO subscriptions(id,user_id,product_type,payment_provider,stripe_payment_intent_id,ends_at) VALUES($1,$2,'nome_social','stripe',$3,now()+interval '1 day')",
+    [randomUUID(), user, intent]);
+  await send('refund.updated');
+  assert.equal(await drain(), 1);
+  assert.equal(await access(), true);
+  assert.equal(attempts.length, 2);
   // Synthetic only. A+B settled, A fails while replacement C is pending.
   await db.query('UPDATE subscriptions SET refunded_at=now() WHERE id=$1', [
     contract,
@@ -369,6 +471,27 @@ try {
       ['confirmation', 'correction', 'confirmation'],
     );
   }
+  const count = attempts.length;
+  // Nova compra exclusiva. O commit financeiro permanece mesmo se o receptor falhar.
+  method = 'failure';
+  intent = 'pi_failure';
+  records.push({ method, step: 'full', captured: 9800, returned: 9800, refunds: [['succeeded',9800]] });
+  await db.query("INSERT INTO subscriptions(id,user_id,product_type,payment_provider,stripe_payment_intent_id,ends_at) VALUES($1,$2,'nome_social','stripe',$3,now()+interval '1 day')",
+    [randomUUID(), user, intent]);
+  operationalList = 9;
+  step = 'full';
+  rejectStage = true;
+  await send('refund.updated');
+  assert.equal(await access(), false);
+  assert.equal(await drain(), 1);
+  assert.equal(await mismatch(), true);
+  rejectStage = false;
+  await send('refund.updated');
+  assert.equal(attempts.length, count + 1);
+  assert.equal(await drain(), 0);
+  assert.equal(await mismatch(), true);
+  assert.equal(await campaignEligible(false, false), false);
+  console.log('PASS refund marketing HTTP 503, persisted block, drift detected, no replay');
   console.log(
     'PASS mixed, unrelated, inconsistent, replay, independent revocation, new episode',
   );
