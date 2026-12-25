@@ -1,0 +1,66 @@
+---
+import Painel from '../../frontend/components/dev/PainelCiclo';
+import anel from '../../../docs/assets/logos-produtos/meu-ciclo.svg?url';
+import { montarPreviaMeuCiclo } from '../../backend/numerology/meu-ciclo-previa';
+
+const headers = {
+  'Cache-Control': 'no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'",
+};
+if (!import.meta.env.DEV || process.env.NM_CICLO_PREVIEW !== '1'
+  || !['localhost', '127.0.0.1', '[::1]'].includes(Astro.url.hostname)
+  || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(Astro.clientAddress)) {
+  return new Response('Not Found', { status: 404, headers });
+}
+for (const [nome, valor] of Object.entries(headers)) Astro.response.headers.set(nome, valor);
+
+
+const params = Astro.url.searchParams;
+const caso = params.get('perfil');
+const estado = caso === 'descoberta' || caso === 'expirado' || caso === 'sem-analise' ? caso : 'ativo';
+const fonteFicticia = {
+  versao: 'fixture-previa-v1',
+  consultarPar: async (mes: number, dia: number) => mes === 1 && dia === 1 ? [2, 8] as const : null,
+};
+// Dois retratos civis fechados por cenário. Nada de buscar dados ao retornar à aba.
+const datas = caso === 'janeiro' ? ['2023-01-04', '2023-01-05']
+  : caso === 'outubro' ? ['2026-10-14', '2026-10-15']
+  : caso === 'verao' ? ['2018-11-03', '2018-11-04']
+  : ['2026-12-31', '2027-01-01'];
+const retratos = estado === 'ativo' ? await Promise.all(datas.map(data =>
+  montarPreviaMeuCiclo(caso, new Date(data + 'T12:00:00Z'), fonteFicticia))) : [];
+const leituras = retratos.filter(p => p.perfil !== 'sem-analise');
+const modo = params.get('virada');
+---
+<!doctype html>
+<html lang="pt-BR" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>Meu Ciclo · Prévia local</title>
+    <style is:global>
+      @tailwind base;
+      @tailwind components;
+      @tailwind utilities;
+      body {font-family: Inter, sans-serif}
+      h1, h2 {font-family: Cinzel, serif}
+      @font-face {font-family: Inter; src: url('/fonts/Inter-Regular.woff')}
+      @font-face {font-family: Cinzel; src: url('/fonts/Cinzel-Bold.ttf'); font-weight: 700}
+    </style>
+  </head>
+  <body class="min-h-screen bg-[#111111] text-gray-200">
+    <main class="mx-auto max-w-5xl px-4 py-6 sm:p-8">
+      <p class="mb-5 text-xs font-bold uppercase tracking-widest text-amber-300">Prévia local · Dados e textos fictícios</p>
+      <div class="mb-5 flex items-center gap-2">
+        <img src={anel} width="80" height="64" alt="" />
+        <h1 class="text-3xl font-bold">Meu Ciclo</h1>
+      </div>
+      {estado === 'descoberta' && <p>Acompanhe o dia, o mês e o ano em um só lugar. Piloto fechado.</p>}
+      {estado === 'sem-analise' && <p>Falta sua data de nascimento para calcular os períodos. A Minha área continua disponível.</p>}
+      {estado === 'expirado' && <p>O acesso de exemplo terminou. Nenhuma leitura foi aberta.</p>}
+      {estado === 'ativo' && <Painel client:load leituras={leituras} modo={modo} />}
+    </main>
+  </body>
+</html>
