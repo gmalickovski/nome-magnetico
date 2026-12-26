@@ -13,6 +13,7 @@ const { days, report } = await loadAnalysisUsage(Astro.url.searchParams.get('dia
   return data;
 });
 const number = new Intl.NumberFormat('pt-BR');
+const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 });
 const dayLabel = (day: string) => day.split('-').reverse().join('/');
 ---
 <AdminLayout title="Análises concluídas por caminho">
@@ -25,9 +26,11 @@ const dayLabel = (day: string) => day.split('-').reverse().join('/');
     </nav>
     {report ? <>
       <p>Total no histórico de contas: <strong>{number.format(report.total)}</strong></p>
-      <h2 class="text-lg font-semibold">Ranking dos três caminhos</h2>
+      <h2 class="text-lg font-semibold">Ranking e participação entre os três caminhos</h2>
       <ol class="grid gap-3 sm:grid-cols-3">
-        {report.ranking.map(item => <li class="rounded-2xl bg-[#1c1b1a] p-4">{PATH_LABELS[item.path]} <strong class="block">{number.format(item.count)}</strong></li>)}
+        {report.ranking.map(item => <li class="rounded-2xl bg-[#1c1b1a] p-4">{PATH_LABELS[item.path]} <strong class="block">{number.format(item.count)}</strong>
+          {item.share === null ? 'Sem base para percentual' : percent.format(item.share)}
+        </li>)}
       </ol>
       <p class="text-sm text-[#bcb9af]">Gratuitas, outros produtos, registros legados e sem classificação entram no total, mas não no ranking.</p>
       <div class="overflow-x-auto">

@@ -35,12 +35,16 @@ export async function loadAnalysisUsage(period: string | null, read: ReadUsage, 
   } catch {
     return { days, report: null };
   }
+  const ranked = PATHS.slice(0, 3);
+  const classified = ranked.reduce((sum, path) => sum + totals[path], 0);
   return {
     days,
     report: {
       timeline, totals,
       total: Object.values(totals).reduce((a, b) => a + b, 0),
-      ranking: PATHS.slice(0, 3).map(path => ({ path, count: totals[path] })).sort((a,b) => b.count - a.count),
+      ranking: ranked.map(path => ({
+        path, count: totals[path], share: classified ? totals[path] / classified : null,
+      })).sort((a,b) => b.count - a.count),
     },
   };
 }

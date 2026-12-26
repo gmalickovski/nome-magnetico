@@ -35,3 +35,14 @@ test('error or inconsistent rows do not turn into zero', async () => {
     { dia: '2026-12-14', caminho: 'bebe', concluidas: 3 },
   ] }), now)).report, null);
 });
+
+test('participação usa só os três caminhos e não sugere percentuais sem base', async () => {
+  const now = new Date('2026-12-14T03:00:00Z');
+  const rows = ['artistico','bebe','analise_gratuita'].map((caminho, i) => ({
+    dia: '2026-12-14', caminho, concluidas: [3, 1, 96][i]!,
+  }));
+  const { report } = await loadAnalysisUsage('30', async () => ({groups: 3, total: 100, rows}), now);
+  assert.deepEqual(report?.ranking.map(item => item.share), [0.75, 0.25, 0]);
+  const empty = await loadAnalysisUsage('1', async () => ({groups: 0, total: 0, rows: []}), now);
+  assert.deepEqual(empty.report?.ranking.map(item => item.share), [null, null, null]);
+});
