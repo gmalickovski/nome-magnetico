@@ -1,0 +1,79 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { opsGate } from '../../backend/security/opsGate';
+import { loadAiUsage } from '../../backend/ops/ai-usage';
+
+const gate = await opsGate(Astro.request, Astro.locals, 'uso-ia');
+if (gate instanceof Response) return gate;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+const data = await loadAiUsage(Astro.url.searchParams.get('dia'));
+const number = new Intl.NumberFormat('pt-BR');
+const money = (value: number | null, currency: string) => value === null ? `${currency} indisponível` :
+  new Intl.NumberFormat('pt-BR', { style:'currency', currency, maximumFractionDigits: 6 }).format(value);
+const brl = (value: number | null) => value === null ? 'BRL indisponível' : `≈ ${money(value, 'BRL')}`;
+const percent = (value: number | null) => value === null ? 'Não se aplica' :
+  new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 }).format(value);
+const maxCalls = Math.max(1, ...(data?.report.daily ?? []).map(d => d.calls));
+---
+<AdminLayout title="Uso de IA">
+  <section class="space-y-5">
+    <p>Chamadas registradas pelo Nome Magnético, não todas as tentativas do provedor. Dia e mês civis em São Paulo.</p>
+    {!data ? <p role="status">Dados temporariamente indisponíveis. Não foi possível consultar o consumo registrado.</p> :
+      <>
+        <dl class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[['Hoje',data.todayTotal],['Mês até hoje',data.report.total]].map(([label,value]) => {
+            const t = value as typeof data.report.total;
+            return <div class="min-w-0 rounded-2xl bg-white/5 p-4">
+              <dt>{label as string}</dt><dd class="text-xl">{number.format(t.calls)} chamadas</dd>
+              <dd>Entrada: {number.format(t.inputTokens)} · Saída: {number.format(t.outputTokens)}</dd>
+              <dd>Tokens completos: {number.format(t.calls - t.noTokens - t.partialTokens)}</dd>
+              <dd>Sem tokens: {number.format(t.noTokens)} · Parciais: {number.format(t.partialTokens)}</dd>
+            </div>;
+          })}
+          <div class="min-w-0 rounded-2xl bg-white/5 p-4">
+            <dt>Estimativa do mês (parte precificada)</dt>
+            <dd>{money(data.catalog ? data.report.total.knownUsd : null, 'USD')} · {brl(data.catalog ? data.report.total.knownBrl : null)}</dd>
+            <dd>Chamadas registradas com preço: {percent(data.report.total.estimatedCostCoverage)}</dd>
+            <dd>Fatura real: não integrada.</dd>
+          </div>
+          <div class="min-w-0 rounded-2xl bg-white/5 p-4"><dt>Previsão mensal estimada pelos registros</dt>
+            <dd>{money(data.report.forecast.knownUsd, 'USD')} · {brl(data.report.forecast.knownBrl)}</dd>
+            <dd>Dias encerrados com registros: {data.report.forecast.observedDays} de {data.report.forecast.closedDays}.</dd>
+            <dd>Chamadas precificadas nos dias encerrados: {percent(data.report.forecast.coverage)}.</dd>
+            <dd>A estimativa exige pelo menos três dias encerrados, com registros em cada dia e custo calculável para cada chamada registrada.</dd>
+            <dd>Mesmo com registros todos os dias, não há confirmação independente de que todas as chamadas foram registradas.</dd>
+          </div>
+        </dl>
+        <p class="text-sm">Tarifas USD por milhão de tokens: {data.catalog ? <>{data.catalog.version} · {data.catalog.asOf} · <a class="underline" href={data.catalog.source}>Fonte</a></> : 'catálogo não configurado'}.
+          {' '}Câmbio: {data.ptax ? <>Média das 3 últimas PTAX de venda · {new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 6 }).format(data.ptax.brlPerUsd)} BRL/USD · {data.ptax.dates.map(d => d.split('-').reverse().join('/')).join(', ')} · <a class="underline" href={data.ptax.source}>Banco Central do Brasil</a></> : 'sem cotação válida'}.</p>
+        <section class="rounded-2xl bg-white/5 p-4">
+          <h2 class="mb-3 text-lg">Chamadas e tokens por dia</h2>
+          <ol class="space-y-2">{data.report.daily.map(d => <li class="grid grid-cols-[2.2rem_minmax(3rem,1fr)] items-center gap-x-3 sm:grid-cols-[2.2rem_minmax(3rem,1fr)_minmax(15rem,auto)]">
+            <time datetime={d.day}>{d.day.slice(-2)}</time>
+            <meter class="w-full" min="0" max={maxCalls} value={d.calls} aria-label={`Chamadas em ${d.day}`}>{d.calls}</meter>
+            <span class="col-start-2 text-sm sm:col-start-3">{d.calls === 0 ? "Sem registros · " : ""}{number.format(d.calls)} chamadas · {number.format(d.inputTokens)} entrada · {number.format(d.outputTokens)} saída</span>
+          </li>)}</ol>
+        </section>
+        <section class="rounded-2xl bg-white/5 p-4">
+          <h2 class="mb-3 text-lg">Por provedor, modelo e tarefa</h2>
+          <form method="get" class="mb-3 flex flex-wrap items-center gap-2">
+            <label for="dia-ia">Detalhar:</label>
+            <select id="dia-ia" name="dia" class="rounded bg-[#262524] p-2 text-white">
+              <option value="" selected={!data.detailDay}>Mês até hoje</option>
+              {data.report.daily.map(d => <option value={d.day} selected={d.day === data.detailDay}>{d.day.split('-').reverse().join('/')}</option>)}
+            </select>
+            <button class="rounded bg-white/10 p-2" type="submit">Ver período</button>
+          </form>
+          {!data.report.detail.length ? <p>Nenhum registro no período.</p> : <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Detalhamento de consumo">
+            <table class="w-full text-left text-sm"><thead><tr>
+              {['Provedor','Modelo','Tarefa','Chamadas','Entrada','Saída','Estimativa USD','Conversão BRL','Cobertura'].map(label => <th scope="col" class="p-2">{label}</th>)}
+            </tr></thead><tbody>{data.report.detail.map(d => <tr class="border-t border-white/10">
+              <td class="p-2">{d.provider === 'jev' ? 'JEV / TypeSafe' : d.provider}</td><td class="p-2">{d.model}</td><td class="p-2">{d.task}</td>
+              <td class="p-2">{number.format(d.calls)}</td><td class="p-2">{number.format(d.inputTokens)}</td><td class="p-2">{number.format(d.outputTokens)}</td>
+              <td class="p-2">{money(d.knownUsd, 'USD')}</td><td class="p-2">{brl(d.knownBrl)}</td><td class="p-2">{percent(d.estimatedCostCoverage)}</td>
+            </tr>)}</tbody></table>
+          </div>}
+        </section>
+      </>}
+  </section>
+</AdminLayout>
