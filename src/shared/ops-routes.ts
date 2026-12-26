@@ -8,11 +8,13 @@ export const OPS_STAFF_ROUTES: Record<string, string> = {
   '/glossario': '/ops/glossario',
   '/textos': '/ops/textos',
   '/monitor': '/ops/monitor',
+  '/uso-ia': '/ops/uso-ia',
   '/faq': '/ops/faq',
   '/support': '/ops/support',
   '/blog': '/ops/blog',
   '/mensagens': '/ops/mensagens',
   '/analise': '/ops/analise',
+  '/caminhos': '/ops/caminhos',
   '/settings': '/ops/settings',
 };
 
