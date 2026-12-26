@@ -9,7 +9,7 @@ export type GlossarySegment =
 
 export interface TermLinkerOptions {
   /** Base path para links completos (`/app/glossario` ou `/glossario`). */
-  baseHref?: '/app/glossario' | '/glossario';
+  baseHref?: '/app/glossario' | '/glossario' | 'https://www.nomemagnetico.com.br/glossario';
   /** Conjunto compartilhado para limitar a 1ª ocorrência por card/bloco ou seção. */
   seenSlugs?: Set<string>;
 }

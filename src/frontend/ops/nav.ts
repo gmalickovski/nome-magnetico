@@ -1,6 +1,7 @@
 import type { ShellNavItem } from '../components/app/shell-nav';
 
 const LABELS: Record<string, string> = {
+  '/blog': 'Blog',
   '/users': 'Usuários',
   '/subscriptions': 'Assinaturas',
   '/promocoes': 'Promoções',
@@ -17,6 +18,7 @@ export interface OpsNavItem {
 
 /** Apenas telas prontas aparecem na navegação do painel (DEV-391). */
 export const OPS_NAV_READY_HREFS = [
+  '/blog',
   '/users',
   '/subscriptions',
   '/promocoes',

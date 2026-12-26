@@ -1,15 +1,17 @@
+import { articleHref } from '../../../shared/blog/preview-href';
 import React, { useState, useEffect, useRef } from 'react';
 
 import { CATEGORIES } from '../../../shared/blog/categories';
 
 interface Props {
+  preview?: boolean;
   activeCategory?: string;
   inFlow?: boolean;
   initialQuery?: string;
   counts?: Record<string, number>;
 }
 
-export function BlogHeader({ activeCategory = '', counts, inFlow = false, initialQuery = '' }: Props) {
+export function BlogHeader({ activeCategory = '', counts, preview = false, inFlow = false, initialQuery = '' }: Props) {
   const [scrolled, setScrolled] = useState(false);
   const [catOpen, setCatOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -88,7 +90,7 @@ export function BlogHeader({ activeCategory = '', counts, inFlow = false, initia
       <div className={`max-w-[1440px] mx-auto px-6 md:px-10 lg:px-12 flex items-center gap-3 ${scrolled ? 'py-3' : 'py-4'}`}>
 
         {/* ── Logo ── */}
-        <a href="/blog" className="hover:opacity-80 transition-opacity flex-shrink-0">
+        <a href={articleHref('/blog', preview)} className="hover:opacity-80 transition-opacity flex-shrink-0">
           <img
             src="/logo-nm-header-blog-light.svg"
             alt="Nome Magnético · Blog"
@@ -162,7 +164,7 @@ export function BlogHeader({ activeCategory = '', counts, inFlow = false, initia
                 {visibleCategories.map(cat => (
                   <a
                     key={cat.slug}
-                    href={cat.slug ? `/blog?categoria=${cat.slug}` : '/blog'}
+                    href={articleHref(cat.slug ? `/blog?categoria=${cat.slug}` : '/blog', preview)}
                     className={`flex items-center justify-between px-4 py-2.5 text-sm transition-colors ${
                       activeCategory === cat.slug
                         ? 'text-[#D4AF37] bg-[#D4AF37]/8'
@@ -183,12 +185,12 @@ export function BlogHeader({ activeCategory = '', counts, inFlow = false, initia
           </div>
 
           {/* Sobre o Blog — link de menu padrão */}
-          <a href="/blog/sobre" className={navLink(false)}>
+          <a href={articleHref('/blog/sobre', preview)} className={navLink(false)}>
             Sobre
           </a>
 
           {/* Análise Gratuita — agora link de menu padrão (sem botão dourado) */}
-          <a href="/analise-gratuita" className={navLink(false)}>
+          <a href={articleHref('/analise-gratuita', preview)} className={navLink(false)}>
             Análise Gratuita
           </a>
 
@@ -275,21 +277,21 @@ export function BlogHeader({ activeCategory = '', counts, inFlow = false, initia
           {/* Links principais */}
           <div className="space-y-0.5 mb-4">
             <a
-              href="/blog"
+              href={articleHref('/blog', preview)}
               className="block py-2.5 text-sm text-gray-400 hover:text-[#D4AF37] transition-colors"
               onClick={() => setMenuOpen(false)}
             >
               Todos os Artigos
             </a>
             <a
-              href="/blog/sobre"
+              href={articleHref('/blog/sobre', preview)}
               className="block py-2.5 text-sm text-gray-400 hover:text-[#D4AF37] transition-colors"
               onClick={() => setMenuOpen(false)}
             >
               Sobre o Blog
             </a>
             <a
-              href="/analise-gratuita"
+              href={articleHref('/analise-gratuita', preview)}
               className="block py-2.5 text-sm text-[#D4AF37]/80 hover:text-[#D4AF37] font-medium transition-colors"
               onClick={() => setMenuOpen(false)}
             >
@@ -304,7 +306,7 @@ export function BlogHeader({ activeCategory = '', counts, inFlow = false, initia
               {visibleCategories.map(cat => (
                 <a
                   key={cat.slug}
-                  href={cat.slug ? `/blog?categoria=${cat.slug}` : '/blog'}
+                  href={articleHref(cat.slug ? `/blog?categoria=${cat.slug}` : '/blog', preview)}
                   className={`text-xs font-medium px-3 py-2.5 rounded-xl text-center transition-all ${
                     activeCategory === cat.slug
                       ? 'bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/25'
