@@ -658,6 +658,18 @@ describe('stripe-webhook · cart recovery (DEV-278)', () => {
     assert.equal(notifyCalls.length, 0);
   });
 
+  it('DEV-496: falha transacional após grant mantém acesso e replay não reenvia', async () => {
+    constructedEvent = fulfillmentEvent('checkout.session.completed');
+    notifyOk = false;
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.deepEqual(sentryCalls.map(call => call.flow), ['notify_transacional']);
+    notifyOk = true;
+    assert.equal((await dispatchWebhook()).status, 200);
+    assert.deepEqual([...paidOrders], ['cs_test_dev459']);
+    assert.deepEqual(notifyCalls.map(call => call.event), ['payment.confirmed']);
+  });
+
   it('DEV-459: falha posterior ao acesso não vira falha de persistência', async () => {
     constructedEvent = fulfillmentEvent('checkout.session.completed');
     confirmationPreparationFails = true;

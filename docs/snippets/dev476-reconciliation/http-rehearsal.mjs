@@ -105,7 +105,7 @@ const supabase = {
   },
 };
 let server;
-try {
+async function run() {
   await db.connect();
   await db.query(
     'CREATE TABLE profiles(id uuid,role text,is_test boolean,test_ends_at timestamptz); CREATE TABLE subscriptions(id uuid primary key,user_id uuid,product_type text,payment_provider text,stripe_payment_intent_id text,renewed_from uuid,starts_at timestamptz default now(),ends_at timestamptz,refunded_at timestamptz)',
@@ -183,6 +183,16 @@ try {
   };
   const { POST } = await import('../../../src/pages/api/stripe-webhook');
   const { GET } = await import('../../../src/pages/api/access/product');
+  if (process.argv.includes('--dev496')) {
+    const { rehearse } = await import('./retry-local.mjs');
+    return rehearse({ db, user, contract, stripe, POST, GET, supabase,
+      observe(row) {
+        method = 'card';
+        step = 'dev496';
+        records.unshift({ ...row, method, step, captured: 9800 });
+      },
+    });
+  }
   const { publishAccountCreated, publishAccessAttributes } = await import('../../../src/backend/notifications/notify');
   // Modelo de receptor para o ensaio. Não se conecta ao workflow nem ao Brevo.
   let rejectStage = false;
@@ -495,6 +505,9 @@ try {
   console.log(
     'PASS mixed, unrelated, inconsistent, replay, independent revocation, new episode',
   );
+}
+try {
+  await run();
 } finally {
   if (server) await new Promise((resolve) => server.close(resolve));
   await db.end();
