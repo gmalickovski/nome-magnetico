@@ -13,6 +13,7 @@ export const OPS_STAFF_ROUTES: Record<string, string> = {
   '/blog': '/ops/blog',
   '/mensagens': '/ops/mensagens',
   '/analise': '/ops/analise',
+  '/caminhos': '/ops/caminhos',
   '/settings': '/ops/settings',
 };
 
