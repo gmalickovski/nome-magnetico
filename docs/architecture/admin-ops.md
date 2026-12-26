@@ -44,7 +44,8 @@ URLs limpas no host admin. O middleware reescreve para `src/pages/ops/*`.
 | `/support` | Caixa de suporte e mensagens |
 | `/glossario` | Glossário: listar, buscar, criar, editar, publicar e despublicar (DEV-307) |
 | `/analise` | Área do Analista |
-| `/billing`, `/monitor`, `/faq`, `/blog`, `/mensagens`, `/settings` | Stub “Em breve” (fora do menu até entrega) |
+| `/blog`, `/blog/:id/previa` | [Rascunhos e prévia protegida](../sops/blog-edicao.md), API `/api/ops/blog`, escrita condicionada a `is_published=false` e à versão carregada |
+| `/billing`, `/monitor`, `/faq`, `/mensagens`, `/settings` | Stub “Em breve” (fora do menu até entrega) |
 
 O painel usa o mesmo casco de navegação da área do cliente (`AppShellSidebar`, `AppDesktopHeader`, `AppMobileHeader`, `AppMobileDock` e `ClientRouter` com `transition:persist`), mantendo host, rotas e auth isolados. A dock mobile possui rolagem horizontal com setas dinâmicas sutis quando há overflow.
 
@@ -138,3 +139,5 @@ O que conferir nesta fatia:
 ## Fora desta fatia
 
 Banimento, billing, reembolso, blog, campanhas e DNS/TLS. O bloco Nginx está em `docs/devops/admin-host-nginx.md` para a Infra; `scripts/nginx.conf` ainda não inclui o host admin. Importação dos dados do HQ: `docs/devops/import-hq-promotions.md`.
+
+A segunda etapa da DEV-394 usa `/api/ops/blog/revisions` para fila, histórico, envio e aprovação. A API deriva o ator da sessão de staff. As funções SQL verificam o papel e a autorização editorial, gravam snapshots e aprovações e não publicam artigos. Veja o [fluxo e o teste descartável](../sops/blog-edicao.md).

@@ -30,6 +30,15 @@ const USER_UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const USER_PUBLIC = new RegExp(`^/users/(${USER_UUID})$`, 'i');
 const USER_INTERNAL = new RegExp(`^/ops/users/(${USER_UUID})$`, 'i');
 
+const BLOG_PREVIEW = new RegExp(`^/(?:ops/)?blog/(${USER_UUID})/previa$`, 'i');
+
+export function matchBlogPreview(path: string) {
+  const match = BLOG_PREVIEW.exec(path);
+  if (!match) return null;
+  const publicPath = `/blog/${match[1].toLowerCase()}/previa`;
+  return { publicPath, internalPath: '/ops' + publicPath };
+}
+
 /** Ficha `/users/:id`. O id volta em minúsculas para a URL ficar estável. */
 export function matchOpsUserPath(pathname: string): { publicPath: string; internalPath: string } | null {
   const path = normalizePathname(pathname);
@@ -55,7 +64,7 @@ export function safeOpsRedirect(raw: string | null | undefined): string {
   }
   const path = normalizePathname(value.split('?')[0] ?? '/');
   if (Object.prototype.hasOwnProperty.call(OPS_STAFF_ROUTES, path)) return path;
-  const detail = matchOpsUserPath(path);
+  const detail = matchOpsUserPath(path) ?? matchBlogPreview(path);
   if (detail && path.toLowerCase() === detail.publicPath) return detail.publicPath;
   return '/';
 }

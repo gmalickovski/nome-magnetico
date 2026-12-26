@@ -1,4 +1,7 @@
 ---
-import OpsStub from '../../layouts/OpsStub.astro';
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { BlogManager } from '../../frontend/components/ops/BlogManager';
 ---
-<OpsStub title="Blog" />
+<AdminLayout title="Blog" description="Artigos e rascunhos do blog.">
+  <BlogManager client:load />
+</AdminLayout>
