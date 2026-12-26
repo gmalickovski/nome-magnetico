@@ -4,7 +4,7 @@ export const PATHS = ['dia_a_dia', 'artistico', 'bebe', 'analise_gratuita', 'out
 type Path = typeof PATHS[number];
 export const PATH_LABELS: Record<Path, string> = {
   dia_a_dia: 'Harmonização', artistico: 'Nome Artístico', bebe: 'Nome do Bebê',
-  analise_gratuita: 'Gratuita', outro: 'Outros produtos', legado: 'Legado', sem_classificacao: 'Sem classificação',
+  analise_gratuita: 'Gratuita no histórico', outro: 'Outros produtos', legado: 'Legado', sem_classificacao: 'Sem classificação',
 };
 type Row = { dia: string; caminho: string; concluidas: number | string };
 export type ReadUsage = (first: string, end: string) => Promise<{ groups: number; total: number; rows: readonly Row[] }>;

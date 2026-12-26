@@ -10,6 +10,9 @@ test('contagens por dia civil, caminhos canônicos e isolamento das permissões'
   try {
     await db.exec(`
       create role anon; create role authenticated; create role service_role bypassrls;
+      create table public.free_analyses_leads (status text, completed_at timestamptz);
+      insert into public.free_analyses_leads values ('complete','2026-12-13T12:00:00Z');
+      grant select on public.free_analyses_leads to service_role;
       create table public.profiles (id integer primary key, role text, is_test boolean);
       create table public.analyses (
         id integer primary key, user_id integer, product_type text, is_free boolean,

@@ -17,14 +17,14 @@ const dayLabel = (day: string) => day.split('-').reverse().join('/');
 ---
 <AdminLayout title="Análises concluídas por caminho">
   <section class="space-y-5">
-    <p class="mt-2 text-sm text-[#bcb9af]">Análises salvas e concluídas por dia de São Paulo. Não mede tentativas, escolhas nem compras.</p>
+    <p class="mt-2 text-sm text-[#bcb9af]">Análises concluídas e salvas em contas, por dia de São Paulo. A demanda da página gratuita é medida separadamente. Não mede tentativas, escolhas nem compras.</p>
     <nav aria-label="Período das análises" class="flex flex-wrap gap-2">
       {[1, 7, 30].map(value => <a href={`?dias=${value}`} aria-current={days === value ? 'page' : undefined}
         class:list={['inline-flex min-h-11 items-center rounded-full px-5 text-sm', days === value ? 'bg-[#f2ca50] text-[#131313]' : 'bg-white/5 text-[#e5e2e1]']}>
         {value === 1 ? 'Hoje' : `${value} dias`}</a>)}
     </nav>
     {report ? <>
-      <p>Total de análises: <strong>{number.format(report.total)}</strong></p>
+      <p>Total no histórico de contas: <strong>{number.format(report.total)}</strong></p>
       <h2 class="text-lg font-semibold">Ranking dos três caminhos</h2>
       <ol class="grid gap-3 sm:grid-cols-3">
         {report.ranking.map(item => <li class="rounded-2xl bg-[#1c1b1a] p-4">{PATH_LABELS[item.path]} <strong class="block">{number.format(item.count)}</strong></li>)}
